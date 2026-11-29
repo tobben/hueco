@@ -1,0 +1,11 @@
+# Arkitekturbeslut (ADR)
+
+Korta beslutsloggar: sammanhang, beslut, konsekvenser och vad som valdes bort. Nya beslut får nästa nummer. Ett beslut som ändras
+ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
+
+| # | Beslut | Status |
+|---|---|---|
+| [0001](0001-backend-dotnet.md) | Backend förblir ASP.NET Core | Beslutad |
+| [0002](0002-mobil-med-capacitor.md) | PWA nu, mobilapp via Capacitor sedan | Beslutad, ej provad på enhet |
+| [0003](0003-repetition-fsrs-och-mastery.md) | FSRS som motor, "% mastered" som visning | Beslutad |
+| [0004](0004-konton-och-datamodell.md) | Konton, isolering och kontrakt-först | Beslutad |
