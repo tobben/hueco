@@ -147,3 +147,129 @@ public class ClozeStepTests
         Assert.All(c.Distractors, d => Assert.EndsWith("o", d));
     }
 }
+
+public class CurateTests
+{
+    private static ClozeRecord C(long sid, string lemma, int rank) =>
+        new(sid, lemma, lemma, "NOUN", 1, 0, 3, lemma, ["a", "b", "c"], rank, "top-1000");
+
+    private static PairRecord P(long id, int words) =>
+        new(id, string.Join(' ', Enumerable.Repeat("palabra", words)), id + 1000, "en", "a", "b");
+
+    private static Dictionary<long, PairRecord> Pairs(params (long Id, int Words)[] p) => p.ToDictionary(x => x.Id, x => P(x.Id, x.Words));
+
+    [Fact]
+    public void Keeps_at_most_N_sentences_per_word_preferring_lengths_near_eight_words()
+    {
+        var clozes = new[] { C(1, "casa", 100), C(2, "casa", 100), C(3, "casa", 100), C(4, "casa", 100) };
+        var pairs = Pairs((1, 3), (2, 8), (3, 9), (4, 18));
+
+        var result = ClozeStep.Curate(clozes, pairs, max: 100, perLemma: 2);
+
+        Assert.Equal([2L, 3L], result.Select(c => c.SentenceId).ToArray());   // 8 och 9 ord ligger närmast idealet
+    }
+
+    [Fact]
+    public void Orders_by_frequency_and_stops_at_the_maximum()
+    {
+        var clozes = new[] { C(1, "rara", 900), C(2, "vanlig", 10), C(3, "mellan", 300), C(4, "annan", 50) };
+        var pairs = Pairs((1, 8), (2, 8), (3, 8), (4, 8));
+
+        var result = ClozeStep.Curate(clozes, pairs, max: 3, perLemma: 2);
+
+        Assert.Equal(["vanlig", "annan", "mellan"], result.Select(c => c.Lemma).ToArray());   // det sällsyntaste faller bort
+    }
+
+    [Fact]
+    public void Gives_variety_a_common_word_cannot_use_up_the_whole_budget()
+    {
+        var clozes = Enumerable.Range(1, 50).Select(i => C(i, "ser", 5))
+            .Concat(Enumerable.Range(100, 5).Select(i => C(i, $"ord{i}", 100 + i))).ToList();
+        var pairs = clozes.ToDictionary(c => c.SentenceId, c => P(c.SentenceId, 8));
+
+        var result = ClozeStep.Curate(clozes, pairs, max: 4, perLemma: 2);
+
+        Assert.Equal(2, result.Count(c => c.Lemma == "ser"));
+        Assert.Equal(4, result.Count);
+    }
+
+    [Fact]
+    public void Is_deterministic_and_handles_edge_cases()
+    {
+        var clozes = new[] { C(5, "a", 10), C(3, "a", 10), C(4, "b", 10) };
+        var pairs = Pairs((5, 8), (3, 8), (4, 8));
+
+        Assert.Equal(ClozeStep.Curate(clozes, pairs, 10, 1).Select(c => c.SentenceId), ClozeStep.Curate(clozes.Reverse(), pairs, 10, 1).Select(c => c.SentenceId));
+        Assert.Empty(ClozeStep.Curate(clozes, pairs, max: 0));
+        Assert.Equal(2, ClozeStep.Curate(clozes, pairs, max: 10, perLemma: 0).Count);   // perLemma < 1 behandlas som 1
+        Assert.Empty(ClozeStep.Curate([], pairs));
+    }
+
+    [Fact]
+    public void A_missing_pair_does_not_crash_and_counts_as_ideal_length()
+    {
+        var result = ClozeStep.Curate([C(1, "x", 1)], new Dictionary<long, PairRecord>());
+        Assert.Single(result);
+    }
+}
+
+public class FilterGuardTests
+{
+    private sealed class CountingScorer : IQualityScorer
+    {
+        public int Calls;
+        public Task<IReadOnlyDictionary<long, QualityRecord>> ScoreAsync(IReadOnlyList<ScoreItem> items, CancellationToken ct)
+        {
+            Calls++;
+            return Task.FromResult<IReadOnlyDictionary<long, QualityRecord>>(items.ToDictionary(i => i.SentenceId, i => new QualityRecord(i.SentenceId, 3, null)));
+        }
+    }
+
+    private static WorkDir Prepare(int n)
+    {
+        var dir = Directory.CreateTempSubdirectory("hueco-guard");
+        var work = new WorkDir(dir.FullName);
+        Jsonl.Write(work.Pairs, Enumerable.Range(1, n).Select(i => new PairRecord(i, "Yo quiero pan hoy mismo.", i + 1, "I want bread.", "a", "b")));
+        Jsonl.Write(work.Clozes, Enumerable.Range(1, n).Select(i => new ClozeRecord(i, "pan", "pan", "NOUN", 2, 9, 3, "pan", ["a", "b", "c"], 100, "top-1000")));
+        return work;
+    }
+
+    [Fact]
+    public async Task A_run_over_the_threshold_is_refused_without_limit_or_force_and_never_calls_the_paid_scorer()
+    {
+        var work = Prepare(FilterStep.GuardThreshold + 1);
+        try
+        {
+            var scorer = new CountingScorer();
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => FilterStep.RunAsync(work, scorer, limit: null, CancellationToken.None));
+            Assert.Contains("--force", ex.Message);
+            Assert.Equal(0, scorer.Calls);
+        }
+        finally { Directory.Delete(work.Root, true); }
+    }
+
+    [Fact]
+    public async Task Limit_or_force_lets_a_large_run_through()
+    {
+        var work = Prepare(FilterStep.GuardThreshold + 5);
+        try
+        {
+            var limited = new CountingScorer();
+            await FilterStep.RunAsync(work, limited, limit: 10, CancellationToken.None);
+            Assert.Equal(1, limited.Calls);
+
+            var forced = new CountingScorer();
+            await FilterStep.RunAsync(work, forced, limit: null, CancellationToken.None, force: true);
+            Assert.Equal(1, forced.Calls);
+        }
+        finally { Directory.Delete(work.Root, true); }
+    }
+
+    [Fact]
+    public async Task The_free_no_llm_scorer_is_not_guarded()
+    {
+        var work = Prepare(FilterStep.GuardThreshold + 1);
+        try { await FilterStep.RunAsync(work, new ConstantScorer(), limit: null, CancellationToken.None); }
+        finally { Directory.Delete(work.Root, true); }
+    }
+}

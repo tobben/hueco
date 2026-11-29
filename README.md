@@ -152,8 +152,8 @@ dotnet run --project src/Cloze.Importer -- --help
 | `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord | |
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
-| `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling | |
-| `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs | `ANTHROPIC_API_KEY` |
+| `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. | |
+| `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id | `ConnectionStrings__Cloze` eller `--connection` |
 

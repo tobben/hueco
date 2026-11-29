@@ -12,8 +12,8 @@ const string Usage = """
       pair         2  Para spanska meningar med den kortaste engelska översättningen
       lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
       rank         4  Ranka lemman mot frekvenslistan (topp 20 000)
-      cloze        5  Välj lucka och distraktorer, tilldela samling
-      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm]
+      cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
+      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
       load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
       all          Kör 2–8 i ordning (fetch körs separat)
@@ -44,7 +44,7 @@ try
         case "pair": PairStep.Run(work); break;
         case "lemmatize": await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script")); break;
         case "rank": RankStep.Run(work); break;
-        case "cloze": ClozeStep.Run(work); break;
+        case "cloze": ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma); break;
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
         case "load": await Load(); break;
@@ -52,7 +52,7 @@ try
             PairStep.Run(work);
             await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
             RankStep.Run(work);
-            ClozeStep.Run(work);
+            ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma);
             await Filter();
             await Audio();
             await Load();
@@ -84,7 +84,7 @@ async Task Filter()
         var model = Environment.GetEnvironmentVariable("ANTHROPIC_MODEL") ?? "claude-haiku-5-5";
         scorer = new ClaudeBatchScorer(new HttpClient { Timeout = TimeSpan.FromMinutes(5) }, key, model);
     }
-    await FilterStep.RunAsync(work, scorer, opts.GetInt("limit"), cts.Token);
+    await FilterStep.RunAsync(work, scorer, opts.GetInt("limit"), cts.Token, opts.Has("force"));
 }
 
 async Task Audio()

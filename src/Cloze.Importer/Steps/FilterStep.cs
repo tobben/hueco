@@ -80,7 +80,10 @@ public static class FilterStep
     public static string GapText(PairRecord pair, ClozeRecord c) =>
         pair.Text[..c.CharStart] + "____" + pair.Text[(c.CharStart + c.CharLength)..];
 
-    public static async Task RunAsync(WorkDir work, IQualityScorer scorer, int? limit, CancellationToken ct)
+    /// <summary>Fler än så här meningar kostar tillräckligt för att kräva ett medvetet val (<c>--limit</c> eller <c>--force</c>).</summary>
+    public const int GuardThreshold = 20_000;
+
+    public static async Task RunAsync(WorkDir work, IQualityScorer scorer, int? limit, CancellationToken ct, bool force = false)
     {
         var pairs = Jsonl.Read<PairRecord>(work.Pairs).ToDictionary(p => p.Id);
         var existing = File.Exists(work.Quality)
@@ -95,6 +98,9 @@ public static class FilterStep
             .ToList();
 
         Console.WriteLine($"LLM-filter: {todo.Count} meningar att bedöma ({existing.Count} redan bedömda)");
+        if (todo.Count > GuardThreshold && !force && scorer is not ConstantScorer)
+            throw new InvalidOperationException(
+                $"{todo.Count} meningar skulle skickas till en betald LLM. Kör steget cloze med ett lägre --max, ange --limit, eller bekräfta med --force.");
         if (todo.Count > 0)
         {
             var scored = await scorer.ScoreAsync(todo, ct);

@@ -91,6 +91,8 @@ public sealed class WorkDir(string root)
     public string FormLemmas => Path.Combine(Root, "form_lemmas.json");
     public string LemmaRanks => Path.Combine(Root, "lemma_ranks.json");
     public string Clozes => Path.Combine(Root, "clozes.jsonl");
+    /// <summary>Alla luckor före urvalet, så att urvalet kan göras om utan att köra om spaCy.</summary>
+    public string ClozesAll => Path.Combine(Root, "clozes.all.jsonl");
     public string Quality => Path.Combine(Root, "quality.jsonl");
     public string AudioDir => Path.Combine(Root, "audio");
     public string AudioResults => Path.Combine(Root, "audio.jsonl");

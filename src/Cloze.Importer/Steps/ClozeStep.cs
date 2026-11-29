@@ -114,14 +114,51 @@ public static class ClozeStep
             ? char.ToUpperInvariant(distractor[0]) + distractor[1..]
             : distractor;
 
-    public static void Run(WorkDir work)
+    public const int DefaultMaxSentences = 10_000;
+    public const int DefaultPerLemma = 2;
+
+    /// <summary>Sentenslängd (ord) som är bäst för övning: tillräckligt mycket sammanhang utan att bli en textmassa.</summary>
+    public const int IdealWords = 8;
+
+    /// <summary>
+    /// Urval: Tatoeba har hundratusentals meningspar, men appen siktar på ~10 000. Utan urval skulle LLM-filtret och TTS köras på allt
+    /// och bli dyrt. Högst <paramref name="perLemma"/> meningar per ord (variation i stället för tio meningar om samma ord), de
+    /// som har en längd nära <see cref="IdealWords"/> först, och sedan de vanligaste orden först tills <paramref name="max"/> är nått.
+    /// </summary>
+    public static List<ClozeRecord> Curate(
+        IEnumerable<ClozeRecord> clozes,
+        IReadOnlyDictionary<long, PairRecord> pairs,
+        int max = DefaultMaxSentences,
+        int perLemma = DefaultPerLemma)
+    {
+        int Words(ClozeRecord c) => pairs.TryGetValue(c.SentenceId, out var p) ? PairStep.WordCount(p.Text) : IdealWords;
+
+        var picked = clozes
+            .GroupBy(c => c.Lemma)
+            .SelectMany(g => g
+                .OrderBy(c => Math.Abs(Words(c) - IdealWords))
+                .ThenBy(c => c.SentenceId)
+                .Take(Math.Max(1, perLemma)));
+
+        return picked
+            .OrderBy(c => c.FrequencyRank)
+            .ThenBy(c => c.SentenceId)
+            .Take(Math.Max(0, max))
+            .ToList();
+    }
+
+    public static void Run(WorkDir work, int max = DefaultMaxSentences, int perLemma = DefaultPerLemma)
     {
         var ranks = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) ?? [];
         var sentences = Jsonl.Read<SentenceTokens>(work.Tokens).ToList();
-        var clozes = Select(sentences, ranks);
+        var all = Select(sentences, ranks);
+        Jsonl.Write(work.ClozesAll, all);
+
+        var pairs = Jsonl.Read<PairRecord>(work.Pairs).ToDictionary(p => p.Id);
+        var clozes = Curate(all, pairs, max, perLemma);
         Jsonl.Write(work.Clozes, clozes);
 
-        Console.WriteLine($"Luckor: {clozes.Count} av {sentences.Count} meningar -> {work.Clozes}");
+        Console.WriteLine($"Luckor: {all.Count} möjliga av {sentences.Count} meningar. Urval: {clozes.Count} (högst {perLemma} per ord, max {max}) -> {work.Clozes}");
         foreach (var g in clozes.GroupBy(c => c.Collection).OrderBy(g => g.Key))
             Console.WriteLine($"  {g.Key}: {g.Count()}");
     }
