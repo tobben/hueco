@@ -228,7 +228,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E10-01 | **CI**: bygg och testa vid varje push. | GitHub Actions kör `dotnet test` och `npm test`, samt migrationskontroll. | S | **M** | S | 🟡 workflow skriven 2026-11-29, aldrig körd på GitHub |
 | E10-02 | **Docker verifierad.** | `docker compose up` ger en körande app. Hälsokontroll. | S | **M** | S | ⬜ |
 | E10-03 | **Hosting** (Azure Container Apps eller QNAP + Traefik). | Beslut, deploy-skript, HTTPS, backup av Postgres. | S | **M** | M | ⬜ |
-| E10-04 | **Säkerhetskopiering och återställning.** | Schemalagd `pg_dump`. Återställning provad. | S | **M** | S | ⬜ |
+| E10-04 | **Säkerhetskopiering och återställning.** | Schemalagd `pg_dump`. Återställning provad. | S | **M** | S | 🟡 skript och driftsdokument klara och provade mot riktig Postgres 2026-11-29. Schemaläggning är din att sätta upp (`docs/DRIFT.md`) |
 | E10-05 | **Observabilitet**: strukturerade loggar, felrapportering. | Loggnivåer, fel i frontend skickas till servern. | S | **C** | S | ⬜ |
 | E10-06 | **Prestanda**: `Stats` räknar i minnet över 400 dagar. | Mätt med 500 000 loggrader. Index och SQL-aggregering om det behövs. | S | **C** | S | 🟡 räkningar begränsade till dagens gräns 2026-11-29 (2,6–2,9× fler anrop/s). Statistikens streak läser fortfarande alla datum i minnet |
 | E10-07 | **End-to-end-tester i webbläsare** (Playwright) i CI. | Skriv-, flerval- och lyssningsrunda mot riktig backend. | S | **S** | M | ⬜ |

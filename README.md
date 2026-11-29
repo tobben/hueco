@@ -20,6 +20,8 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 |---|---|
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | **Arbetslistan.** Alla Clozemaster-funktioner som epics med acceptanskriterier, prioritet, storlek och status. Börja här. |
 | [`docs/API.md`](docs/API.md) | API-kontraktet (v1) mellan PWA och server: inloggning, konto, kurser och övning. |
+| [`docs/DRIFT.md`](docs/DRIFT.md) | **Drift:** uppsättning, proxy och TLS, backup och återställning (provad), uppgradering, felsökning och checklista innan registrering öppnas. |
+| [`docs/adr/`](docs/adr/) | Arkitekturbeslut: varför .NET, Capacitor, FSRS och mastery, konton och kontrakt-först. |
 | [`docs/openapi.json`](docs/openapi.json) | Maskinläsbar spec, genererad ur servern (`scripts/gen-openapi.sh`). Klientens typer genereras ur den. |
 | Den här filen | Vad appen är, hur man kör den och vad som är verifierat. |
 
