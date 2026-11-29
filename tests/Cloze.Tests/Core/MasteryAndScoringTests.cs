@@ -85,3 +85,46 @@ public class ScoringTests
     public void A_correct_answer_never_scores_less_than_one_point() =>
         Assert.Equal(1, Scoring.Points(Verdict.Correct, PlayMode.Choice, 0, true, true));
 }
+
+public class PasswordPolicyTests
+{
+    [Theory]
+    [InlineData("kort")]
+    [InlineData("123456789")]                  // 9 tecken
+    public void Too_short_is_rejected(string pw) => Assert.NotNull(Cloze.Api.Auth.Passwords.Validate(pw, 10));
+
+    [Theory]
+    [InlineData("1234567890")]
+    [InlineData("0987654321")]
+    [InlineData("abcdefghij")]
+    [InlineData("aaaaaaaaaaaa")]
+    [InlineData("ababababab")]
+    [InlineData("Password123")]                // skiftläge spelar ingen roll
+    [InlineData("QWERTYUIOP")]
+    [InlineData("lösenord123")]
+    [InlineData("Iloveyou123")]
+    public void Common_repeated_and_sequential_passwords_are_rejected(string pw)
+    {
+        var error = Cloze.Api.Auth.Passwords.Validate(pw, 10);
+        Assert.NotNull(error);
+        Assert.Contains("vanligt", error);
+    }
+
+    [Theory]
+    [InlineData("correct-horse-battery")]
+    [InlineData("en-helt-ny-hemlighet-123")]
+    [InlineData("Tvärs-över-skogen-7")]
+    [InlineData("abcdefghij1")]                // inte en ren följd
+    public void Reasonable_passwords_are_accepted(string pw) => Assert.Null(Cloze.Api.Auth.Passwords.Validate(pw, 10));
+
+    [Fact]
+    public void The_password_may_not_be_the_email_address_or_its_local_part()
+    {
+        Assert.NotNull(Cloze.Api.Auth.Passwords.Validate("tobias.andersson@example.se", 10, "tobias.andersson@example.se"));
+        Assert.NotNull(Cloze.Api.Auth.Passwords.Validate("TOBIAS.ANDERSSON", 10, "tobias.andersson@example.se"));
+        Assert.Null(Cloze.Api.Auth.Passwords.Validate("tobias.andersson-2026!", 10, "tobias.andersson@example.se"));   // bara en del: ok
+    }
+
+    [Fact]
+    public void Absurdly_long_passwords_are_rejected() => Assert.NotNull(Cloze.Api.Auth.Passwords.Validate(new string('x', 201) + "1y", 10));
+}

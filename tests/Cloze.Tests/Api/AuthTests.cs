@@ -357,3 +357,42 @@ public class AuthTests
         Assert.True(spec.GetProperty("components").GetProperty("securitySchemes").TryGetProperty("bearer", out _));
     }
 }
+
+public class PasswordPolicyApiTests
+{
+    [Fact]
+    public async Task Registration_and_password_changes_enforce_the_policy()
+    {
+        using var f = new ApiFactory();
+        f.EnsureDatabase();
+        var http = f.CreateClient();
+
+        foreach (var weak in new[] { "1234567890", "Password123", "qwertyuiop" })
+        {
+            var r = await http.PostAsJsonAsync("/api/v1/auth/register", new { email = "svag@example.se", password = weak });
+            Assert.Equal(HttpStatusCode.BadRequest, r.StatusCode);
+            Assert.Contains("vanligt", await r.Content.ReadAsStringAsync());
+        }
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/api/v1/auth/register", new { email = "samma-som@example.se", password = "samma-som@example.se" })).StatusCode);
+        Assert.Equal(0, f.Query(db => db.Users.Count(u => u.Email == "svag@example.se")));
+
+        var user = await f.RegisterAsync("riktig@example.se");
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Http.PostAsJsonAsync("/api/v1/me/change-password", new { currentPassword = ApiFactory.DefaultPassword, newPassword = "1234567890" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await user.Http.PostAsJsonAsync("/api/v1/me/change-password", new { currentPassword = ApiFactory.DefaultPassword, newPassword = "riktig@example.se" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await user.Http.PostAsJsonAsync("/api/v1/me/change-password", new { currentPassword = ApiFactory.DefaultPassword, newPassword = "ett-bra-nytt-losenord-9" })).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_weak_reset_password_does_not_burn_the_link()
+    {
+        using var f = new ApiFactory();
+        await f.RegisterAsync("glom@example.se");
+        var http = f.CreateClient();
+        f.Emails.Clear();
+        await http.PostAsJsonAsync("/api/v1/auth/forgot-password", new { email = "glom@example.se" });
+        var token = f.Emails.LastToken("glom@example.se");
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await http.PostAsJsonAsync("/api/v1/auth/reset-password", new { token, newPassword = "1234567890" })).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await http.PostAsJsonAsync("/api/v1/auth/reset-password", new { token, newPassword = "ett-bra-nytt-losenord-9" })).StatusCode);
+    }
+}

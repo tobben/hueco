@@ -68,6 +68,8 @@ public class AccountService(
     public async Task<AccountOutcome> ResetPasswordAsync(string? token, string? newPassword, CancellationToken ct)
     {
         // Lösenordet kontrolleras FÖRE token förbrukas: ett för svagt lösenord ska inte bränna länken.
+        // Lösenordet kontrolleras FÖRE token förbrukas. E-postadressen vet vi först efter att token lästs, så regeln mot
+        // "lösenordet är e-postadressen" tillämpas därefter (utan att bränna länken vid ett för svagt lösenord, se nedan).
         if (Passwords.Validate(newPassword, _o.MinPasswordLength) is { } error) return new AccountOutcome.Invalid(error);
 
         var t = await ConsumeAsync(token, EmailToken.ResetPassword, ct);
@@ -91,7 +93,7 @@ public class AccountService(
     {
         var user = await db.Users.FirstAsync(u => u.Id == userId, ct);
         if (!Passwords.IsCorrect(user, currentPassword)) return (new AccountOutcome.Forbidden("Fel lösenord."), null);
-        if (Passwords.Validate(newPassword, _o.MinPasswordLength) is { } error) return (new AccountOutcome.Invalid(error), null);
+        if (Passwords.Validate(newPassword, _o.MinPasswordLength, user.Email) is { } error) return (new AccountOutcome.Invalid(error), null);
 
         user.PasswordHash = Passwords.Hash(user, newPassword!);
         await db.SaveChangesAsync(ct);

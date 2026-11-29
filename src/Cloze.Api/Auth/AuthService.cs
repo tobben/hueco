@@ -36,7 +36,7 @@ public class AuthService(
     public async Task<AuthOutcome> RegisterAsync(string? email, string? password, string? displayName, CancellationToken ct)
     {
         if (ValidateEmail(email) is { } emailError) return new AuthOutcome.Invalid(emailError);
-        if (Passwords.Validate(password, _o.MinPasswordLength) is { } passwordError) return new AuthOutcome.Invalid(passwordError);
+        if (Passwords.Validate(password, _o.MinPasswordLength, email) is { } passwordError) return new AuthOutcome.Invalid(passwordError);
 
         var normalized = email!.Trim().ToLowerInvariant();
         var name = (displayName ?? "").Trim();

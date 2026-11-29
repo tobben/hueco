@@ -24,7 +24,8 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
   "user": { "id": "guid", "email": "a@b.se", "displayName": "Tobias", "role": "user" } }
 ```
 
-`400` vid ogiltig e-post eller lösenord kortare än 10 tecken. `409` om e-posten redan finns.
+`400` vid ogiltig e-post eller ett lösenord som är kortare än 10 tecken, bland de vanligaste (till exempel `1234567890`, `password123`), en ren upprepning eller
+talföljd, eller samma som e-postadressen. Samma regler gäller vid `reset-password` och `change-password`. `409` om e-posten redan finns.
 Den första registreringen på en databas med data från före konton **övertar** den datan (migrering från en användare).
 
 ### POST /api/v1/auth/login
