@@ -92,9 +92,9 @@ Backloggens största risk är att den bygger på andrahandskällor. Den här epi
 
 | ID | Story | Acceptans | Källa | Prio | Storl. | Status |
 |---|---|---|---|---|---|---|
-| E1-01 | Som spelare väljer jag **antal meningar per runda** (5–50). | Val i inställningar och på Hem. API: `size` 5–50 (`SessionService.MaxRoundSize` finns). Valet minns. | B | **M** | S | ⬜ |
+| E1-01 | Som spelare väljer jag **antal meningar per runda** (5–50). | Val i inställningar och på Hem. API: `size` 5–50 (`SessionService.MaxRoundSize` finns). Valet minns. | B | **M** | S | 🟡 backend ✅ 2026-11-29 (`roundSize`, session utan `size`). UI byggs |
 | E1-02 | Som spelare kan jag köra **"oändligt" läge** utan fast rundlängd. | Rundan hämtar nya kort löpande tills jag avslutar. Avsluta ger sammanfattning. | B | **S** | M | ⬜ |
-| E1-03 | Som spelare ställer jag in **hur många repetitioner som ingår per runda**. Standard är 5 av de förfallna, resten nya. Sätts det till 0 spelar jag bara nya meningar. | Inställning `reviewsPerRound` (0–rundstorlek). Sessionen respekterar den. Test för 0 och för större än antalet förfallna. | B | **S** | S | ⬜ |
+| E1-03 | Som spelare ställer jag in **hur många repetitioner som ingår per runda**. Standard är 5 av de förfallna, resten nya. Sätts det till 0 spelar jag bara nya meningar. | Inställning `reviewsPerRound` (0–rundstorlek). Sessionen respekterar den. Test för 0 och för större än antalet förfallna. | B | **S** | S | 🟡 backend ✅ 2026-11-29 (`maxReviewsPerRound`). UI byggs |
 | E1-04 | Som spelare byter jag **mellan flerval och skriv per kort** utan att byta runda. | Bytesknapp på kortet. Betyget följer det läge som faktiskt användes. | ? | **C** | S | ⬜ |
 | E1-05 | Som spelare får jag **ledtråd** och förstår vad den kostar. | Ledtråd visar första bokstaven. Kostnaden visas innan jag använder den (poäng halveras, se E6-01). | B | **M** | S | 🟡 ledtråd finns, ingen poängkonsekvens |
 | E1-06 | Som spelare kan jag **visa svaret** och går vidare utan att gissa. | Knapp finns och ger Again. | S | **M** | S | ✅ |
@@ -115,7 +115,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E2-02 | **Most Common Words**: de vanligaste orden, en mening per ord. | Egen samling. Valbar som övningskälla. | B | **M** | S | ⬜ |
 | E2-03 | **Grammar Challenges**: övningar kring en grammatikpunkt i sammanhang (Pro-innehåll hos Clozemaster). | Minst 10 grammatikpunkter (t.ex. ser/estar, por/para, pretérito/imperfecto) med 50+ meningar vardera. Meningarna väljs i importen via LLM och taggas med punkt. Egen samling per punkt. | B | **S** | L | ⬜ |
 | E2-04 | **Aktiv samling**: jag väljer vilken samling jag övar och byter fritt. | Samlingsväljare på Hem. `collection` stöds redan i API:t. Valet minns. | B | **M** | S | 🟡 "träna bara den här" finns |
-| E2-05 | **Samlingsförlopp**: antal sedda och inlärda meningar per samling. | Förloppsstapel och siffror per samling. | B | **M** | S | 🟡 "sedda" finns, inte "inlärda" |
+| E2-05 | **Samlingsförlopp**: antal sedda och inlärda meningar per samling. | Förloppsstapel och siffror per samling. | B | **M** | S | 🟡 backend ✅ 2026-11-29 (`learned` per samling). UI byggs |
 | E2-06 | **Egna samlingar**: skapa en samling från mina egna meningar. | Skapa/byt namn/radera. Lägg till meningar manuellt. Egen repetition och egna favoriter. Räknas in i totalstatistiken. | A | **S** | L | ⬜ |
 | E2-07 | **Ladda upp en samling från fil** (CSV/TSV: mening, översättning, luckord). | Förhandsvisning före import, felrader listas. Luckan hittas automatiskt om den inte anges. Ljud genereras i bakgrunden. | A | **S** | L | ⬜ |
 | E2-08 | **Dela en samling** med en länk. | Export till fil räcker för en användare. Länk kräver konton, se D5. | A | **C** | M | ⬜ |
@@ -143,7 +143,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 
 | ID | Story | Acceptans | Källa | Prio | Storl. | Status |
 |---|---|---|---|---|---|---|
-| E4-01 | **Explain**: efter ett svar kan jag be om en förklaring av meningen och grammatiken (hos Clozemaster skrivs den av ChatGPT och erbjuds efter fel svar). | Knapp efter svar. Förklaringen på svenska eller engelska (inställning). Cachas per mening så den bara genereras en gång (D6). Visar tydligt att texten är genererad. | B | **S** | M | ⬜ |
+| E4-01 | **Explain**: efter ett svar kan jag be om en förklaring av meningen och grammatiken (hos Clozemaster skrivs den av ChatGPT och erbjuds efter fel svar). | Knapp efter svar. Förklaringen på svenska eller engelska (inställning). Cachas per mening så den bara genereras en gång (D6). Visar tydligt att texten är genererad. | B | **S** | M | 🟡 backend ✅ 2026-11-29, provad mot fejkat API, aldrig mot Anthropic. UI saknas |
 | E4-02 | **Ordinformation**: lemma, ordklass, frekvens, böjning, exempel på andra meningar. | Ordkortet efter svaret utökas. Lång tryckning på ett ord i meningen visar dess uppgifter (kräver tokens per mening i API:t). | S | **S** | M | 🟡 lemma, klass och rang för luckordet |
 | E4-03 | **Redigera mening**: rätta översättning, lägg till anteckning, ledtråd och uttalsnotering. Hos Clozemaster är redigering och uttalsnoteringar Pro. | Fält per mening, sparas separat från Tatoebas original så importen aldrig skriver över dem. Visas efter svar. | A | **S** | M | ⬜ |
 | E4-04 | **Rapportera dålig mening** så att den hoppas över. | Knapp. Menyn ger "dålig mening", "fel översättning", "fel ljud". Meningen tas bort ur mina rundor och loggas för nästa import. | ? | **S** | S | ⬜ |
@@ -158,8 +158,8 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | ID | Story | Acceptans | Källa | Prio | Storl. | Status |
 |---|---|---|---|---|---|---|
 | E5-01 | **Repetition per dag och nya per dag** går att ställa in. | Inställningar finns och används. | S | **M** | S | ✅ |
-| E5-02 | **% mastered** per mening (0/25/50/75/100) som härleds ur FSRS-stabilitet. | Fast mappning från stabilitet till nivå, dokumenterad i README. Visas på kortet och i samlingar. Se D1 och V-04. | B | **M** | S | ⬜ |
-| E5-03 | **Inlärd mening** = 100 % mastered. **Inlärt ord** räknas i statistiken efter samma regel. | En enda definition av "inlärd" i hela appen. Idag: lemma med stabilitet ≥ 21 dagar. | B | **M** | S | 🟡 annan definition |
+| E5-02 | **% mastered** per mening (0/25/50/75/100) som härleds ur FSRS-stabilitet. | Fast mappning från stabilitet till nivå, dokumenterad i README. Visas på kortet och i samlingar. Se D1 och V-04. | B | **M** | S | 🟡 backend ✅ 2026-11-29 (`masteryPct` på kort och i svar). UI byggs |
+| E5-03 | **Inlärd mening** = 100 % mastered. **Inlärt ord** räknas i statistiken efter samma regel. | En enda definition av "inlärd" i hela appen. Idag: lemma med stabilitet ≥ 21 dagar. | B | **M** | S | ✅ 2026-11-29 (inlärd = 100 % mastered = stabilitet ≥ 60 dagar, överallt) |
 | E5-04 | **Repetitionsordning**: förfallna först, mest försenade först. | | S | **M** | S | ✅ |
 | E5-05 | **Valbara intervall per mastery-nivå** (alternativ motor). Hos Clozemaster uppges 1 dag, 10 dagar, 30 dagar och 180 dagar, ändringsbara i Pro. | Inställning för motor: FSRS eller fasta intervall. Fasta intervall följer tabellen efter V-04. Ett fel svar nollställer till 0 %. Test för båda. | C | **C** | M | ⬜ |
 | E5-06 | **Optimera FSRS-vikterna** mot min historik. | Python-optimeraren körs mot `ReviewLog` och skriver vikter som API:t läser. | S | **C** | M | ⬜ |
@@ -172,8 +172,8 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 
 | ID | Story | Acceptans | Källa | Prio | Storl. | Status |
 |---|---|---|---|---|---|---|
-| E6-01 | **Poäng**. Clozemasters dokumentation anger (4 poäng för flerval, 8 för skriv) × (% mastered ÷ 25). Ledtråd och tidig repetition halverar. Fel svar ger 0. Favoritövning ger fast 2. Forum och dokumentation säger emot varandra om detaljer. | Poäng per svar lagras i `ReviewLog`. Total och per dag visas. Formeln ligger på ett ställe och har tester. Siffrorna stäms av i V-04. | A (delar C) | **S** | M | ⬜ |
-| E6-02 | **Dagligt mål** (antal poäng eller meningar) med förlopp på Hem. | Mål i inställningar. Hem visar förlopp. Streak räknas när målet nås (alternativ till "minst en repetition"). | ? | **S** | M | ⬜ |
+| E6-01 | **Poäng**. Clozemasters dokumentation anger (4 poäng för flerval, 8 för skriv) × (% mastered ÷ 25). Ledtråd och tidig repetition halverar. Fel svar ger 0. Favoritövning ger fast 2. Forum och dokumentation säger emot varandra om detaljer. | Poäng per svar lagras i `ReviewLog`. Total och per dag visas. Formeln ligger på ett ställe och har tester. Siffrorna stäms av i V-04. | A (delar C) | **S** | M | 🟡 backend ✅ 2026-11-29 (poäng per svar, summor i statistik). UI byggs |
+| E6-02 | **Dagligt mål** (antal poäng eller meningar) med förlopp på Hem. | Mål i inställningar. Hem visar förlopp. Streak räknas när målet nås (alternativ till "minst en repetition"). | ? | **S** | M | 🟡 backend ✅ 2026-11-29 (`dailyGoalPoints`, `goal` i statistik). UI saknas |
 | E6-03 | **Streak** med frysning/skydd. | Visas på Hem (finns). Skydd: en missad dag per vecka räknas inte (inställning). | B (grund) | **S** | S | 🟡 enkel streak |
 | E6-04 | **Utökad statistik** (Pro hos Clozemaster): poäng över tid, inlärda per vecka, retention per samling, tid per svar, svåraste meningar och ord. | Statistiksidan får flikar. Alla siffror kommer från `ReviewLog`. Diagram följer designsystemet och har textalternativ. | B | **S** | L | 🟡 grundstatistik |
 | E6-05 | **Leaderboard** (vecka/total). Poängen är bunden till framsteg hos Clozemaster. | Opt-in, valfritt visningsnamn, vecko- och totallista. Kräver E11-01 och integritetsbeslut (E11-06). | B | **C** (efter E11) | M | ⬜ |
@@ -235,6 +235,8 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E10-08 | **Uppgradera till senaste .NET LTS.** | `TargetFramework` och EF-paket höjda. Alla tester gröna. | S | **S** | S | ⬜ |
 | E10-09 | **Färre frågor per anrop.** `/session` kör ~12 frågor (användarkontroll, kurs, inställningar, räkningar, urval) och tar ~24 ms för ett enskilt anrop. Ramverket själv tar ~3 ms. | Slå ihop och cacha användarkontroll och kursupplösning per anrop. Mät före och efter. Mål: under 10 ms. | **C** | M | ⬜ |
 | E10-10 | **Upgradera till .NET 10 LTS blockerades i utvecklingsmiljön** (bara 8 gick att installera), vilket är en del av E10-08. | Görs lokalt hos dig där SDK:n finns. | **S** | S | ⬜ |
+| E10-11 | **Säkerhetsrubriker och härdning.** `nosniff`, `X-Frame-Options`, strikt CSP på PWA:n, `no-store` på API:t, HSTS i produktion, begränsad body-storlek. | Testat. CSP är **inte** provad mot den byggda PWA:n i riktig webbläsare, så kontrollera att inget blockeras (konsolen) innan lansering. | **M** | S | ✅ 2026-11-29 |
+| E10-12 | **Klient-IP bakom reverse proxy** (`Security:TrustForwardedHeaders`), annars delar alla användare samma hastighetsgräns på `/auth`. | Testat: per-IP-kvot med proxy-förtroende, och förfalskad header ignoreras utan. | **M** | S | ✅ 2026-11-29 |
 
 ---
 
@@ -257,10 +259,9 @@ Att lägga till användare efter att data finns kräver en migration av allt som
 | E11-10 | **Innehållsadmin**: se rapporterade meningar (E4-04), dölja och rätta, se kvalitetsmått. | Enkel adminvy för roll `admin`. | **S** | M | ⬜ |
 | E11-11 | **Skalning**: anslutningspool, statistik som SQL-aggregering, cache, lasttest. | Lasttest med 1 000 samtidiga användare och 1 000 000 loggrader. Svarstid för `/api/session` under 300 ms (föreslagen gräns). | **S** | M | ⬜ |
 | E11-12 | **Extern OIDC-leverantör** (D7): API:t kan validera tokens från en hanterad leverantör och skapa användare vid första inloggning. | Konfiguration `Auth:Authority`. `sub` mappas till `User`. Samma tester för isolering. Egen inloggning kan stängas av. | **S** | M | ⬜ |
-| E11-13 | **E-postverifiering och återställning av lösenord.** Saknas helt idag: en användare som glömt sitt lösenord kan inte komma in. | Verifieringsmejl vid registrering, engångslänk för återställning (kort giltighet, används en gång), alla sessioner återkallas vid byte. Kräver e-posttjänst. **Blockerar öppen registrering.** | **M** | M | ⬜ |
-| E11-14 | **Byte av e-post och lösenord** i inloggat läge. | Kräver nuvarande lösenord. Alla andra sessioner återkallas. | **S** | S | ⬜ |
-| E11-15 | **Förlorade uppdateringar på `Card`.** Två samtidiga repetitioner av samma kort läser samma tillstånd, och den sista skrivningen vinner, så `Reps` kan bli lägre än antalet loggrader. Loggen är alltid komplett. | Optimistisk samtidighet (`xmin` eller versionsfält) med omförsök. Test med 16 parallella repetitioner där `Reps` = antal loggrader. | **C** | S | ⬜ |
-
+| E11-13 | **E-postverifiering och återställning av lösenord.** Saknas helt idag: en användare som glömt sitt lösenord kan inte komma in. | Verifieringsmejl vid registrering, engångslänk för återställning (kort giltighet, används en gång), alla sessioner återkallas vid byte. Kräver e-posttjänst. **Blockerar öppen registrering.** | **M** | M | 🟡 backend ✅ 2026-11-29 (verifiering, glömt lösenord, spärr). UI byggs. Aldrig provad mot riktig SMTP |
+| E11-14 | **Byte av e-post och lösenord** i inloggat läge. | Kräver nuvarande lösenord. Alla andra sessioner återkallas. | **S** | S | 🟡 backend ✅ 2026-11-29. UI byggs |
+| E11-15 | **Förlorade uppdateringar på `Card`.** Två samtidiga repetitioner av samma kort läser samma tillstånd, och den sista skrivningen vinner, så `Reps` kan bli lägre än antalet loggrader. Loggen är alltid komplett. | Optimistisk samtidighet (`xmin` eller versionsfält) med omförsök. Test med 16 parallella repetitioner där `Reps` = antal loggrader. | **C** | S | ✅ 2026-11-29 (versionskolumn på `Card`: 16 samtidiga repetitioner gav Reps 4 före, 16 efter) |
 ---
 
 ## Epic 12 – Betalningsberedskap (bygg inte betalning nu)
@@ -305,10 +306,10 @@ mina hypoteser om vad som ger mest effekt och ska prövas mot dina resultat (E14
 
 | ID | Story | Acceptans | Prio | Storl. | Status |
 |---|---|---|---|---|---|
-| E14-01 | **Placeringstest.** Adaptivt ordförrådstest ger uppskattad ordförrådsstorlek och CEFR-nivå (A1–C2). | Test på under 5 minuter. Startposition i frekvensordningen sätts efter resultatet och redan kända ord hoppas över. Metoden och osäkerheten beskrivs för användaren. | **M** | M | ⬜ |
+| E14-01 | **Placeringstest.** Adaptivt ordförrådstest ger uppskattad ordförrådsstorlek och CEFR-nivå (A1–C2). | Test på under 5 minuter. Startposition i frekvensordningen sätts efter resultatet och redan kända ord hoppas över. Metoden och osäkerheten beskrivs för användaren. | **M** | M | 🟡 backend ✅ 2026-11-29 (placeringstest, startrang, historik). UI saknas |
 | E14-02 | **Mål och plan**: mål (till exempel B1 om sex månader, resa, jobb), daglig tid, veckomål. | Appen visar om du ligger i fas och vad som krävs. | **M** | M | ⬜ |
 | E14-03 | **Framstegsmätning**: uppskattad ordförrådsstorlek, hur stor del av vanlig text du förstår, retention, och ett omtest var fjärde vecka. | Graf över tid på Statistik. Metoden dokumenterad. | **M** | M | ⬜ |
-| E14-04 | **Svagpunktsträning**: använd FSRS-svårighet och felmönster (accent, böjning, por/para) för att styra extra övning. | Knappen "Träna mina svåra ord". Felmönster loggas per svar. | **S** | M | ⬜ |
+| E14-04 | **Svagpunktsträning**: använd FSRS-svårighet och felmönster (accent, böjning, por/para) för att styra extra övning. | Knappen "Träna mina svåra ord". Felmönster loggas per svar. | **S** | M | 🟡 backend ✅ 2026-11-29 (`focus=hard`). UI saknas |
 | E14-05 | **Diktamen med hela meningar**: lyssna och skriv hela meningen, i naturligt tempo. | Nytt läge. Rättning per ord med markering. Flera röster och dialekter. | **S** | M | ⬜ |
 | E14-06 | **Översätt till spanska**: skriv hela meningen på spanska (aktiv produktion). | LLM bedömer mot referens och ger feedback på grammatik. Kostnadstak (D6, E11-07). | **S** | L | ⬜ |
 | E14-07 | **Grammatikspår**: kort lektion och övningar per punkt i en ordnad läroplan (ser/estar, pretérito/imperfecto, subjuntivo …). | Läroplan med progressionskarta. Bygger på E2-03. | **S** | L | ⬜ |
