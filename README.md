@@ -11,15 +11,16 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 | **Plattform** | PWA som installeras på hemskärmen. Byggs så att den kan paketeras som iOS/Android-app (Capacitor) utan omskrivning. |
 | **Betalning** | Ingen nu. Arkitekturen förbereds för en betalmodell senare (epic 12). |
 | **Språk** | Spanska (es) med engelska (en) som stödspråk. Datamodellen görs språkneutral. |
-| **Status** | MVP byggd och provad med syntetisk data. Ännu inte körd på riktig Tatoeba-data eller med riktigt ljud. |
-| **Nästa steg** | Sprint 0 i [`docs/BACKLOG.md`](docs/BACKLOG.md): grunder som är dyra att ändra senare (användare, versionerat API, språkneutral modell). Sedan riktig data. Ljud kan vänta (se nedan). |
+| **Status** | MVP byggd med konton, versionerat API och PWA. Provad mot riktig Postgres och med syntetisk data. Ännu inte körd på riktig Tatoeba-data eller med riktigt ljud (ljud är valfritt). |
+| **Nästa steg** | Sprint 0 är nästan klar (konton, `/api/v1`, plattformsadapter). Kvar: typer från OpenAPI, CI på GitHub, hosting. Sedan riktig data (sprint 1). Se [`docs/BACKLOG.md`](docs/BACKLOG.md). |
 
 ## Dokument
 
 | Dokument | Innehåll |
 |---|---|
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | **Arbetslistan.** Alla Clozemaster-funktioner som epics med acceptanskriterier, prioritet, storlek och status. Börja här. |
-| [`docs/API.md`](docs/API.md) | API-kontraktet mellan PWA och server. |
+| [`docs/API.md`](docs/API.md) | API-kontraktet (v1) mellan PWA och server: inloggning, konto, kurser och övning. |
+| [`docs/openapi.json`](docs/openapi.json) | Maskinläsbar spec, genererad ur servern (`scripts/gen-openapi.sh`). Klientens typer genereras ur den. |
 | Den här filen | Vad appen är, hur man kör den och vad som är verifierat. |
 
 Specen (*Clozemaster-klon för spanska – MVP-spec*) och designen (*Cloze-appen för spanska – designer*) ligger i Claude.
@@ -94,7 +95,7 @@ Tatoeba ─► Cloze.Importer ─► Postgres ◄─ Cloze.Api ◄─ PWA (web/)
 |---|---|---|
 | `Cloze.Core` | `FsrsScheduler` (FSRS-5), rättning (NFC, accenter, Levenshtein), betygshärledning | `src/Cloze.Core` |
 | `Cloze.Data` | EF Core-modell och migrationer för Postgres | `src/Cloze.Data` |
-| `Cloze.Api` | ASP.NET Core Minimal API, API-nyckel, serverar PWA och ljud | `src/Cloze.Api` |
+| `Cloze.Api` | ASP.NET Core Minimal API (v1), JWT-inloggning, serverar PWA och ljud | `src/Cloze.Api` |
 | `Cloze.Importer` | Konsolapp i sju steg som bygger korten | `src/Cloze.Importer` |
 | PWA | React + Vite + TypeScript, offline-kö i IndexedDB | `web/` |
 
@@ -109,7 +110,7 @@ docker run -d --name hueco-db -e POSTGRES_USER=cloze -e POSTGRES_PASSWORD=cloze 
 
 ```bash
 # 2. API (migrerar databasen vid uppstart). Port 5080.
-export Auth__ApiKey=devkey
+#    Utan Auth__SigningKey används en tillfällig nyckel i utveckling, så inloggningar gäller tills API:t startas om.
 dotnet run --project src/Cloze.Api
 ```
 
@@ -118,13 +119,20 @@ dotnet run --project src/Cloze.Api
 cd web && npm ci && npm run dev
 ```
 
-Öppna appen, gå till **Inställningar** och ange API-nyckeln. Databasen är tom tills du importerat, se nedan.
+Öppna appen och **skapa ett konto**. Det första kontot på en databas övertar data från tiden före konton (se *Konton* nedan). Databasen har inget innehåll förrän du importerat:
+
+```bash
+# Demo-innehåll (74 meningar, ingen spaCy eller nätverk behövs)
+dotnet run --project src/Cloze.Importer -- load --work seed/demo \
+  --connection "Host=localhost;Database=cloze;Username=cloze;Password=cloze"
+```
+
 Vill du bara se gränssnittet utan backend: `cd web && npm run mock`.
 
 ### Allt i en container
 
 ```bash
-cp .env.example .env     # sätt lösenord och API-nyckel
+cp .env.example .env     # sätt databaslösenord och HUECO_SIGNING_KEY (openssl rand -base64 48)
 docker compose up -d --build
 ```
 
@@ -161,6 +169,46 @@ en CDN: sätt `AZURE_STORAGE_CONNECTION_STRING` och ange `--blob-container` och 
 (`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm`. `--no-llm` ger alla meningar
 betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalitetskontroll.
 
+## Konton och säkerhet
+
+* **Inloggning:** e-post och lösenord (minst 10 tecken, hashas med ASP.NET Identity). Access-token (JWT, 60 min) och en **roterande
+  refresh-token** (30 dagar). Återanvänds en gammal refresh-token, tolkas det som stöld och hela sessionsfamiljen återkallas.
+  Samma flöde fungerar för PWA och en framtida native-app (inga cookies).
+* **Isolering:** `Card`, `ReviewLog` och inställningar filtreras automatiskt på den inloggade användaren i databaslagret, så en
+  glömd `Where` kan inte läcka någon annans data. Det testas för varje endpoint.
+* **Din data:** `GET /me/export` hämtar allt, `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
+* **Övertagande av gammal data:** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
+  **Den första som registrerar sig övertar den** (atomärt, bara en kan lyckas). Slå av med `Auth:AdoptLegacyData=false` om du inte vill det.
+* **Inte byggt än** (se backloggen): e-postverifiering och lösenordsåterställning (E11-13), extern inloggningsleverantör (E11-12).
+  **Öppna inte registreringen för andra förrän E11-13 är klar:** en användare som glömt sitt lösenord kan inte komma in.
+
+## Teknikval och prestanda
+
+Backenden är ASP.NET Core och byttes **inte** ut mot något annat (beslut D13). Underlag, mätt 2026-11-29 med 10 000 luckor i riktig Postgres
+på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma kärnor, så absoluta tal är nedtryckta):
+
+| | Före | Efter |
+|---|---|---|
+| Ramverkets egen kostnad (`/healthz`, ett anrop i taget) | ~3 ms | ~3 ms |
+| `/session`, ett anrop i taget | ~25 ms | ~24 ms |
+| `/session`, 32 samtidiga | 81 anrop/s | 137–210 anrop/s |
+| `/stats`, 32 samtidiga | 94 anrop/s | 276 anrop/s |
+| `/reviews` samma kort, 32 samtidiga | **31 fel (500)** | 0 fel |
+| Minne i vila | 827 MB | 142 MB |
+
+* **Flaskhalsen var min kod och databasen, inte plattformen.** Ramverket står för ~3 ms av ~25 ms. Resten är cirka tolv databasfrågor.
+  Ett språkbyte skulle inte ändra det.
+* **Buggarna jag hittade under arbetet var mina egna**, inte plattformens: en kapplöpning vid övertagande av gammal data (flera
+  samtidiga registreringar delade ett konto), en kapplöpning vid första repetitionen av ett kort, en `DELETE` som inte läste sin body,
+  en sortering EF inte kunde översätta, konfiguration som lästes för tidigt och en felstavad GC-inställning. Alla fångades av tester
+  eller belastningstest och har regressionstester.
+* **Versionen:** projektet står på .NET 8 eftersom det var den som gick att installera där appen byggdes. Uppgradering till senaste LTS
+  är en mekanisk ändring (E10-10).
+* **Byte senare är möjligt:** API:t är kontrakt-först (`docs/openapi.json` plus tester), och appen pratar bara med kontraktet.
+* Skalan: en runda är ungefär 10–20 anrop. Tusen dagliga användare med 30 anrop var är ~0,35 anrop/s i snitt.
+  Det är långt under vad den här servern klarar. Mobilnätets latens (50–200 ms) är större än serverns.
+* Kvar att förbättra: färre frågor per anrop (E10-09) och förlorade uppdateringar på kort vid samtidiga repetitioner (E11-15).
+
 ## Hur appen räknar
 
 * **Betyg härleds, du betygsätter aldrig själv.** Fel eller "visa svaret" → Again. Rätt men med ledtråd, efter mer än 15 s,
@@ -178,8 +226,12 @@ betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalite
 ## Tester
 
 ```bash
-dotnet test                 # 121 tester: FSRS, rättning, API (SQLite i minnet), importsteg
-cd web && npm test          # 19 tester: rättning, betyg, offline-kö
+dotnet test                 # 169 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
+cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll)
+
+# Fem av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
+# De hoppas över om HUECO_TEST_PG saknas:
+HUECO_TEST_PG="Host=localhost;Port=5432;Username=postgres;Password=...;Database=postgres" dotnet test
 ```
 
 ## Verifierat och inte verifierat
@@ -205,7 +257,7 @@ Körts på riktigt i utvecklingsmiljön:
 ## Avvikelser från specen
 
 * **.NET 8, inte "senaste LTS".** Det var den SDK som gick att installera där appen byggdes (E10-08).
-* **Autentisering:** idag en enda delad API-nyckel (header `X-Api-Key`), vilket bara fungerar för en användare. Ersätts av bearer-token och konton i E11-01 och E11-02.
+* **Autentisering:** egen e-post/lösenord med JWT, inte Entra ID (extern leverantör: E11-12).
 * **Lång tryckning på ett ord** för lemma och frekvensrang är inte gjort (E4-02).
 * **Extra fält** utöver specens datamodell: `Cloze.CharStart/CharLength`, `ReviewLog.Verdict/HintUsed/WasNew/ClientId` och en
   enradstabell `AppSettings`.

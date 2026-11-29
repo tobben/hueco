@@ -269,8 +269,8 @@ public sealed class LoadStepTests : IDisposable
         var ids = _db.Clozes.OrderBy(c => c.SentenceId).Select(c => c.Id).ToList();
         foreach (var id in ids)
         {
-            _db.Cards.Add(new Card { ClozeId = id, State = CardState.Review, Stability = 9, Difficulty = 5, Due = DateTime.UtcNow, Reps = 3 });
-            _db.ReviewLogs.Add(new ReviewLog { ClozeId = id, Mode = "type", Rating = 3, Verdict = "correct", ReviewedAt = DateTime.UtcNow });
+            _db.Cards.Add(new Card { UserId = User.LegacyId, ClozeId = id, State = CardState.Review, Stability = 9, Difficulty = 5, Due = DateTime.UtcNow, Reps = 3 });
+            _db.ReviewLogs.Add(new ReviewLog { UserId = User.LegacyId, ClozeId = id, Mode = "type", Rating = 3, Verdict = "correct", ReviewedAt = DateTime.UtcNow });
         }
         await _db.SaveChangesAsync();
 
@@ -278,9 +278,9 @@ public sealed class LoadStepTests : IDisposable
         var s = await Load([P(1), P(2)], [C(1, answer: "comer", rank: 100), C(2)], [Q(1), Q(2)]);
 
         Assert.Equal(1, s.ResetCards);
-        Assert.False(_db.Cards.Any(c => c.ClozeId == ids[0]));
-        Assert.True(_db.Cards.Any(c => c.ClozeId == ids[1]));
-        Assert.Equal(2, _db.ReviewLogs.Count());
+        Assert.False(_db.Cards.IgnoreQueryFilters().Any(c => c.ClozeId == ids[0]));
+        Assert.True(_db.Cards.IgnoreQueryFilters().Any(c => c.ClozeId == ids[1]));
+        Assert.Equal(2, _db.ReviewLogs.IgnoreQueryFilters().Count());
         Assert.Equal("comer", _db.Clozes.Single(c => c.Id == ids[0]).Answer);
     }
 

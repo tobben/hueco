@@ -10,23 +10,24 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
     public const int MaxRoundSize = 50;
 
     /// <summary>Hur mycket som återstår av dagens gränser.</summary>
-    public async Task<TodayCountsDto> TodayCountsAsync(AppSettings settings, DayWindow window, string? collection, bool needAudio, CancellationToken ct)
+    public async Task<TodayCountsDto> TodayCountsAsync(AppSettings settings, DayWindow window, string? collection, bool needAudio, int courseId, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var reviewedToday = await db.ReviewLogs.CountAsync(l => l.ReviewedAt >= window.TodayStartUtc && !l.WasNew, ct);
-        var newToday = await db.ReviewLogs.CountAsync(l => l.ReviewedAt >= window.TodayStartUtc && l.WasNew, ct);
+        var reviewedToday = await db.ReviewLogs.CountAsync(l => l.CourseId == courseId && l.ReviewedAt >= window.TodayStartUtc && !l.WasNew, ct);
+        var newToday = await db.ReviewLogs.CountAsync(l => l.CourseId == courseId && l.ReviewedAt >= window.TodayStartUtc && l.WasNew, ct);
 
-        var dueQuery = DueQuery(now, collection, needAudio);
-        var dueAvailable = await dueQuery.CountAsync(ct);
-        var newAvailable = await NewQuery(collection, needAudio).CountAsync(ct);
+        // Räkna bara upp till dagens gräns. Att räkna ALLA förfallna och olästa kort kostar O(biblioteket) per anrop,
+        // medan svaret ändå aldrig blir större än gränsen.
+        var dueCap = Math.Max(0, settings.MaxReviewsPerDay - reviewedToday);
+        var newCap = Math.Max(0, settings.NewPerDay - newToday);
+        var dueAvailable = dueCap == 0 ? 0 : await DueQuery(now, collection, needAudio, courseId).Take(dueCap).CountAsync(ct);
+        var newAvailable = newCap == 0 ? 0 : await NewQuery(collection, needAudio, courseId).Take(newCap).CountAsync(ct);
 
-        return new TodayCountsDto(
-            Math.Min(dueAvailable, Math.Max(0, settings.MaxReviewsPerDay - reviewedToday)),
-            Math.Min(newAvailable, Math.Max(0, settings.NewPerDay - newToday)));
+        return new TodayCountsDto(dueAvailable, newAvailable);
     }
 
-    public async Task<SessionDto> BuildAsync(PlayMode mode, int size, string? collection, CancellationToken ct)
+    public async Task<SessionDto> BuildAsync(PlayMode mode, int size, string? collection, int courseId, CancellationToken ct)
     {
         size = Math.Clamp(size, 1, MaxRoundSize);
         var settings = await settingsService.GetAsync(ct);
@@ -34,13 +35,13 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         var window = DayWindow.For(settings.TimeZone, now);
         var needAudio = mode == PlayMode.Listen;
 
-        var counts = await TodayCountsAsync(settings, window, collection, needAudio, ct);
+        var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, ct);
 
         // Förfallna kort först, de mest försenade först.
         var dueTake = Math.Min(size, counts.DueRemaining);
         var due = dueTake == 0
             ? []
-            : await DueQuery(now, collection, needAudio)
+            : await DueQuery(now, collection, needAudio, courseId)
                 .OrderBy(c => c.Due).ThenBy(c => c.ClozeId)
                 .Take(dueTake)
                 .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false))
@@ -51,7 +52,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         if (newTake > 0)
         {
             // Hämta lite fler än vi behöver så att samma lemma inte dyker upp två gånger i en runda.
-            var candidates = await NewQuery(collection, needAudio)
+            var candidates = await NewQuery(collection, needAudio, courseId)
                 .OrderBy(z => z.Rank).ThenBy(z => z.Id)
                 .Take(newTake * 4)
                 .Select(z => new Row(z, z.Sentence, z.Word, 0, true))
@@ -69,17 +70,17 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         return new SessionDto(cards, counts);
     }
 
-    private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio)
+    private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
     {
-        var q = db.Cards.Where(c => c.Due <= now);
+        var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId);
         if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return q;
     }
 
-    private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio)
+    private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId)
     {
-        var q = db.Clozes.Where(z => !db.Cards.Any(c => c.ClozeId == z.Id));
+        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && !db.Cards.Any(c => c.ClozeId == z.Id));
         if (!string.IsNullOrEmpty(collection)) q = q.Where(z => z.Collection == collection);
         if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);
         return q;

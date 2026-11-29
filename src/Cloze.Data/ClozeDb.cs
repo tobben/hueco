@@ -4,8 +4,18 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace Cloze.Data;
 
-public class ClozeDb(DbContextOptions<ClozeDb> options) : DbContext(options)
+/// <summary>
+/// Innehåll (<see cref="Sentence"/>, <see cref="Word"/>, <see cref="Cloze"/>) är globalt. Användardata
+/// (<see cref="Card"/>, <see cref="ReviewLog"/>, <see cref="AppSettings"/>) filtreras automatiskt på den inloggade
+/// användaren, så att en glömd <c>Where</c> aldrig kan läcka en annan användares data. Utan inloggad användare
+/// (importen, migrationer) matchar filtret ingenting; använd <c>IgnoreQueryFilters()</c> där det behövs.
+/// </summary>
+public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUser = null) : DbContext(options)
 {
+    public DbSet<Course> Courses => Set<Course>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<UserCourse> UserCourses => Set<UserCourse>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Sentence> Sentences => Set<Sentence>();
     public DbSet<Word> Words => Set<Word>();
     public DbSet<Cloze> Clozes => Set<Cloze>();
@@ -13,17 +23,68 @@ public class ClozeDb(DbContextOptions<ClozeDb> options) : DbContext(options)
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
 
+    // Läses av query-filtren och räknas om per fråga (EF behandlar det som en parameter).
+    private Guid CurrentUserId => currentUser?.UserId ?? Guid.Empty;
+
     protected override void OnModelCreating(ModelBuilder b)
     {
+        b.Entity<Course>(e =>
+        {
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasData(new Course { Id = Course.SpanishFromEnglishId, Name = "Spanska från engelska", TargetLanguage = "es", SupportLanguage = "en" });
+        });
+
+        b.Entity<User>(e =>
+        {
+            e.HasIndex(x => x.Email).IsUnique();
+            e.Property(x => x.Email).HasMaxLength(254);
+            e.Property(x => x.DisplayName).HasMaxLength(80);
+            e.Property(x => x.Role).HasMaxLength(20);
+            // Den oövertagna användaren som äger data från tiden före konton.
+            e.HasData(new User
+            {
+                Id = User.LegacyId,
+                Email = User.LegacyEmail,
+                DisplayName = "",
+                Role = Roles.User,
+                CreatedAt = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc),
+                ActiveCourseId = Course.SpanishFromEnglishId,
+            });
+        });
+
+        b.Entity<UserCourse>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.CourseId });
+            e.HasOne<User>().WithMany(u => u.Courses).HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Course).WithMany().HasForeignKey(x => x.CourseId);
+            e.HasData(new UserCourse
+            {
+                UserId = User.LegacyId,
+                CourseId = Course.SpanishFromEnglishId,
+                EnrolledAt = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc),
+            });
+        });
+
+        b.Entity<RefreshToken>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => x.FamilyId);
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+        });
+
         b.Entity<Sentence>(e =>
         {
             e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.AudioUrl).HasMaxLength(500);
+            e.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+            e.HasIndex(x => x.CourseId);
         });
 
         b.Entity<Word>(e =>
         {
-            e.HasIndex(x => new { x.Lemma, x.Form }).IsUnique();
+            e.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+            e.HasIndex(x => new { x.CourseId, x.Lemma, x.Form }).IsUnique();
             e.HasIndex(x => x.FrequencyRank);
         });
 
@@ -48,22 +109,28 @@ public class ClozeDb(DbContextOptions<ClozeDb> options) : DbContext(options)
 
         b.Entity<Card>(e =>
         {
-            e.HasKey(x => x.ClozeId);
-            e.HasOne(x => x.Cloze).WithOne().HasForeignKey<Card>(x => x.ClozeId);
-            e.HasIndex(x => x.Due);
+            e.HasKey(x => new { x.UserId, x.ClozeId });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(x => x.Cloze).WithMany().HasForeignKey(x => x.ClozeId);
+            e.HasIndex(x => new { x.UserId, x.Due });
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
 
         b.Entity<ReviewLog>(e =>
         {
-            e.HasIndex(x => x.ReviewedAt);
-            e.HasIndex(x => x.ClientId).IsUnique();
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.ReviewedAt });
+            e.HasIndex(x => new { x.UserId, x.ClientId }).IsUnique();
             e.HasIndex(x => x.ClozeId);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
 
         b.Entity<AppSettings>(e =>
         {
-            e.Property(x => x.Id).ValueGeneratedNever();
-            e.HasData(new AppSettings());
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.HasOne<User>().WithOne().HasForeignKey<AppSettings>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
     }
 }

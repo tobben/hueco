@@ -9,7 +9,7 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
     /// <summary>Ett lemma räknas som inlärt när kortet är i Review och minns i minst tre veckor.</summary>
     public const double LearnedStabilityDays = 21;
 
-    public async Task<StatsDto> GetAsync(CancellationToken ct)
+    public async Task<StatsDto> GetAsync(int courseId, CancellationToken ct)
     {
         var settings = await settingsService.GetAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
@@ -19,7 +19,7 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         var firstDay = window.Today.AddDays(-29);
         var streakHorizon = window.StartOfDayUtc(window.Today.AddDays(-400));
         var stamps = await db.ReviewLogs.AsNoTracking()
-            .Where(l => l.ReviewedAt >= streakHorizon)
+            .Where(l => l.CourseId == courseId && l.ReviewedAt >= streakHorizon)
             .Select(l => l.ReviewedAt)
             .ToListAsync(ct);
         var byDay = stamps.GroupBy(window.ToLocalDate).ToDictionary(g => g.Key, g => g.Count());
@@ -36,13 +36,13 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
 
         // --- inlärda lemman ---
         var learned = await db.Cards.AsNoTracking()
-            .Where(c => c.State == CardState.Review && c.Stability >= LearnedStabilityDays)
+            .Where(c => c.Cloze.Sentence.CourseId == courseId && c.State == CardState.Review && c.Stability >= LearnedStabilityDays)
             .Select(c => c.Cloze.Word.Lemma)
             .Distinct()
             .CountAsync(ct);
 
         var weekAgo = now.AddDays(-7);
-        var learnedThisWeek = await db.ReviewLogs.AsNoTracking()
+        var learnedThisWeek = await db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId)
             .Join(db.Clozes, l => l.ClozeId, z => z.Id, (l, z) => new { l.ReviewedAt, z.Word.Lemma })
             .GroupBy(x => x.Lemma)
             .Where(g => g.Min(x => x.ReviewedAt) >= weekAgo)
@@ -50,26 +50,26 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
 
         // --- retention: andel repetitioner av redan sedda kort som inte blev Again, senaste 30 dagarna ---
         var since = window.StartOfDayUtc(firstDay);
-        var reviews = await db.ReviewLogs.AsNoTracking().Where(l => l.ReviewedAt >= since && !l.WasNew).CountAsync(ct);
+        var reviews = await db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= since && !l.WasNew).CountAsync(ct);
         int? retention = null;
         if (reviews > 0)
         {
             var kept = await db.ReviewLogs.AsNoTracking()
-                .Where(l => l.ReviewedAt >= since && !l.WasNew && l.Rating > (int)Rating.Again).CountAsync(ct);
+                .Where(l => l.CourseId == courseId && l.ReviewedAt >= since && !l.WasNew && l.Rating > (int)Rating.Again).CountAsync(ct);
             retention = (int)Math.Round(100.0 * kept / reviews);
         }
 
         // --- idag / imorgon ---
-        var today = await sessions.TodayCountsAsync(settings, window, null, false, ct);
+        var today = await sessions.TodayCountsAsync(settings, window, null, false, courseId, ct);
         var reviewedToday = byDay.GetValueOrDefault(window.Today);
 
-        var dueByTomorrowEnd = await db.Cards.CountAsync(c => c.Due < window.DayAfterTomorrowStartUtc, ct);
-        var newAvailable = await db.Clozes.CountAsync(z => !db.Cards.Any(c => c.ClozeId == z.Id), ct);
+        var dueByTomorrowEnd = await db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Due < window.DayAfterTomorrowStartUtc).Take(Math.Max(1, settings.MaxReviewsPerDay)).CountAsync(ct);
+        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
 
         // --- svårast just nu ---
         var recent = now.AddDays(-60);
         var hardest = await db.Cards.AsNoTracking()
-            .Where(c => c.Reps >= 2 && c.LastReview >= recent)
+            .Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2 && c.LastReview >= recent)
             .OrderByDescending(c => c.Difficulty)
             .Select(c => c.Cloze.Word.Lemma)
             .Take(20)

@@ -15,7 +15,7 @@ const string Usage = """
       cloze        5  Välj lucka och distraktorer, tilldela samling
       filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
-      load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate]
+      load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
       all          Kör 2–8 i ordning (fetch körs separat)
 
     Gemensamt: --work <katalog> (standard ./work)
@@ -119,5 +119,5 @@ async Task Load()
     var conn = opts.Get("connection")
                ?? Environment.GetEnvironmentVariable("ConnectionStrings__Cloze")
                ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze";
-    await LoadStep.RunAsync(work, conn, !opts.Has("no-migrate"), cts.Token);
+    await LoadStep.RunAsync(work, conn, !opts.Has("no-migrate"), opts.GetInt("course") ?? Cloze.Data.Course.SpanishFromEnglishId, cts.Token);
 }

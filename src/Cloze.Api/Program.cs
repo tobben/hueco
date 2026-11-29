@@ -1,27 +1,133 @@
+using System.Net;
+using System.Threading.RateLimiting;
 using Cloze.Api;
+using Cloze.Api.Auth;
 using Cloze.Api.Services;
 using Cloze.Data;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.Configure<ApiKeyOptions>(builder.Configuration.GetSection("Auth"));
+// ---- konfiguration ----
+builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
+var auth = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+if (string.IsNullOrWhiteSpace(auth.SigningKey))
+{
+    if (builder.Environment.IsProduction())
+        throw new InvalidOperationException("Auth:SigningKey saknas. Sätt en slumpad nyckel på minst 32 tecken.");
+    // Utveckling: tillfällig nyckel. Inloggningar gäller bara tills API:t startas om.
+    auth.SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
+    builder.Services.PostConfigure<AuthOptions>(o => o.SigningKey = auth.SigningKey);
+    Console.WriteLine("VARNING: Auth:SigningKey saknas, använder en tillfällig nyckel (utveckling).");
+}
+else if (auth.SigningKey.Length < 32)
+{
+    throw new InvalidOperationException("Auth:SigningKey måste vara minst 32 tecken.");
+}
+
+// ---- tjänster ----
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 builder.Services.AddDbContext<ClozeDb>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Cloze")
                 ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<TokenService>();
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<StatsService>();
 
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
+{
+    o.MapInboundClaims = false; // behåll "sub" och "role" som de står i token
+    o.Events = new JwtBearerEvents
+    {
+        // En token är bara giltig så länge användaren finns kvar (raderat konto ger direkt 401, inte först efter en timme).
+        OnTokenValidated = async ctx =>
+        {
+            var sub = ctx.Principal?.FindFirst("sub")?.Value;
+            var db = ctx.HttpContext.RequestServices.GetRequiredService<ClozeDb>();
+            if (!Guid.TryParse(sub, out var id) || !await db.Users.AnyAsync(u => u.Id == id, ctx.HttpContext.RequestAborted))
+                ctx.Fail("Användaren finns inte.");
+        },
+        OnChallenge = async ctx =>
+        {
+            ctx.HandleResponse();
+            ctx.Response.StatusCode = StatusCodes.Status401Unauthorized;
+            await ctx.Response.WriteAsJsonAsync(new ErrorDto("Ogiltig eller saknad inloggning."));
+        },
+    };
+});
+
+// Parametrarna läses från IOptions<AuthOptions> vid första användning (inte från en kopia tagen vid uppstart), och
+// giltigheten kontrolleras mot samma klocka som resten av appen (JwtBearer använder annars systemklockan).
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<AuthOptions>, TimeProvider>((o, authOptions, clock) =>
+    {
+        var a = authOptions.Value;
+        o.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = a.Issuer,
+            ValidateAudience = true,
+            ValidAudience = a.Audience,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = TokenService.KeyFrom(a.SigningKey),
+            ValidateLifetime = true,
+            ClockSkew = TimeSpan.FromSeconds(30),
+            RoleClaimType = "role",
+            NameClaimType = "sub",
+            LifetimeValidator = (notBefore, expires, _, p) =>
+            {
+                var now = clock.GetUtcNow().UtcDateTime;
+                return (notBefore is null || notBefore <= now + p.ClockSkew) && (expires is null || expires > now - p.ClockSkew);
+            },
+        };
+    });
+builder.Services.AddAuthorization();
+
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("auth", ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value.RateLimitPerMinute;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            ctx.Connection.RemoteIpAddress?.ToString() ?? IPAddress.None.ToString(),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
+    });
+});
+
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 if (origins.Length > 0)
 {
     builder.Services.AddCors(o => o.AddDefaultPolicy(p =>
-        p.WithOrigins(origins).WithHeaders("Content-Type", ApiKeyMiddleware.HeaderName).AllowAnyMethod()));
+        p.WithOrigins(origins).WithHeaders("Content-Type", "Authorization").AllowAnyMethod()));
 }
+
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(o =>
+{
+    o.SwaggerDoc("v1", new OpenApiInfo { Title = "Hueco API", Version = "v1" });
+    o.AddSecurityDefinition("bearer", new OpenApiSecurityScheme
+    {
+        Type = SecuritySchemeType.Http, Scheme = "bearer", BearerFormat = "JWT", Description = "Access-token från /api/v1/auth/login.",
+    });
+    o.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "bearer" } }] = [],
+    });
+    o.SupportNonNullableReferenceTypes();
+    o.CustomSchemaIds(t => t.Name);
+});
 
 var app = builder.Build();
 
@@ -46,7 +152,11 @@ if (!string.IsNullOrWhiteSpace(audioDir) && Directory.Exists(audioDir))
     });
 }
 
-app.UseMiddleware<ApiKeyMiddleware>();
+app.UseRateLimiter();
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
 app.MapClozeApi();
 
 // Bygger du PWA:n (web/dist) kan samma container servera den.

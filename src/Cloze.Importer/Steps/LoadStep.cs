@@ -17,9 +17,10 @@ public static class LoadStep
         IEnumerable<ClozeRecord> clozes,
         IReadOnlyDictionary<long, QualityRecord> quality,
         IReadOnlyDictionary<long, AudioRecord> audio,
+        int courseId = Course.SpanishFromEnglishId,
         CancellationToken ct = default)
     {
-        var words = await db.Words.ToDictionaryAsync(w => (w.Lemma, w.Form), ct);
+        var words = await db.Words.Where(w => w.CourseId == courseId).ToDictionaryAsync(w => (w.Lemma, w.Form), ct);
         var sentences = await db.Sentences.ToDictionaryAsync(s => s.Id, ct);
         var existing = await db.Clozes.ToDictionaryAsync(c => (c.SentenceId, c.Collection), ct);
 
@@ -34,7 +35,7 @@ public static class LoadStep
             // --- mening ---
             if (!sentences.TryGetValue(pair.Id, out var sentence))
             {
-                sentence = new Sentence { Id = pair.Id };
+                sentence = new Sentence { Id = pair.Id, CourseId = courseId };
                 db.Sentences.Add(sentence);
                 sentences[pair.Id] = sentence;
             }
@@ -50,7 +51,7 @@ public static class LoadStep
             // --- ord ---
             if (!words.TryGetValue((c.Lemma, c.Form), out var word))
             {
-                word = new Word { Lemma = c.Lemma, Form = c.Form };
+                word = new Word { CourseId = courseId, Lemma = c.Lemma, Form = c.Form };
                 db.Words.Add(word);
                 words[(c.Lemma, c.Form)] = word;
             }
@@ -62,8 +63,10 @@ public static class LoadStep
             {
                 if (!string.Equals(cloze.Answer, c.Answer, StringComparison.Ordinal))
                 {
-                    var card = await db.Cards.FirstOrDefaultAsync(x => x.ClozeId == cloze.Id, ct);
-                    if (card is not null) { db.Cards.Remove(card); reset++; }
+                    // Importen har ingen inloggad användare: nollställ kortet för alla användare, men rör aldrig ReviewLog.
+                    var cards = await db.Cards.IgnoreQueryFilters().Where(x => x.ClozeId == cloze.Id).ToListAsync(ct);
+                    db.Cards.RemoveRange(cards);
+                    reset += cards.Count;
                 }
                 updated++;
             }
@@ -88,7 +91,7 @@ public static class LoadStep
         return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality);
     }
 
-    public static async Task RunAsync(WorkDir work, string connectionString, bool migrate, CancellationToken ct)
+    public static async Task RunAsync(WorkDir work, string connectionString, bool migrate, int courseId, CancellationToken ct)
     {
         var options = new DbContextOptionsBuilder<ClozeDb>().UseNpgsql(connectionString).Options;
         await using var db = new ClozeDb(options);
@@ -100,7 +103,7 @@ public static class LoadStep
             ? Jsonl.Read<AudioRecord>(work.AudioResults).ToDictionary(a => a.SentenceId)
             : [];
 
-        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, ct);
+        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, courseId, ct);
         Console.WriteLine($"Inläst: {summary.Sentences} meningar, {summary.NewClozes} nya luckor, {summary.UpdatedClozes} uppdaterade, " +
                           $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen");
     }

@@ -1,3 +1,4 @@
+using Cloze.Api.Auth;
 using Cloze.Core.Fsrs;
 using Cloze.Core.Grading;
 using Cloze.Data;
@@ -5,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProvider clock)
+public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrentUser currentUser, TimeProvider clock)
 {
     public abstract record Outcome
     {
@@ -14,7 +15,21 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProv
         public sealed record NotFound : Outcome;
     }
 
+    /// <summary>
+    /// Två samtidiga första repetitioner av samma kort (dubbeltryck, eller offline-kön som skickas medan användaren spelar)
+    /// kolliderar på <c>PK_Cards</c>. Den som förlorar försöker om och lägger då sin repetition ovanpå den andras kort,
+    /// vilket är samma resultat som om de hade kommit efter varandra.
+    /// </summary>
     public async Task<Outcome> SubmitAsync(ReviewRequest req, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return await SubmitOnceAsync(req, ct); }
+            catch (DbUpdateException) when (attempt < 2) { db.ChangeTracker.Clear(); }
+        }
+    }
+
+    private async Task<Outcome> SubmitOnceAsync(ReviewRequest req, CancellationToken ct)
     {
         if (!PlayModeExtensions.TryParse(req.Mode, out var mode))
             return new Outcome.Invalid("mode måste vara choice, type eller listen.");
@@ -22,8 +37,12 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProv
         if (req.ClientId is { Length: > 64 }) return new Outcome.Invalid("clientId är för långt.");
         if (req.Answer is { Length: > 200 }) return new Outcome.Invalid("answer är för långt.");
 
-        var cloze = await db.Clozes.AsNoTracking().FirstOrDefaultAsync(c => c.Id == req.ClozeId, ct);
-        if (cloze is null) return new Outcome.NotFound();
+        var userId = currentUser.Required();
+        var cloze = await db.Clozes.AsNoTracking().Where(c => c.Id == req.ClozeId)
+            .Select(c => new { c.Id, c.Answer, CourseId = c.Sentence.CourseId }).FirstOrDefaultAsync(ct);
+        // En användare kan bara repetera kurser hen är inskriven i.
+        if (cloze is null || !await db.UserCourses.AnyAsync(uc => uc.UserId == userId && uc.CourseId == cloze.CourseId, ct))
+            return new Outcome.NotFound();
 
         var card = await db.Cards.FirstOrDefaultAsync(c => c.ClozeId == req.ClozeId, ct);
 
@@ -57,7 +76,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProv
         var wasNew = card is null;
         if (card is null)
         {
-            card = new Card { ClozeId = cloze.Id, State = CardState.New, Due = answeredAt };
+            card = new Card { UserId = userId, ClozeId = cloze.Id, State = CardState.New, Due = answeredAt };
             db.Cards.Add(card);
         }
 
@@ -66,6 +85,8 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProv
 
         db.ReviewLogs.Add(new ReviewLog
         {
+            UserId = userId,
+            CourseId = cloze.CourseId,
             ClozeId = cloze.Id,
             Mode = mode.ToWire(),
             Rating = (int)rating,
@@ -85,7 +106,19 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProv
 
     public async Task<KnownResponse?> MarkKnownAsync(long clozeId, CancellationToken ct)
     {
-        if (!await db.Clozes.AnyAsync(c => c.Id == clozeId, ct)) return null;
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return await MarkKnownOnceAsync(clozeId, ct); }
+            catch (DbUpdateException) when (attempt < 2) { db.ChangeTracker.Clear(); }
+        }
+    }
+
+    private async Task<KnownResponse?> MarkKnownOnceAsync(long clozeId, CancellationToken ct)
+    {
+        var userId = currentUser.Required();
+        var courseId = await db.Clozes.AsNoTracking().Where(c => c.Id == clozeId)
+            .Select(c => (int?)c.Sentence.CourseId).FirstOrDefaultAsync(ct);
+        if (courseId is null || !await db.UserCourses.AnyAsync(uc => uc.UserId == userId && uc.CourseId == courseId, ct)) return null;
 
         var now = clock.GetUtcNow().UtcDateTime;
         var settings = await settingsService.GetAsync(ct);
@@ -94,7 +127,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, TimeProv
         var card = await db.Cards.FirstOrDefaultAsync(c => c.ClozeId == clozeId, ct);
         if (card is null)
         {
-            card = new Card { ClozeId = clozeId, State = CardState.New, Due = now };
+            card = new Card { UserId = userId, ClozeId = clozeId, State = CardState.New, Due = now };
             db.Cards.Add(card);
         }
 

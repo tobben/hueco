@@ -1,3 +1,6 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Cloze.Api.Auth;
 using Cloze.Data;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -21,7 +24,12 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 {
     // Söndag 29 nov 2026, 20:00 UTC = 21:00 i Stockholm.
     public FakeClock Clock { get; } = new(new DateTimeOffset(2026, 11, 29, 20, 0, 0, TimeSpan.Zero));
-    public string? ApiKey { get; init; }
+    /// <summary>Gör testerna oberoende av hastighetsgränsen mot /auth.</summary>
+    public int RateLimitPerMinute { get; init; } = 10_000;
+
+    /// <summary>Långlivad som standard så att tester som flyttar klockan dagar framåt inte tappar sin inloggning. Token-utgång testas separat.</summary>
+    public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 5;
+    public bool AdoptLegacyData { get; init; } = true;
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
@@ -31,7 +39,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.UseEnvironment("Development");
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Auth:ApiKey"] = ApiKey ?? "",
+            ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
+            ["Auth:RateLimitPerMinute"] = RateLimitPerMinute.ToString(),
+            ["Auth:AccessTokenMinutes"] = AccessTokenMinutes.ToString(),
+            ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
             ["Database:MigrateOnStartup"] = "false",
         }));
         builder.ConfigureServices(s =>
@@ -43,6 +54,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             s.RemoveAll<TimeProvider>();
             s.AddSingleton<TimeProvider>(Clock);
         });
+    }
+
+    public const string DefaultPassword = "correct-horse-battery";
+
+    /// <summary>Registrerar en användare och ger en HttpClient som redan har rätt Authorization-header.</summary>
+    public async Task<TestUser> RegisterAsync(string email = "user@example.se", string password = DefaultPassword, string name = "Test")
+    {
+        EnsureDatabase();
+        var http = CreateClient();
+        var r = await http.PostAsJsonAsync("/api/v1/auth/register", new { email, password, displayName = name });
+        r.EnsureSuccessStatusCode();
+        var auth = (await r.Content.ReadFromJsonAsync<AuthResponse>())!;
+        http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
+        return new TestUser(http, auth.User.Id, email, auth);
+    }
+
+    /// <summary>Skapar schemat (och seed-data: kurs och legacy-användare) om det inte finns.</summary>
+    public void EnsureDatabase()
+    {
+        using var scope = Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<ClozeDb>().Database.EnsureCreated();
     }
 
     public void Init(Action<ClozeDb> seed)
@@ -66,6 +98,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         if (disposing) _connection.Dispose();
     }
 }
+
+public sealed record TestUser(HttpClient Http, Guid Id, string Email, AuthResponse Auth);
 
 public static class Seed
 {

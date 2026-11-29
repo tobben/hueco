@@ -1,15 +1,17 @@
+using Cloze.Api.Auth;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class SettingsService(ClozeDb db)
+public class SettingsService(ClozeDb db, ICurrentUser currentUser)
 {
     public async Task<AppSettings> GetAsync(CancellationToken ct = default)
     {
-        var s = await db.Settings.FirstOrDefaultAsync(x => x.Id == 1, ct);
+        // Query-filtret ger bara den inloggade användarens rad.
+        var s = await db.Settings.FirstOrDefaultAsync(ct);
         if (s is not null) return s;
-        s = new AppSettings();
+        s = new AppSettings { UserId = currentUser.Required() };
         db.Settings.Add(s);
         await db.SaveChangesAsync(ct);
         return s;

@@ -7,6 +7,8 @@ public class Sentence
 {
     /// <summary>Tatoeba-id för den spanska meningen. Importen matchar på det så att historiken följer med.</summary>
     public long Id { get; set; }
+    /// <summary>Kursen meningen tillhör (målspråk + stödspråk). Innehåll är globalt och delas av alla användare.</summary>
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
     public string Text { get; set; } = "";
     public string Translation { get; set; } = "";
     public long TranslationId { get; set; }
@@ -23,6 +25,7 @@ public class Sentence
 public class Word
 {
     public int Id { get; set; }
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
     public string Lemma { get; set; } = "";
     public string Form { get; set; } = "";
     public int FrequencyRank { get; set; }
@@ -51,6 +54,7 @@ public class Cloze
 /// <summary>FSRS-tillståndet för en cloze. Skapas första gången du ser den.</summary>
 public class Card
 {
+    public Guid UserId { get; set; }
     public long ClozeId { get; set; }
     public Cloze Cloze { get; set; } = null!;
     public CardState State { get; set; }
@@ -79,6 +83,9 @@ public class Card
 public class ReviewLog
 {
     public long Id { get; set; }
+    public Guid UserId { get; set; }
+    /// <summary>Kursen repetitionen hörde till (kopia av meningens kurs, för billig filtrering i statistik).</summary>
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
     public long ClozeId { get; set; }
     public string Mode { get; set; } = "";
     public int Rating { get; set; }
@@ -93,13 +100,70 @@ public class ReviewLog
     public string? ClientId { get; set; }
 }
 
-/// <summary>Enradstabell (Id = 1): appen har en enda användare.</summary>
+/// <summary>Inställningar, en rad per användare. Skapas första gången de behövs.</summary>
 public class AppSettings
 {
-    public int Id { get; set; } = 1;
+    public Guid UserId { get; set; }
     public int NewPerDay { get; set; } = 20;
     public int MaxReviewsPerDay { get; set; } = 200;
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";
+}
+
+/// <summary>Ett målspråk med ett stödspråk. Idag finns bara spanska från engelska.</summary>
+public class Course
+{
+    public const int SpanishFromEnglishId = 1;
+
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>ISO 639-1, till exempel "es".</summary>
+    public string TargetLanguage { get; set; } = "";
+    public string SupportLanguage { get; set; } = "";
+}
+
+public class UserCourse
+{
+    public Guid UserId { get; set; }
+    public int CourseId { get; set; }
+    public Course Course { get; set; } = null!;
+    public DateTime EnrolledAt { get; set; }
+}
+
+public class User
+{
+    /// <summary>Användaren som äger all data som fanns före konton. Den första som registrerar sig övertar den raden.</summary>
+    public static readonly Guid LegacyId = new("00000000-0000-0000-0000-000000000001");
+    public const string LegacyEmail = "legacy@hueco.invalid";
+
+    public Guid Id { get; set; }
+    /// <summary>Alltid gemener. Unik.</summary>
+    public string Email { get; set; } = "";
+    /// <summary>Null för den ännu oövertagna <see cref="LegacyId"/>-användaren, som därför inte kan logga in.</summary>
+    public string? PasswordHash { get; set; }
+    public string DisplayName { get; set; } = "";
+    public string Role { get; set; } = Roles.User;
+    public DateTime CreatedAt { get; set; }
+    public int? ActiveCourseId { get; set; }
+    public List<UserCourse> Courses { get; set; } = [];
+}
+
+public static class Roles
+{
+    public const string User = "user";
+    public const string Admin = "admin";
+}
+
+/// <summary>Refresh-token (lagrad som hash). Roteras vid varje användning; en återanvänd token återkallar hela familjen.</summary>
+public class RefreshToken
+{
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public Guid FamilyId { get; set; }
+    public string TokenHash { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? UsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
 }

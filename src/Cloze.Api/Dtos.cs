@@ -71,3 +71,36 @@ public record SettingsDto(
 public record AboutSource(string Name, string Url, string License, string LicenseUrl);
 
 public record AboutDto(IReadOnlyList<AboutSource> Sources);
+
+public record ErrorDto(string Error);
+
+public record RegisterRequest(string? Email, string? Password, string? DisplayName);
+public record LoginRequest(string? Email, string? Password);
+public record RefreshRequest(string? RefreshToken);
+public record LogoutRequest(string? RefreshToken);
+
+public record CourseInfoDto(int Id, string Name, string TargetLanguage, string SupportLanguage);
+
+public record MeDto(
+    Guid Id,
+    string Email,
+    string DisplayName,
+    string Role,
+    IReadOnlyList<CourseInfoDto> Courses,
+    int? ActiveCourseId);
+
+public record UpdateMeRequest(string? DisplayName);
+public record DeleteMeRequest(string? Password);
+
+public record ExportCardDto(long ClozeId, string State, double Stability, double Difficulty, DateTime Due, DateTime? LastReview, int Reps, int Lapses);
+
+public record ExportReviewDto(long ClozeId, string Mode, int Rating, string Verdict, string? Answer, long ElapsedMs, bool HintUsed, bool WasNew, DateTime ReviewedAt);
+
+public record ExportDto(
+    DateTime ExportedAt,
+    Auth.UserDto Profile,
+    SettingsDto Settings,
+    IReadOnlyList<ExportCardDto> Cards,
+    IReadOnlyList<ExportReviewDto> Reviews);
+
+public record HealthDto(string Status);

@@ -8,6 +8,11 @@ services:
       POSTGRES_USER: cloze
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?sätt POSTGRES_PASSWORD i .env}
       POSTGRES_DB: cloze
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloze"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
@@ -16,10 +21,13 @@ services:
   api:
     build: .
     restart: unless-stopped
-    depends_on: [db]
+    depends_on:
+      db:
+        condition: service_healthy
     environment:
       ConnectionStrings__Cloze: Host=db;Database=cloze;Username=cloze;Password=${POSTGRES_PASSWORD}
-      Auth__ApiKey: ${HUECO_API_KEY:?sätt HUECO_API_KEY i .env}
+      Auth__SigningKey: ${HUECO_SIGNING_KEY:?sätt HUECO_SIGNING_KEY i .env}
+      ASPNETCORE_ENVIRONMENT: Production
     volumes:
       - ./work/audio:/audio:ro   # ljud från importern, om du inte använder Blob Storage + CDN
     ports:

@@ -24,8 +24,8 @@ namespace Cloze.Data.Migrations
 
             modelBuilder.Entity("Cloze.Data.AppSettings", b =>
                 {
-                    b.Property<int>("Id")
-                        .HasColumnType("integer");
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
 
                     b.Property<int>("MaxReviewsPerDay")
                         .HasColumnType("integer");
@@ -44,24 +44,16 @@ namespace Cloze.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.HasKey("Id");
+                    b.HasKey("UserId");
 
                     b.ToTable("Settings");
-
-                    b.HasData(
-                        new
-                        {
-                            Id = 1,
-                            MaxReviewsPerDay = 200,
-                            NewPerDay = 20,
-                            PreferredVoice = "es-ES-ElviraNeural",
-                            TargetRetention = 0.90000000000000002,
-                            TimeZone = "Europe/Stockholm"
-                        });
                 });
 
             modelBuilder.Entity("Cloze.Data.Card", b =>
                 {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
                     b.Property<long>("ClozeId")
                         .HasColumnType("bigint");
 
@@ -86,9 +78,11 @@ namespace Cloze.Data.Migrations
                     b.Property<int>("State")
                         .HasColumnType("integer");
 
-                    b.HasKey("ClozeId");
+                    b.HasKey("UserId", "ClozeId");
 
-                    b.HasIndex("Due");
+                    b.HasIndex("ClozeId");
+
+                    b.HasIndex("UserId", "Due");
 
                     b.ToTable("Cards");
                 });
@@ -143,6 +137,78 @@ namespace Cloze.Data.Migrations
                     b.ToTable("Clozes");
                 });
 
+            modelBuilder.Entity("Cloze.Data.Course", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("SupportLanguage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("TargetLanguage")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Courses");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            Name = "Spanska från engelska",
+                            SupportLanguage = "en",
+                            TargetLanguage = "es"
+                        });
+                });
+
+            modelBuilder.Entity("Cloze.Data.RefreshToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FamilyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FamilyId");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("RefreshTokens");
+                });
+
             modelBuilder.Entity("Cloze.Data.ReviewLog", b =>
                 {
                     b.Property<long>("Id")
@@ -160,6 +226,9 @@ namespace Cloze.Data.Migrations
                     b.Property<long>("ClozeId")
                         .HasColumnType("bigint");
 
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
                     b.Property<long>("ElapsedMs")
                         .HasColumnType("bigint");
 
@@ -176,6 +245,9 @@ namespace Cloze.Data.Migrations
                     b.Property<DateTime>("ReviewedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Verdict")
                         .IsRequired()
                         .HasColumnType("text");
@@ -185,12 +257,12 @@ namespace Cloze.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientId")
-                        .IsUnique();
-
                     b.HasIndex("ClozeId");
 
-                    b.HasIndex("ReviewedAt");
+                    b.HasIndex("UserId", "ClientId")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "ReviewedAt");
 
                     b.ToTable("ReviewLogs");
                 });
@@ -211,6 +283,9 @@ namespace Cloze.Data.Migrations
                     b.Property<string>("AuthorEs")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("License")
                         .IsRequired()
@@ -235,7 +310,84 @@ namespace Cloze.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CourseId");
+
                     b.ToTable("Sentences");
+                });
+
+            modelBuilder.Entity("Cloze.Data.User", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int?>("ActiveCourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DisplayName")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("00000000-0000-0000-0000-000000000001"),
+                            ActiveCourseId = 1,
+                            CreatedAt = new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Utc),
+                            DisplayName = "",
+                            Email = "legacy@hueco.invalid",
+                            Role = "user"
+                        });
+                });
+
+            modelBuilder.Entity("Cloze.Data.UserCourse", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("EnrolledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "CourseId");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("UserCourses");
+
+                    b.HasData(
+                        new
+                        {
+                            UserId = new Guid("00000000-0000-0000-0000-000000000001"),
+                            CourseId = 1,
+                            EnrolledAt = new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
                 });
 
             modelBuilder.Entity("Cloze.Data.Word", b =>
@@ -245,6 +397,9 @@ namespace Cloze.Data.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
 
                     b.Property<string>("Form")
                         .IsRequired()
@@ -265,17 +420,32 @@ namespace Cloze.Data.Migrations
 
                     b.HasIndex("FrequencyRank");
 
-                    b.HasIndex("Lemma", "Form")
+                    b.HasIndex("CourseId", "Lemma", "Form")
                         .IsUnique();
 
                     b.ToTable("Words");
                 });
 
+            modelBuilder.Entity("Cloze.Data.AppSettings", b =>
+                {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithOne()
+                        .HasForeignKey("Cloze.Data.AppSettings", "UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Cloze.Data.Card", b =>
                 {
                     b.HasOne("Cloze.Data.Cloze", "Cloze")
-                        .WithOne()
-                        .HasForeignKey("Cloze.Data.Card", "ClozeId")
+                        .WithMany()
+                        .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -299,6 +469,64 @@ namespace Cloze.Data.Migrations
                     b.Navigation("Sentence");
 
                     b.Navigation("Word");
+                });
+
+            modelBuilder.Entity("Cloze.Data.RefreshToken", b =>
+                {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.ReviewLog", b =>
+                {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.Sentence", b =>
+                {
+                    b.HasOne("Cloze.Data.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.UserCourse", b =>
+                {
+                    b.HasOne("Cloze.Data.Course", "Course")
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany("Courses")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Course");
+                });
+
+            modelBuilder.Entity("Cloze.Data.Word", b =>
+                {
+                    b.HasOne("Cloze.Data.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.User", b =>
+                {
+                    b.Navigation("Courses");
                 });
 #pragma warning restore 612, 618
         }

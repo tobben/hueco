@@ -50,6 +50,7 @@ Varje punkt är en sak som går att demonstrera. Definition of Done står längs
 | D9 | **Innehållsrättigheter vid kommersiell användning.** Tatoeba CC BY 2.0 FR kräver attribution. Frekvenslistans licens (OpenSubtitles-baserad) och Azure TTS-ljudets villkor vid vidaredistribution är inte kontrollerade. | Granska innan första externa användare (E7-06, E11-06). Behandla som blockerande för lansering. | E7, E11 |
 | D10 | **Stödspråk.** Meningarna har engelska översättningar. Svenska användare kanske hellre vill ha svenska. Tatoeba har färre svenska översättningar. | Börja med engelska. Utred svenska via befintliga par plus LLM-översättning med kvalitetskontroll (E14-13). | E14, E9 |
 | D12 | **Ljud.** Ska TTS-ljud vara med från start? | **BESLUTAT 2026-11-29:** ljud är **valfritt** och skjuts upp. Appen fungerar fullt ut utan det (flerval, skriv). Ljud kan stängas av i Inställningar (E3-07), och Lyssna-läget döljs då. Importens `audio`-steg körs först när du vill ha lyssning. Det sparar också Azure-kostnad och licensfrågan för ljud (D9) tills vidare. | E3, E7, E13 |
+| D13 | **Backend-stack.** Ska .NET bytas mot något snabbare (Go, Rust, Node/Bun)? | **BESLUTAT 2026-11-29 (om du inte invänder): behåll .NET.** Mätt: ramverkets kostnad är ~3 ms per anrop och resten är databasfrågor och min egen kod, vilket ett språkbyte inte ändrar. Se README, avsnittet *Teknikval och prestanda*. API:t är kontrakt-först (`docs/openapi.json` + tester), så backenden går att byta senare utan att röra appen. | alla |
 | D11 | **Uttalsbedömning.** Specen valde bort den. För att bli betydligt bättre i att *tala* behövs någon form av talträning. | Omvärdera efter att läs/lyssna fungerar (E14-10). | E14 |
 
 ---
@@ -203,8 +204,8 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E8-02 | **Offline-nedladdning** av en hel samling eller nivå (Pro, mobil hos Clozemaster). | "Ladda ner nivå 1" hämtar meningar och ljud till cache/IndexedDB. Fungerar i flygplansläge. Visar lagringsstorlek och kan rensas. | B | **S** | L | 🟡 bara förhämtad runda |
 | E8-03 | **Synk mellan enheter.** | Servern är sanningen. Offline-kön är idempotent (finns). Provad med två enheter. | B | **M** | S | 🟡 |
 | E8-04 | **Gränssnittsspråk** (svenska, engelska). | Texter i resursfiler. Språkval i inställningar. Krävs för fler användare. | ? | **S** | M | ⬜ |
-| E8-05 | **Exportera min data** (JSON/CSV). | Alla kort, loggar och inställningar i en fil. Krävs för flera användare (GDPR), görs i E11-05. | ? | **M** | S | ⬜ |
-| E8-06 | **Ta bort allt** (nollställ framsteg). | Bekräftelsedialog. Raderar `Card` och `ReviewLog`. Kontoradering görs i E11-05. | ? | **M** | S | ⬜ |
+| E8-05 | **Exportera min data** (JSON/CSV). | Alla kort, loggar och inställningar i en fil. Krävs för flera användare (GDPR), görs i E11-05. | ? | **M** | S | ✅ 2026-11-29 (via E11-05) |
+| E8-06 | **Ta bort allt** (nollställ framsteg). | Bekräftelsedialog. Raderar `Card` och `ReviewLog`. Kontoradering görs i E11-05. | ? | **M** | S | ✅ 2026-11-29 (via E11-05) |
 | E8-07 | **Tillgänglighet**: skärmläsare, kontrast, fokusordning, reducerad rörelse. | Granskad mot WCAG 2.2 AA med skärmläsartest. | S | **S** | M | 🟡 grund finns |
 
 ---
@@ -224,14 +225,16 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 
 | ID | Story | Acceptans | Källa | Prio | Storl. | Status |
 |---|---|---|---|---|---|---|
-| E10-01 | **CI**: bygg och testa vid varje push. | GitHub Actions kör `dotnet test` och `npm test`, samt migrationskontroll. | S | **M** | S | ⬜ |
+| E10-01 | **CI**: bygg och testa vid varje push. | GitHub Actions kör `dotnet test` och `npm test`, samt migrationskontroll. | S | **M** | S | 🟡 workflow skriven 2026-11-29, aldrig körd på GitHub |
 | E10-02 | **Docker verifierad.** | `docker compose up` ger en körande app. Hälsokontroll. | S | **M** | S | ⬜ |
 | E10-03 | **Hosting** (Azure Container Apps eller QNAP + Traefik). | Beslut, deploy-skript, HTTPS, backup av Postgres. | S | **M** | M | ⬜ |
 | E10-04 | **Säkerhetskopiering och återställning.** | Schemalagd `pg_dump`. Återställning provad. | S | **M** | S | ⬜ |
 | E10-05 | **Observabilitet**: strukturerade loggar, felrapportering. | Loggnivåer, fel i frontend skickas till servern. | S | **C** | S | ⬜ |
-| E10-06 | **Prestanda**: `Stats` räknar i minnet över 400 dagar. | Mätt med 500 000 loggrader. Index och SQL-aggregering om det behövs. | S | **C** | S | ⬜ |
+| E10-06 | **Prestanda**: `Stats` räknar i minnet över 400 dagar. | Mätt med 500 000 loggrader. Index och SQL-aggregering om det behövs. | S | **C** | S | 🟡 räkningar begränsade till dagens gräns 2026-11-29 (2,6–2,9× fler anrop/s). Statistikens streak läser fortfarande alla datum i minnet |
 | E10-07 | **End-to-end-tester i webbläsare** (Playwright) i CI. | Skriv-, flerval- och lyssningsrunda mot riktig backend. | S | **S** | M | ⬜ |
 | E10-08 | **Uppgradera till senaste .NET LTS.** | `TargetFramework` och EF-paket höjda. Alla tester gröna. | S | **S** | S | ⬜ |
+| E10-09 | **Färre frågor per anrop.** `/session` kör ~12 frågor (användarkontroll, kurs, inställningar, räkningar, urval) och tar ~24 ms för ett enskilt anrop. Ramverket själv tar ~3 ms. | Slå ihop och cacha användarkontroll och kursupplösning per anrop. Mät före och efter. Mål: under 10 ms. | **C** | M | ⬜ |
+| E10-10 | **Upgradera till .NET 10 LTS blockerades i utvecklingsmiljön** (bara 8 gick att installera), vilket är en del av E10-08. | Görs lokalt hos dig där SDK:n finns. | **S** | S | ⬜ |
 
 ---
 
@@ -242,17 +245,21 @@ Att lägga till användare efter att data finns kräver en migration av allt som
 
 | ID | Story | Acceptans | Prio | Storl. | Status |
 |---|---|---|---|---|---|
-| E11-01 | **Användarmodell.** `User`-tabell. `UserId` på `Card` (nyckel `UserId + ClozeId`), `ReviewLog` och `AppSettings` (en rad per användare). Befintlig data flyttas till första användaren. | Global query-filter på `UserId`. **Integrationstest per endpoint: användare A ser eller ändrar aldrig B:s data.** Migration provad på en databas med data. | **M** | L | ⬜ |
-| E11-02 | **Autentisering med bearer-token** (OIDC, PKCE) i stället för delad API-nyckel. Samma flöde för PWA och senare native-app (D7). | API validerar JWT och mappar `sub` till `User`. Inga cookies krävs. API-nyckeln tas bort eller blir bara för lokal utveckling. Token förnyas utan att avbryta en runda. | **M** | M | ⬜ |
+| E11-01 | **Användarmodell.** `User`-tabell. `UserId` på `Card` (nyckel `UserId + ClozeId`), `ReviewLog` och `AppSettings` (en rad per användare). Befintlig data flyttas till första användaren. | Global query-filter på `UserId`. **Integrationstest per endpoint: användare A ser eller ändrar aldrig B:s data.** Migration provad på en databas med data. | **M** | L | ✅ 2026-11-29 (isolering testad per endpoint, uppgradering från gamla schemat testad mot Postgres) |
+| E11-02 | **Autentisering med bearer-token** (OIDC, PKCE) i stället för delad API-nyckel. Samma flöde för PWA och senare native-app (D7). | API validerar JWT och mappar `sub` till `User`. Inga cookies krävs. API-nyckeln tas bort eller blir bara för lokal utveckling. Token förnyas utan att avbryta en runda. | **M** | M | 🟡 egen JWT + roterande refresh klart 2026-11-29. Extern OIDC-leverantör (D7) ej byggd, se E11-12 |
 | E11-03 | **Inloggningssätt**: e-post (magic link eller passkey), Google, Apple. | Provat på iOS och Android. Apple kräver normalt Sign in with Apple om andra sociala inloggningar erbjuds i en iOS-app. **Verifiera aktuell regel.** | **S** | M | ⬜ |
 | E11-04 | **Onboarding**: välj mål och nivå (E14-01), daglig tid, och guide för att **spara på hemskärmen** (iOS: Dela → Lägg till på hemskärmen. Android: installationsknapp). | Ny användare når första rundan på under två minuter. Guiden visas bara i webbläsare, inte i installerad app. | **M** | M | ⬜ |
-| E11-05 | **Kontohantering**: logga ut överallt, byt e-post, **exportera all min data**, **radera konto och all data**. | Radering tar bort `User`, `Card`, `ReviewLog`, inställningar och egna samlingar. Export ger en JSON med allt. Båda testade. | **M** | M | ⬜ |
+| E11-05 | **Kontohantering**: logga ut överallt, byt e-post, **exportera all min data**, **radera konto och all data**. | Radering tar bort `User`, `Card`, `ReviewLog`, inställningar och egna samlingar. Export ger en JSON med allt. Båda testade. | **M** | M | 🟡 utloggning, export och radering klara 2026-11-29. Byte av e-post saknas |
 | E11-06 | **Integritet och juridik**: integritetspolicy, villkor, samtycke, dataminimering, lagring i EU, databehandlaravtal (Azure, Anthropic, inloggningsleverantör), åldersgräns. | Granskad av någon med juridisk kompetens **före** första externa användare. Policyn finns i appen. | **M** | M | ⬜ |
-| E11-07 | **Missbruksskydd**: rate limiting per användare, kvoter för LLM och TTS, e-postverifiering. | Kvotöverskridande ger tydligt felmeddelande. Kostnad per användare går att läsa (E12-02). | **S** | M | ⬜ |
-| E11-08 | **Delat innehåll och personlig data hålls isär.** `Sentence`, `Word`, `Cloze` är globala och skrivskyddade för användare. Egna samlingar och redigeringar ägs av användaren. | Importen kan köras utan att röra användardata. Redigeringar av en mening är per användare (E4-03). | **M** | M | ⬜ |
-| E11-09 | **Språkneutral modell** (ersätter E9-01): `Language`, kurs (`Course` = målspråk + stödspråk) per användare, och språk per mening, ord och samling. | Befintlig spanska data blir kurs `es←en`. API:t tar `courseId`. Alla frågor filtrerar på kurs. | **M** | M | ⬜ |
+| E11-07 | **Missbruksskydd**: rate limiting per användare, kvoter för LLM och TTS, e-postverifiering. | Kvotöverskridande ger tydligt felmeddelande. Kostnad per användare går att läsa (E12-02). | **S** | M | 🟡 hastighetsgräns på /auth klar. Kvoter för LLM/TTS saknas |
+| E11-08 | **Delat innehåll och personlig data hålls isär.** `Sentence`, `Word`, `Cloze` är globala och skrivskyddade för användare. Egna samlingar och redigeringar ägs av användaren. | Importen kan köras utan att röra användardata. Redigeringar av en mening är per användare (E4-03). | **M** | M | ✅ 2026-11-29 (innehåll globalt, användardata filtreras automatiskt) |
+| E11-09 | **Språkneutral modell** (ersätter E9-01): `Language`, kurs (`Course` = målspråk + stödspråk) per användare, och språk per mening, ord och samling. | Befintlig spanska data blir kurs `es←en`. API:t tar `courseId`. Alla frågor filtrerar på kurs. | **M** | M | 🟡 modell och API klara 2026-11-29. Ingen kursväljare i UI, importen tar `--course` |
 | E11-10 | **Innehållsadmin**: se rapporterade meningar (E4-04), dölja och rätta, se kvalitetsmått. | Enkel adminvy för roll `admin`. | **S** | M | ⬜ |
 | E11-11 | **Skalning**: anslutningspool, statistik som SQL-aggregering, cache, lasttest. | Lasttest med 1 000 samtidiga användare och 1 000 000 loggrader. Svarstid för `/api/session` under 300 ms (föreslagen gräns). | **S** | M | ⬜ |
+| E11-12 | **Extern OIDC-leverantör** (D7): API:t kan validera tokens från en hanterad leverantör och skapa användare vid första inloggning. | Konfiguration `Auth:Authority`. `sub` mappas till `User`. Samma tester för isolering. Egen inloggning kan stängas av. | **S** | M | ⬜ |
+| E11-13 | **E-postverifiering och återställning av lösenord.** Saknas helt idag: en användare som glömt sitt lösenord kan inte komma in. | Verifieringsmejl vid registrering, engångslänk för återställning (kort giltighet, används en gång), alla sessioner återkallas vid byte. Kräver e-posttjänst. **Blockerar öppen registrering.** | **M** | M | ⬜ |
+| E11-14 | **Byte av e-post och lösenord** i inloggat läge. | Kräver nuvarande lösenord. Alla andra sessioner återkallas. | **S** | S | ⬜ |
+| E11-15 | **Förlorade uppdateringar på `Card`.** Två samtidiga repetitioner av samma kort läser samma tillstånd, och den sista skrivningen vinner, så `Reps` kan bli lägre än antalet loggrader. Loggen är alltid komplett. | Optimistisk samtidighet (`xmin` eller versionsfält) med omförsök. Test med 16 parallella repetitioner där `Reps` = antal loggrader. | **C** | S | ⬜ |
 
 ---
 
@@ -276,8 +283,8 @@ Målet är att en betalmodell ska gå att lägga till utan att skriva om appen. 
 | ID | Story | Acceptans | Prio | Storl. | Status |
 |---|---|---|---|---|---|
 | E13-01 | **Beslut: Capacitor kring den befintliga React-PWA:n.** Alternativ: React Native/Expo (mer native-känsla, UI skrivs om) eller Flutter (allt skrivs om). | ADR med motivering. En teknisk spik där PWA:n körs i Capacitor på iOS och Android och spelar en runda inklusive ljud. | **M** | M | ⬜ |
-| E13-02 | **Plattformsadapter** i frontend för lagring, ljud, push, mikrofon och taligenkänning, delning och köp. Webbimplementation nu, Capacitor-plugin senare. | Ingen direkt användning av `localStorage`, `Notification` eller `SpeechRecognition` utanför adaptern. Lint-regel som upprätthåller det. | **M** | M | ⬜ |
-| E13-03 | **API-first**: versionerat (`/api/v1`), allt via bearer-token, OpenAPI-spec, genererade TypeScript-typer. | Specen genereras i bygget. Klienten använder genererade typer. Inget beroende av cookies. | **M** | M | ⬜ |
+| E13-02 | **Plattformsadapter** i frontend för lagring, ljud, push, mikrofon och taligenkänning, delning och köp. Webbimplementation nu, Capacitor-plugin senare. | Ingen direkt användning av `localStorage`, `Notification` eller `SpeechRecognition` utanför adaptern. Lint-regel som upprätthåller det. | **M** | M | ✅ 2026-11-29 (`src/platform/`, kontrollskript i CI) |
+| E13-03 | **API-first**: versionerat (`/api/v1`), allt via bearer-token, OpenAPI-spec, genererade TypeScript-typer. | Specen genereras i bygget. Klienten använder genererade typer. Inget beroende av cookies. | **M** | M | 🟡 `/api/v1`, bearer och OpenAPI klara 2026-11-29. Genererade TS-typer pågår |
 | E13-04 | **Offline-first datalager** med synk, versionsfält och konfliktregler. På native kan SQLite ersätta IndexedDB bakom samma adapter. | Dokumenterade konfliktregler. Test med två enheter som spelar samma kort offline. | **S** | L | 🟡 kö finns |
 | E13-05 | **Ljud på iOS**: autoplay-begränsningar, tyst-läge, bakgrundsljud. | Provat på riktig iPhone: ljud startar efter första tryck och spelas även efter att skärmen låsts om det är avsett. | **M** | M | ⬜ |
 | E13-06 | **Push-notiser**: webbpush först (på iOS krävs installerad PWA), sedan APNs/FCM från samma server-API. | Användaren väljer tid. Avanmälan fungerar. Samma servermodell för webb och native. | **S** | M | ⬜ |
