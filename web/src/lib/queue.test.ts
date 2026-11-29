@@ -4,40 +4,125 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // queue.ts skickar window-event; node har ingen window.
 (globalThis as unknown as { window: EventTarget }).window = new EventTarget();
 
-const { enqueue, flushQueue, queueSize } = await import('./queue');
+const { asyncStore } = await import('../platform');
+const { clearAuth, setTokens } = await import('./auth');
+const { cacheGet, cacheSet, enqueue, flushQueue, purgeUser, queueSize, sessionCacheKey } = await import('./queue');
+
+const tokens = (id: string) => ({
+  accessToken: `access-${id}`,
+  expiresAt: '2099-01-01T00:00:00Z',
+  refreshToken: `refresh-${id}`,
+  user: { id, email: `${id}@x.se`, displayName: id, role: 'user' }
+});
+const login = (id: string) => setTokens(tokens(id));
 
 const body = (id: number) => ({ clozeId: id, mode: 'type' as const, answer: 'x', elapsedMs: 1000, hintUsed: false, clientId: `c${id}`, answeredAt: '2026-11-29T20:00:00Z' });
+const review = (id: number, userId: string, createdAt = id) => ({ id: `c${id}`, kind: 'review' as const, body: body(id), createdAt, userId });
 const ok = () => new Response(JSON.stringify({ verdict: 'correct', rating: 'good', correctAnswer: 'x', nextDueAt: '2026-12-01T00:00:00Z', intervalDays: 2 }), { status: 200 });
 
 describe('offline-kö', () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok());
-    await flushQueue();
+    for (const u of ['u1', 'u2', 'u3']) await purgeUser(u);
+    login('u1');
+    await flushQueue(); // tömmer eventuella legacy-poster
   });
 
   it('töms i ordning när nätet fungerar', async () => {
     const calls: string[] = [];
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u, init) => { calls.push(JSON.parse(String(init?.body)).clientId); return ok(); });
-    await enqueue({ id: 'c2', kind: 'review', body: body(2), createdAt: 2 });
-    await enqueue({ id: 'c1', kind: 'review', body: body(1), createdAt: 1 });
+    await enqueue(review(2, 'u1'));
+    await enqueue(review(1, 'u1'));
     expect(await queueSize()).toBe(2);
     expect(await flushQueue()).toBe(2);
     expect(calls).toEqual(['c1', 'c2']);
     expect(await queueSize()).toBe(0);
   });
 
+  it('skickar med den inloggade användarens token', async () => {
+    const auth: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u, init) => { auth.push(new Headers(init?.headers).get('Authorization') ?? ''); return ok(); });
+    await enqueue(review(10, 'u1'));
+    await flushQueue();
+    expect(auth).toEqual(['Bearer access-u1']);
+  });
+
   it('behåller kön vid nätverksfel', async () => {
     vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
-    await enqueue({ id: 'c3', kind: 'review', body: body(3), createdAt: 3 });
+    await enqueue(review(3, 'u1'));
     expect(await flushQueue()).toBe(0);
     expect(await queueSize()).toBe(1);
   });
 
   it('kastar objekt som servern nekar (4xx)', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"error":"nej"}', { status: 404 }));
-    await enqueue({ id: 'c4', kind: 'known', clozeId: 999, createdAt: 4 });
+    await enqueue({ id: 'c4', kind: 'known', clozeId: 999, createdAt: 4, userId: 'u1' });
     await flushQueue();
     expect(await queueSize()).toBe(0);
+  });
+
+  it('skickar ingenting när ingen är inloggad, och behåller kön', async () => {
+    const f = vi.spyOn(globalThis, 'fetch');
+    await enqueue(review(5, 'u1'));
+    clearAuth();
+    expect(await flushQueue()).toBe(0);
+    expect(f).not.toHaveBeenCalled();
+    login('u1');
+    expect(await queueSize('u1')).toBe(1);
+    expect(await flushQueue()).toBe(1);
+  });
+
+  it('skickar aldrig en annan användares poster, och rör dem inte', async () => {
+    const seen: { auth: string; id: string }[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u, init) => {
+      seen.push({ auth: new Headers(init?.headers).get('Authorization') ?? '', id: JSON.parse(String(init?.body)).clientId });
+      return ok();
+    });
+    await enqueue(review(21, 'u1'));
+    await enqueue(review(22, 'u2'));
+
+    login('u2');
+    expect(await flushQueue()).toBe(1);
+    expect(seen).toEqual([{ auth: 'Bearer access-u2', id: 'c22' }]);
+    expect(await queueSize('u1')).toBe(1); // u1:s svar ligger kvar
+
+    login('u1');
+    expect(await flushQueue()).toBe(1);
+    expect(seen[1]).toEqual({ auth: 'Bearer access-u1', id: 'c21' });
+  });
+
+  it('räknar bara den inloggade användarens poster', async () => {
+    await enqueue(review(31, 'u1'));
+    await enqueue(review(32, 'u2'));
+    await enqueue(review(33, 'u2'));
+    expect(await queueSize()).toBe(1);
+    expect(await queueSize('u2')).toBe(2);
+    expect(await queueSize('ingen')).toBe(0);
+  });
+
+  it('kastar poster utan användare (från före konton) i stället för att gissa ägare', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok());
+    await asyncStore('hueco', 'queue').set('legacy1', { id: 'legacy1', kind: 'review', body: body(40), createdAt: 1 });
+    await flushQueue();
+    expect(f).not.toHaveBeenCalled();
+    expect(await asyncStore('hueco', 'queue').get('legacy1')).toBeUndefined();
+  });
+
+  it('purgeUser tar bort användarens kö och cachade rundor men inte andras', async () => {
+    await enqueue(review(51, 'u2'));
+    await enqueue(review(52, 'u3'));
+    await cacheSet(sessionCacheKey('type', 'u2', 1), { cards: [] });
+    await cacheSet(sessionCacheKey('type', 'u3', 1), { cards: [] });
+    await purgeUser('u2');
+    expect(await queueSize('u2')).toBe(0);
+    expect(await cacheGet(sessionCacheKey('type', 'u2', 1))).toBeUndefined();
+    expect(await queueSize('u3')).toBe(1);
+    expect(await cacheGet(sessionCacheKey('type', 'u3', 1))).toBeDefined();
+  });
+
+  it('cache-nyckeln skiljer på användare, kurs och läge', () => {
+    const a = sessionCacheKey('type', 'u1', 1);
+    expect(new Set([a, sessionCacheKey('type', 'u2', 1), sessionCacheKey('type', 'u1', 2), sessionCacheKey('choice', 'u1', 1)]).size).toBe(4);
   });
 });

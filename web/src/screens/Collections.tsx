@@ -4,6 +4,7 @@ import { Shell } from '../components/Shell';
 import { thousands } from '../lib/format';
 import type { CollectionInfo } from '../lib/types';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../lib/auth';
 import { useSettings } from '../lib/settings';
 
 export function Collections() {
@@ -11,9 +12,10 @@ export function Collections() {
   const [error, setError] = useState('');
   const nav = useNavigate();
   const { mode } = useSettings();
+  const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
     api.collections().then(setCols).catch((e: Error) => setError(e.message));
-  }, []);
+  }, [courseId]);
   return (
     <Shell tall>
       <h1 className="title">Samlingar</h1>

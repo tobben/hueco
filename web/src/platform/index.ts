@@ -1,0 +1,19 @@
+/**
+ * Plattformsadapter (E13-02). Använd bara den här modulen för allt som är plattformsspecifikt:
+ * lagring, ljud, notiser, taligenkänning, delning och filer. `scripts/check-platform.mjs` stoppar direkt användning
+ * av webbläsar-API:erna utanför `src/platform/`.
+ */
+export { asyncStore, kv } from './storage';
+export type { AsyncStore, KeyValueStore } from './storage';
+export { createWebAudioPlayer, player } from './audio';
+export type { AudioPlayer } from './audio';
+export { notifications } from './notifications';
+export type { Notifications, PermissionResult } from './notifications';
+export { speech } from './speech';
+export type { Speech } from './speech';
+export { share } from './share';
+export type { Share, ShareData, ShareResult } from './share';
+export { files } from './files';
+export type { Files } from './files';
+export { env, isStandalone, platformName } from './env';
+export type { PlatformName } from './env';

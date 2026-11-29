@@ -15,7 +15,7 @@ export function AboutPage() {
     <div className="app">
       <main className="page tall">
         <div className="row" style={{ gap: 8 }}>
-          <Link to="/installningar" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link>
+          <Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link>
           <h1 className="title">Om Hueco</h1>
         </div>
         <p style={{ lineHeight: 1.5 }}>Hueco är en personlig cloze-app för att träna spanska. Meningarna kommer från projektet Tatoeba, och ljudet är genererat med syntetiska röster.</p>

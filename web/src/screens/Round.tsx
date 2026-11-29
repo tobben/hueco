@@ -6,7 +6,8 @@ import { SyncBadge } from '../components/SyncBadge';
 import { frequencyLabel, intervalText, posLabel, ratingLabel } from '../lib/format';
 import { deriveRating, gradeAnswer } from '../lib/grading';
 import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
-import { cacheGet, cacheSet, enqueue, flushQueue, newId } from '../lib/queue';
+import { getAuth } from '../lib/auth';
+import { cacheGet, cacheSet, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 
 interface Result {
@@ -290,10 +291,10 @@ export function Round() {
     let r: SessionResponse | undefined;
     try {
       r = await api.session(mode, 10, collection);
-      if (!collection) void cacheSet(`session:${mode}`, r);
+      if (!collection) void cacheSet(sessionCacheKey(mode), r);
     } catch (e) {
       if (e instanceof ApiError && e.network && !collection) {
-        r = await cacheGet<SessionResponse>(`session:${mode}`);
+        r = await cacheGet<SessionResponse>(sessionCacheKey(mode));
         if (r) setOfflineNote(true);
       }
       if (!r) { setError((e as Error).message); setPhase('error'); return; }
@@ -320,6 +321,7 @@ export function Round() {
     setPhase('feedback');
     void play(card.audioUrl);
     const body = { clozeId: card.clozeId, mode, answer: given, elapsedMs, hintUsed: hint, clientId: newId(), answeredAt: new Date().toISOString() };
+    const userId = getAuth().user?.id ?? '';
     setTally((t) => [...t, rating]);
     try {
       const s: ReviewResponse = await api.review(body);
@@ -327,7 +329,8 @@ export function Round() {
       setTally((t) => [...t.slice(0, -1), s.rating]);
     } catch (e) {
       if (e instanceof ApiError && !e.network && e.status !== 401) return; // servern nekade; spara inte om
-      await enqueue({ id: body.clientId, kind: 'review', body, createdAt: Date.now() });
+      if (!userId) return;
+      await enqueue({ id: body.clientId, kind: 'review', body, createdAt: Date.now(), userId });
       setRes((r) => (r ? { ...r, pending: true } : r));
     }
   }
@@ -339,7 +342,9 @@ export function Round() {
       const k = await api.known(card.clozeId);
       setRes((r) => (r ? { ...r, intervalDays: k.intervalDays, nextDueAt: k.nextDueAt, rating: 'easy' } : r));
     } catch {
-      await enqueue({ id: newId(), kind: 'known', clozeId: card.clozeId, createdAt: Date.now() });
+      const userId = getAuth().user?.id;
+      if (!userId) return;
+      await enqueue({ id: newId(), kind: 'known', clozeId: card.clozeId, createdAt: Date.now(), userId });
       setRes((r) => (r ? { ...r, pending: true } : r));
     }
   }

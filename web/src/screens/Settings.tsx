@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Back } from '../components/Icons';
-import { flushQueue } from '../lib/queue';
+import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
+import { flushQueue, purgeUser } from '../lib/queue';
+import { files } from '../platform';
 import { ACCENTS, updateSettings, useSettings, type ThemePref } from '../lib/settings';
 import type { ServerSettings } from '../lib/types';
 
@@ -14,6 +16,8 @@ const VOICES = [
 
 export function Settings() {
   const s = useSettings();
+  const auth = useAuth();
+  const nav = useNavigate();
   const [srv, setSrv] = useState<ServerSettings | null>(null);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -21,7 +25,7 @@ export function Settings() {
   useEffect(() => {
     setError('');
     api.settings().then(setSrv).catch((e: Error) => setError(e.message));
-  }, [s.apiBase, s.apiKey]);
+  }, [s.apiBase]);
 
   async function save() {
     if (!srv) return;
@@ -34,6 +38,56 @@ export function Settings() {
       setError((e as Error).message);
     }
   }
+  // --- konto ---
+  const [name, setName] = useState(auth.me?.displayName ?? auth.user?.displayName ?? '');
+  const [accMsg, setAccMsg] = useState('');
+  const [accErr, setAccErr] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { if (auth.me) setName(auth.me.displayName); }, [auth.me]);
+
+  async function saveName() {
+    setAccMsg(''); setAccErr('');
+    try {
+      setMe(await api.updateMe(name.trim()));
+      setAccMsg('Namnet är sparat.');
+    } catch (e) { setAccErr((e as Error).message); }
+  }
+  async function logout() {
+    await api.logout(getAuth().refreshToken);
+    signOut();
+    nav('/logga-in', { replace: true, state: { from: '/' } });
+  }
+  async function logoutAll() {
+    setAccErr('');
+    try {
+      await api.logoutAll();
+      signOut();
+      nav('/logga-in', { replace: true, state: { from: '/' } });
+    } catch (e) { setAccErr((e as Error).message); }
+  }
+  async function exportData() {
+    setAccMsg(''); setAccErr('');
+    try {
+      const blob = await api.exportMe();
+      files.save('hueco-min-data.json', blob);
+      setAccMsg('Din data är hämtad.');
+    } catch (e) { setAccErr((e as Error).message); }
+  }
+  async function deleteAccount() {
+    const userId = getAuth().user?.id;
+    setAccMsg(''); setAccErr(''); setBusy(true);
+    try {
+      await api.deleteMe(pw);
+      if (userId) await purgeUser(userId);
+      signOut();
+      nav('/logga-in', { replace: true, state: { from: '/' } });
+    } catch (e) {
+      setAccErr((e as Error).message); // 403: "Fel lösenord. Kontot är inte raderat."
+    } finally { setBusy(false); }
+  }
+
   const num = (v: string, d: number) => (Number.isFinite(parseInt(v, 10)) ? parseInt(v, 10) : d);
 
   return (
@@ -44,21 +98,39 @@ export function Settings() {
           <h1 className="title">Inställningar</h1>
         </div>
 
-        <div className="sec-title">Anslutning</div>
+        <div className="sec-title">Konto</div>
         <div className="field">
-          <label htmlFor="base">API-adress (tom = samma server)</label>
-          <input id="base" value={s.apiBase} placeholder="https://hueco.example.com" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => updateSettings({ apiBase: e.target.value })} />
+          <span className="lab">Inloggad som</span>
+          <div id="acc-email" style={{ fontSize: 16, overflowWrap: 'anywhere' }}>{auth.user?.email}</div>
         </div>
         <div className="field">
-          <label htmlFor="key">API-nyckel</label>
-          <input id="key" type="password" value={s.apiKey} autoComplete="off" onChange={(e) => updateSettings({ apiKey: e.target.value })} />
+          <label htmlFor="dname">Visningsnamn (visas i hälsningen)</label>
+          <input id="dname" value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />
         </div>
+        <button className="btn-ghost" onClick={saveName} disabled={!name.trim() || name.trim() === (auth.me?.displayName ?? '')}>Spara namn</button>
+        {accErr && <div className="notice" role="alert">{accErr}</div>}
+        {accMsg && <div className="toast" role="status">{accMsg}</div>}
+        <div className="row" style={{ gap: 10 }}>
+          <button className="btn-ghost" style={{ flex: 1 }} onClick={logout}>Logga ut</button>
+          <button className="btn-ghost" style={{ flex: 1 }} onClick={logoutAll}>Logga ut överallt</button>
+        </div>
+        <button className="btn-ghost" onClick={exportData}>Hämta min data</button>
+        {!confirmDelete ? (
+          <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmDelete(true)}>Radera mitt konto…</button>
+        ) : (
+          <div className="danger-zone" role="group" aria-labelledby="del-h">
+            <div className="sec-title" id="del-h">Radera kontot</div>
+            <p>Det här raderar ditt konto och <b>all din data</b> permanent: framsteg, repetitioner och inställningar. Det går inte att ångra.</p>
+            <div className="field">
+              <label htmlFor="delpw">Skriv ditt lösenord för att bekräfta</label>
+              <input id="delpw" type="password" value={pw} autoComplete="current-password" onChange={(e) => setPw(e.target.value)} />
+            </div>
+            <button className="btn-danger" disabled={!pw || busy} onClick={deleteAccount}>{busy ? 'Raderar…' : 'Radera permanent'}</button>
+            <button className="btn-text" onClick={() => { setConfirmDelete(false); setPw(''); setAccErr(''); }}>Avbryt</button>
+          </div>
+        )}
 
         <div className="sec-title" style={{ marginTop: 8 }}>Utseende</div>
-        <div className="field">
-          <label htmlFor="name">Ditt namn (visas i hälsningen)</label>
-          <input id="name" value={s.name} onChange={(e) => updateSettings({ name: e.target.value })} />
-        </div>
         <div className="field">
           <span className="lab" id="theme-l">Tema</span>
           <div className="seg" role="group" aria-labelledby="theme-l">
@@ -113,6 +185,13 @@ export function Settings() {
             {msg && <div className="toast" role="status">{msg}</div>}
           </>
         )}
+        <details className="adv">
+          <summary>Avancerat</summary>
+          <div className="field">
+            <label htmlFor="base">API-adress (tom = samma server)</label>
+            <input id="base" value={s.apiBase} placeholder="https://hueco.example.com" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => updateSettings({ apiBase: e.target.value })} />
+          </div>
+        </details>
         <Link to="/om" style={{ marginTop: 8, minHeight: 44, display: 'flex', alignItems: 'center' }}>Om Hueco och källor</Link>
       </main>
     </div>

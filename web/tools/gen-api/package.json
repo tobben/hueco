@@ -1,0 +1,9 @@
+{
+  "name": "hueco-gen-api",
+  "private": true,
+  "description": "Isolerad generator för src/api/schema.d.ts. Ligger i ett eget paket eftersom openapi-typescript kräver TypeScript 5 (peer ^5.x) och använder dess kompilator-API, som saknas i TypeScript 7 som appen byggs med.",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

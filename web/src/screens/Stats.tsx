@@ -3,6 +3,7 @@ import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Calendar } from '../components/Icons';
 import { thousands } from '../lib/format';
+import { useAuth } from '../lib/auth';
 import type { Stats as S } from '../lib/types';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -10,9 +11,10 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', '
 export function Stats() {
   const [s, setS] = useState<S | null>(null);
   const [error, setError] = useState('');
+  const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
     api.stats().then(setS).catch((e: Error) => setError(e.message));
-  }, []);
+  }, [courseId]);
 
   const days = s?.perDay ?? [];
   const max = Math.max(1, ...days.map((d) => d.count));

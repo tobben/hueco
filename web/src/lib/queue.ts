@@ -1,19 +1,26 @@
-import { del, get, set, keys, createStore } from 'idb-keyval';
 import { api, ApiError } from '../api';
+import { asyncStore } from '../platform';
+import { getAuth } from './auth';
 import type { ReviewRequest } from './types';
 
-/** Offline-kö i IndexedDB. Objekten töms i ordning när nätet är tillbaka. */
+/**
+ * Offline-kö i IndexedDB. Objekten töms i ordning när nätet är tillbaka.
+ *
+ * Varje post tillhör en användare (`userId`). Kön skickas bara med den inloggade användarens token och bara
+ * poster som tillhör just den användaren; andra användares poster ligger kvar orörda. Poster utan `userId`
+ * (från före konton) kan inte tillskrivas någon säkert och kastas därför bort.
+ */
 export type QueueItem =
-  | { id: string; kind: 'review'; body: ReviewRequest; createdAt: number }
-  | { id: string; kind: 'known'; clozeId: number; createdAt: number };
+  | { id: string; kind: 'review'; body: ReviewRequest; createdAt: number; userId: string }
+  | { id: string; kind: 'known'; clozeId: number; createdAt: number; userId: string };
 
-let store: ReturnType<typeof createStore> | undefined;
-const st = () => (store ??= createStore('hueco', 'queue'));
-let cacheStore: ReturnType<typeof createStore> | undefined;
-const cs = () => (cacheStore ??= createStore('hueco-cache', 'kv'));
+const queue = asyncStore('hueco', 'queue');
+const cache = asyncStore('hueco-cache', 'kv');
 
 const EVENT = 'hueco:queue';
-const notify = () => window.dispatchEvent(new Event(EVENT));
+const notify = () => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENT));
+};
 
 export function newId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
@@ -22,41 +29,66 @@ export function newId(): string {
 }
 
 export async function enqueue(item: QueueItem) {
-  await set(item.id, item, st());
+  await queue.set(item.id, item);
   notify();
 }
 
-export async function queueSize(): Promise<number> {
-  return (await keys(st())).length;
+async function all(): Promise<QueueItem[]> {
+  const ks = await queue.keys();
+  const items = await Promise.all(ks.map((k) => queue.get<QueueItem>(k)));
+  return items.filter((x): x is QueueItem => !!x).sort((a, b) => a.createdAt - b.createdAt);
+}
+
+/** Antal köade poster för en användare (standard: den inloggade). */
+export async function queueSize(userId: string | undefined = getAuth().user?.id): Promise<number> {
+  if (!userId) return 0;
+  return (await all()).filter((i) => i.userId === userId).length;
+}
+
+/** Tar bort allt som hör till en användare (vid kontoradering). */
+export async function purgeUser(userId: string) {
+  for (const k of await cache.keys()) if (k.startsWith(`${userId}:`)) await cache.del(k);
+  for (const it of await all()) if (it.userId === userId) await queue.del(it.id);
+  notify();
+}
+
+/** Nyckel för en förhämtad runda. Innehåller användare och kurs så att inget läcker mellan konton eller kurser. */
+export function sessionCacheKey(mode: string, userId = getAuth().user?.id, courseId = getAuth().me?.activeCourseId): string {
+  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}`;
 }
 
 export async function cacheSet(key: string, value: unknown) {
-  await set(key, value, cs());
+  await cache.set(key, value);
 }
 export async function cacheGet<T>(key: string): Promise<T | undefined> {
-  return get<T>(key, cs());
+  return cache.get<T>(key);
 }
 
 let flushing = false;
-/** Skickar kön i ordning. Stannar vid nätverksfel; kastar bort objekt som servern nekar (4xx). */
+/** Skickar kön i ordning. Stannar vid nätverksfel och utloggning; kastar bort objekt som servern nekar (4xx). */
 export async function flushQueue(): Promise<number> {
   if (flushing) return 0;
+  const userId = getAuth().user?.id;
+  if (!userId) return 0; // utloggad: inget skickas, kön ligger kvar
   flushing = true;
   let sent = 0;
   try {
-    const ks = await keys<string>(st());
-    const items = (await Promise.all(ks.map((k) => get<QueueItem>(k, st()))))
-      .filter((x): x is QueueItem => !!x)
-      .sort((a, b) => a.createdAt - b.createdAt);
-    for (const it of items) {
+    for (const it of await all()) {
+      const owner = (it as { userId?: string }).userId;
+      if (!owner) {
+        await queue.del(it.id); // från före konton: kan inte tillskrivas en användare
+        continue;
+      }
+      if (owner !== userId) continue; // någon annans: rör inte
+      if (getAuth().user?.id !== userId) break; // användaren byttes eller loggades ut under tiden
       try {
         if (it.kind === 'review') await api.review(it.body);
         else await api.known(it.clozeId);
-        await del(it.id, st());
+        await queue.del(it.id);
         sent++;
       } catch (e) {
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
-          await del(it.id, st());
+          await queue.del(it.id);
           continue;
         }
         break;
@@ -70,6 +102,7 @@ export async function flushQueue(): Promise<number> {
 }
 
 export function onQueueChange(fn: () => void): () => void {
+  if (typeof window === 'undefined') return () => undefined;
   window.addEventListener(EVENT, fn);
   return () => window.removeEventListener(EVENT, fn);
 }

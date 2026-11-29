@@ -5,7 +5,8 @@ import { Shell } from '../components/Shell';
 import { Arrow, Flame, Gear } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
-import { cacheSet } from '../lib/queue';
+import { useAuth } from '../lib/auth';
+import { cacheSet, sessionCacheKey } from '../lib/queue';
 import { updateSettings, useSettings } from '../lib/settings';
 import type { CollectionInfo, Mode, Stats } from '../lib/types';
 
@@ -17,6 +18,8 @@ const MODES: { id: Mode; label: string }[] = [
 
 export function Home() {
   const s = useSettings();
+  const auth = useAuth();
+  const courseId = auth.me?.activeCourseId;
   const nav = useNavigate();
   const [stats, setStats] = useState<Stats | null>(null);
   const [cols, setCols] = useState<CollectionInfo[]>([]);
@@ -25,16 +28,16 @@ export function Home() {
   useEffect(() => {
     api.stats().then(setStats).catch((e: Error) => setError(e.message));
     api.collections().then(setCols).catch(() => undefined);
-  }, []);
+  }, [courseId]);
 
   // Hämta rundan i förväg så att den går att spela offline.
   useEffect(() => {
-    api.session(s.mode, 10).then((r) => cacheSet(`session:${s.mode}`, r)).catch(() => undefined);
-  }, [s.mode]);
+    api.session(s.mode, 10).then((r) => cacheSet(sessionCacheKey(s.mode), r)).catch(() => undefined);
+  }, [s.mode, courseId]);
 
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
   const pct = stats ? Math.min(100, Math.round((stats.learnedLemmas / goal) * 100)) : 0;
-  const first = s.name.trim();
+  const first = (auth.me?.displayName ?? auth.user?.displayName ?? '').trim();
   const modes = s.sound ? MODES : MODES.filter((m) => m.id !== 'listen');
 
   // Ljud av: ett sparat Lyssna-val faller tillbaka på Flerval.

@@ -1,83 +1,32 @@
+import type { components } from '../api/schema';
+
+/**
+ * Kontraktstyper kommer ur `src/api/schema.d.ts`, som genereras ur `docs/openapi.json` (`npm run gen:api`).
+ * Ändras API:t ska `npm run check:api` (CI) fela tills schemat genererats om, och `tsc` pekar sedan ut var klienten behöver följa med.
+ *
+ * Här finns bara det som schemat inte uttrycker:
+ *  - `Mode`, `Verdict`, `Rating` är klientbegrepp. Schemat har dem som vanliga strängar (ingen enum), så klienten snävar in dem.
+ *  - Typer där ett sådant fält ingår skrivs om med `Omit` + den snävare unionen.
+ */
+type Schemas = components['schemas'];
+
 export type Mode = 'choice' | 'type' | 'listen';
 export type Verdict = 'correct' | 'accent' | 'almost' | 'wrong' | 'shown';
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 
-export interface Card {
-  clozeId: number;
-  sentenceId: number;
-  mode: Mode;
-  collection: string;
-  isNew: boolean;
-  before: string;
-  answer: string;
-  after: string;
-  translation: string;
-  options: string[] | null;
-  audioUrl: string | null;
-  voice: string | null;
-  lemma: string;
-  partOfSpeech: string;
-  frequencyRank: number;
-  seenCount: number;
-  authorEs: string;
-  authorEn: string;
-}
+export type Card = Omit<Schemas['CardDto'], 'mode'> & { mode: Mode };
+export type SessionResponse = Omit<Schemas['SessionDto'], 'cards'> & { cards: Card[] };
+export type ReviewRequest = Omit<Schemas['ReviewRequest'], 'mode'> & { mode: Mode };
+export type ReviewResponse = Omit<Schemas['ReviewResponse'], 'verdict' | 'rating'> & { verdict: Verdict; rating: Rating };
 
-export interface SessionResponse {
-  cards: Card[];
-  today: { dueRemaining: number; newRemaining: number };
-}
+export type KnownResponse = Schemas['KnownResponse'];
+export type Stats = Schemas['StatsDto'];
+export type CollectionInfo = Schemas['CollectionDto'];
+export type ServerSettings = Schemas['SettingsDto'];
+export type About = Schemas['AboutDto'];
 
-export interface ReviewRequest {
-  clozeId: number;
-  mode: Mode;
-  answer: string | null;
-  elapsedMs: number;
-  hintUsed: boolean;
-  clientId?: string;
-  answeredAt?: string;
-}
-
-export interface ReviewResponse {
-  verdict: Verdict;
-  rating: Rating;
-  correctAnswer: string;
-  nextDueAt: string;
-  intervalDays: number;
-}
-
-export interface KnownResponse {
-  nextDueAt: string;
-  intervalDays: number;
-}
-
-export interface Stats {
-  streak: number;
-  learnedLemmas: number;
-  learnedThisWeek: number;
-  retentionPct: number | null;
-  targetRetentionPct: number;
-  perDay: { date: string; count: number }[];
-  today: { reviewed: number; dueRemaining: number; newRemaining: number };
-  tomorrow: { due: number; new: number };
-  hardest: string[];
-}
-
-export interface CollectionInfo {
-  slug: string;
-  name: string;
-  total: number;
-  seen: number;
-}
-
-export interface ServerSettings {
-  newPerDay: number;
-  maxReviewsPerDay: number;
-  targetRetention: number;
-  preferredVoice: string;
-  timeZone: string;
-}
-
-export interface About {
-  sources: { name: string; url: string; license: string; licenseUrl: string }[];
-}
+export type User = Schemas['UserDto'];
+export type AuthResponse = Schemas['AuthResponse'];
+export type Course = Schemas['CourseInfoDto'];
+/** Kontoprofilen. `activeCourseId` är null om användaren inte har någon kurs. */
+export type Me = Schemas['MeDto'];

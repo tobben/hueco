@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
+import { kv } from '../platform';
 import type { Mode } from './types';
 
 export type ThemePref = 'auto' | 'dark' | 'light';
 
 export interface LocalSettings {
+  /** Avancerat: API-adress när appen inte serveras från samma ursprung (hosting, native). */
   apiBase: string;
-  apiKey: string;
-  name: string;
   theme: ThemePref;
   accent: string;
   mode: Mode;
@@ -26,8 +26,6 @@ export const ACCENT_INK: Record<string, string> = {
 const KEY = 'hueco.settings';
 const defaults: LocalSettings = {
   apiBase: '',
-  apiKey: '',
-  name: '',
   theme: 'auto',
   accent: ACCENTS[0],
   mode: 'choice',
@@ -36,15 +34,20 @@ const defaults: LocalSettings = {
 
 function load(): LocalSettings {
   try {
-    const raw = localStorage.getItem(KEY);
-    if (raw) return { ...defaults, ...JSON.parse(raw) };
+    const raw = kv.get(KEY);
+    if (raw) {
+      // Äldre versioner sparade apiKey och name här. De används inte längre och plockas bort.
+      const { apiKey: _k, name: _n, ...rest } = JSON.parse(raw) as Record<string, unknown>;
+      void _k; void _n;
+      return { ...defaults, ...rest };
+    }
   } catch {
     /* ignorera */
   }
   return { ...defaults };
 }
 
-let current: LocalSettings = typeof localStorage === 'undefined' ? { ...defaults } : load();
+let current: LocalSettings = load();
 const listeners = new Set<() => void>();
 
 export function getSettings(): LocalSettings {
@@ -54,7 +57,7 @@ export function getSettings(): LocalSettings {
 export function updateSettings(patch: Partial<LocalSettings>) {
   current = { ...current, ...patch };
   try {
-    localStorage.setItem(KEY, JSON.stringify(current));
+    kv.set(KEY, JSON.stringify(current));
   } catch {
     /* ignorera */
   }
