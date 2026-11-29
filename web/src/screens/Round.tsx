@@ -5,7 +5,7 @@ import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../compo
 import { SyncBadge } from '../components/SyncBadge';
 import { frequencyLabel, intervalText, posLabel, ratingLabel } from '../lib/format';
 import { deriveRating, gradeAnswer } from '../lib/grading';
-import { onPlayingChange, play, stop } from '../lib/audio';
+import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
 import { cacheGet, cacheSet, enqueue, flushQueue, newId } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 
@@ -72,7 +72,7 @@ function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
         <Sentence card={card} reveal={false} minGap={120} />
         <p className="translation">{card.translation}</p>
-        {card.audioUrl && (
+        {hasAudio(card) && (
           <button className="btn-chip" style={{ alignSelf: 'flex-start', height: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void play(card.audioUrl)} aria-pressed={playing}>
             <Speaker />Lyssna
           </button>
@@ -236,9 +236,9 @@ function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; re
         <p className="translation">{card.translation}</p>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 22 }}>
-        <button className="btn-chip" onClick={() => void play(card.audioUrl, slow ? 0.75 : 1)}><Replay />Spela igen</button>
-        <button className="btn-chip" aria-pressed={slow} onClick={() => { setSlow(!slow); void play(card.audioUrl, !slow ? 0.75 : 1); }}>0,75×</button>
+      <div style={{ display: 'grid', gridTemplateColumns: hasAudio(card) ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8, marginTop: 22 }}>
+        {hasAudio(card) && <button className="btn-chip" onClick={() => void play(card.audioUrl, slow ? 0.75 : 1)}><Replay />Spela igen</button>}
+        {hasAudio(card) && <button className="btn-chip" aria-pressed={slow} onClick={() => { setSlow(!slow); void play(card.audioUrl, !slow ? 0.75 : 1); }}>0,75×</button>}
         <button className="btn-chip" aria-pressed={res.known} disabled={res.known} onClick={onKnown}>{res.known ? 'Markerad' : 'Kan redan'}</button>
       </div>
 
@@ -271,7 +271,9 @@ export function Round() {
   const params = useParams();
   const [sp] = useSearchParams();
   const nav = useNavigate();
-  const mode: Mode = MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'choice';
+  const requested: Mode = MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'choice';
+  // Ljud av: en direktlänk till Lyssna spelas som Flerval i stället.
+  const mode: Mode = requested === 'listen' && !soundOn() ? 'choice' : requested;
   const collection = sp.get('collection') ?? undefined;
 
   const [cards, setCards] = useState<Card[]>([]);
@@ -360,7 +362,7 @@ export function Round() {
   if (phase === 'empty') return (
     <div className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
-      <div className="center"><h1 className="title">Klart för idag</h1><p className="muted">Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
+      <div className="center"><h1 className="title">Klart för idag</h1><p className="muted">{mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
     </div>
   );
   if (phase === 'done') {

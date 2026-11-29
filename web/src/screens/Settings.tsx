@@ -68,6 +68,14 @@ export function Settings() {
           </div>
         </div>
         <div className="field">
+          <span className="lab" id="sound-l">Ljud</span>
+          <div className="seg two" role="group" aria-labelledby="sound-l">
+            <button aria-pressed={s.sound} onClick={() => updateSettings({ sound: true })}>På</button>
+            <button aria-pressed={!s.sound} onClick={() => updateSettings({ sound: false })}>Av</button>
+          </div>
+          <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Av: inget ljud spelas och Lyssna-läget döljs. Flerval och Skriv fungerar som vanligt.</div>
+        </div>
+        <div className="field">
           <span className="lab" id="acc-l">Accentfärg</span>
           <div className="swatches" role="group" aria-labelledby="acc-l">
             {ACCENTS.map((a) => (

@@ -6,11 +6,13 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 
 |  |  |
 |---|---|
-| **Användare** | En (Tobias). Inga konton, inga sociala funktioner. |
-| **Språk** | Spanska (es) med engelska (en) som stödspråk. |
-| **Mål** | Samma funktioner som Clozemaster, i den ordning som ger mest nytta först. |
+| **Mål** | Användaren ska bli *betydligt* bättre i spanska. Funktioner värderas efter lärandeeffekt, inte bara efter vad Clozemaster har. |
+| **Användare** | Först Tobias, men byggd som en seriös språkapp för flera användare (konton, egen data, integritet). |
+| **Plattform** | PWA som installeras på hemskärmen. Byggs så att den kan paketeras som iOS/Android-app (Capacitor) utan omskrivning. |
+| **Betalning** | Ingen nu. Arkitekturen förbereds för en betalmodell senare (epic 12). |
+| **Språk** | Spanska (es) med engelska (en) som stödspråk. Datamodellen görs språkneutral. |
 | **Status** | MVP byggd och provad med syntetisk data. Ännu inte körd på riktig Tatoeba-data eller med riktigt ljud. |
-| **Nästa steg** | Sprint 1 i [`docs/BACKLOG.md`](docs/BACKLOG.md): riktig data, riktigt ljud, CI. |
+| **Nästa steg** | Sprint 0 i [`docs/BACKLOG.md`](docs/BACKLOG.md): grunder som är dyra att ändra senare (användare, versionerat API, språkneutral modell). Sedan riktig data. Ljud kan vänta (se nedan). |
 
 ## Dokument
 
@@ -33,7 +35,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 |---|---|---|---|
 | Cloze-meningar med översättning | ✔ | ✅ | |
 | Flerval och skriv | ✔ | ✅ | |
-| Lyssna | ✔ | 🟡 kod klar, aldrig provad med riktigt ljud | E3-01 |
+| Lyssna | ✔ | 🟡 kod klar men **valfri**: ljud kan stängas av. Aldrig provad med riktigt ljud | E3-01, E3-07 |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
 | Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 fast 10 | E1-01, E1-02 |
@@ -50,20 +52,32 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Explain (AI-förklaring) | ✔ | ⬜ | E4-01 |
 | Redigera mening, anteckningar | ✔ (Pro) | ⬜ | E4-03 |
 | Offline | ✔ (Pro, mobil) | 🟡 bara kö och förhämtad runda | E8-02 |
-| Leaderboards | ✔ | ⛔ en användare | D2 |
-| Flera språk | ✔ 50+ | ⛔ bara spanska, tills vidare | E9 |
-| Konton, Pro-prenumeration | ✔ | ⛔ behövs inte | W |
+| Leaderboards | ✔ | ⬜ efter konton | E6-05 |
+| Flera språk | ✔ 50+ | 🟡 bara spanska, modellen görs språkneutral | E9, E11-09 |
+| Konton | ✔ | ⬜ nästa steg | E11 |
+| Pro-prenumeration | ✔ | ⬜ förbereds, byggs senare | E12 |
+| Mobilapp (iOS/Android) | ✔ | ⬜ PWA nu, Capacitor sedan | E13 |
+| **Lärandeeffekt**: placeringstest, mål, mätning, egen produktion | (utöver Clozemaster) | ⬜ | E14 |
 
-✅ klar · 🟡 delvis · ⬜ ej påbörjad · ⛔ avstår, med skäl i backloggen
+✅ klar · 🟡 delvis · ⬜ ej påbörjad
 
-## Beslut som väntar på produktägaren
+## Produktval
 
-Backloggen listar sex öppna beslut (D1–D6). De två som styr mest:
+**Beslutade** (2026-11-29):
 
-1. **D1 Repetitionsmotor.** Clozemaster använder fasta intervall per mastery-nivå. Hueco använder FSRS. Rekommendation: behåll
-   FSRS och visa "% mastered" som en härledd siffra.
-2. **D2 Poäng och leaderboards.** Specen utesluter dem, men de är en kärnfunktion i Clozemaster. Rekommendation: bygg
-   poängen, skjut upp leaderboards.
+* **Repetition:** FSRS behålls som motor. Clozemasters "% mastered" visas som en härledd siffra (D1, E5-02).
+* **Flera användare:** ja, från början. Användarmodell, bearer-auth och språkneutral modell görs **före** riktig data (epic 11).
+* **Mobil:** PWA nu, **Capacitor** runt samma kod sedan (D4, epic 13).
+* **Betalning:** förbereds (entitlements, användningsmätning), byggs inte (D5, epic 12).
+* **Ljud är valfritt** och skjuts upp (D12). Appen fungerar fullt ut utan det: **Inställningar → Ljud → Av** döljer Lyssna-läget och alla ljudknappar. `audio`-steget i importen körs först när du vill ha lyssning.
+* **Poäng** byggs nu, **leaderboards** efter konton (D2).
+
+**Öppna** (se backloggen): inloggningsleverantör (D7), betalmodell och leverantörer (D8), **innehållsrättigheter vid kommersiell
+användning** (D9, blockerande före första externa användare), svenska som stödspråk (D10) och uttalsträning (D11).
+
+**Om lärandeeffekten.** Cloze-övningar bygger framför allt ordförråd och läsigenkänning. För att bli *betydligt* bättre behövs också
+hörförståelse i tempo, egen produktion, grammatik, mycket läsning och lyssning, och mätning. Det är epic 14, och det är där
+Hueco kan bli mer än en Clozemaster-kopia.
 
 ## Så hänger det ihop
 
@@ -132,7 +146,7 @@ dotnet run --project src/Cloze.Importer -- --help
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
 | `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling | |
 | `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs | `ANTHROPIC_API_KEY` |
-| `audio` | En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
+| `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id | `ConnectionStrings__Cloze` eller `--connection` |
 
 Börja litet: `filter --limit 2000` och `audio --limit 2000` ger de första 2 000 meningarna.
@@ -191,7 +205,7 @@ Körts på riktigt i utvecklingsmiljön:
 ## Avvikelser från specen
 
 * **.NET 8, inte "senaste LTS".** Det var den SDK som gick att installera där appen byggdes (E10-08).
-* **Autentisering:** en enda API-nyckel (header `X-Api-Key`). Entra ID-alternativet är inte byggt.
+* **Autentisering:** idag en enda delad API-nyckel (header `X-Api-Key`), vilket bara fungerar för en användare. Ersätts av bearer-token och konton i E11-01 och E11-02.
 * **Lång tryckning på ett ord** för lemma och frekvensrang är inte gjort (E4-02).
 * **Extra fält** utöver specens datamodell: `Cloze.CharStart/CharLength`, `ReviewLog.Verdict/HintUsed/WasNew/ClientId` och en
   enradstabell `AppSettings`.

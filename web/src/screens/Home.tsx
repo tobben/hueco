@@ -35,6 +35,12 @@ export function Home() {
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
   const pct = stats ? Math.min(100, Math.round((stats.learnedLemmas / goal) * 100)) : 0;
   const first = s.name.trim();
+  const modes = s.sound ? MODES : MODES.filter((m) => m.id !== 'listen');
+
+  // Ljud av: ett sparat Lyssna-val faller tillbaka på Flerval.
+  useEffect(() => {
+    if (!s.sound && s.mode === 'listen') updateSettings({ mode: 'choice' });
+  }, [s.sound, s.mode]);
 
   return (
     <Shell>
@@ -62,8 +68,8 @@ export function Home() {
           </div>
           <div className="streak"><Flame />{stats?.streak ?? 0} {stats?.streak === 1 ? 'dag' : 'dagar'}</div>
         </div>
-        <div className="seg" role="group" aria-label="Spelläge">
-          {MODES.map((m) => (
+        <div className="seg" role="group" aria-label="Spelläge" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
+          {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
           ))}
         </div>

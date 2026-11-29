@@ -1,6 +1,16 @@
 # Hueco – produktbacklog
 
-Mål: samma funktioner som Clozemaster, för spanska och för en användare, med FSRS som repetitionsmotor.
+## Produktmål (uppdaterat 2026-11-29)
+
+**Tobias ska bli betydligt bättre i spanska än idag, och appen ska byggas som en seriös språkapp som fler kan använda.**
+
+1. **Effekt före paritet.** Varje funktion värderas efter om den gör användaren bättre i spanska. Att Clozemaster har den är ett skäl, inte
+   ett bevis. Clozemaster-paritet är ett *medel* (epic 1–10). Lärandeeffekten har ett eget epic (14).
+2. **Flera användare från början.** Konton, egen data och integritet byggs in tidigt. Det är dyrt att lägga på i efterhand (epic 11).
+3. **Betalmodell senare, inte nu.** Ingen betalning byggs. Arkitekturen ska bara göra det billigt att lägga till en (epic 12).
+4. **PWA nu, mobilapp sen.** Idag fungerar appen på telefonen och sparas på hemskärmen. Koden byggs så att den kan paketeras som iOS/Android-app
+   utan omskrivning (epic 13).
+
 Den här filen är arbetslistan. Läs **"Så läser du backloggen"** och **"Öppna beslut"** först.
 
 > **Viktig begränsning i underlaget.** Clozemasters egna sidor (clozemaster.com, FAQ, Pro-sidan) gick inte att nå från
@@ -30,11 +40,17 @@ Varje punkt är en sak som går att demonstrera. Definition of Done står längs
 | # | Fråga | Min rekommendation | Påverkar |
 |---|---|---|---|
 | D1 | **Repetitionsmotor.** Clozemaster använder fasta intervall per mastery-nivå (0/25/50/75/100 %). Din spec valde FSRS. "Exakt som Clozemaster" och FSRS går inte att få samtidigt. | Behåll FSRS som motor. Visa **% mastered** som en härledd siffra (E5-02) så att poängen och användargränssnittet ser likadana ut. Erbjud fasta intervall som valbart alternativ först om du vill (E5-05). | E4, E5 |
-| D2 | **Poäng och leaderboards** står under *Ingår inte* i specen, men är en kärnfunktion i Clozemaster. | Bygg poäng (E6-01) men skjut upp leaderboards tills du vill dela appen. Med en användare är en leaderboard bara dina egna veckor. | E6 |
-| D3 | **Flera språk.** Clozemaster har 50+ språk och över 200 språkpar. Specen är bara es←en. | Håll datamodellen språkneutral nu (E9-01), bygg andra språk först efter att spanska är i daglig användning. | E9 |
-| D4 | **Native-appar.** Specen säger PWA räcker. Clozemaster har iOS och Android. | PWA tills vidare. Tala-läget (E3-03) och offline-nedladdning (E8-02) är där PWA kan bli en begränsning. | E3, E8 |
-| D5 | **Konton och betalning.** Clozemaster har konton och en Pro-prenumeration. Du är den enda användaren. | Inget av delarna. Free/Pro-gränser hamnar som **W**. | E8, W |
+| D2 | **Poäng och leaderboards** står under *Ingår inte* i specen, men är en kärnfunktion i Clozemaster. | **BESLUTAT:** bygg poäng (E6-01) nu. Leaderboards kommer efter konton (E11-01), som opt-in. | E6 |
+| D3 | **Flera språk.** Clozemaster har 50+ språk och över 200 språkpar. Specen är bara es←en. | **BESLUTAT:** datamodellen görs språkneutral **nu** (E11-09), eftersom det är en envägsdörr när riktig data finns. Fler språk byggs först när spanska fungerar och används. | E9, E11 |
+| D4 | **Native-appar.** Specen säger PWA räcker. Clozemaster har iOS och Android. | **BESLUTAT:** PWA nu, paketeras sedan med **Capacitor** runt samma React-kod (E13-01). Tala (E3-03, E13-11) och offline-nedladdning (E8-02) är där PWA är svagast. | E3, E8, E13 |
+| D5 | **Konton och betalning.** Clozemaster har konton och en Pro-prenumeration. Du är den enda användaren. | **BESLUTAT:** konton ja (epic 11). Betalning byggs inte nu, men gränser och rättigheter läggs bakom ett entitlements-lager (epic 12). | E11, E12 |
 | D6 | **LLM-kostnad för löpande funktioner** (Explain, grammatikutmaningar). Specen har LLM bara i importen. | Förgenerera under import där det går, annars cacha varje svar i databasen så att ett kort aldrig förklaras två gånger. | E4, E7 |
+| D7 | **Inloggning.** Egen lösning (ASP.NET Core Identity/OpenIddict) eller hanterad leverantör (till exempel Entra External ID, Auth0, Clerk)? | En hanterad OIDC-leverantör med PKCE och bearer-token, så att PWA och senare native-app använder samma flöde. Jämför pris vid 1 000 och 10 000 användare. | E11 |
+| D8 | **Betalmodell.** Gratis med gränser (Clozemaster har enligt recensioner bland annat begränsad lyssning och tal i gratisnivån), provperiod, eller allt betalt? Vilka leverantörer? | Avgör när det finns riktiga användare. Förbered: Stripe på webben och butikernas in-app-köp i mobilappen, samlade bakom en entitlement-tjänst (till exempel RevenueCat). **Verifiera aktuella butiksregler**, de har ändrats i flera regioner. | E12 |
+| D9 | **Innehållsrättigheter vid kommersiell användning.** Tatoeba CC BY 2.0 FR kräver attribution. Frekvenslistans licens (OpenSubtitles-baserad) och Azure TTS-ljudets villkor vid vidaredistribution är inte kontrollerade. | Granska innan första externa användare (E7-06, E11-06). Behandla som blockerande för lansering. | E7, E11 |
+| D10 | **Stödspråk.** Meningarna har engelska översättningar. Svenska användare kanske hellre vill ha svenska. Tatoeba har färre svenska översättningar. | Börja med engelska. Utred svenska via befintliga par plus LLM-översättning med kvalitetskontroll (E14-13). | E14, E9 |
+| D12 | **Ljud.** Ska TTS-ljud vara med från start? | **BESLUTAT 2026-11-29:** ljud är **valfritt** och skjuts upp. Appen fungerar fullt ut utan det (flerval, skriv). Ljud kan stängas av i Inställningar (E3-07), och Lyssna-läget döljs då. Importens `audio`-steg körs först när du vill ha lyssning. Det sparar också Azure-kostnad och licensfrågan för ljud (D9) tills vidare. | E3, E7, E13 |
+| D11 | **Uttalsbedömning.** Specen valde bort den. För att bli betydligt bättre i att *tala* behövs någon form av talträning. | Omvärdera efter att läs/lyssna fungerar (E14-10). | E14 |
 
 ---
 
@@ -47,7 +63,7 @@ Det här finns och är provat, se README för vad som är verifierat. Redovisas 
 | E0-01 | Cloze-meningar med lucka och engelsk översättning under | Kärnan i produkten (B) | ✅ |
 | E0-02 | Flerval, fyra alternativ | Multiple choice (B) | ✅ |
 | E0-03 | Skriv svaret, accentknappar, ledtråd (första bokstaven) | Text input, hints (B) | ✅ |
-| E0-04 | Lyssna: ljud, text dold tills svar, 1× och 0,75× | Listening (B) | 🟡 byggt, aldrig provat med riktigt ljud |
+| E0-04 | Lyssna: ljud, text dold tills svar, 1× och 0,75× | Listening (B) | 🟡 byggt, valfritt (kan stängas av, E3-07), aldrig provat med riktigt ljud |
 | E0-05 | Repetition med FSRS-5, dagliga gränser | Spaced repetition (B), men annan motor, se D1 | ✅ |
 | E0-06 | Rundor om 10 kort | Rundor, 5–50 (B) | 🟡 fast 10, se E1-01 |
 | E0-07 | Frekvensrankade meningar i band (topp 1 000 …) | Fluency Fast Track, Most Common Words (B) | 🟡 band finns, inte "nivåer", se E2-01 |
@@ -112,12 +128,13 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 
 | ID | Story | Acceptans | Källa | Prio | Storl. | Status |
 |---|---|---|---|---|---|---|
-| E3-01 | **Lyssna med riktigt ljud**: kör TTS-steget mot Azure och verifiera hela vägen. | 2 000 meningar med ljud. Spelas upp i appen, inklusive offline efter förhämtning. 0,75× låter naturligt. | B | **M** | S | 🟡 kod finns, aldrig körd mot Azure |
+| E3-01 | **Lyssna med riktigt ljud** (valfritt, se D12): kör TTS-steget mot Azure och verifiera hela vägen. | 2 000 meningar med ljud. Spelas upp i appen, inklusive offline efter förhämtning. 0,75× låter naturligt. | B | **S** | S | 🟡 kod finns, aldrig körd mot Azure. Skjuts till sprint 4. |
 | E3-02 | **Läsläge**: hela stycken med flera luckor i en text. | En text visas med 3–6 luckor. Varje lucka rättas och betygsätts som ett eget kort. Texten är sammanhängande och på användarens nivå. Bygger på fas 2 i specen (berättelsegenerator). | B | **S** | L | ⬜ |
 | E3-03 | **Tala-läge**: jag säger svaret högt. Clozemaster lanserade det i iOS-appen under 2026, och det beskrivs som mer av en uttalsövning. | Mikrofon via webbläsaren. Taligenkänning (Web Speech API eller Azure Speech). Rätt uttal räknas som rätt svar. Tydligt felmeddelande när webbläsaren saknar stöd. **Specen valde bort uttalsbedömning, så detta kräver ett beslut.** | C | **C** | L | ⬜ |
 | E3-04 | **Lyssna i samlingar utan inbyggt ljud** (egna samlingar). | TTS genereras när en egen samling skapas. | B | **C** | M | ⬜ |
 | E3-05 | **Ljud efter svaret spelas automatiskt**, och jag kan stänga av det. | Inställning, på som standard. | S | **M** | S | 🟡 spelas, ingen inställning |
 | E3-06 | **Val av röst** (es-ES, es-MX, m/k). | Inställning används vid uppspelning när flera röster finns per mening. | ? | **C** | M | 🟡 röst sparas, påverkar inget |
+| E3-07 | **Ljud av/på.** Av betyder att inget ljud spelas och att Lyssna-läget och alla ljudknappar döljs. | Inställning (På/Av) som gäller hela appen. Ett sparat Lyssna-val och en direktlänk till Lyssna faller tillbaka på Flerval. Ljudknappar visas bara när ljud är på **och** kortet har en ljudfil. Provat i Chromium mot mock-servern i båda lägena. Saknas ljud i hela databasen visar Lyssna ett tydligt tomt-läge. | D12 | **M** | S | ✅ 2026-11-29 |
 
 ---
 
@@ -158,7 +175,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E6-02 | **Dagligt mål** (antal poäng eller meningar) med förlopp på Hem. | Mål i inställningar. Hem visar förlopp. Streak räknas när målet nås (alternativ till "minst en repetition"). | ? | **S** | M | ⬜ |
 | E6-03 | **Streak** med frysning/skydd. | Visas på Hem (finns). Skydd: en missad dag per vecka räknas inte (inställning). | B (grund) | **S** | S | 🟡 enkel streak |
 | E6-04 | **Utökad statistik** (Pro hos Clozemaster): poäng över tid, inlärda per vecka, retention per samling, tid per svar, svåraste meningar och ord. | Statistiksidan får flikar. Alla siffror kommer från `ReviewLog`. Diagram följer designsystemet och har textalternativ. | B | **S** | L | 🟡 grundstatistik |
-| E6-05 | **Leaderboard** (vecka/total). Poängen är bunden till framsteg hos Clozemaster. | Med en användare: din egen veckohistorik som lista. Riktig leaderboard kräver konton, se D2 och D5. | B | **W** (tills D2) | M | ⬜ |
+| E6-05 | **Leaderboard** (vecka/total). Poängen är bunden till framsteg hos Clozemaster. | Opt-in, valfritt visningsnamn, vecko- och totallista. Kräver E11-01 och integritetsbeslut (E11-06). | B | **C** (efter E11) | M | ⬜ |
 | E6-06 | **Prestationsmärken.** Jag har inte hittat belägg för att Clozemaster har dem. | **Verifieras i V-03.** Bygg inte före bekräftelse. | ? | **C** | M | ⬜ |
 | E6-07 | **Veckosammanfattning** (e-post eller i appen). | Söndagsvy: veckans repetitioner, nya ord, streak. | ? | **C** | S | ⬜ |
 | E6-08 | **Påminnelser** (push eller e-post) om förfallna kort. | Webbpush från PWA:n. Tid i inställningar. Kräver service worker och notistillstånd. | ? | **C** | M | ⬜ |
@@ -185,9 +202,9 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E8-01 | **Installerbar PWA** på iOS och Android. | Provad på riktig telefon: ikon, helskärm, ingen webbläsarkrom. | S | **M** | S | 🟡 byggd, ej provad på enhet |
 | E8-02 | **Offline-nedladdning** av en hel samling eller nivå (Pro, mobil hos Clozemaster). | "Ladda ner nivå 1" hämtar meningar och ljud till cache/IndexedDB. Fungerar i flygplansläge. Visar lagringsstorlek och kan rensas. | B | **S** | L | 🟡 bara förhämtad runda |
 | E8-03 | **Synk mellan enheter.** | Servern är sanningen. Offline-kön är idempotent (finns). Provad med två enheter. | B | **M** | S | 🟡 |
-| E8-04 | **Gränssnittsspråk** (svenska, engelska). | Texter i resursfiler. Språkval i inställningar. | ? | **C** | M | ⬜ |
-| E8-05 | **Exportera min data** (JSON/CSV). | Alla kort, loggar och inställningar i en fil. | ? | **C** | S | ⬜ |
-| E8-06 | **Ta bort allt** (nollställ framsteg). | Bekräftelsedialog. Raderar `Card` och `ReviewLog`. | ? | **C** | S | ⬜ |
+| E8-04 | **Gränssnittsspråk** (svenska, engelska). | Texter i resursfiler. Språkval i inställningar. Krävs för fler användare. | ? | **S** | M | ⬜ |
+| E8-05 | **Exportera min data** (JSON/CSV). | Alla kort, loggar och inställningar i en fil. Krävs för flera användare (GDPR), görs i E11-05. | ? | **M** | S | ⬜ |
+| E8-06 | **Ta bort allt** (nollställ framsteg). | Bekräftelsedialog. Raderar `Card` och `ReviewLog`. Kontoradering görs i E11-05. | ? | **M** | S | ⬜ |
 | E8-07 | **Tillgänglighet**: skärmläsare, kontrast, fokusordning, reducerad rörelse. | Granskad mot WCAG 2.2 AA med skärmläsartest. | S | **S** | M | 🟡 grund finns |
 
 ---
@@ -218,37 +235,134 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 
 ---
 
-## Epic W – Gör inte (med skäl)
+## Epic 11 – Konton och flera användare
 
-| ID | Funktion hos Clozemaster | Varför inte |
+**Gör detta innan riktig data samlas.** Idag saknar `Card`, `ReviewLog` och `AppSettings` en användare, och API:t skyddas av en delad nyckel.
+Att lägga till användare efter att data finns kräver en migration av allt som redan spelats.
+
+| ID | Story | Acceptans | Prio | Storl. | Status |
+|---|---|---|---|---|---|
+| E11-01 | **Användarmodell.** `User`-tabell. `UserId` på `Card` (nyckel `UserId + ClozeId`), `ReviewLog` och `AppSettings` (en rad per användare). Befintlig data flyttas till första användaren. | Global query-filter på `UserId`. **Integrationstest per endpoint: användare A ser eller ändrar aldrig B:s data.** Migration provad på en databas med data. | **M** | L | ⬜ |
+| E11-02 | **Autentisering med bearer-token** (OIDC, PKCE) i stället för delad API-nyckel. Samma flöde för PWA och senare native-app (D7). | API validerar JWT och mappar `sub` till `User`. Inga cookies krävs. API-nyckeln tas bort eller blir bara för lokal utveckling. Token förnyas utan att avbryta en runda. | **M** | M | ⬜ |
+| E11-03 | **Inloggningssätt**: e-post (magic link eller passkey), Google, Apple. | Provat på iOS och Android. Apple kräver normalt Sign in with Apple om andra sociala inloggningar erbjuds i en iOS-app. **Verifiera aktuell regel.** | **S** | M | ⬜ |
+| E11-04 | **Onboarding**: välj mål och nivå (E14-01), daglig tid, och guide för att **spara på hemskärmen** (iOS: Dela → Lägg till på hemskärmen. Android: installationsknapp). | Ny användare når första rundan på under två minuter. Guiden visas bara i webbläsare, inte i installerad app. | **M** | M | ⬜ |
+| E11-05 | **Kontohantering**: logga ut överallt, byt e-post, **exportera all min data**, **radera konto och all data**. | Radering tar bort `User`, `Card`, `ReviewLog`, inställningar och egna samlingar. Export ger en JSON med allt. Båda testade. | **M** | M | ⬜ |
+| E11-06 | **Integritet och juridik**: integritetspolicy, villkor, samtycke, dataminimering, lagring i EU, databehandlaravtal (Azure, Anthropic, inloggningsleverantör), åldersgräns. | Granskad av någon med juridisk kompetens **före** första externa användare. Policyn finns i appen. | **M** | M | ⬜ |
+| E11-07 | **Missbruksskydd**: rate limiting per användare, kvoter för LLM och TTS, e-postverifiering. | Kvotöverskridande ger tydligt felmeddelande. Kostnad per användare går att läsa (E12-02). | **S** | M | ⬜ |
+| E11-08 | **Delat innehåll och personlig data hålls isär.** `Sentence`, `Word`, `Cloze` är globala och skrivskyddade för användare. Egna samlingar och redigeringar ägs av användaren. | Importen kan köras utan att röra användardata. Redigeringar av en mening är per användare (E4-03). | **M** | M | ⬜ |
+| E11-09 | **Språkneutral modell** (ersätter E9-01): `Language`, kurs (`Course` = målspråk + stödspråk) per användare, och språk per mening, ord och samling. | Befintlig spanska data blir kurs `es←en`. API:t tar `courseId`. Alla frågor filtrerar på kurs. | **M** | M | ⬜ |
+| E11-10 | **Innehållsadmin**: se rapporterade meningar (E4-04), dölja och rätta, se kvalitetsmått. | Enkel adminvy för roll `admin`. | **S** | M | ⬜ |
+| E11-11 | **Skalning**: anslutningspool, statistik som SQL-aggregering, cache, lasttest. | Lasttest med 1 000 samtidiga användare och 1 000 000 loggrader. Svarstid för `/api/session` under 300 ms (föreslagen gräns). | **S** | M | ⬜ |
+
+---
+
+## Epic 12 – Betalningsberedskap (bygg inte betalning nu)
+
+Målet är att en betalmodell ska gå att lägga till utan att skriva om appen. **Ingen betalning, inga priser och inga butiksköp byggs i den här epiken.**
+
+| ID | Story | Acceptans | Prio | Storl. | Status |
+|---|---|---|---|---|---|
+| E12-01 | **Entitlements-lager**: `Plan` och rättigheter (till exempel max rundstorlek, lyssningsrundor per dag, egna samlingar, Explain per dag) läses från en enda server-tjänst. Alla användare får en plan med full tillgång tills vidare. | Inga funktionsgränser är hårdkodade i klienten. Test visar att en "gratis"-plan begränsar och en "full"-plan inte gör det. Klienten läser rättigheter från API:t. | **M** | M | ⬜ |
+| E12-02 | **Användningsmätning** per användare: LLM-anrop, TTS-tecken, lagring, aktiva dagar. | Kostnad per aktiv användare går att räkna ut. Underlag för prissättning (D8). | **S** | M | ⬜ |
+| E12-03 | **Betalarkitektur**: webb via Stripe Billing, mobil via butikernas köp (till exempel via RevenueCat), allt som uppdaterar samma entitlement. | Designdokument (ADR) med flöden för köp, förnyelse, avbokning, återbetalning och återställning av köp. **Ingen kod.** Verifiera Apples och Googles aktuella regler för digitala prenumerationer. | **S** | S | ⬜ |
+| E12-04 | **Gratisnivå och provperiod**: vad som är gratis, vad som ligger bakom betalning (D8). | Beslutad tabell av funktion och nivå. Ingen implementation. | **S** | S | ⬜ |
+| E12-05 | **Paywall-komponenter** bakom en funktionsflagga. | Komponenter finns men visas aldrig förrän flaggan sätts. | **C** | S | ⬜ |
+| E12-06 | **Faktura, kvitto, moms (EU) och regionpriser.** | Byggs när betalning byggs. | **C** | M | ⬜ |
+
+---
+
+## Epic 13 – Mobilberedskap (PWA nu, native senare)
+
+| ID | Story | Acceptans | Prio | Storl. | Status |
+|---|---|---|---|---|---|
+| E13-01 | **Beslut: Capacitor kring den befintliga React-PWA:n.** Alternativ: React Native/Expo (mer native-känsla, UI skrivs om) eller Flutter (allt skrivs om). | ADR med motivering. En teknisk spik där PWA:n körs i Capacitor på iOS och Android och spelar en runda inklusive ljud. | **M** | M | ⬜ |
+| E13-02 | **Plattformsadapter** i frontend för lagring, ljud, push, mikrofon och taligenkänning, delning och köp. Webbimplementation nu, Capacitor-plugin senare. | Ingen direkt användning av `localStorage`, `Notification` eller `SpeechRecognition` utanför adaptern. Lint-regel som upprätthåller det. | **M** | M | ⬜ |
+| E13-03 | **API-first**: versionerat (`/api/v1`), allt via bearer-token, OpenAPI-spec, genererade TypeScript-typer. | Specen genereras i bygget. Klienten använder genererade typer. Inget beroende av cookies. | **M** | M | ⬜ |
+| E13-04 | **Offline-first datalager** med synk, versionsfält och konfliktregler. På native kan SQLite ersätta IndexedDB bakom samma adapter. | Dokumenterade konfliktregler. Test med två enheter som spelar samma kort offline. | **S** | L | 🟡 kö finns |
+| E13-05 | **Ljud på iOS**: autoplay-begränsningar, tyst-läge, bakgrundsljud. | Provat på riktig iPhone: ljud startar efter första tryck och spelas även efter att skärmen låsts om det är avsett. | **M** | M | ⬜ |
+| E13-06 | **Push-notiser**: webbpush först (på iOS krävs installerad PWA), sedan APNs/FCM från samma server-API. | Användaren väljer tid. Avanmälan fungerar. Samma servermodell för webb och native. | **S** | M | ⬜ |
+| E13-07 | **Designsystem**: tokens, komponenter, safe-area, touch targets ≥ 44 px, dynamisk textstorlek. | Samma komponenter i PWA och Capacitor. Dokumenterat. | **S** | M | 🟡 tokens finns |
+| E13-08 | **PWA-upplevelse**: ikoner, splash, installationsguide (se E11-04), uppdateringsbanner när en ny version finns. | Ny version erbjuds utan att tappa en pågående runda. | **M** | S | 🟡 manifest finns |
+| E13-09 | **Länkar in i appen** (universal/app links) och delning. | Länk öppnar rätt skärm i installerad app. | **C** | S | ⬜ |
+| E13-10 | **Butiksförberedelse**: ikoner, skärmbilder, integritetsdeklaration, utvecklarkonton, TestFlight och intern testning på Android. | Checklista per butik. Verifiera avgifter och regler. | **S** | M | ⬜ |
+| E13-11 | **Tala/mikrofon på mobil**: Web Speech API är opålitligt på iOS Safari. Utred Azure Speech eller native plugin. | Teknisk spik med mätning av träffsäkerhet på spanska. Underlag för E3-03 och E14-10. | **S** | M | ⬜ |
+
+---
+
+## Epic 14 – Lärandeeffekt (så att man blir *betydligt* bättre)
+
+**Varför det här behövs.** Cloze-övningar bygger framför allt ordförråd och läsigenkänning. För att bli betydligt bättre i spanska behövs
+också hörförståelse i verkligt tempo, egen produktion (skriva och tala hela meningar), grammatik, stora mängder läs- och lyssningstid, och
+**mätning** så att du ser att du blir bättre. Utan det är en cloze-app en bra ordförrådstränare men inte hela vägen. Punkterna nedan är
+mina hypoteser om vad som ger mest effekt och ska prövas mot dina resultat (E14-12).
+
+| ID | Story | Acceptans | Prio | Storl. | Status |
+|---|---|---|---|---|---|
+| E14-01 | **Placeringstest.** Adaptivt ordförrådstest ger uppskattad ordförrådsstorlek och CEFR-nivå (A1–C2). | Test på under 5 minuter. Startposition i frekvensordningen sätts efter resultatet och redan kända ord hoppas över. Metoden och osäkerheten beskrivs för användaren. | **M** | M | ⬜ |
+| E14-02 | **Mål och plan**: mål (till exempel B1 om sex månader, resa, jobb), daglig tid, veckomål. | Appen visar om du ligger i fas och vad som krävs. | **M** | M | ⬜ |
+| E14-03 | **Framstegsmätning**: uppskattad ordförrådsstorlek, hur stor del av vanlig text du förstår, retention, och ett omtest var fjärde vecka. | Graf över tid på Statistik. Metoden dokumenterad. | **M** | M | ⬜ |
+| E14-04 | **Svagpunktsträning**: använd FSRS-svårighet och felmönster (accent, böjning, por/para) för att styra extra övning. | Knappen "Träna mina svåra ord". Felmönster loggas per svar. | **S** | M | ⬜ |
+| E14-05 | **Diktamen med hela meningar**: lyssna och skriv hela meningen, i naturligt tempo. | Nytt läge. Rättning per ord med markering. Flera röster och dialekter. | **S** | M | ⬜ |
+| E14-06 | **Översätt till spanska**: skriv hela meningen på spanska (aktiv produktion). | LLM bedömer mot referens och ger feedback på grammatik. Kostnadstak (D6, E11-07). | **S** | L | ⬜ |
+| E14-07 | **Grammatikspår**: kort lektion och övningar per punkt i en ordnad läroplan (ser/estar, pretérito/imperfecto, subjuntivo …). | Läroplan med progressionskarta. Bygger på E2-03. | **S** | L | ⬜ |
+| E14-08 | **Läsning och lyssning i volym**: berättelser där cirka 95 % av orden är kända, med tryck-för-ord. | Läs- och lyssningstid mäts. Bygger på fas 2 i specen. | **S** | L | ⬜ |
+| E14-09 | **Samtalsträning med AI**: text och senare röst, rollspel på din nivå, rättning i efterhand. | Kostnadstak per användare. Moderering. Tydlig markering att det är en AI. | **C** | L | ⬜ |
+| E14-10 | **Uttalsträning** med bedömning (D11). | Beslut om bedömningsmetod efter E13-11. | **C** | L | ⬜ |
+| E14-11 | **Fraser och kollokationer**, inte bara enskilda ord (luckan kan vara en fras). | Importen kan välja fraslucka. FSRS hanterar den som vilket kort som helst. | **C** | M | ⬜ |
+| E14-12 | **Effektmätning av produkten**: aktivering, retention dag 1/7/30, studietid per vecka, och förändring i placeringstest över tid. | Integritetsvänlig mätning. Dashboard för produktägaren. Mål sätts när första testresultaten finns. | **S** | M | ⬜ |
+| E14-13 | **Svenska som stödspråk** (D10): svenska översättningar och förklaringar. | Utredning av täckning och kvalitet. Beslut om tillvägagångssätt. | **S** | M | ⬜ |
+
+---
+
+## Epic W – Skjuts upp eller avstår
+
+| ID | Funktion hos Clozemaster | Beslut |
 |---|---|---|
-| W-01 | Free/Pro-uppdelning, prenumeration, betalning | En användare. Alla funktioner är på. |
-| W-02 | Gratisgränser (en lyssningsrunda per dag, en talrunda per vecka) | Finns för att styra betalning. Ingen mening här. |
-| W-03 | Forum och communityfunktioner | Ingen community. |
-| W-04 | Native iOS/Android-appar | PWA räcker enligt specen (D4). Omprövas om Tala-läget kräver det. |
-| W-05 | Leaderboards mot andra användare | Kräver konton och fler användare (D2, D5). |
+| W-01 | Free/Pro-uppdelning, prenumeration, betalning | **Skjuts upp.** Förbereds i epic 12. Byggs när D8 är beslutad. |
+| W-02 | Gratisgränser (enligt recensioner: begränsad lyssning och tal, mindre rundor) | **Skjuts upp.** Blir plan-inställningar i E12-01. |
+| W-03 | Forum och communityfunktioner | **Skjuts upp.** Ingen community ännu. |
+| W-04 | Native iOS/Android-appar | **Ersatt av epic 13.** PWA nu, Capacitor sedan. |
+| W-05 | Leaderboards mot andra användare | **Möjligt efter epic 11.** Se E6-05. |
 
 ---
 
 ## Förslag på ordning
 
-**Sprint 1 – Bevisa kärnan med riktig data** (V-02, V-04, E7-01, E7-02, E3-01, E10-01, E10-02, E5-07)
-Mål: 2 000 riktiga meningar med riktigt ljud i appen, och en backlog utan **?**.
+Tanken: gör **envägsdörrarna** först, det som är dyrt att ändra när riktig data och användare finns. Bygg sedan innehåll och lärande.
 
-**Sprint 2 – Likvärdigt spelflöde** (E1-01, E1-03, E1-05, E2-01, E2-02, E2-04, E2-05, E5-02, E5-03)
-Mål: nivåer, samlingsväljare, rundlängd och mastery fungerar som hos Clozemaster.
+**Sprint 0 – Grunder (före riktig data)**
+E11-01 användarmodell, E11-02 bearer-auth, E11-08 innehåll/personlig data, E11-09 språkneutral modell, E13-03 `/api/v1` och OpenAPI,
+E13-02 plattformsadapter, E10-01 CI, E10-08 senaste .NET LTS.
+*Mål: samma app som idag, men med användare, versionerat API och språkneutral modell, så att inget behöver migreras senare.*
 
-**Sprint 3 – Motivation** (E6-01, E6-02, E6-03, E6-04, E8-01, E8-03)
-Mål: poäng, mål och utökad statistik. Appen är installerad och används dagligen.
+**Sprint 1 – Riktig data och ljud**
+V-02, V-04, E7-01, E7-02, E7-06 (licens, D9), E10-02, E5-07. **Utan ljud** (D12).
+*Mål: 2 000 riktiga, LLM-filtrerade meningar i flerval och skriv, och en backlog utan **?**.*
 
-**Sprint 4 – Lärstöd** (E4-01, E4-03, E4-04, E4-05, E3-05, E8-02)
-Mål: Explain, redigering och offline-nedladdning.
+**Sprint 2 – Lärkärnan och Clozemaster-paritet**
+E14-01 placeringstest, E14-02 mål, E14-03 mätning, E1-01, E1-03, E1-05, E2-01, E2-02, E2-04, E2-05, E5-02, E5-03.
+*Mål: du ser var du står, har ett mål och övar i nivåer.*
 
-**Sprint 5 – Egna samlingar och Grammar** (E2-03, E2-06, E2-07, E2-08)
+**Sprint 3 – Motivation och daglig användning**
+E6-01, E6-02, E6-03, E6-04, E8-01, E8-03, E11-04 onboarding, E13-08, E13-05 ljud på iOS.
+*Mål: appen sparad på din hemskärm och använd varje dag.*
 
-**Sprint 6 – Läs och tala** (E3-02, E3-03, E2-09) efter beslut D4.
+**Sprint 4 – Lärstöd och effekt**
+E3-01 (ljud, när du vill ha lyssning), E4-01, E14-04, E14-05, E14-06, E8-02, E13-06, E4-03, E4-04.
+*Mål: du tränar svagheter, hör hela meningar och skriver egna.*
 
-**Därefter:** E9 (fler språk) när spanska används dagligen.
+**Sprint 5 – Innehåll**
+E2-03, E14-07 grammatik, E2-06, E2-07, E14-13.
+
+**Sprint 6 – Slutet beta med riktiga användare**
+E11-03, E11-05, E11-06, E11-07, E11-10, E11-11, E12-01, E12-02, E14-12, E10-03, E10-04.
+*Mål: 5–20 användare, riktiga mätvärden, juridiken klar. D9 och E11-06 är blockerande.*
+
+**Sprint 7 – Mobilapp**
+E13-01, E13-04, E13-10, E13-11, E3-03, E3-02, E14-08.
+*Mål: samma app i butikerna via Capacitor.*
+
+**Därefter:** E12-03 – E12-06 (betalning, när D8 är beslutad), E6-05 leaderboards, E9 (fler språk), E14-09 samtalsträning, E14-10 uttal.
 
 ---
 
