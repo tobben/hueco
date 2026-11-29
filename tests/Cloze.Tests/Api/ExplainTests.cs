@@ -277,3 +277,28 @@ public class ClaudeExplainerTests
         Assert.Contains("Do not invent rules", ClaudeExplainer.SystemEn);
     }
 }
+
+public class ExplainBaseUrlTests
+{
+    [Fact]
+    public async Task The_base_url_is_configurable_and_the_default_is_anthropic()
+    {
+        var calls = new List<string>();
+        var handler = new DelegatingStub(req => { calls.Add(req.RequestUri!.ToString()); return """{"content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":1,"output_tokens":1}}"""; });
+        var input = new ExplainInput("Quiero ____.", "café", "I want coffee.", "café", "NOUN", "sv");
+
+        var local = new ClaudeExplainer(new HttpClient(handler), Microsoft.Extensions.Options.Options.Create(new ExplainOptions { ApiKey = "k", BaseUrl = "http://127.0.0.1:9999/" }));
+        await local.ExplainAsync(input, CancellationToken.None);
+        var def = new ClaudeExplainer(new HttpClient(handler), Microsoft.Extensions.Options.Options.Create(new ExplainOptions { ApiKey = "k" }));
+        await def.ExplainAsync(input, CancellationToken.None);
+
+        Assert.Equal("http://127.0.0.1:9999/v1/messages", calls[0]);            // avslutande snedstreck hanteras
+        Assert.Equal("https://api.anthropic.com/v1/messages", calls[1]);
+    }
+
+    private sealed class DelegatingStub(Func<HttpRequestMessage, string> respond) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(respond(request), Encoding.UTF8, "application/json") });
+    }
+}

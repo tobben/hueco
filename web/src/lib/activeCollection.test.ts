@@ -68,5 +68,7 @@ describe('aktiv samling', () => {
     expect(roundQuery(undefined)).toBe('');
     expect(roundQuery('top-1000')).toBe('?collection=top-1000');
     expect(roundQuery('a b')).toBe('?collection=a%20b');
+    expect(roundQuery(null, { focus: 'hard' })).toBe('?focus=hard');
+    expect(roundQuery('top-1000', { focus: 'hard' })).toBe('?collection=top-1000&focus=hard');
   });
 });

@@ -1,19 +1,23 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Calendar } from '../components/Icons';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
-import type { Stats as S } from '../lib/types';
+import { cefrLabel, estimateText } from '../lib/learning';
+import type { PlacementResult, Stats as S } from '../lib/types';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
 export function Stats() {
   const [s, setS] = useState<S | null>(null);
   const [error, setError] = useState('');
+  const [history, setHistory] = useState<PlacementResult[]>([]);
   const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
     api.stats().then(setS).catch((e: Error) => setError(e.message));
+    api.placementResults().then(setHistory).catch(() => setHistory([]));
   }, [courseId]);
 
   const days = s?.perDay ?? [];
@@ -65,6 +69,24 @@ export function Stats() {
               <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{s.tomorrow.due} kort att repetera · {s.tomorrow.new} nya</div>
             </div>
           </div>
+
+          {history.length > 0 && (
+            <div className="card" style={{ padding: 16, gap: 10, borderRadius: 16 }} data-testid="placement-history">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <div className="sec-title">Dina placeringstest</div>
+                <Link to="/placering" className="btn-text">Gör om</Link>
+              </div>
+              <div className="muted" style={{ fontSize: 13 }}>Senaste: <b style={{ color: 'var(--text)' }}>{estimateText(history[0].estimatedVocabulary)}</b> · {cefrLabel(history[0].cefr)}. Siffrorna är uppskattningar.</div>
+              <ul className="history-list">
+                {history.map((h) => (
+                  <li key={h.id}>
+                    <span>{new Date(h.takenAt).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+                    <span><b>{estimateText(h.estimatedVocabulary)}</b> · {h.cefr}{h.partial ? ' (nedre gräns)' : ''}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
 
           {s.hardest.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

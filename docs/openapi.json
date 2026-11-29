@@ -1269,6 +1269,9 @@
           "204": {
             "description": "No Content"
           },
+          "403": {
+            "description": "Forbidden"
+          },
           "404": {
             "content": {
               "application/json": {
@@ -1309,6 +1312,9 @@
               }
             },
             "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         },
         "tags": [
@@ -1332,6 +1338,9 @@
         "responses": {
           "204": {
             "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         },
         "tags": [

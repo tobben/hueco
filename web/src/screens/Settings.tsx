@@ -3,11 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Back, Check, Info } from '../components/Icons';
 import { EmailBanner } from '../components/EmailBanner';
+import { HiddenList } from '../components/HiddenList';
 import { NumberStepper } from '../components/NumberStepper';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
 import { flushQueue, purgeUser } from '../lib/queue';
 import { files } from '../platform';
+import { actionErrorMessage, estimateText } from '../lib/learning';
 import { ACCENTS, updateSettings, useSettings, type ThemePref } from '../lib/settings';
 import type { ServerSettings } from '../lib/types';
 
@@ -40,6 +42,19 @@ export function Settings() {
     } catch (e) {
       setError((e as Error).message);
     }
+  }
+  // --- nivå ---
+  const course = auth.me?.courses.find((c) => c.id === auth.me?.activeCourseId) ?? auth.me?.courses[0];
+  const [rankMsg, setRankMsg] = useState('');
+  const [rankErr, setRankErr] = useState('');
+  async function resetStartRank() {
+    if (!course) return;
+    setRankMsg(''); setRankErr('');
+    try {
+      await api.setStartRank(course.id, 0);
+      setMe(await api.me());
+      setRankMsg('Nya ord börjar nu från början igen.');
+    } catch (e) { setRankErr(actionErrorMessage(e)); }
   }
   // --- konto ---
   const [name, setName] = useState(auth.me?.displayName ?? auth.user?.displayName ?? '');
@@ -275,10 +290,43 @@ export function Settings() {
                 {!VOICES.some((v) => v.id === srv.preferredVoice) && <option value={srv.preferredVoice}>{srv.preferredVoice}</option>}
               </select>
             </div>
+            <div className="field">
+              <label htmlFor="goal">Dagligt mål (poäng)</label>
+              <input id="goal" type="number" inputMode="numeric" min={0} max={10000} value={srv.dailyGoalPoints} onChange={(e) => setSrv({ ...srv, dailyGoalPoints: Math.max(0, Math.min(10000, num(e.target.value, 0))) })} aria-describedby="goal-h" />
+              <span className="hint" id="goal-h">0 = inget dagligt mål. Målet visas som ett framsteg på startsidan.</span>
+            </div>
             <button className="btn-primary" onClick={save}>Spara</button>
             {msg && <div className="toast" role="status">{msg}</div>}
           </>
         )}
+        <div className="sec-title" style={{ marginTop: 8 }}>Nivå</div>
+        {course && (
+          <div className="sub-section" data-testid="level-section">
+            <div style={{ fontSize: 15 }}>
+              {course.estimatedVocabulary != null ? <>Din uppskattade nivå: <b>{estimateText(course.estimatedVocabulary)}</b>{course.cefr ? ` (${course.cefr})` : ''}.</> : 'Du har inte gjort något placeringstest än.'}
+            </div>
+            <div className="muted" style={{ fontSize: 14 }} data-testid="start-rank">Nya ord börjar vid frekvensrang {course.startRank.toLocaleString('sv-SE')}{course.startRank === 0 ? ' (från början)' : ''}.</div>
+            <Link to="/placering" className="btn-ghost">{course.estimatedVocabulary != null ? 'Gör om placeringstestet' : 'Gör placeringstest'}</Link>
+            {course.startRank > 0 && <button className="btn-ghost" onClick={() => void resetStartRank()}>Börja från början</button>}
+            {rankMsg && <div className="toast" role="status">{rankMsg}</div>}
+            {rankErr && <div className="notice" role="alert">{rankErr}</div>}
+          </div>
+        )}
+
+        <div className="sec-title" style={{ marginTop: 8 }}>AI-förklaringar</div>
+        <div className="field">
+          <span className="lab" id="exl-l">Språk för förklaringar</span>
+          <div className="seg two" role="group" aria-labelledby="exl-l">
+            <button aria-pressed={s.explainLanguage === 'sv'} onClick={() => updateSettings({ explainLanguage: 'sv' })}>Svenska</button>
+            <button aria-pressed={s.explainLanguage === 'en'} onClick={() => updateSettings({ explainLanguage: 'en' })}>English</button>
+          </div>
+          <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Gäller knappen Förklara efter ett svar. Valet sparas bara på den här enheten.</div>
+        </div>
+
+        <HiddenList />
+
+        {auth.me?.role === 'admin' && <Link to="/admin/rapporter" className="btn-ghost" data-testid="admin-link">Administrera rapporter</Link>}
+
         <details className="adv">
           <summary>Avancerat</summary>
           <div className="field">

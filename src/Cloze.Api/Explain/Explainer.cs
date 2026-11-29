@@ -12,6 +12,8 @@ public class ExplainOptions
     /// <summary>"anthropic" slår på förklaringar. Tomt = avstängt (knappen ska döljas).</summary>
     public string Provider { get; set; } = "";
     public string ApiKey { get; set; } = "";
+    /// <summary>Anthropic Messages API. Kan pekas om till en proxy (eller en låtsasserver i test).</summary>
+    public string BaseUrl { get; set; } = "https://api.anthropic.com";
     public string Model { get; set; } = "claude-haiku-5-5";
     public int MaxTokens { get; set; } = 500;
 
@@ -81,7 +83,7 @@ public sealed class ClaudeExplainer(HttpClient http, IOptions<ExplainOptions> op
             messages = new[] { new { role = "user", content = BuildUserMessage(input) } },
         };
 
-        using var req = new HttpRequestMessage(HttpMethod.Post, "https://api.anthropic.com/v1/messages") { Content = JsonContent.Create(body) };
+        using var req = new HttpRequestMessage(HttpMethod.Post, o.BaseUrl.TrimEnd('/') + "/v1/messages") { Content = JsonContent.Create(body) };
         req.Headers.Add("x-api-key", o.ApiKey);
         req.Headers.Add("anthropic-version", "2023-06-01");
 

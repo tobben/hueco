@@ -56,7 +56,11 @@ export function useActiveCollection(): string | null {
   return useSyncExternalStore(subscribe, () => getActiveCollection(), () => null);
 }
 
-/** Söksträng för en runda: `?collection=slug`, eller tom för alla samlingar. */
-export function roundQuery(collection: string | null | undefined): string {
-  return collection ? `?collection=${encodeURIComponent(collection)}` : '';
+/** Söksträng för en runda: `?collection=slug` och/eller `focus=hard` (extra övning på svåra ord), eller tom. */
+export function roundQuery(collection: string | null | undefined, extra?: { focus?: 'hard' }): string {
+  const parts: string[] = [];
+  if (collection) parts.push(`collection=${encodeURIComponent(collection)}`);
+  if (extra?.focus) parts.push(`focus=${extra.focus}`);
+  const s = parts.join('&');
+  return s ? `?${s}` : '';
 }

@@ -79,6 +79,41 @@ poäng, samt spärren för obekräftad e-post (spärrskärm, "Jag har bekräftat
   (`<userId>:<kurs>:session:<läge>:<samling>`) tar hänsyn till vald samling.
 * Samlingar visar "inlärda X av Y" med en tvåfärgad stapel: inlärda (fylld) och sedda (randig).
 
+## Lärfunktioner: placeringstest, dagligt mål, svåra ord, AI-förklaring, anteckning/dölj/rapportera, admin
+
+Allt nedan följer `docs/API.md` / `docs/openapi.json` och är testat mot mocken (kontraktstestet validerar varje svar mot schemat och
+`NOT_MOCKED_YET` är tom: alla endpoints täcks). Bara det som kräver nät är nätberoende, och **inget av det köas offline**.
+
+| Funktion | Var | Anteckning |
+|---|---|---|
+| Placeringstest | `/placering` (`screens/Placement.tsx`) | ~20 flervalsfrågor i Flerval-stilen men utan rätt/fel. "Vet inte" skickas som `answer: null`. Inget går att ändra efter svar. Resultat: `≈ 3 500 ord`, CEFR, stapel per frekvensband (med `role="img"` + textalternativ och procent som text), varning vid `partial`/tunt band, förklaring av osäkerheten. Val: "Börja på min nivå" (`PUT /courses/{id}/start-rank` med `suggestedStartRank`) eller "Börja från början" (0). Offline: tydligt "kräver nät". |
+| Ingångar | Hem, Inställningar → Nivå, Statistik | Hem visar "Hitta din nivå" tills ett test är gjort, sedan en rad med senaste uppskattningen (ur `me.courses[]`). Statistik listar historiken (`GET /placement/results`). Inställningar visar startrang och "Börja från början". |
+| Dagligt mål | Hem + Inställningar → Träning | Förlopp "Dagens mål: 80 av 100 poäng" (progressbar med `aria-valuetext`), "Målet är nått" vid `goal.reached`, dolt helt vid mål 0. |
+| Svåra ord | Hem "Träna mina svåra ord" | `GET /session?focus=hard` (`/runda/<läge>?focus=hard`). Sammanfattningen säger "Extra övning"; tom lista ger ett vänligt meddelande. Egen cache-nyckel. |
+| AI-förklaring | Efter svar (`components/CardTools.tsx`) | Knappen "Förklara" visas bara om `GET /explain/status` säger `enabled`. Kortet är märkt "Förklaring skriven av AI. Den kan innehålla fel." och visar "kvar idag: N". 429/501/502/offline har egna svenska meddelanden. Språk Svenska/English väljs lokalt i Inställningar (`explainLanguage`, standard sv). |
+| Anteckning | Efter svar + diskret rad på kortet | Textarea, max 500 tecken med räknare, sparas vid blur eller med knapp, tom text raderar. |
+| Dölj / rapportera | Efter svar → "Mer" | "Dölj den här meningen", "Rapportera meningen…" (riktiga radioknappar, kommentar max 300). Rundan går vidare. Inställningar → "Dolda meningar" med "Visa igen". |
+| Admin | `/admin/rapporter` (`screens/AdminReports.tsx`) | Länk i Inställningar bara om `me.role === 'admin'`. Rapporter per mening med orsaker och kommentarer, "Markera som hanterad", "Stäng av meningen för alla"/"Slå på igen", flik Hanterade. Andra får ett vänligt 403-meddelande utan att klienten ens frågar servern. |
+
+Ren logik (texter, procent, gränser, felmeddelanden) ligger i `src/lib/learning.ts` och är enhetstestad i `src/lib/learning.test.ts`.
+
+### Mocken och lärfunktionerna
+
+* Admin: registrera dig som `MOCK_ADMIN_EMAIL` (standard `admin@example.com`) för rollen `admin`.
+* AI-förklaring: `POST /__mock/explain` med `{ "enabled": bool, "fail": bool, "dailyLimit": n }` styr av/på, 502 och dagsgränsen (429).
+  `MOCK_EXPLAIN=off` startar mocken med funktionen avstängd.
+* Rapport döljer meningen för den som rapporterade (som servern), 20 rapporter per dygn, `focus=hard` ger kort sedda minst två gånger.
+
+### E2E för lärfunktionerna
+
+```bash
+npm run build && node scripts/e2e-learning.cjs --shots     # startar eget mock-/preview-par på 5292/4292
+```
+
+Riktig Chromium (390×844, `serviceWorkers: 'block'`) som kör placeringstestet (inkl. offline och `answer: null`), startrang, dagligt mål
+(nått, noll), svåra ord, förklaring (sv/en, 429, 502, offline, av), anteckning (500-gräns, radera, offline), dölj/visa igen, rapport,
+samt att adminvyn är stängd för vanliga användare och fungerar för admin. Misslyckas på alla konsolfel.
+
 ## Miljövariabler och inställningar
 
 | Namn | Vad |
@@ -134,6 +169,6 @@ Webbimplementation nu, Capacitor-plugin senare. Resten av koden importerar bara 
 
 `src/lib/grading.ts` (rättning/betyg, port av serverlogiken), `src/lib/queue.ts` (offline-kö per användare),
 `src/lib/auth.ts` (tokens, användare, profil, aktiv kurs), `src/lib/session.ts` (hämtar `/me`), `src/lib/gate.ts` (spärr för obekräftad e-post),
-`src/lib/forms.ts`, `src/lib/activeCollection.ts`, `src/lib/roundResult.ts`,
+`src/lib/forms.ts`, `src/lib/activeCollection.ts`, `src/lib/roundResult.ts`, `src/lib/learning.ts`, `src/components/CardTools.tsx`, `src/components/HiddenList.tsx`,
 `src/api.ts` (klient med förnyelse), `src/api/schema.d.ts` (genererad), `tools/gen-api/` (generatorn), `src/platform/*` (adapter), `src/screens/*` (inkl. `Login`, `Settings` med Konto),
 `dev-mock/server.mjs`.

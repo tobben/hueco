@@ -81,12 +81,12 @@ public static class Endpoints
 
         var admin = api.MapGroup("/admin").RequireAuthorization("admin").WithTags("Administration");
         admin.MapGet("/reports", async (bool? resolved, CardMetaService svc, CancellationToken ct) => Results.Ok(await svc.ListReportsAsync(resolved ?? false, ct)))
-            .Produces<List<AdminReportDto>>();
+            .Produces<List<AdminReportDto>>().Produces(StatusCodes.Status403Forbidden);
         admin.MapPost("/reports/{clozeId:long}/resolve", async (long clozeId, CardMetaService svc, CancellationToken ct) =>
-            { await svc.ResolveReportsAsync(clozeId, ct); return Results.NoContent(); }).Produces(StatusCodes.Status204NoContent);
+            { await svc.ResolveReportsAsync(clozeId, ct); return Results.NoContent(); }).Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status403Forbidden);
         admin.MapPut("/clozes/{clozeId:long}/disabled", async (long clozeId, SetDisabledRequest r, CardMetaService svc, CancellationToken ct) =>
             await svc.SetDisabledAsync(clozeId, r.Disabled, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Meningen finns inte.")))
-            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404);
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
 
         api.MapPost("/cards/{clozeId:long}/known", async (long clozeId, ReviewService reviews, CancellationToken ct) =>
                 await reviews.MarkKnownAsync(clozeId, ct) is { } r

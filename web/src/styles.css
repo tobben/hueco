@@ -209,3 +209,39 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .status-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
 .status-badge.ok { color: var(--good); }
 .status-badge.no { color: var(--warn); }
+
+/* placeringstest: stapeldiagram med procenttext, så att färgen aldrig bär informationen ensam */
+.bandchart { display: flex; flex-direction: column; gap: 10px; }
+.bandrow { display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 13px; }
+.bandlab { color: var(--muted); }
+.bandbar { height: 14px; border-radius: 7px; background: var(--track); overflow: hidden; display: block; }
+.bandbar > span { display: block; height: 100%; background: var(--accent); border-radius: 7px; }
+.bandval { text-align: right; font-weight: 600; }
+
+/* startsidan: nivå, dagligt mål */
+.placement-card { gap: 8px; text-decoration: none; color: inherit; }
+.placement-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--border); text-decoration: none; color: inherit; }
+.goal-done { font-size: 13px; font-weight: 600; color: var(--good); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--good-border); background: var(--good-bg); }
+.history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.history-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
+
+/* förklaring, anteckning, mer-meny */
+.explain { display: flex; flex-direction: column; gap: 10px; }
+.explain-card { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.ai-label { font-size: 13px; font-weight: 600; color: var(--accent-ink); }
+.note-editor textarea, .more textarea, .admin-card textarea { border-radius: 12px; border: 1px solid var(--border); background: var(--surface); padding: 10px 14px; font-size: 16px; line-height: 1.4; resize: vertical; font-family: inherit; color: var(--text); }
+.more { display: flex; flex-direction: column; gap: 8px; }
+.report-fieldset { border: 0; margin: 0; padding: 0; }
+.radio-row { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; }
+.radio-row input { width: 22px; height: 22px; accent-color: var(--accent); flex: none; }
+.note-line { font-size: 13px; color: var(--muted); border-left: 2px solid var(--border); padding-left: 10px; margin-top: 10px; }
+.hidden-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.hidden-items li { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+.hidden-items li:first-child { border-top: 0; padding-top: 0; }
+
+/* admin */
+.admin-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.admin-card { gap: 10px; padding: 16px; }
+.admin-comments { margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted); }
+.admin-actions { display: flex; flex-direction: column; gap: 8px; }
+@media (min-width: 480px) { .admin-actions { flex-direction: row; flex-wrap: wrap; } }

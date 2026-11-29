@@ -9,6 +9,7 @@ import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } fro
 import { deriveRating, gradeAnswer } from '../lib/grading';
 import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
 import { getAuth } from '../lib/auth';
+import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
 import { cacheGet, cacheSet, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 
@@ -197,8 +198,9 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
 
 /* ---------- efter svaret ---------- */
 
-function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onNext: () => void }) {
+function FeedbackView({ card, res, n, total, onKnown, onNext, onNote, onSkipped }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
   const [slow, setSlow] = useState(false);
+  const explain = useExplainStatus();
   const given = res.given?.trim() ?? '';
   let tone: 'good' | 'warn' | 'bad' = 'good';
   let title = 'Rätt!';
@@ -223,7 +225,12 @@ function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; re
   }
   useEffect(() => {
     // Fördröjd, så att Enter som skickade svaret inte även går vidare till nästa kort.
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.repeat) onNext(); };
+    const onKey = (e: KeyboardEvent) => {
+      // Enter i en anteckning, en kommentar eller på en knapp ska inte hoppa till nästa kort.
+      const t = e.target as HTMLElement | null;
+      if (t && ['TEXTAREA', 'INPUT', 'BUTTON', 'SELECT', 'A'].includes(t.tagName)) return;
+      if (e.key === 'Enter' && !e.repeat) onNext();
+    };
     const t = setTimeout(() => window.addEventListener('keydown', onKey), 300);
     return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
   }, [onNext]);
@@ -262,6 +269,12 @@ function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; re
         </div>
       </div>
 
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 18 }}>
+        <ExplainPanel clozeId={card.clozeId} status={explain} />
+        <NoteEditor clozeId={card.clozeId} initial={card.note ?? null} onSaved={onNote} />
+        <MoreMenu clozeId={card.clozeId} onDone={onSkipped} />
+      </div>
+
       <div style={{ flex: 1 }} />
       <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 13, margin: '16px 0 12px' }}>
         <span>Räknas som <span style={{ color: 'var(--text)' }}>{ratingLabel(res.rating)}</span></span>
@@ -284,6 +297,8 @@ export function Round() {
   // Ljud av: en direktlänk till Lyssna spelas som Flerval i stället.
   const mode: Mode = requested === 'listen' && !soundOn() ? 'choice' : requested;
   const collection = sp.get('collection') ?? undefined;
+  /** Extra övning på svåra ord (`?focus=hard`). */
+  const focus: 'hard' | null = sp.get('focus') === 'hard' ? 'hard' : null;
 
   const [cards, setCards] = useState<Card[]>([]);
   const [idx, setIdx] = useState(0);
@@ -295,17 +310,19 @@ export function Round() {
   const [outcomes, setOutcomes] = useState<ServerOutcome[]>([]);
   const shownAt = useRef(0);
   const [offlineNote, setOfflineNote] = useState(false);
+  /** Kort besked på nästa kort, till exempel att en mening dolts. */
+  const [toast, setToast] = useState('');
 
   const load = useCallback(async () => {
-    setPhase('loading'); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null);
+    setPhase('loading'); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
-      r = await api.session(mode, undefined, collection);
-      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection), r);
+      r = await api.session(mode, undefined, collection, focus);
+      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, focus), r);
     } catch (e) {
       if (e instanceof ApiError && e.network) {
-        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection));
+        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, focus));
         if (r) setOfflineNote(true);
       }
       if (!r) { setError((e as Error).message); setPhase('error'); return; }
@@ -315,7 +332,7 @@ export function Round() {
     setCards(list);
     shownAt.current = Date.now();
     setPhase(list.length ? 'question' : 'empty');
-  }, [mode, collection]);
+  }, [mode, collection, focus]);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void flushQueue(); }, []);
@@ -368,10 +385,13 @@ export function Round() {
     }
   }
 
+  const saveNote = (text: string | null) => setCards((cs) => cs.map((c, i) => (i === idx ? { ...c, note: text } : c)));
+
   const next = useCallback(() => {
     stop();
     if (idx + 1 >= cards.length) { setPhase('done'); return; }
     setIdx(idx + 1); setRes(null);
+    setToast('');
     shownAt.current = Date.now();
     setPhase('question');
   }, [idx, cards.length]);
@@ -386,7 +406,7 @@ export function Round() {
   if (phase === 'empty') return (
     <div className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
-      <div className="center"><h1 className="title">Klart för idag</h1><p className="muted">{mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
+      <div className="center"><h1 className="title">{focus === 'hard' ? 'Inga svåra ord än' : 'Klart för idag'}</h1><p className="muted">{focus === 'hard' ? 'Du har inga svåra ord just nu. Ord du ofta missar dyker upp här, så kom tillbaka efter några fler rundor.' : mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
     </div>
   );
   if (phase === 'done') {
@@ -398,7 +418,7 @@ export function Round() {
       <div className="screen">
         <div className="center">
           <h1 className="title" style={{ fontSize: 34 }}>Bra jobbat!</h1>
-          <p className="muted">{tally.length} kort i rundan</p>
+          <p className="muted">{focus === 'hard' ? 'Extra övning' : null}{focus === 'hard' ? ' · ' : ''}{tally.length} kort i rundan</p>
           <div className="tiles" style={{ width: '100%' }}>
             <div className="tile"><b style={{ color: 'var(--good)' }}>{good}</b><span>rätt</span></div>
             <div className="tile"><b style={{ color: 'var(--warn)' }}>{hard}</b><span>svåra</span></div>
@@ -411,7 +431,7 @@ export function Round() {
           {sum.unconfirmed > 0 && <p className="muted" style={{ fontSize: 13 }}>{sum.unconfirmed} svar väntar på synk. Poäng och nivå visas när de är skickade.</p>}
           <SyncBadge />
         </div>
-        <button className="btn-primary" onClick={() => void load()}>En runda till</button>
+        <button className="btn-primary" onClick={() => void load()}>{focus === 'hard' ? 'Mer extra övning' : 'En runda till'}</button>
         <Link to="/" className="btn-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => nav('/')}>Till startsidan</Link>
       </div>
     );
@@ -421,11 +441,13 @@ export function Round() {
   return (
     <div className="screen" key={`${idx}-${phase}`}>
       {phase === 'feedback' && res ? (
-        <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onNext={next} />
+        <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
       ) : (
         <>
           <TopBar n={idx + 1} total={cards.length} />
           {offlineNote && idx === 0 && <div className="toast" style={{ marginTop: 12 }}>Offline – spelar den hämtade rundan.</div>}
+          {toast && <div className="toast" role="status" style={{ marginTop: 12 }} data-testid="round-toast">{toast}</div>}
+          {card.note && <div className="note-line" data-testid="card-note">Din anteckning: {card.note}</div>}
           <SyncBadge />
           {mode === 'choice' && <ChoiceView card={card} onAnswer={answer} />}
           {mode === 'type' && <TypeView card={card} onAnswer={answer} />}

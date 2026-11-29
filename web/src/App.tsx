@@ -8,6 +8,8 @@ import { ForgotPassword } from './screens/ForgotPassword';
 import { ResetPassword } from './screens/ResetPassword';
 import { ConfirmEmailChange, VerifyEmail } from './screens/EmailLink';
 import { VerifyGate } from './screens/VerifyGate';
+import { AdminReports } from './screens/AdminReports';
+import { Placement } from './screens/Placement';
 import { Round } from './screens/Round';
 import { Settings } from './screens/Settings';
 import { Stats } from './screens/Stats';
@@ -50,6 +52,8 @@ export function App() {
         <Route path="/samlingar" element={guard(<Collections />)} />
         <Route path="/statistik" element={guard(<Stats />)} />
         <Route path="/runda/:mode" element={guard(<Round />)} />
+        <Route path="/admin/rapporter" element={guard(<AdminReports />)} />
+        <Route path="/placering" element={guard(<Placement />)} />
         <Route path="/installningar" element={guard(<Settings />)} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

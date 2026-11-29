@@ -10,6 +10,7 @@ import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/act
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cacheSet, sessionCacheKey } from '../lib/queue';
+import { cefrLabel, estimateText, goalText } from '../lib/learning';
 import { updateSettings, useSettings } from '../lib/settings';
 import type { CollectionInfo, Mode, Stats } from '../lib/types';
 
@@ -50,6 +51,9 @@ export function Home() {
   const pct = stats ? Math.min(100, Math.round((stats.learnedLemmas / goal) * 100)) : 0;
   const first = (auth.me?.displayName ?? auth.user?.displayName ?? '').trim();
   const activeName = cols.find((c) => c.slug === active)?.name ?? null;
+  const placed = auth.me?.courses.find((c) => c.id === courseId) ?? auth.me?.courses[0];
+  const hasPlacement = placed?.estimatedVocabulary != null;
+  const goalInfo = stats?.goal ? goalText(stats.goal) : null;
   const modes = s.sound ? MODES : MODES.filter((m) => m.id !== 'listen');
 
   // Ljud av: ett sparat Lyssna-val faller tillbaka på Flerval.
@@ -97,7 +101,37 @@ export function Home() {
           {active && <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>}
         </div>
         <button className="btn-primary" onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
+        {stats && stats.hardest.length > 0 && (
+          <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}>Träna mina svåra ord</button>
+        )}
       </div>
+
+      {goalInfo && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="daily-goal">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+            <div className="sec-title" id="goal-label">{goalInfo.label}</div>
+            {goalInfo.reached && <span className="goal-done" data-testid="goal-reached">Målet är nått</span>}
+          </div>
+          <div className="bar" role="progressbar" aria-labelledby="goal-label" aria-valuetext={`${goalInfo.label}${goalInfo.reached ? '. Målet är nått' : ''}`} aria-valuenow={goalInfo.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${goalInfo.pct}%` }} /></div>
+        </div>
+      )}
+
+      {hasPlacement ? (
+        <Link to="/placering" className="placement-row" data-testid="placement-row">
+          <span>
+            <span className="muted" style={{ fontSize: 13, display: 'block' }}>Din uppskattade nivå</span>
+            <span style={{ fontSize: 17, fontWeight: 600 }}>{estimateText(placed!.estimatedVocabulary!)}</span>
+            {placed!.cefr && <span className="muted" style={{ fontSize: 14 }}> · {cefrLabel(placed!.cefr)}</span>}
+          </span>
+          <span className="btn-text">Gör om</span>
+        </Link>
+      ) : (
+        <Link to="/placering" className="card placement-card" data-testid="placement-card">
+          <div className="sec-title">Hitta din nivå</div>
+          <div className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>Ett kort test (cirka 20 frågor) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.</div>
+          <span className="btn-text" style={{ alignSelf: 'flex-start' }}>Gör testet <Arrow /></span>
+        </Link>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>

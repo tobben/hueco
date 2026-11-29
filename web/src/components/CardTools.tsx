@@ -1,0 +1,164 @@
+import { useEffect, useId, useState } from 'react';
+import { api } from '../api';
+import { useSettings } from '../lib/settings';
+import { actionErrorMessage, explainErrorMessage, NOTE_MAX, noteLeft, REPORT_COMMENT_MAX, REPORT_REASONS } from '../lib/learning';
+import type { ExplainStatus, Explanation, ReportReason } from '../lib/types';
+
+/** Hämtar om AI-förklaringar finns. Fel (till exempel offline) betyder att knappen inte visas. */
+export function useExplainStatus(): ExplainStatus | null {
+  const [status, setStatus] = useState<ExplainStatus | null>(null);
+  useEffect(() => {
+    let live = true;
+    api.explainStatus().then((s) => { if (live) setStatus(s); }).catch(() => undefined);
+    return () => { live = false; };
+  }, []);
+  return status;
+}
+
+type ExplainState = { kind: 'idle' } | { kind: 'loading' } | { kind: 'done'; e: Explanation } | { kind: 'error'; message: string };
+
+/** "Förklara": bara om servern säger att funktionen är på. Aldrig köad offline. */
+export function ExplainPanel({ clozeId, status }: { clozeId: number; status: ExplainStatus | null }) {
+  const lang = useSettings().explainLanguage;
+  const [st, setSt] = useState<ExplainState>({ kind: 'idle' });
+  if (!status?.enabled) return null;
+
+  async function run() {
+    setSt({ kind: 'loading' });
+    try {
+      setSt({ kind: 'done', e: await api.explain(clozeId, lang) });
+    } catch (e) {
+      setSt({ kind: 'error', message: explainErrorMessage(e) });
+    }
+  }
+
+  return (
+    <div className="explain" data-testid="explain">
+      {st.kind !== 'done' && (
+        <button className="btn-chip" style={{ width: '100%' }} disabled={st.kind === 'loading'} onClick={() => void run()}>
+          {st.kind === 'loading' ? 'Förklarar…' : 'Förklara'}
+        </button>
+      )}
+      <div aria-live="polite">
+        {st.kind === 'loading' && <div className="muted" role="status" style={{ fontSize: 14 }}>Skapar en förklaring, det kan ta några sekunder.</div>}
+        {st.kind === 'error' && <div className="notice" role="alert" data-testid="explain-error">{st.message}</div>}
+        {st.kind === 'done' && (
+          <div className="explain-card" data-testid="explain-card">
+            <div className="ai-label">Förklaring skriven av AI. Den kan innehålla fel.</div>
+            <p lang={st.e.language} style={{ margin: '8px 0 0', lineHeight: 1.5, fontSize: 15 }}>{st.e.text}</p>
+            <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>kvar idag: {st.e.remainingToday}</div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** Egen anteckning: sparas när fältet lämnas eller med knappen. Tom text raderar. Kräver nät. */
+export function NoteEditor({ clozeId, initial, onSaved }: { clozeId: number; initial: string | null; onSaved: (text: string | null) => void }) {
+  const id = useId();
+  const [text, setText] = useState(initial ?? '');
+  const [saved, setSaved] = useState(initial ?? '');
+  const [state, setState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [error, setError] = useState('');
+
+  async function save() {
+    const next = text.trim();
+    if (next === saved.trim() || next.length > NOTE_MAX) return;
+    setState('saving'); setError('');
+    try {
+      await api.saveNote(clozeId, next);
+      setSaved(next); setText(next); setState('saved');
+      onSaved(next || null);
+    } catch (e) {
+      setState('error'); setError(actionErrorMessage(e));
+    }
+  }
+
+  const dirty = text.trim() !== saved.trim();
+  return (
+    <div className="field note-editor" data-testid="note-editor">
+      <label htmlFor={id}>Min anteckning</label>
+      <textarea id={id} rows={3} maxLength={NOTE_MAX} value={text} placeholder="Till exempel en minnesregel. Bara du ser den."
+        aria-describedby={`${id}-count`}
+        onChange={(e) => { setText(e.target.value); if (state !== 'idle') setState('idle'); }}
+        onBlur={() => void save()} />
+      <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+        <span id={`${id}-count`} className="muted" style={{ fontSize: 13 }} data-testid="note-count">{noteLeft(text)} tecken kvar</span>
+        <span className="row" style={{ gap: 10 }}>
+          {state === 'saved' && !dirty && <span role="status" style={{ fontSize: 13, color: 'var(--good)' }}>Sparad</span>}
+          <button className="btn-text" style={{ minHeight: 44 }} disabled={!dirty || state === 'saving'} onClick={() => void save()}>{state === 'saving' ? 'Sparar…' : 'Spara anteckning'}</button>
+        </span>
+      </div>
+      {state === 'error' && <div className="notice" role="alert">{error}</div>}
+    </div>
+  );
+}
+
+/** "Mer": dölj meningen eller rapportera den. Kräver nät. `onDone` får texten att visa när rundan går vidare. */
+export function MoreMenu({ clozeId, onDone }: { clozeId: number; onDone: (message: string) => void }) {
+  const [open, setOpen] = useState(false);
+  const [reporting, setReporting] = useState(false);
+  const [reason, setReason] = useState<ReportReason | ''>('');
+  const [comment, setComment] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const menuId = useId();
+  const groupId = useId();
+
+  async function hide() {
+    setBusy(true); setError('');
+    try {
+      await api.hide(clozeId);
+      onDone('Meningen är dold och visas inte mer. Du hittar den under Inställningar → Dolda meningar.');
+    } catch (e) { setError(actionErrorMessage(e)); setBusy(false); }
+  }
+
+  async function report() {
+    if (!reason) { setError('Välj vad som är fel först.'); return; }
+    setBusy(true); setError('');
+    try {
+      await api.report(clozeId, reason, comment);
+      onDone('Tack, rapporten är skickad. Meningen är också dold för dig.');
+    } catch (e) { setError(actionErrorMessage(e)); setBusy(false); }
+  }
+
+  return (
+    <div className="more" data-testid="more-menu">
+      <button className="btn-text" style={{ minHeight: 44 }} aria-expanded={open} aria-controls={menuId} onClick={() => { setOpen(!open); setReporting(false); setError(''); }}>Mer</button>
+      {open && (
+        <div id={menuId} className="sub-section">
+          {!reporting ? (
+            <>
+              <button className="btn-ghost" disabled={busy} onClick={() => void hide()}>Dölj den här meningen</button>
+              <button className="btn-ghost" disabled={busy} onClick={() => setReporting(true)}>Rapportera meningen…</button>
+            </>
+          ) : (
+            <form onSubmit={(e) => { e.preventDefault(); void report(); }}>
+              <fieldset className="report-fieldset" aria-describedby={groupId}>
+                <legend className="sec-title">Rapportera meningen</legend>
+                <div id={groupId} className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>Meningen döljs för dig direkt. Administratörer ser rapporten.</div>
+                {REPORT_REASONS.map((r) => (
+                  <label key={r.id} className="radio-row">
+                    <input type="radio" name="report-reason" value={r.id} checked={reason === r.id} onChange={() => setReason(r.id)} />
+                    <span>{r.label}</span>
+                  </label>
+                ))}
+              </fieldset>
+              <div className="field" style={{ marginTop: 10 }}>
+                <label htmlFor={`${groupId}-c`}>Kommentar (valfri)</label>
+                <textarea id={`${groupId}-c`} rows={2} maxLength={REPORT_COMMENT_MAX} value={comment} onChange={(e) => setComment(e.target.value)} />
+                <span className="muted" style={{ fontSize: 13 }}>{REPORT_COMMENT_MAX - comment.length} tecken kvar</span>
+              </div>
+              <div className="row" style={{ gap: 10, marginTop: 12 }}>
+                <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setReporting(false); setError(''); }}>Avbryt</button>
+                <button type="submit" className="btn-primary" style={{ flex: 1, width: 'auto' }} disabled={busy}>{busy ? 'Skickar…' : 'Skicka rapport'}</button>
+              </div>
+            </form>
+          )}
+          {error && <div className="notice" role="alert">{error}</div>}
+        </div>
+      )}
+    </div>
+  );
+}
