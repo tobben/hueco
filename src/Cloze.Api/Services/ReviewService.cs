@@ -54,7 +54,8 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
             {
                 return new Outcome.Ok(new ReviewResponse(
                     previous.Verdict, RatingName((Rating)previous.Rating), cloze.Answer,
-                    Utc.Of(card.Due), (int)Math.Round((card.Due - (card.LastReview ?? card.Due)).TotalDays)));
+                    Utc.Of(card.Due), (int)Math.Round((card.Due - (card.LastReview ?? card.Due)).TotalDays),
+                    Mastery.Percent(card.State, card.Stability), previous.Points));
             }
         }
 
@@ -80,8 +81,12 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
             db.Cards.Add(card);
         }
 
+        // För tidig repetition (kortet förfaller först om mer än 12 timmar) ger halva poängen.
+        var early = !wasNew && card.Due - answeredAt > Scoring.EarlyThreshold;
         var result = scheduler.Review(card.ToMemory(), rating, answeredAt);
         card.Apply(result);
+        var masteryAfter = Mastery.Percent(result.Memory);
+        var points = Scoring.Points(verdict, mode, masteryAfter, req.HintUsed, early);
 
         db.ReviewLogs.Add(new ReviewLog
         {
@@ -91,6 +96,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
             Mode = mode.ToWire(),
             Rating = (int)rating,
             Verdict = VerdictName(verdict),
+            Points = points,
             Answer = req.Answer,
             ElapsedMs = req.ElapsedMs,
             HintUsed = req.HintUsed,
@@ -101,7 +107,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
 
         await db.SaveChangesAsync(ct);
 
-        return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays));
+        return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays, masteryAfter, points));
     }
 
     public async Task<KnownResponse?> MarkKnownAsync(long clozeId, CancellationToken ct)
@@ -134,7 +140,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         var result = scheduler.MarkKnown(card.ToMemory(), now);
         card.Apply(result);
         await db.SaveChangesAsync(ct);
-        return new KnownResponse(Utc.Of(result.Due), result.IntervalDays);
+        return new KnownResponse(Utc.Of(result.Due), result.IntervalDays, Mastery.Percent(result.Memory));
     }
 
     public static string VerdictName(Verdict v) => v.ToString().ToLowerInvariant();

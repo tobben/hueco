@@ -42,7 +42,7 @@ Den första registreringen på en databas med data från före konton **övertar
 ```json
 { "id": "guid", "email": "a@b.se", "displayName": "Tobias", "role": "user",
   "courses": [ { "id": 1, "name": "Spanska från engelska", "targetLanguage": "es", "supportLanguage": "en" } ],
-  "activeCourseId": 1 }
+  "activeCourseId": 1, "emailVerified": true }
 ```
 
 ### PUT /api/v1/me
@@ -53,6 +53,34 @@ Den första registreringen på en databas med data från före konton **övertar
 
 ### DELETE /api/v1/me
 `{ "password": "..." }` → `204`. Raderar kontot och **all** användardata oåterkalleligt. **`403`** vid fel lösenord (`401` betyder alltid ogiltig eller utgången token, så klienten kan skilja på dem).
+
+### POST /api/v1/me/change-password  (kräver token)
+`{ "currentPassword": "...", "newPassword": "minst 10 tecken" }` → `200` ett **nytt** `AuthResponse`. Alla andra sessioner
+(och den gamla refresh-token) återkallas, men den här enheten får en ny session och loggas inte ut. `403` vid fel nuvarande
+lösenord, `400` vid för kort nytt lösenord.
+
+### POST /api/v1/me/change-email  (kräver token)
+`{ "newEmail": "ny@b.se", "password": "..." }` → `204`. Ett mejl med bekräftelselänk skickas till den **nya** adressen. Adressen
+byts först när länken öppnats. `403` fel lösenord, `400` ogiltig adress eller samma som idag, `409` om adressen redan används.
+
+## E-postflöden (utan token)
+
+Länkarna i mejlen pekar på appen (`{PublicUrl}/verifiera-epost?token=…`, `/aterstall-losenord?token=…`, `/bekrafta-epost?token=…`),
+som läser `token` ur adressen och anropar API:t. Alla token är engångs, lagras bara som hash och förnyas så att **bara den senaste
+länken fungerar**. Samma sorts mejl skickas högst en gång per minut och användare.
+
+* `POST /api/v1/auth/verify-email` `{ "token" }` → `204`, annars `400 { "error", "code": "invalid_token" }` (använd, utgången eller okänd).
+  Gäller i 48 timmar.
+* `POST /api/v1/auth/resend-verification` (kräver token) → `204`. Tyst om adressen redan är bekräftad.
+* `POST /api/v1/auth/forgot-password` `{ "email" }` → **alltid** `204`, oavsett om adressen finns (så att man inte kan lista konton).
+* `POST /api/v1/auth/reset-password` `{ "token", "newPassword" }` → `204`. `400` med `code: "invalid_token"` om länken är ogiltig, eller
+  `400` med `error` om lösenordet är för kort (länken **förbrukas inte** av ett för svagt lösenord). Gäller i 2 timmar. Alla sessioner
+  återkallas och adressen räknas som bekräftad.
+* `POST /api/v1/auth/confirm-email-change` `{ "token" }` → `204`, `400 invalid_token` eller `409` om adressen hunnit tas av någon annan.
+
+**Spärr för obekräftad adress.** När servern kör med `Auth:RequireVerifiedEmail=true` ger alla anrop utom `GET /me`, `/auth/*` och
+`/me/change-*` från en användare med obekräftad adress `403 { "error", "code": "email_not_verified" }`. Klienten ska då visa en
+"bekräfta din e-post"-skärm med en knapp för att skicka om mejlet. `emailVerified` i `/me` säger när det är klart.
 
 ## Kurser
 
@@ -67,7 +95,8 @@ tar `?course=<id>`. Utelämnas den används `activeCourseId`. Okänd eller icke-
 ## GET /api/v1/session?mode=choice|type|listen&size=10&collection=<slug>
 
 Nästa runda. Förfallna kort först (mest försenade först), sedan nya kort efter `rank`,
-inom dagens gränser. `collection` är valfri.
+inom dagens gränser. `collection` är valfri. `size` är valfri: utelämnas den används `roundSize` ur inställningarna (standard 10).
+Högst `maxReviewsPerRound` förfallna kort tas med (0 = bara nya meningar).
 
 ```json
 {
@@ -90,7 +119,8 @@ inom dagens gränser. `collection` är valfri.
       "frequencyRank": 812,
       "seenCount": 0,
       "authorEs": "someone",
-      "authorEn": "someone"
+      "authorEn": "someone",
+      "masteryPct": 0
     }
   ],
   "today": { "dueRemaining": 23, "newRemaining": 20 }
@@ -101,6 +131,7 @@ inom dagens gränser. `collection` är valfri.
 * `answer` skickas med så att PWA:n kan ge direkt återkoppling och fungera offline.
   Servern rättar ändå om vid `POST /api/reviews`, och `ReviewLog` är sanningen.
 * `audioUrl` kan vara `null`.
+* `masteryPct` är 0, 25, 50, 75 eller 100 (se *% mastered* nedan). Nya kort har 0.
 
 ## POST /api/v1/reviews
 
@@ -119,12 +150,16 @@ sträng för "Visa svaret".
   "rating": "hard",
   "correctAnswer": "está",
   "nextDueAt": "2026-12-01T20:15:00Z",
-  "intervalDays": 2
+  "intervalDays": 2,
+  "masteryPct": 50,
+  "points": 16
 }
 ```
 
 * `verdict`: `correct` | `accent` (saknad accent) | `almost` (Levenshtein 1) | `wrong` | `shown`
 * `rating`: `again` | `hard` | `good` | `easy`
+
+`masteryPct` är nivån **efter** svaret. `points` är poängen för svaret (0 vid fel).
 
 Betyg: `wrong`/`shown` → again. `accent`/`almost` → hard. `correct` → hard om ledtråd användes eller
 `elapsedMs > 15000`, easy om läge `type`/`listen`, utan ledtråd och `elapsedMs < 4000`, annars good.
@@ -132,7 +167,7 @@ Betyg: `wrong`/`shown` → again. `accent`/`almost` → hard. `correct` → hard
 
 ## POST /api/v1/cards/{clozeId}/known
 
-Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60 }`.
+Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60, "masteryPct": 100 }`.
 
 ## GET /api/v1/stats
 
@@ -146,7 +181,8 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60 
   "perDay": [ { "date": "2026-11-29", "count": 86 } ],
   "today": { "reviewed": 14, "dueRemaining": 23, "newRemaining": 20 },
   "tomorrow": { "due": 41, "new": 20 },
-  "hardest": [ "por / para", "quedarse" ]
+  "hardest": [ "por / para", "quedarse" ],
+  "points": { "today": 120, "week": 640, "total": 5210 }
 }
 ```
 
@@ -154,21 +190,47 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60 
 * `retentionPct` är `null` tills det finns minst en repetition av ett redan sett kort de senaste 30 dagarna
   (andel som inte blev Again). Visa då "–".
 * `learnedThisWeek` = lemman vars första repetition skedde de senaste 7 dagarna.
-* `learnedLemmas` = distinkta lemman med ett kort i Review-tillstånd och stabilitet ≥ 21 dagar.
+* `learnedLemmas` = distinkta lemman med ett kort som är 100 % mastered (Review-tillstånd och stabilitet ≥ 60 dagar).
+* `points` = summa av poäng för kursen: idag (lokalt dygn), senaste 7 dagarna och totalt.
 * `hardest` = upp till 4 lemman med högst svårighet bland nyligen sedda kort.
 
 ## GET /api/v1/collections
 
 ```json
-[ { "slug": "top-1000", "name": "Topp 1 000 ord", "total": 1000, "seen": 640 } ]
+[ { "slug": "top-1000", "name": "Topp 1 000 ord", "total": 1000, "seen": 640, "learned": 212 } ]
+```
+
+`learned` = meningar som är 100 % mastered.
+
+```text
 ```
 
 ## GET /api/v1/settings · PUT /api/v1/settings
 
 ```json
 { "newPerDay": 20, "maxReviewsPerDay": 200, "targetRetention": 0.9,
-  "preferredVoice": "es-ES-ElviraNeural", "timeZone": "Europe/Stockholm" }
+  "preferredVoice": "es-ES-ElviraNeural", "timeZone": "Europe/Stockholm",
+  "roundSize": 10, "maxReviewsPerRound": 50 }
 ```
+
+`roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
+Utelämnas de vid `PUT` blir de 10 respektive 50.
+
+## % mastered och poäng
+
+**% mastered** är en produktregel ovanpå FSRS-stabiliteten (dagar kortet minns med 90 % sannolikhet):
+
+| Nivå | Regel |
+|---|---|
+| 0 % | nytt kort, eller första svaret var fel |
+| 25 % | stabilitet under 7 dagar |
+| 50 % | 7 till under 21 dagar |
+| 75 % | 21 till under 60 dagar |
+| 100 % | 60 dagar eller mer. "Kan redan" ger 100 % direkt. |
+
+**Poäng** följer Clozemasters publicerade formel: (4 för flerval, 8 för skriv och lyssna) × (nivån efter svaret ÷ 25). Ledtråd halverar.
+En repetition mer än 12 timmar före förfallodagen halverar. Fel, felstavat (`almost`) och "visa svaret" ger 0. Saknad accent räknas som rätt.
+Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får betyget Easy och hamnar därför direkt på 50 %.
 
 ## GET /api/v1/about
 
@@ -177,4 +239,4 @@ Licens och attribution för Om-sidan:
 
 ## Fel
 
-`401` utan giltig token, `400` med `{ "error": "..." }` vid ogiltig indata, `404` om cloze saknas.
+`401` utan giltig token, `403` med `code` (`email_not_verified`) eller vid fel lösenord för en känslig åtgärd, `400` med `{ "error": "..." }` vid ogiltig indata, `404` om cloze saknas.

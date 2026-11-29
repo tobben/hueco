@@ -370,9 +370,9 @@ public class ScheduleAndStatsTests
         {
             Seed.Clozes(db, 6);
             var now = f.Clock.Now.UtcDateTime;
-            // Två mogna kort, ett omoget; olika svårighet för "svårast".
-            db.Cards.Add(new Card { UserId = user.Id, ClozeId = 1, State = CardState.Review, Stability = 40, Difficulty = 4, Due = now.AddDays(30), LastReview = now.AddDays(-5), Reps = 5 });
-            db.Cards.Add(new Card { UserId = user.Id, ClozeId = 2, State = CardState.Review, Stability = 25, Difficulty = 9, Due = now.AddDays(20), LastReview = now.AddDays(-5), Reps = 4 });
+            // Två inlärda kort (stabilitet ≥ 60 dagar = 100 % mastered), ett omoget; olika svårighet för "svårast".
+            db.Cards.Add(new Card { UserId = user.Id, ClozeId = 1, State = CardState.Review, Stability = 90, Difficulty = 4, Due = now.AddDays(30), LastReview = now.AddDays(-5), Reps = 5 });
+            db.Cards.Add(new Card { UserId = user.Id, ClozeId = 2, State = CardState.Review, Stability = 70, Difficulty = 9, Due = now.AddDays(20), LastReview = now.AddDays(-5), Reps = 4 });
             db.Cards.Add(new Card { UserId = user.Id, ClozeId = 3, State = CardState.Review, Stability = 3, Difficulty = 8, Due = now.AddDays(1), LastReview = now.AddDays(-2), Reps = 3 });
         });
         var s = Json(await user.Http.GetAsync("/api/v1/stats"));

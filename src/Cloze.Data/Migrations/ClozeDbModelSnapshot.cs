@@ -30,12 +30,18 @@ namespace Cloze.Data.Migrations
                     b.Property<int>("MaxReviewsPerDay")
                         .HasColumnType("integer");
 
+                    b.Property<int>("MaxReviewsPerRound")
+                        .HasColumnType("integer");
+
                     b.Property<int>("NewPerDay")
                         .HasColumnType("integer");
 
                     b.Property<string>("PreferredVoice")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("RoundSize")
+                        .HasColumnType("integer");
 
                     b.Property<double>("TargetRetention")
                         .HasColumnType("double precision");
@@ -168,6 +174,48 @@ namespace Cloze.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cloze.Data.EmailToken", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("Purpose")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("TokenHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TokenHash")
+                        .IsUnique();
+
+                    b.HasIndex("UserId", "Purpose");
+
+                    b.ToTable("EmailTokens");
+                });
+
             modelBuilder.Entity("Cloze.Data.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -238,6 +286,9 @@ namespace Cloze.Data.Migrations
                     b.Property<string>("Mode")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("integer");
 
                     b.Property<int>("Rating")
                         .HasColumnType("integer");
@@ -336,6 +387,9 @@ namespace Cloze.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime?>("EmailVerifiedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .HasColumnType("text");
@@ -469,6 +523,15 @@ namespace Cloze.Data.Migrations
                     b.Navigation("Sentence");
 
                     b.Navigation("Word");
+                });
+
+            modelBuilder.Entity("Cloze.Data.EmailToken", b =>
+                {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Cloze.Data.RefreshToken", b =>

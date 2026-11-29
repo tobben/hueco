@@ -93,6 +93,8 @@ public class ReviewLog
     public string? Answer { get; set; }
     public long ElapsedMs { get; set; }
     public bool HintUsed { get; set; }
+    /// <summary>Poäng för svaret, enligt <c>Scoring</c> (0 för fel svar).</summary>
+    public int Points { get; set; }
     /// <summary>Var kortet nytt när det besvarades? Används för dagens gräns för nya kort.</summary>
     public bool WasNew { get; set; }
     public DateTime ReviewedAt { get; set; }
@@ -106,6 +108,10 @@ public class AppSettings
     public Guid UserId { get; set; }
     public int NewPerDay { get; set; } = 20;
     public int MaxReviewsPerDay { get; set; } = 200;
+    /// <summary>Antal meningar per runda (5–50).</summary>
+    public int RoundSize { get; set; } = 10;
+    /// <summary>Högst så här många förfallna kort i en runda. 0 = bara nya meningar.</summary>
+    public int MaxReviewsPerRound { get; set; } = 50;
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";
@@ -146,6 +152,8 @@ public class User
     public string Role { get; set; } = Roles.User;
     public DateTime CreatedAt { get; set; }
     public int? ActiveCourseId { get; set; }
+    /// <summary>När e-postadressen bekräftades via länk. Null = ej bekräftad.</summary>
+    public DateTime? EmailVerifiedAt { get; set; }
     public List<UserCourse> Courses { get; set; } = [];
 }
 
@@ -166,4 +174,23 @@ public class RefreshToken
     public DateTime ExpiresAt { get; set; }
     public DateTime? UsedAt { get; set; }
     public DateTime? RevokedAt { get; set; }
+}
+
+/// <summary>Engångstoken som skickas per e-post: verifiera adress, återställa lösenord eller bekräfta byte av adress.</summary>
+public class EmailToken
+{
+    public const string VerifyEmail = "verify-email";
+    public const string ResetPassword = "reset-password";
+    public const string ChangeEmail = "change-email";
+
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Purpose { get; set; } = "";
+    /// <summary>SHA-256 av token. Själva token finns bara i mejlet.</summary>
+    public string TokenHash { get; set; } = "";
+    /// <summary>Den nya adressen vid <see cref="ChangeEmail"/>.</summary>
+    public string? NewEmail { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? UsedAt { get; set; }
 }

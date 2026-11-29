@@ -1,5 +1,6 @@
 using Cloze.Api.Auth;
 using Cloze.Api.Services;
+using Cloze.Core.Fsrs;
 using Cloze.Core.Grading;
 using Cloze.Data;
 using Microsoft.AspNetCore.Mvc;
@@ -29,6 +30,12 @@ public static class Endpoints
             return Results.NoContent();
         }).WithTags("Inloggning").Produces(StatusCodes.Status204NoContent);
 
+        api.MapPost("/auth/resend-verification", async (ICurrentUser user, AccountService accounts, CancellationToken ct) =>
+        {
+            await accounts.SendVerificationAsync(user.Required(), ct);
+            return Results.NoContent();
+        }).WithTags("Inloggning").Produces(StatusCodes.Status204NoContent);
+
         MapMe(api.MapGroup("/me").WithTags("Konto"));
 
         api.MapGet("/session", async (string? mode, int? size, string? collection, int? course,
@@ -37,7 +44,7 @@ public static class Endpoints
                 if (!PlayModeExtensions.TryParse(mode ?? "choice", out var m))
                     return Results.BadRequest(new ErrorDto("mode måste vara choice, type eller listen."));
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
-                return Results.Ok(await sessions.BuildAsync(m, size ?? 10, collection, courseId, ct));
+                return Results.Ok(await sessions.BuildAsync(m, size, collection, courseId, ct));
             }).WithTags("Övning")
             .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
@@ -73,9 +80,14 @@ public static class Endpoints
                     .GroupBy(c => c.Cloze.Collection)
                     .Select(g => new { Slug = g.Key, Seen = g.Count() })
                     .ToDictionaryAsync(x => x.Slug, x => x.Seen, ct);
+                var learned = await db.Cards.AsNoTracking()
+                    .Where(c => c.Cloze.Sentence.CourseId == courseId && c.State == CardState.Review && c.Stability >= Mastery.LearnedStabilityDays)
+                    .GroupBy(c => c.Cloze.Collection)
+                    .Select(g => new { Slug = g.Key, N = g.Count() })
+                    .ToDictionaryAsync(x => x.Slug, x => x.N, ct);
 
                 return Results.Ok(totals.OrderBy(t => t.MinRank).ThenBy(t => t.Slug)
-                    .Select(t => new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug))).ToList());
+                    .Select(t => new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList());
             }).WithTags("Samlingar").Produces<List<CollectionDto>>().Produces<ErrorDto>(404);
 
         api.MapGet("/settings", async (SettingsService settings, CancellationToken ct) =>
@@ -91,6 +103,8 @@ public static class Endpoints
                 s.TargetRetention = dto.TargetRetention;
                 s.PreferredVoice = dto.PreferredVoice;
                 s.TimeZone = dto.TimeZone;
+                s.RoundSize = dto.RoundSize;
+                s.MaxReviewsPerRound = dto.MaxReviewsPerRound;
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);
@@ -110,10 +124,12 @@ public static class Endpoints
             _ => Results.Json(new ErrorDto("Fel e-post eller lösenord, eller ogiltig inloggning."), statusCode: StatusCodes.Status401Unauthorized),
         };
 
-        g.MapPost("/register", async (RegisterRequest r, AuthService auth, CancellationToken ct) =>
+        g.MapPost("/register", async (RegisterRequest r, AuthService auth, AccountService accounts, CancellationToken ct) =>
             {
                 var outcome = await auth.RegisterAsync(r.Email, r.Password, r.DisplayName, ct);
-                return outcome is AuthOutcome.Ok ok ? Results.Json(ok.Response, statusCode: StatusCodes.Status201Created) : Map(outcome);
+                if (outcome is not AuthOutcome.Ok ok) return Map(outcome);
+                await accounts.SendVerificationAsync(ok.Response.User.Id, ct);   // ett misslyckat mejl får inte fälla registreringen
+                return Results.Json(ok.Response, statusCode: StatusCodes.Status201Created);
             }).Produces<AuthResponse>(201).Produces<ErrorDto>(400).Produces<ErrorDto>(409);
 
         g.MapPost("/login", async (LoginRequest r, AuthService auth, CancellationToken ct) =>
@@ -124,12 +140,38 @@ public static class Endpoints
                 Map(await auth.RefreshAsync(r.RefreshToken, ct)))
             .Produces<AuthResponse>().Produces<ErrorDto>(401);
 
+        g.MapPost("/verify-email", async (VerifyEmailRequest r, AccountService accounts, CancellationToken ct) =>
+            Acc(await accounts.VerifyEmailAsync(r.Token, ct))).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400);
+
+        // Svarar alltid 204, oavsett om adressen finns, så att man inte kan lista konton.
+        g.MapPost("/forgot-password", async (ForgotPasswordRequest r, AccountService accounts, CancellationToken ct) =>
+        {
+            await accounts.ForgotPasswordAsync(r.Email, ct);
+            return Results.NoContent();
+        }).Produces(StatusCodes.Status204NoContent);
+
+        g.MapPost("/reset-password", async (ResetPasswordRequest r, AccountService accounts, CancellationToken ct) =>
+            Acc(await accounts.ResetPasswordAsync(r.Token, r.NewPassword, ct))).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400);
+
+        g.MapPost("/confirm-email-change", async (ConfirmEmailChangeRequest r, AccountService accounts, CancellationToken ct) =>
+            Acc(await accounts.ConfirmEmailChangeAsync(r.Token, ct))).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(409);
+
         g.MapPost("/logout", async (LogoutRequest r, AuthService auth, CancellationToken ct) =>
             {
                 await auth.LogoutAsync(r.RefreshToken, ct);
                 return Results.NoContent();
             }).Produces(StatusCodes.Status204NoContent);
     }
+
+    private static IResult Acc(AccountOutcome o) => o switch
+    {
+        AccountOutcome.Ok => Results.NoContent(),
+        AccountOutcome.InvalidToken => Results.BadRequest(new ErrorDto("Länken är ogiltig eller har gått ut.", "invalid_token")),
+        AccountOutcome.Invalid i => Results.BadRequest(new ErrorDto(i.Error)),
+        AccountOutcome.Forbidden f => Results.Json(new ErrorDto(f.Error), statusCode: StatusCodes.Status403Forbidden),
+        AccountOutcome.Conflict c => Results.Conflict(new ErrorDto(c.Error)),
+        _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
+    };
 
     private static async Task<MeDto> BuildMe(ClozeDb db, Guid userId, CancellationToken ct)
     {
@@ -139,7 +181,7 @@ public static class Endpoints
             .Select(uc => new CourseInfoDto(uc.Course.Id, uc.Course.Name, uc.Course.TargetLanguage, uc.Course.SupportLanguage))
             .ToListAsync(ct);
         var active = user.ActiveCourseId is { } a && courses.Any(c => c.Id == a) ? a : courses.FirstOrDefault()?.Id;
-        return new MeDto(user.Id, user.Email, user.DisplayName, user.Role, courses, active);
+        return new MeDto(user.Id, user.Email, user.DisplayName, user.Role, courses, active, user.EmailVerifiedAt is not null);
     }
 
     private static void MapMe(RouteGroupBuilder g)
@@ -157,6 +199,16 @@ public static class Endpoints
             await db.SaveChangesAsync(ct);
             return Results.Ok(await BuildMe(db, id, ct));
         }).Produces<MeDto>().Produces<ErrorDto>(400);
+
+        g.MapPost("/change-password", async (ChangePasswordRequest r, ICurrentUser user, AccountService accounts, CancellationToken ct) =>
+        {
+            var (outcome, session) = await accounts.ChangePasswordAsync(user.Required(), r.CurrentPassword, r.NewPassword, ct);
+            return outcome is AccountOutcome.Ok ? Results.Ok(session) : Acc(outcome);
+        }).Produces<AuthResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(403);
+
+        g.MapPost("/change-email", async (ChangeEmailRequest r, ICurrentUser user, AccountService accounts, CancellationToken ct) =>
+            Acc(await accounts.ChangeEmailAsync(user.Required(), r.NewEmail, r.Password, ct)))
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409);
 
         g.MapGet("/export", async (ICurrentUser user, ClozeDb db, SettingsService settings, TimeProvider clock, CancellationToken ct) =>
         {

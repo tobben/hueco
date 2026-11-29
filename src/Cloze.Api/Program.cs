@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Cloze.Api;
 using Cloze.Api.Auth;
+using Cloze.Api.Email;
 using Cloze.Api.Services;
 using Cloze.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -39,11 +40,22 @@ builder.Services.AddDbContext<ClozeDb>(o =>
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TokenService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<AccountService>();
+builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<StatsService>();
+
+// E-post: "log" bara för utveckling (länkarna är hemligheter), "smtp" på riktigt. Produktion kräver ett uttryckligt val.
+var emailProvider = builder.Configuration["Email:Provider"];
+if (string.IsNullOrEmpty(emailProvider))
+    emailProvider = builder.Environment.IsDevelopment()
+        ? "log"
+        : throw new InvalidOperationException("Email:Provider saknas. Sätt 'smtp' (och Email:SmtpHost) eller 'log' (endast för prov: länkar hamnar i loggen).");
+if (emailProvider == "smtp") builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+else builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer(o =>
 {
@@ -55,8 +67,18 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
         {
             var sub = ctx.Principal?.FindFirst("sub")?.Value;
             var db = ctx.HttpContext.RequestServices.GetRequiredService<ClozeDb>();
-            if (!Guid.TryParse(sub, out var id) || !await db.Users.AnyAsync(u => u.Id == id, ctx.HttpContext.RequestAborted))
+            if (!Guid.TryParse(sub, out var id))
+            {
+                ctx.Fail("Ogiltig token.");
+                return;
+            }
+            var user = await db.Users.Where(u => u.Id == id).Select(u => new { u.EmailVerifiedAt }).FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
+            if (user is null)
+            {
                 ctx.Fail("Användaren finns inte.");
+                return;
+            }
+            ctx.HttpContext.Items[EmailVerificationGate.VerifiedItem] = user.EmailVerifiedAt is not null;
         },
         OnChallenge = async ctx =>
         {
@@ -154,6 +176,7 @@ if (!string.IsNullOrWhiteSpace(audioDir) && Directory.Exists(audioDir))
 
 app.UseRateLimiter();
 app.UseAuthentication();
+app.UseMiddleware<EmailVerificationGate>();
 app.UseAuthorization();
 
 app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");

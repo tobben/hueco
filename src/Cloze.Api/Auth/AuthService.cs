@@ -25,11 +25,6 @@ public class AuthService(
     TimeProvider clock)
 {
     private readonly AuthOptions _o = options.Value;
-    private static readonly PasswordHasher<User> Hasher = new();
-
-    // Används när e-posten inte finns, så att svarstiden inte avslöjar vilka konton som finns.
-    private static readonly string DummyHash = Hasher.HashPassword(new User(), "dummy-password-for-timing");
-
     public static string? ValidateEmail(string? email)
     {
         if (string.IsNullOrWhiteSpace(email) || email.Length > 254) return "Ogiltig e-postadress.";
@@ -41,9 +36,7 @@ public class AuthService(
     public async Task<AuthOutcome> RegisterAsync(string? email, string? password, string? displayName, CancellationToken ct)
     {
         if (ValidateEmail(email) is { } emailError) return new AuthOutcome.Invalid(emailError);
-        if (password is null || password.Length < _o.MinPasswordLength)
-            return new AuthOutcome.Invalid($"Lösenordet måste vara minst {_o.MinPasswordLength} tecken.");
-        if (password.Length > 200) return new AuthOutcome.Invalid("Lösenordet är för långt.");
+        if (Passwords.Validate(password, _o.MinPasswordLength) is { } passwordError) return new AuthOutcome.Invalid(passwordError);
 
         var normalized = email!.Trim().ToLowerInvariant();
         var name = (displayName ?? "").Trim();
@@ -60,7 +53,7 @@ public class AuthService(
         // registreringar alla "ta över" samma rad och dela ett konto, där den sista skrivningen vinner.
         if (_o.AdoptLegacyData)
         {
-            var legacyHash = Hasher.HashPassword(new User { Id = User.LegacyId, Email = normalized }, password);
+            var legacyHash = Passwords.Hash(new User { Id = User.LegacyId, Email = normalized }, password!);
             int adopted;
             try
             {
@@ -84,7 +77,7 @@ public class AuthService(
         }
 
         var user = new User { Id = Guid.NewGuid(), Email = normalized, DisplayName = name, Role = role, CreatedAt = now, ActiveCourseId = Course.SpanishFromEnglishId };
-        user.PasswordHash = Hasher.HashPassword(user, password);
+        user.PasswordHash = Passwords.Hash(user, password!);
         db.Users.Add(user);
         foreach (var courseId in await db.Courses.Select(c => c.Id).ToListAsync(ct))
             db.UserCourses.Add(new UserCourse { UserId = user.Id, CourseId = courseId, EnrolledAt = now });
@@ -108,13 +101,12 @@ public class AuthService(
         var normalized = (email ?? "").Trim().ToLowerInvariant();
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == normalized, ct);
 
-        var hash = user?.PasswordHash ?? DummyHash;
-        var result = Hasher.VerifyHashedPassword(user ?? new User(), hash, password ?? "");
+        var result = Passwords.Verify(user, password);
         if (user?.PasswordHash is null || result == PasswordVerificationResult.Failed) return new AuthOutcome.Unauthorized();
 
         if (result == PasswordVerificationResult.SuccessRehashNeeded)
         {
-            user.PasswordHash = Hasher.HashPassword(user, password!);
+            user.PasswordHash = Passwords.Hash(user, password!);
             await db.SaveChangesAsync(ct);
         }
         return new AuthOutcome.Ok(await IssueAsync(user, Guid.NewGuid(), ct));
@@ -158,13 +150,14 @@ public class AuthService(
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
     }
 
-    public bool VerifyPassword(User user, string? password) =>
-        user.PasswordHash is not null
-        && Hasher.VerifyHashedPassword(user, user.PasswordHash, password ?? "") != PasswordVerificationResult.Failed;
+    public bool VerifyPassword(User user, string? password) => Passwords.IsCorrect(user, password);
 
     private Task RevokeFamilyAsync(Guid familyId, DateTime now, CancellationToken ct) =>
         db.RefreshTokens.Where(t => t.FamilyId == familyId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+
+    /// <summary>Ger en ny session (access + refresh) i en ny familj. Används efter lösenordsbyte.</summary>
+    public Task<AuthResponse> IssueSessionAsync(User user, CancellationToken ct) => IssueAsync(user, Guid.NewGuid(), ct);
 
     private async Task<AuthResponse> IssueAsync(User user, Guid familyId, CancellationToken ct)
     {

@@ -16,6 +16,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<User> Users => Set<User>();
     public DbSet<UserCourse> UserCourses => Set<UserCourse>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<EmailToken> EmailTokens => Set<EmailToken>();
     public DbSet<Sentence> Sentences => Set<Sentence>();
     public DbSet<Word> Words => Set<Word>();
     public DbSet<Cloze> Clozes => Set<Cloze>();
@@ -71,6 +72,16 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasIndex(x => x.TokenHash).IsUnique();
             e.HasIndex(x => x.FamilyId);
             e.Property(x => x.TokenHash).HasMaxLength(64);
+        });
+
+        b.Entity<EmailToken>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.TokenHash).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.Purpose });
+            e.Property(x => x.TokenHash).HasMaxLength(64);
+            e.Property(x => x.Purpose).HasMaxLength(30);
+            e.Property(x => x.NewEmail).HasMaxLength(254);
         });
 
         b.Entity<Sentence>(e =>

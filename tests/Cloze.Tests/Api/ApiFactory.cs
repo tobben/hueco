@@ -2,6 +2,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Cloze.Api.Auth;
 using Cloze.Data;
+using Xunit;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Data.Sqlite;
@@ -28,8 +29,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public int RateLimitPerMinute { get; init; } = 10_000;
 
     /// <summary>Långlivad som standard så att tester som flyttar klockan dagar framåt inte tappar sin inloggning. Token-utgång testas separat.</summary>
-    public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 5;
+    public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 60;
     public bool AdoptLegacyData { get; init; } = true;
+    public bool RequireVerifiedEmail { get; init; }
+
+    /// <summary>Låt e-postsändaren kasta, som när SMTP-servern ligger nere.</summary>
+    public bool EmailSenderThrows { get; init; }
+
+    /// <summary>Alla mejl som API:t "skickat".</summary>
+    public CapturingEmailSender Emails { get; } = new();
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
@@ -43,6 +51,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["Auth:RateLimitPerMinute"] = RateLimitPerMinute.ToString(),
             ["Auth:AccessTokenMinutes"] = AccessTokenMinutes.ToString(),
             ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
+            ["Auth:RequireVerifiedEmail"] = RequireVerifiedEmail.ToString(),
+            ["Auth:PublicUrl"] = "https://hueco.test",
             ["Database:MigrateOnStartup"] = "false",
         }));
         builder.ConfigureServices(s =>
@@ -51,6 +61,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             s.RemoveAll<DbContextOptions>();
             s.RemoveAll<ClozeDb>();
             s.AddDbContext<ClozeDb>(o => o.UseSqlite(_connection));
+            s.RemoveAll<Cloze.Api.Email.IEmailSender>();
+            if (EmailSenderThrows) s.AddSingleton<Cloze.Api.Email.IEmailSender, ThrowingEmailSender>();
+            else s.AddSingleton<Cloze.Api.Email.IEmailSender>(Emails);
             s.RemoveAll<TimeProvider>();
             s.AddSingleton<TimeProvider>(Clock);
         });
@@ -97,6 +110,34 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
         if (disposing) _connection.Dispose();
     }
+}
+
+public sealed class CapturingEmailSender : Cloze.Api.Email.IEmailSender
+{
+    private readonly List<Cloze.Api.Email.EmailMessage> _sent = [];
+    public IReadOnlyList<Cloze.Api.Email.EmailMessage> Sent { get { lock (_sent) return _sent.ToList(); } }
+
+    public Task SendAsync(Cloze.Api.Email.EmailMessage message, CancellationToken ct)
+    {
+        lock (_sent) _sent.Add(message);
+        return Task.CompletedTask;
+    }
+
+    public void Clear() { lock (_sent) _sent.Clear(); }
+
+    /// <summary>Plockar ut token ur den senaste länken i ett mejl till <paramref name="to"/>.</summary>
+    public string LastToken(string to)
+    {
+        var m = Sent.Last(x => x.To == to);
+        var match = System.Text.RegularExpressions.Regex.Match(m.Body, @"token=([A-Za-z0-9_\-%]+)");
+        Assert.True(match.Success, "mejlet innehåller ingen länk med token: " + m.Body);
+        return Uri.UnescapeDataString(match.Groups[1].Value);
+    }
+}
+
+public sealed class ThrowingEmailSender : Cloze.Api.Email.IEmailSender
+{
+    public Task SendAsync(Cloze.Api.Email.EmailMessage message, CancellationToken ct) => throw new InvalidOperationException("SMTP-servern svarar inte");
 }
 
 public sealed record TestUser(HttpClient Http, Guid Id, string Email, AuthResponse Auth);

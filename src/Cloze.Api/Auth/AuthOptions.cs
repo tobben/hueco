@@ -21,6 +21,22 @@ public class AuthOptions
     /// </summary>
     public bool AdoptLegacyData { get; set; } = true;
 
+    /// <summary>
+    /// Kräv bekräftad e-postadress. Obekräftade användare får bara hämta sin profil, skicka om verifieringsmejlet och logga ut.
+    /// Slå på innan registreringen öppnas för andra.
+    /// </summary>
+    public bool RequireVerifiedEmail { get; set; }
+
+    /// <summary>Appens publika adress. Länkar i mejl pekar hit.</summary>
+    public string PublicUrl { get; set; } = "http://localhost:5080";
+
+    public int VerifyEmailHours { get; set; } = 48;
+    public int ResetPasswordMinutes { get; set; } = 120;
+    public int ChangeEmailMinutes { get; set; } = 120;
+
+    /// <summary>Minsta tid mellan två mejl av samma sort till samma användare (skydd mot mejlbombning).</summary>
+    public int EmailThrottleSeconds { get; set; } = 60;
+
     /// <summary>E-postadresser som får rollen admin vid registrering.</summary>
     public string[] AdminEmails { get; set; } = [];
 }

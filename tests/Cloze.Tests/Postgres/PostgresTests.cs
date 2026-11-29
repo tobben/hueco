@@ -174,6 +174,8 @@ public class PostgresTests
             var s = await db.Settings.IgnoreQueryFilters().SingleAsync();
             Assert.Equal(User.LegacyId, s.UserId);
             Assert.Equal((7, 150), (s.NewPerDay, s.MaxReviewsPerDay));
+            Assert.Equal((10, 50), (s.RoundSize, s.MaxReviewsPerRound));   // standardvärden för rader som fanns före kolumnerna
+            Assert.Equal(0, await db.ReviewLogs.IgnoreQueryFilters().SumAsync(l => l.Points));   // historiska svar har ingen poäng
             Assert.Equal(1, await db.UserCourses.CountAsync(c => c.UserId == User.LegacyId && c.CourseId == 1));
         }
         var defaults = await new NpgsqlCommandRunner(pg.ConnectionString).ScalarAsync(

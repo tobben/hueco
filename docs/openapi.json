@@ -89,6 +89,10 @@
           "lemma": {
             "type": "string"
           },
+          "masteryPct": {
+            "format": "int32",
+            "type": "integer"
+          },
           "mode": {
             "type": "string"
           },
@@ -120,9 +124,41 @@
         },
         "type": "object"
       },
+      "ChangeEmailRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "newEmail": {
+            "nullable": true,
+            "type": "string"
+          },
+          "password": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ChangePasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "currentPassword": {
+            "nullable": true,
+            "type": "string"
+          },
+          "newPassword": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CollectionDto": {
         "additionalProperties": false,
         "properties": {
+          "learned": {
+            "format": "int32",
+            "type": "integer"
+          },
           "name": {
             "type": "string"
           },
@@ -136,6 +172,16 @@
           "total": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ConfirmEmailChangeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -185,6 +231,10 @@
       "ErrorDto": {
         "additionalProperties": false,
         "properties": {
+          "code": {
+            "nullable": true,
+            "type": "string"
+          },
           "error": {
             "type": "string"
           }
@@ -295,6 +345,16 @@
         },
         "type": "object"
       },
+      "ForgotPasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "HealthDto": {
         "additionalProperties": false,
         "properties": {
@@ -308,6 +368,10 @@
         "additionalProperties": false,
         "properties": {
           "intervalDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "masteryPct": {
             "format": "int32",
             "type": "integer"
           },
@@ -362,12 +426,33 @@
           "email": {
             "type": "string"
           },
+          "emailVerified": {
+            "type": "boolean"
+          },
           "id": {
             "format": "uuid",
             "type": "string"
           },
           "role": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PointsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "today": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "week": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -394,6 +479,20 @@
             "type": "string"
           },
           "password": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ResetPasswordRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "newPassword": {
+            "nullable": true,
+            "type": "string"
+          },
+          "token": {
             "nullable": true,
             "type": "string"
           }
@@ -444,9 +543,17 @@
             "format": "int32",
             "type": "integer"
           },
+          "masteryPct": {
+            "format": "int32",
+            "type": "integer"
+          },
           "nextDueAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "points": {
+            "format": "int32",
+            "type": "integer"
           },
           "rating": {
             "type": "string"
@@ -479,12 +586,20 @@
             "format": "int32",
             "type": "integer"
           },
+          "maxReviewsPerRound": {
+            "format": "int32",
+            "type": "integer"
+          },
           "newPerDay": {
             "format": "int32",
             "type": "integer"
           },
           "preferredVoice": {
             "type": "string"
+          },
+          "roundSize": {
+            "format": "int32",
+            "type": "integer"
           },
           "targetRetention": {
             "format": "double",
@@ -518,6 +633,9 @@
               "$ref": "#/components/schemas/DayCountDto"
             },
             "type": "array"
+          },
+          "points": {
+            "$ref": "#/components/schemas/PointsDto"
           },
           "retentionPct": {
             "format": "int32",
@@ -615,6 +733,16 @@
           }
         },
         "type": "object"
+      },
+      "VerifyEmailRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "token": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -648,6 +776,70 @@
         },
         "tags": [
           "Om"
+        ]
+      }
+    },
+    "/api/v1/auth/confirm-email-change": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmEmailChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "tags": [
+          "Inloggning"
+        ]
+      }
+    },
+    "/api/v1/auth/forgot-password": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ForgotPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "Inloggning"
         ]
       }
     },
@@ -805,6 +997,82 @@
               }
             },
             "description": "Conflict"
+          }
+        },
+        "tags": [
+          "Inloggning"
+        ]
+      }
+    },
+    "/api/v1/auth/resend-verification": {
+      "post": {
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "Inloggning"
+        ]
+      }
+    },
+    "/api/v1/auth/reset-password": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          }
+        },
+        "tags": [
+          "Inloggning"
+        ]
+      }
+    },
+    "/api/v1/auth/verify-email": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
           }
         },
         "tags": [
@@ -973,6 +1241,107 @@
               }
             },
             "description": "Bad Request"
+          }
+        },
+        "tags": [
+          "Konto"
+        ]
+      }
+    },
+    "/api/v1/me/change-email": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Conflict"
+          }
+        },
+        "tags": [
+          "Konto"
+        ]
+      }
+    },
+    "/api/v1/me/change-password": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Forbidden"
           }
         },
         "tags": [

@@ -18,7 +18,8 @@ public record CardDto(
     int FrequencyRank,
     int SeenCount,
     string AuthorEs,
-    string AuthorEn);
+    string AuthorEn,
+    int MasteryPct);
 
 public record TodayCountsDto(int DueRemaining, int NewRemaining);
 
@@ -38,9 +39,11 @@ public record ReviewResponse(
     string Rating,
     string CorrectAnswer,
     DateTime NextDueAt,
-    int IntervalDays);
+    int IntervalDays,
+    int MasteryPct,
+    int Points);
 
-public record KnownResponse(DateTime NextDueAt, int IntervalDays);
+public record KnownResponse(DateTime NextDueAt, int IntervalDays, int MasteryPct);
 
 public record DayCountDto(string Date, int Count);
 
@@ -53,26 +56,31 @@ public record StatsDto(
     IReadOnlyList<DayCountDto> PerDay,
     TodayStatsDto Today,
     TomorrowStatsDto Tomorrow,
-    IReadOnlyList<string> Hardest);
+    IReadOnlyList<string> Hardest,
+    PointsDto Points);
+
+public record PointsDto(int Today, int Week, int Total);
 
 public record TodayStatsDto(int Reviewed, int DueRemaining, int NewRemaining);
 
 public record TomorrowStatsDto(int Due, int New);
 
-public record CollectionDto(string Slug, string Name, int Total, int Seen);
+public record CollectionDto(string Slug, string Name, int Total, int Seen, int Learned);
 
 public record SettingsDto(
     int NewPerDay,
     int MaxReviewsPerDay,
     double TargetRetention,
     string PreferredVoice,
-    string TimeZone);
+    string TimeZone,
+    int RoundSize = 10,
+    int MaxReviewsPerRound = 50);
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl);
 
 public record AboutDto(IReadOnlyList<AboutSource> Sources);
 
-public record ErrorDto(string Error);
+public record ErrorDto(string Error, string? Code = null);
 
 public record RegisterRequest(string? Email, string? Password, string? DisplayName);
 public record LoginRequest(string? Email, string? Password);
@@ -87,7 +95,8 @@ public record MeDto(
     string DisplayName,
     string Role,
     IReadOnlyList<CourseInfoDto> Courses,
-    int? ActiveCourseId);
+    int? ActiveCourseId,
+    bool EmailVerified);
 
 public record UpdateMeRequest(string? DisplayName);
 public record DeleteMeRequest(string? Password);
@@ -104,3 +113,10 @@ public record ExportDto(
     IReadOnlyList<ExportReviewDto> Reviews);
 
 public record HealthDto(string Status);
+
+public record VerifyEmailRequest(string? Token);
+public record ForgotPasswordRequest(string? Email);
+public record ResetPasswordRequest(string? Token, string? NewPassword);
+public record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
+public record ChangeEmailRequest(string? NewEmail, string? Password);
+public record ConfirmEmailChangeRequest(string? Token);

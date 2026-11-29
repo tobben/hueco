@@ -6,8 +6,8 @@ namespace Cloze.Api.Services;
 
 public class StatsService(ClozeDb db, SettingsService settingsService, SessionService sessions, TimeProvider clock)
 {
-    /// <summary>Ett lemma räknas som inlärt när kortet är i Review och minns i minst tre veckor.</summary>
-    public const double LearnedStabilityDays = 21;
+    /// <summary>Ett lemma räknas som inlärt när något av dess kort är 100 % mastered (se <see cref="Mastery"/>).</summary>
+    public const double LearnedStabilityDays = Mastery.LearnedStabilityDays;
 
     public async Task<StatsDto> GetAsync(int courseId, CancellationToken ct)
     {
@@ -75,6 +75,12 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             .Take(20)
             .ToListAsync(ct);
 
+        // --- poäng ---
+        var pointLogs = db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId);
+        var pointsToday = await pointLogs.Where(l => l.ReviewedAt >= window.TodayStartUtc).SumAsync(l => (int?)l.Points, ct) ?? 0;
+        var pointsWeek = await pointLogs.Where(l => l.ReviewedAt >= now.AddDays(-7)).SumAsync(l => (int?)l.Points, ct) ?? 0;
+        var pointsTotal = await pointLogs.SumAsync(l => (int?)l.Points, ct) ?? 0;
+
         return new StatsDto(
             streak,
             learned,
@@ -84,6 +90,7 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             perDay,
             new TodayStatsDto(reviewedToday, today.DueRemaining, today.NewRemaining),
             new TomorrowStatsDto(Math.Min(dueByTomorrowEnd, settings.MaxReviewsPerDay), Math.Min(newAvailable, settings.NewPerDay)),
-            hardest.Distinct().Take(4).ToList());
+            hardest.Distinct().Take(4).ToList(),
+            new PointsDto(pointsToday, pointsWeek, pointsTotal));
     }
 }

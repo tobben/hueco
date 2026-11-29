@@ -27,10 +27,10 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         return new TodayCountsDto(dueAvailable, newAvailable);
     }
 
-    public async Task<SessionDto> BuildAsync(PlayMode mode, int size, string? collection, int courseId, CancellationToken ct)
+    public async Task<SessionDto> BuildAsync(PlayMode mode, int? requestedSize, string? collection, int courseId, CancellationToken ct)
     {
-        size = Math.Clamp(size, 1, MaxRoundSize);
         var settings = await settingsService.GetAsync(ct);
+        var size = Math.Clamp(requestedSize ?? settings.RoundSize, 1, MaxRoundSize);
         var now = clock.GetUtcNow().UtcDateTime;
         var window = DayWindow.For(settings.TimeZone, now);
         var needAudio = mode == PlayMode.Listen;
@@ -38,13 +38,14 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, ct);
 
         // Förfallna kort först, de mest försenade först.
-        var dueTake = Math.Min(size, counts.DueRemaining);
+        // Högst så många repetitioner per runda som användaren ställt in (0 = bara nya meningar).
+        var dueTake = Math.Min(Math.Min(size, counts.DueRemaining), settings.MaxReviewsPerRound);
         var due = dueTake == 0
             ? []
             : await DueQuery(now, collection, needAudio, courseId)
                 .OrderBy(c => c.Due).ThenBy(c => c.ClozeId)
                 .Take(dueTake)
-                .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false))
+                .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability))
                 .ToListAsync(ct);
 
         var newTake = Math.Min(size - due.Count, counts.NewRemaining);
@@ -55,7 +56,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
             var candidates = await NewQuery(collection, needAudio, courseId)
                 .OrderBy(z => z.Rank).ThenBy(z => z.Id)
                 .Take(newTake * 4)
-                .Select(z => new Row(z, z.Sentence, z.Word, 0, true))
+                .Select(z => new Row(z, z.Sentence, z.Word, 0, true, CardState.New, 0))
                 .ToListAsync(ct);
 
             var lemmas = new HashSet<string>(due.Select(r => r.Word.Lemma));
@@ -86,7 +87,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         return q;
     }
 
-    private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew);
+    private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew, CardState State, double Stability);
 
     private static CardDto ToDto(Row r, PlayMode mode)
     {
@@ -124,6 +125,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
             r.Word.FrequencyRank,
             r.Reps,
             r.Sentence.AuthorEs,
-            r.Sentence.AuthorEn);
+            r.Sentence.AuthorEn,
+            Mastery.Percent(r.State, r.Stability));
     }
 }
