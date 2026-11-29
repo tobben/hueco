@@ -41,26 +41,26 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Lyssna | ✔ | 🟡 kod klar men **valfri**: ljud kan stängas av. Aldrig provad med riktigt ljud | E3-01, E3-07 |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
-| Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 fast 10 | E1-01, E1-02 |
+| Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 5–50 ✅, oändligt läge saknas | E1-01, E1-02 |
 | Ledtråd | ✔ | ✅ | E1-05 |
 | Fluency Fast Track (nivåer om 1 000) | ✔ | 🟡 frekvensband | E2-01 |
 | Most Common Words | ✔ | ⬜ | E2-02 |
 | Grammar Challenges | ✔ | ⬜ | E2-03 |
 | Egna samlingar, uppladdning, delning | ✔ | ⬜ | E2-06 – E2-08 |
 | Spaced repetition | ✔ fasta intervall | ✅ **FSRS** (annan motor, medvetet) | D1, E5 |
-| % mastered per mening | ✔ | ⬜ | E5-02 |
-| Poäng | ✔ | ⬜ | E6-01 |
-| Streak, dagligt mål | ✔ | 🟡 streak | E6-02, E6-03 |
+| % mastered per mening | ✔ | ✅ | E5-02 |
+| Poäng | ✔ | ✅ enligt Clozemasters formel | E6-01 |
+| Streak, dagligt mål | ✔ | ✅ streak och dagligt mål i poäng | E6-02 |
 | Statistik | ✔ (mer i Pro) | 🟡 grundnivå | E6-04 |
-| Explain (AI-förklaring) | ✔ | ⬜ | E4-01 |
-| Redigera mening, anteckningar | ✔ (Pro) | ⬜ | E4-03 |
+| Explain (AI-förklaring) | ✔ | ✅ valfri (av som standard), delad cache och dagsgräns. **Ej provad mot Anthropics riktiga API** | E4-01 |
+| Anteckningar, dölj och rapportera mening | ✔ (redigering i Pro) | ✅ privata anteckningar, dölj, rapportera + adminvy. Redigera översättning saknas | E4-03 – E4-05, E11-10 |
 | Offline | ✔ (Pro, mobil) | 🟡 bara kö och förhämtad runda | E8-02 |
 | Leaderboards | ✔ | ⬜ efter konton | E6-05 |
 | Flera språk | ✔ 50+ | 🟡 bara spanska, modellen görs språkneutral | E9, E11-09 |
 | Konton | ✔ | ⬜ nästa steg | E11 |
 | Pro-prenumeration | ✔ | ⬜ förbereds, byggs senare | E12 |
 | Mobilapp (iOS/Android) | ✔ | ⬜ PWA nu, Capacitor sedan | E13 |
-| **Lärandeeffekt**: placeringstest, mål, mätning, egen produktion | (utöver Clozemaster) | ⬜ | E14 |
+| **Lärandeeffekt**: placeringstest, startrang, extra övning på svåra ord | (utöver Clozemaster) | ✅ placeringstest och svåra ord. Mätning över tid, egen produktion (skriva hela meningar, tala) saknas | E14 |
 
 ✅ klar · 🟡 delvis · ⬜ ej påbörjad
 
@@ -259,7 +259,8 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ```bash
 dotnet test                 # 170 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
 cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
-node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend, se skriptets huvud
+node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
+node web/scripts/e2e-real-learning.cjs  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
 
 # Sex av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
 # De hoppas över om HUECO_TEST_PG saknas:
