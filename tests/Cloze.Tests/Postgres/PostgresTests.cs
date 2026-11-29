@@ -230,6 +230,29 @@ public class PostgresTests
     }
 
     [SkippableFact]
+    public async Task First_load_of_a_new_user_with_parallel_requests_never_fails_even_without_a_settings_row()
+    {
+        // Regression (hittat i webbläsartest): klienten hämtar stats, samlingar och session samtidigt. Alla försökte skapa
+        // användarens inställningsrad och förloraren fick 500 (PK_Settings).
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        using var f = new PgApiFactory(pg.ConnectionString);
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 5));
+        var (http, auth) = await f.RegisterAsync("forsta@example.se");
+
+        // Registrering skapar raden direkt. Ta bort den för att pröva även den lata vägen.
+        using (var scope = f.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<ClozeDb>().Settings.IgnoreQueryFilters()
+                .Where(s => s.UserId == auth.User.Id).ExecuteDeleteAsync();
+
+        var urls = new[] { "/api/v1/stats", "/api/v1/collections", "/api/v1/session?mode=choice&size=10", "/api/v1/settings" };
+        var results = await Task.WhenAll(Enumerable.Range(0, 24).Select(i => http.GetAsync(urls[i % urls.Length])));
+
+        Assert.All(results, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.Equal(1, f.Query(db => db.Settings.IgnoreQueryFilters().Count(s => s.UserId == auth.User.Id)));
+    }
+
+    [SkippableFact]
     public async Task Refresh_reuse_detection_works_with_real_transactions()
     {
         Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");

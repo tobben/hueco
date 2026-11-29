@@ -77,7 +77,7 @@ export function refreshTokens(): Promise<boolean> {
 async function doRefresh(): Promise<boolean> {
   const { refreshToken } = getAuth();
   if (!refreshToken) return false;
-  const res = await rawFetch(`${V1}/auth/refresh`, { method: 'POST', body: JSON.stringify({ refreshToken }) }, '');
+  const res = await rawFetch(`${V1}/auth/refresh`, { method: 'POST', body: JSON.stringify({ refreshToken } satisfies Schemas['RefreshRequest']) }, '');
   if (res.status === 401 || res.status === 400) {
     clearAuth();
     return false;
@@ -127,23 +127,23 @@ function course(first: boolean): string {
 export const api = {
   // --- konto ---
   register: (email: string, password: string, displayName: string) =>
-    open('/auth/register', { email, password, displayName }, {
+    open('/auth/register', { email, password, displayName } satisfies Schemas['RegisterRequest'], {
       409: 'Det finns redan ett konto med den e-postadressen.',
       400: 'Kontrollera e-postadressen och välj ett lösenord på minst 10 tecken.'
     }),
   login: (email: string, password: string) =>
-    open('/auth/login', { email, password }, { 401: 'Fel e-postadress eller lösenord.' }),
+    open('/auth/login', { email, password } satisfies Schemas['LoginRequest'], { 401: 'Fel e-postadress eller lösenord.' }),
   /** Återkallar refresh-token på servern. Misslyckas det (offline) loggas man ändå ut lokalt av anroparen. */
   logout: async (refreshToken: string) => {
     try {
-      await rawFetch(`${V1}/auth/logout`, { method: 'POST', body: JSON.stringify({ refreshToken }) }, '');
+      await rawFetch(`${V1}/auth/logout`, { method: 'POST', body: JSON.stringify({ refreshToken } satisfies Schemas['LogoutRequest']) }, '');
     } catch {
       /* offline: lokal utloggning räcker */
     }
   },
   logoutAll: () => req<void>(`${V1}/auth/logout-all`, { method: 'POST' }),
   me: () => req<Me>(`${V1}/me`),
-  updateMe: (displayName: string) => req<Me>(`${V1}/me`, { method: 'PUT', body: JSON.stringify({ displayName }) }),
+  updateMe: (displayName: string) => req<Me>(`${V1}/me`, { method: 'PUT', body: JSON.stringify({ displayName } satisfies Schemas['UpdateMeRequest']) }),
   exportMe: async (): Promise<Blob> => {
     const res = await send(`${V1}/me/export`);
     if (!res.ok) throw new ApiError((await detail(res)) || `Servern svarade ${res.status}.`, res.status);

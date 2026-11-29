@@ -176,6 +176,7 @@ betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalite
   Samma flöde fungerar för PWA och en framtida native-app (inga cookies).
 * **Isolering:** `Card`, `ReviewLog` och inställningar filtreras automatiskt på den inloggade användaren i databaslagret, så en
   glömd `Where` kan inte läcka någon annans data. Det testas för varje endpoint.
+* **Verifierat end-to-end:** riktig Chromium mot det riktiga API:t och Postgres: registrera, spela, statistik, radera med fel och rätt lösenord, utan konsolfel eller serverfel.
 * **Din data:** `GET /me/export` hämtar allt, `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
 * **Övertagande av gammal data:** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
   **Den första som registrerar sig övertar den** (atomärt, bara en kan lyckas). Slå av med `Auth:AdoptLegacyData=false` om du inte vill det.
@@ -199,7 +200,8 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 * **Flaskhalsen var min kod och databasen, inte plattformen.** Ramverket står för ~3 ms av ~25 ms. Resten är cirka tolv databasfrågor.
   Ett språkbyte skulle inte ändra det.
 * **Buggarna jag hittade under arbetet var mina egna**, inte plattformens: en kapplöpning vid övertagande av gammal data (flera
-  samtidiga registreringar delade ett konto), en kapplöpning vid första repetitionen av ett kort, en `DELETE` som inte läste sin body,
+  samtidiga registreringar delade ett konto), en kapplöpning vid första repetitionen av ett kort, en kapplöpning när en ny användares första laddning skapade inställningsraden (hittad först
+  i webbläsartest mot riktig databas: varje nytt konto fick ett 500 vid första laddningen), en `DELETE` som inte läste sin body,
   en sortering EF inte kunde översätta, konfiguration som lästes för tidigt och en felstavad GC-inställning. Alla fångades av tester
   eller belastningstest och har regressionstester.
 * **Versionen:** projektet står på .NET 8 eftersom det var den som gick att installera där appen byggdes. Uppgradering till senaste LTS
@@ -226,10 +228,10 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # 169 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
+dotnet test                 # 170 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
 cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll)
 
-# Fem av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
+# Sex av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
 # De hoppas över om HUECO_TEST_PG saknas:
 HUECO_TEST_PG="Host=localhost;Port=5432;Username=postgres;Password=...;Database=postgres" dotnet test
 ```

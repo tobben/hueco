@@ -24,11 +24,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   let refreshes = 0;
   const reviewStatuses = [];
+  const deleteStatuses = [];
   const answers = new Map();
   p.on('request', (r) => { if (r.url().includes('/auth/refresh')) refreshes++; });
   p.on('response', async (r) => {
     const u = r.url();
     if (u.includes('/reviews') && r.request().method() === 'POST') reviewStatuses.push(r.status());
+    if (/\/api\/v1\/me$/.test(u) && r.request().method() === 'DELETE') deleteStatuses.push(r.status());
     if (u.includes('/session')) { try { for (const c of (await r.json()).cards) answers.set(c.translation, c.answer); } catch { /* */ } }
   });
   const shot = (name) => SHOTS ? p.screenshot({ path: `${out}/${name}.png` }) : Promise.resolve();
@@ -103,7 +105,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   // export
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Hämta min data' }).click()]);
   const exp = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
-  ok(dl.suggestedFilename() === 'hueco-min-data.json' && exp.user.email === 'tobias@example.com' && Array.isArray(exp.reviews), `export laddades ner (${exp.reviews.length} repetitioner)`);
+  ok(dl.suggestedFilename() === 'hueco-min-data.json' && exp.profile.email === 'tobias@example.com' && Array.isArray(exp.reviews), `export laddades ner (${exp.reviews.length} repetitioner)`);
 
   // 7) logga ut, och skyddad rutt tillbaka efter inloggning
   await p.getByRole('button', { name: 'Logga ut', exact: true }).click();
@@ -144,10 +146,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await shot('11-radera-konto');
   await p.getByRole('button', { name: 'Radera permanent' }).click();
   await p.waitForSelector('text=Fel lösenord');
-  ok(path_() === '/installningar', 'fel lösenord vid radering: kontot finns kvar och man är kvar inloggad');
+  ok(deleteStatuses.join(',') === '403', `fel lösenord vid radering ger 403 och ingen förnyelse (${deleteStatuses.join(',')})`);
+  ok((await body()).includes('Fel lösenord. Kontot är inte raderat.'), 'felmeddelandet för 403 visas');
+  ok(path_() === '/installningar' && (await p.evaluate(() => localStorage.getItem('hueco.auth') !== null)), 'fel lösenord vid radering: kontot finns kvar och man är kvar inloggad');
   await p.getByLabel('Skriv ditt lösenord för att bekräfta').fill('ett-langt-losenord');
   await p.getByRole('button', { name: 'Radera permanent' }).click();
   await p.waitForURL('**/logga-in');
+  ok(deleteStatuses.join(',') === '403,204', `rätt lösenord ger 204 (${deleteStatuses.join(',')})`);
   await p.getByLabel('E-postadress').fill('tobias@example.com');
   await p.getByLabel('Lösenord').fill('ett-langt-losenord');
   await p.getByRole('button', { name: 'Logga in' }).click();

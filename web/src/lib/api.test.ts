@@ -31,7 +31,7 @@ function fakeServer(opts: { refreshStatus?: number; refreshFails?: boolean; newT
     if (url.includes('/auth/')) return json({ error: 'fel' }, 401);
     if (headers.get('Authorization') !== `Bearer access-${server.valid}`) return json({ error: 'utgången' }, 401);
     if (url.includes('/session')) return json({ cards: [], today: { dueRemaining: 0, newRemaining: 0 } });
-    if (url.includes('/me') && init?.method === 'DELETE') return body.password === 'rätt-lösenord' ? new Response(null, { status: 204 }) : json({ error: 'Fel lösenord' }, 401);
+    if (url.includes('/me') && init?.method === 'DELETE') return body.password === 'rätt-lösenord' ? new Response(null, { status: 204 }) : json({ error: 'Fel lösenord' }, 403);
     return json([]);
   });
   return server;
@@ -167,17 +167,39 @@ describe('konto', () => {
     expect(s.calls[0].body).toEqual({ email: 'a@b.se', password: 'långtlösenord', displayName: 'Tobias' });
   });
 
-  it('deleteMe: fel lösenord ger "Fel lösenord." och loggar inte ut', async () => {
-    fakeServer();
-    await expect(api.deleteMe('fel')).rejects.toMatchObject({ status: 401, message: 'Fel lösenord.' });
+  it('deleteMe: fel lösenord ger 403 och ett tydligt fel, utan förnyelse och utan utloggning', async () => {
+    const s = fakeServer();
+    await expect(api.deleteMe('fel')).rejects.toMatchObject({ status: 403, message: 'Fel lösenord. Kontot är inte raderat.' });
+    expect(s.refreshes).toBe(0); // 403 är inte en tokenfråga: ingen gissning, ingen förnyelse
     expect(isLoggedIn()).toBe(true);
   });
 
-  it('deleteMe: rätt lösenord ger 204, även om access-token hunnit gå ut', async () => {
+  it('deleteMe: rätt lösenord ger 204', async () => {
     const s = fakeServer();
-    s.valid = 7; s.next = 8;
+    await expect(api.deleteMe('rätt-lösenord')).resolves.toBeUndefined();
+    expect(s.calls.at(-1)).toMatchObject({ method: 'DELETE', body: { password: 'rätt-lösenord' } });
+  });
+
+  it('deleteMe: 401 går den vanliga förnyelsevägen och lyckas med den nya token', async () => {
+    const s = fakeServer();
+    s.valid = 7; s.next = 8; // access-token utgången
     await expect(api.deleteMe('rätt-lösenord')).resolves.toBeUndefined();
     expect(s.refreshes).toBe(1);
+  });
+
+  it('deleteMe: 401 med nekad förnyelse betyder utgången session, inte fel lösenord', async () => {
+    const s = fakeServer({ refreshStatus: 401 });
+    s.valid = 7;
+    await expect(api.deleteMe('rätt-lösenord')).rejects.toMatchObject({ status: 401, message: expect.stringMatching(/logga in igen/i) });
+    expect(isLoggedIn()).toBe(false);
+  });
+
+  it('403 på andra anrop förnyar inte heller', async () => {
+    const s = fakeServer();
+    vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => json({ error: 'förbjuden' }, 403));
+    await expect(api.stats()).rejects.toMatchObject({ status: 403 });
+    expect(s.refreshes).toBe(0);
+    expect(isLoggedIn()).toBe(true);
   });
 
   it('logout offline kastar inte', async () => {

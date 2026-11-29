@@ -88,6 +88,7 @@ public class AuthService(
         db.Users.Add(user);
         foreach (var courseId in await db.Courses.Select(c => c.Id).ToListAsync(ct))
             db.UserCourses.Add(new UserCourse { UserId = user.Id, CourseId = courseId, EnrolledAt = now });
+        db.Settings.Add(new AppSettings { UserId = user.Id });   // skapas direkt så att första laddningen inte kapplöper om den
 
         try
         {

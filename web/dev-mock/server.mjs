@@ -1,4 +1,5 @@
 // Mock av Hueco-API:t v1 enligt docs/API.md. Ren node, inga beroenden.
+// Svaren följer docs/openapi.json. src/mock-contract.test.ts validerar varje svar mot schemat.
 // Start: npm run mock   (lyssnar på :5080, ändra med PORT)
 //   MOCK_NO_RETENTION=1   retentionPct: null
 //   MOCK_ACCESS_TTL_MS=N  access-tokens gäller N ms (standard 3 600 000). Kort värde visar förnyelsen i appen.
@@ -56,7 +57,7 @@ function newState() {
   // clozeId -> { due: Date, reps, difficulty, seen }
   const cards = new Map();
   // Några kort är redan förfallna så att "att repetera" inte är noll.
-  for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, seen: 3 + i });
+  for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i, lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
     settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm' },
@@ -122,6 +123,7 @@ function rate(v, mode, ms, hint) {
   return mode !== 'choice' && ms < 4000 ? 'easy' : 'good';
 }
 const DAYS = { again: 1, hard: 2, good: 4, easy: 9 };
+const RATING_NUM = { again: 1, hard: 2, good: 3, easy: 4 };
 
 function review(body, state) {
   const { cards, reviewsToday, seenClientIds } = state;
@@ -134,9 +136,10 @@ function review(body, state) {
   const days = DAYS[rating] * Math.max(1, Math.ceil(st.reps / 2));
   const due = new Date((body.answeredAt ? new Date(body.answeredAt).getTime() : Date.now()) + days * 864e5);
   if (!(body.clientId && seenClientIds.has(body.clientId))) {
-    reviewsToday.push({ wasNew: !cards.has(c.clozeId), rating });
-    state.reviewLog.push({ clozeId: c.clozeId, mode: body.mode, verdict, rating, answeredAt: body.answeredAt ?? iso(new Date()), clientId: body.clientId ?? null });
-    cards.set(c.clozeId, { ...st, due, reps: st.reps + 1, seen: st.seen + 1 });
+    const wasNew = !cards.has(c.clozeId);
+    reviewsToday.push({ wasNew, rating });
+    state.reviewLog.push({ clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) });
+    cards.set(c.clozeId, { ...st, due, reps: st.reps + 1, seen: st.seen + 1, stability: st.stability ?? days, lapses: (st.lapses ?? 0) + (rating === 'again' ? 1 : 0), lastReview: new Date() });
     if (body.clientId) seenClientIds.add(body.clientId);
   }
   return [200, { verdict, rating, correctAnswer: c.answer, nextDueAt: iso(due), intervalDays: days }];
@@ -285,12 +288,16 @@ const server = http.createServer(async (req, res) => {
     return send(200, meOf(user));
   }
   if (req.method === 'GET' && p === '/me/export') {
-    return send(200, { exportedAt: iso(new Date()), user: publicUser(user), settings: st.settings, cards: [...st.cards].map(([clozeId, c]) => ({ clozeId, ...c })), reviews: st.reviewLog },
+    return send(200, {
+      exportedAt: iso(new Date()), profile: publicUser(user), settings: st.settings,
+      cards: [...st.cards].map(([clozeId, c]) => ({ clozeId, state: 'Review', stability: c.stability ?? 1, difficulty: c.difficulty ?? 5, due: iso(c.due), lastReview: c.lastReview ? iso(c.lastReview) : null, reps: c.reps, lapses: c.lapses ?? 0 })),
+      reviews: st.reviewLog
+    },
       { 'Content-Disposition': 'attachment; filename="hueco-min-data.json"' });
   }
   if (req.method === 'DELETE' && p === '/me') {
     const b = await readBody(req);
-    if (!b || b.password !== user.password) return send(401, { error: 'Fel lösenord.' });
+    if (!b || b.password !== user.password) return send(403, { error: 'Fel lösenord.' }); // 401 betyder alltid ogiltig token
     revokeUser(user.id); users.delete(user.id); byEmail.delete(user.email);
     return send(204);
   }

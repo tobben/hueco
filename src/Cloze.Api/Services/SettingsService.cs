@@ -13,8 +13,18 @@ public class SettingsService(ClozeDb db, ICurrentUser currentUser)
         if (s is not null) return s;
         s = new AppSettings { UserId = currentUser.Required() };
         db.Settings.Add(s);
-        await db.SaveChangesAsync(ct);
-        return s;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+            return s;
+        }
+        catch (DbUpdateException)
+        {
+            // En samtidig förfrågan hann skapa raden (klienten hämtar stats, samlingar och session på en gång vid första
+            // laddningen). Släpp vårt försök och läs den andras rad.
+            db.Entry(s).State = EntityState.Detached;
+            return await db.Settings.FirstAsync(ct);
+        }
     }
 
     public static SettingsDto ToDto(AppSettings s) =>
