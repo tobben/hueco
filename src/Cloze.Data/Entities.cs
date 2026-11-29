@@ -64,6 +64,11 @@ public class Card
     public DateTime? LastReview { get; set; }
     public int Reps { get; set; }
     public int Lapses { get; set; }
+    /// <summary>
+    /// Optimistisk samtidighet: ökas vid varje ändring. Två samtidiga repetitioner av samma kort kan inte längre skriva över
+    /// varandra, så <see cref="Reps"/> alltid stämmer med antalet loggrader.
+    /// </summary>
+    public int Version { get; set; }
 
     public CardMemory ToMemory() => new(State, Stability, Difficulty, LastReview, Reps, Lapses);
 
@@ -76,6 +81,7 @@ public class Card
         Reps = result.Memory.Reps;
         Lapses = result.Memory.Lapses;
         Due = result.Due;
+        Version++;
     }
 }
 
@@ -135,6 +141,8 @@ public class UserCourse
     public int CourseId { get; set; }
     public Course Course { get; set; } = null!;
     public DateTime EnrolledAt { get; set; }
+    /// <summary>Nya kort börjar från den här lemmarangen (0 = från början). Sätts av placeringstestet eller av användaren.</summary>
+    public int StartRank { get; set; }
 }
 
 public class User
@@ -193,4 +201,21 @@ public class EmailToken
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
     public DateTime? UsedAt { get; set; }
+}
+
+/// <summary>Ett placeringstest. Sparas så att utvecklingen går att följa över tid.</summary>
+public class PlacementResult
+{
+    public long Id { get; set; }
+    public Guid UserId { get; set; }
+    public int CourseId { get; set; }
+    public DateTime TakenAt { get; set; }
+    public int Vocabulary { get; set; }
+    public string Cefr { get; set; } = "";
+    public bool Partial { get; set; }
+    public int SuggestedStartRank { get; set; }
+    public int Items { get; set; }
+    public int Correct { get; set; }
+    /// <summary>Utfall per frekvensband som JSON: [{fromRank,toRank,items,correct}].</summary>
+    public string BandsJson { get; set; } = "[]";
 }

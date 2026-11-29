@@ -229,6 +229,9 @@ public class PostgresTests
         Assert.All(results, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
         Assert.Equal(1, f.Query(db => db.Cards.IgnoreQueryFilters().Count(c => c.UserId == auth.User.Id)));
         Assert.Equal(16, f.Query(db => db.ReviewLogs.IgnoreQueryFilters().Count(l => l.UserId == auth.User.Id)));   // ingen repetition tappas i loggen
+        // Ingen uppdatering tappas: kortets räknare stämmer med loggen (annars skrev samtidiga repetitioner över varandra).
+        Assert.Equal(16, f.Query(db => db.Cards.IgnoreQueryFilters().Single(c => c.UserId == auth.User.Id).Reps));
+        Assert.Equal(16, f.Query(db => db.Cards.IgnoreQueryFilters().Single(c => c.UserId == auth.User.Id).Version));
     }
 
     [SkippableFact]

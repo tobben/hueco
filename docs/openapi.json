@@ -189,12 +189,30 @@
       "CourseInfoDto": {
         "additionalProperties": false,
         "properties": {
+          "cefr": {
+            "nullable": true,
+            "type": "string"
+          },
+          "estimatedVocabulary": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
           "id": {
             "format": "int32",
             "type": "integer"
           },
           "name": {
             "type": "string"
+          },
+          "placementAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "startRank": {
+            "format": "int32",
+            "type": "integer"
           },
           "supportLanguage": {
             "type": "string"
@@ -439,6 +457,162 @@
         },
         "type": "object"
       },
+      "PlacementAnswerDto": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "nullable": true,
+            "type": "string"
+          },
+          "clozeId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementBandDto": {
+        "additionalProperties": false,
+        "properties": {
+          "fromRank": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "toRank": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementBandResultDto": {
+        "additionalProperties": false,
+        "properties": {
+          "correct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "fromRank": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "knownShare": {
+            "format": "double",
+            "type": "number"
+          },
+          "toRank": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementItemDto": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "band": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "before": {
+            "type": "string"
+          },
+          "clozeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "translation": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementResultDto": {
+        "additionalProperties": false,
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementBandResultDto"
+            },
+            "type": "array"
+          },
+          "cefr": {
+            "type": "string"
+          },
+          "correct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "estimatedVocabulary": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "partial": {
+            "type": "boolean"
+          },
+          "suggestedStartRank": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "takenAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementStartDto": {
+        "additionalProperties": false,
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementBandDto"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementItemDto"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "PlacementSubmitRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answers": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementAnswerDto"
+            },
+            "nullable": true,
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "PointsDto": {
         "additionalProperties": false,
         "properties": {
@@ -607,6 +781,16 @@
           },
           "timeZone": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StartRankRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "startRank": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1162,6 +1346,59 @@
         ]
       }
     },
+    "/api/v1/courses/{courseId}/start-rank": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "courseId",
+            "required": true,
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRankRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Kurser"
+        ]
+      }
+    },
     "/api/v1/me": {
       "delete": {
         "requestBody": {
@@ -1365,6 +1602,144 @@
         },
         "tags": [
           "Konto"
+        ]
+      }
+    },
+    "/api/v1/placement": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementStartDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Placeringstest"
+        ]
+      }
+    },
+    "/api/v1/placement/results": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlacementResultDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Placeringstest"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacementSubmitRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacementResultDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Placeringstest"
         ]
       }
     },

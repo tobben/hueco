@@ -60,11 +60,12 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         }
 
         // --- idag / imorgon ---
-        var today = await sessions.TodayCountsAsync(settings, window, null, false, courseId, ct);
+        var startRank = await sessions.GetStartRankAsync(courseId, ct);
+        var today = await sessions.TodayCountsAsync(settings, window, null, false, courseId, startRank, ct);
         var reviewedToday = byDay.GetValueOrDefault(window.Today);
 
         var dueByTomorrowEnd = await db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Due < window.DayAfterTomorrowStartUtc).Take(Math.Max(1, settings.MaxReviewsPerDay)).CountAsync(ct);
-        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
+        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.Rank >= startRank && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
 
         // --- svårast just nu ---
         var recent = now.AddDays(-60);

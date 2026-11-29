@@ -1,3 +1,4 @@
+using Cloze.Api.Auth;
 using Cloze.Core.Fsrs;
 using Cloze.Core.Grading;
 using Cloze.Data;
@@ -5,12 +6,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class SessionService(ClozeDb db, SettingsService settingsService, TimeProvider clock)
+public class SessionService(ClozeDb db, SettingsService settingsService, ICurrentUser currentUser, TimeProvider clock)
 {
     public const int MaxRoundSize = 50;
 
+    /// <summary>Från vilken lemmarang nya kort börjar (0 = från början). Sätts av placeringstestet eller av användaren.</summary>
+    public async Task<int> GetStartRankAsync(int courseId, CancellationToken ct)
+    {
+        var userId = currentUser.Required();
+        return await db.UserCourses.AsNoTracking().Where(uc => uc.UserId == userId && uc.CourseId == courseId)
+            .Select(uc => uc.StartRank).FirstOrDefaultAsync(ct);
+    }
+
     /// <summary>Hur mycket som återstår av dagens gränser.</summary>
-    public async Task<TodayCountsDto> TodayCountsAsync(AppSettings settings, DayWindow window, string? collection, bool needAudio, int courseId, CancellationToken ct)
+    public async Task<TodayCountsDto> TodayCountsAsync(AppSettings settings, DayWindow window, string? collection, bool needAudio, int courseId, int startRank, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
 
@@ -22,7 +31,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         var dueCap = Math.Max(0, settings.MaxReviewsPerDay - reviewedToday);
         var newCap = Math.Max(0, settings.NewPerDay - newToday);
         var dueAvailable = dueCap == 0 ? 0 : await DueQuery(now, collection, needAudio, courseId).Take(dueCap).CountAsync(ct);
-        var newAvailable = newCap == 0 ? 0 : await NewQuery(collection, needAudio, courseId).Take(newCap).CountAsync(ct);
+        var newAvailable = newCap == 0 ? 0 : await NewQuery(collection, needAudio, courseId, startRank).Take(newCap).CountAsync(ct);
 
         return new TodayCountsDto(dueAvailable, newAvailable);
     }
@@ -35,7 +44,8 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         var window = DayWindow.For(settings.TimeZone, now);
         var needAudio = mode == PlayMode.Listen;
 
-        var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, ct);
+        var startRank = await GetStartRankAsync(courseId, ct);
+        var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, startRank, ct);
 
         // Förfallna kort först, de mest försenade först.
         // Högst så många repetitioner per runda som användaren ställt in (0 = bara nya meningar).
@@ -53,7 +63,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         if (newTake > 0)
         {
             // Hämta lite fler än vi behöver så att samma lemma inte dyker upp två gånger i en runda.
-            var candidates = await NewQuery(collection, needAudio, courseId)
+            var candidates = await NewQuery(collection, needAudio, courseId, startRank)
                 .OrderBy(z => z.Rank).ThenBy(z => z.Id)
                 .Take(newTake * 4)
                 .Select(z => new Row(z, z.Sentence, z.Word, 0, true, CardState.New, 0))
@@ -79,9 +89,9 @@ public class SessionService(ClozeDb db, SettingsService settingsService, TimePro
         return q;
     }
 
-    private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId)
+    private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId, int startRank)
     {
-        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && !db.Cards.Any(c => c.ClozeId == z.Id));
+        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.Rank >= startRank && !db.Cards.Any(c => c.ClozeId == z.Id));
         if (!string.IsNullOrEmpty(collection)) q = q.Where(z => z.Collection == collection);
         if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);
         return q;

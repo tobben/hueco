@@ -84,6 +84,10 @@ namespace Cloze.Data.Migrations
                     b.Property<int>("State")
                         .HasColumnType("integer");
 
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
                     b.HasKey("UserId", "ClozeId");
 
                     b.HasIndex("ClozeId");
@@ -214,6 +218,54 @@ namespace Cloze.Data.Migrations
                     b.HasIndex("UserId", "Purpose");
 
                     b.ToTable("EmailTokens");
+                });
+
+            modelBuilder.Entity("Cloze.Data.PlacementResult", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<string>("BandsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Cefr")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("character varying(4)");
+
+                    b.Property<int>("Correct")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Items")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("Partial")
+                        .HasColumnType("boolean");
+
+                    b.Property<int>("SuggestedStartRank")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("TakenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Vocabulary")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "CourseId", "TakenAt");
+
+                    b.ToTable("PlacementResults");
                 });
 
             modelBuilder.Entity("Cloze.Data.RefreshToken", b =>
@@ -429,6 +481,9 @@ namespace Cloze.Data.Migrations
                     b.Property<DateTime>("EnrolledAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("StartRank")
+                        .HasColumnType("integer");
+
                     b.HasKey("UserId", "CourseId");
 
                     b.HasIndex("CourseId");
@@ -440,7 +495,8 @@ namespace Cloze.Data.Migrations
                         {
                             UserId = new Guid("00000000-0000-0000-0000-000000000001"),
                             CourseId = 1,
-                            EnrolledAt = new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Utc)
+                            EnrolledAt = new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Utc),
+                            StartRank = 0
                         });
                 });
 
@@ -526,6 +582,15 @@ namespace Cloze.Data.Migrations
                 });
 
             modelBuilder.Entity("Cloze.Data.EmailToken", b =>
+                {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.PlacementResult", b =>
                 {
                     b.HasOne("Cloze.Data.User", null)
                         .WithMany()

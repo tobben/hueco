@@ -8,6 +8,15 @@ namespace Cloze.Api.Services;
 
 public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrentUser currentUser, TimeProvider clock)
 {
+    /// <summary>Samtidiga skrivningar till samma kort löses genom att försöka om. Varje varv låter minst en av dem lyckas.</summary>
+    private const int MaxAttempts = 12;
+
+    private async Task BackOffAsync(CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        await Task.Delay(Random.Shared.Next(3, 25), ct);   // jitter så att de inte kolliderar i takt igen
+    }
+
     public abstract record Outcome
     {
         public sealed record Ok(ReviewResponse Response) : Outcome;
@@ -25,7 +34,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         for (var attempt = 0; ; attempt++)
         {
             try { return await SubmitOnceAsync(req, ct); }
-            catch (DbUpdateException) when (attempt < 2) { db.ChangeTracker.Clear(); }
+            catch (DbUpdateException) when (attempt < MaxAttempts) { await BackOffAsync(ct); }
         }
     }
 
@@ -115,7 +124,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         for (var attempt = 0; ; attempt++)
         {
             try { return await MarkKnownOnceAsync(clozeId, ct); }
-            catch (DbUpdateException) when (attempt < 2) { db.ChangeTracker.Clear(); }
+            catch (DbUpdateException) when (attempt < MaxAttempts) { await BackOffAsync(ct); }
         }
     }
 

@@ -45,6 +45,7 @@ builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailO
 builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<StatsService>();
 

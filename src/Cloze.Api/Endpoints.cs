@@ -63,6 +63,34 @@ public static class Endpoints
                     : Results.NotFound(new ErrorDto("Clozen finns inte.")))
             .WithTags("Övning").Produces<KnownResponse>().Produces<ErrorDto>(404);
 
+        var placement = api.MapGroup("/placement").WithTags("Placeringstest");
+
+        placement.MapGet("", async (int? course, PlacementService svc, CourseContext courses, CancellationToken ct) =>
+                await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await svc.StartAsync(courseId, ct)) : NoCourse())
+            .Produces<PlacementStartDto>().Produces<ErrorDto>(404);
+
+        placement.MapPost("/results", async (PlacementSubmitRequest req, int? course, PlacementService svc, CourseContext courses, CancellationToken ct) =>
+            {
+                if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                return await svc.SubmitAsync(courseId, req, ct) switch
+                {
+                    PlacementService.Outcome.Ok ok => Results.Ok(ok.Result),
+                    PlacementService.Outcome.Invalid bad => Results.BadRequest(new ErrorDto(bad.Error)),
+                    _ => Results.StatusCode(500),
+                };
+            }).Produces<PlacementResultDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+
+        placement.MapGet("/results", async (int? course, PlacementService svc, CourseContext courses, CancellationToken ct) =>
+                await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await svc.ListAsync(courseId, ct)) : NoCourse())
+            .Produces<List<PlacementResultDto>>().Produces<ErrorDto>(404);
+
+        api.MapPut("/courses/{courseId:int}/start-rank", async (int courseId, StartRankRequest req, PlacementService svc, CancellationToken ct) =>
+            {
+                if (req.StartRank is < 0 or > PlacementService.MaxStartRank)
+                    return Results.BadRequest(new ErrorDto($"startRank måste vara 0–{PlacementService.MaxStartRank}."));
+                return await svc.SetStartRankAsync(courseId, req.StartRank, ct) ? Results.NoContent() : NoCourse();
+            }).WithTags("Kurser").Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+
         api.MapGet("/stats", async (int? course, StatsService stats, CourseContext courses, CancellationToken ct) =>
                 await courses.ResolveAsync(course, ct) is { } courseId
                     ? Results.Ok(await stats.GetAsync(courseId, ct))
@@ -176,10 +204,16 @@ public static class Endpoints
     private static async Task<MeDto> BuildMe(ClozeDb db, Guid userId, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId, ct);
-        var courses = await db.UserCourses.AsNoTracking().Where(uc => uc.UserId == userId)
+        var rows = await db.UserCourses.AsNoTracking().Where(uc => uc.UserId == userId)
             .OrderBy(uc => uc.CourseId)
-            .Select(uc => new CourseInfoDto(uc.Course.Id, uc.Course.Name, uc.Course.TargetLanguage, uc.Course.SupportLanguage))
+            .Select(uc => new { uc.Course.Id, uc.Course.Name, uc.Course.TargetLanguage, uc.Course.SupportLanguage, uc.StartRank })
             .ToListAsync(ct);
+        var latest = (await db.PlacementResults.AsNoTracking().OrderByDescending(p => p.TakenAt).ThenByDescending(p => p.Id)
+            .Select(p => new { p.CourseId, p.Vocabulary, p.Cefr, p.TakenAt }).ToListAsync(ct))
+            .GroupBy(p => p.CourseId).ToDictionary(g => g.Key, g => g.First());
+        var courses = rows.Select(r => latest.TryGetValue(r.Id, out var p)
+            ? new CourseInfoDto(r.Id, r.Name, r.TargetLanguage, r.SupportLanguage, r.StartRank, p.Vocabulary, p.Cefr, DateTime.SpecifyKind(p.TakenAt, DateTimeKind.Utc))
+            : new CourseInfoDto(r.Id, r.Name, r.TargetLanguage, r.SupportLanguage, r.StartRank)).ToList();
         var active = user.ActiveCourseId is { } a && courses.Any(c => c.Id == a) ? a : courses.FirstOrDefault()?.Id;
         return new MeDto(user.Id, user.Email, user.DisplayName, user.Role, courses, active, user.EmailVerifiedAt is not null);
     }

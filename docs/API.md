@@ -202,9 +202,6 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 
 `learned` = meningar som är 100 % mastered.
 
-```text
-```
-
 ## GET /api/v1/settings · PUT /api/v1/settings
 
 ```json
@@ -215,6 +212,45 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
 Utelämnas de vid `PUT` blir de 10 respektive 50.
+
+## Placeringstest
+
+Ett test på ~20 flervalsfrågor som uppskattar ordförrådets storlek och nivå, och föreslår var nya kort ska börja. Alla vägar tar
+`?course=` (standard: aktiv kurs). Testet påverkar **inte** repetitionsschemat (inga kort eller loggrader skapas).
+
+**Metod (enkel och förklarlig, inte psykometriskt validerad):** fyra osedda meningar i vart och ett av fem frekvensband
+(lemmarang 1–500, 501–1 500, 1 501–3 000, 3 001–6 000, 6 001–12 000). Träffsäkerheten per band korrigeras för gissning (flerval med
+fyra alternativ: 25 % slump) till en andel kända ord. **Ordförråd = summa över banden av (bandets bredd × andel kända).** Med ~20
+frågor är osäkerheten stor, och CEFR-gränserna är en grov tumregel (A1 under 1 000, A2 under 2 000, B1 under 3 500, B2 under 5 500,
+C1 under 9 000, annars C2). Använd det som ett startvärde. `partial: true` betyder att något band saknade underlag, så siffran är en
+nedre gräns.
+
+### GET /api/v1/placement
+```json
+{ "items": [ { "clozeId": 12, "before": "Yo quiero ", "after": " hoy.", "translation": "I want it today.",
+               "options": ["a", "b", "c", "d"], "band": 0 } ],
+  "bands": [ { "fromRank": 1, "toRank": 500 } ] }
+```
+Lätt först. **Svaret skickas aldrig**, bara som ett av alternativen. Meningar användaren redan övat på används inte.
+
+### POST /api/v1/placement/results
+`{ "answers": [ { "clozeId": 12, "answer": "a" }, { "clozeId": 13, "answer": null } ] }` (`null` = "vet inte" och räknas som fel).
+Rättas på servern. `400` vid inga svar, fler än 60, dubbletter, okänd mening eller mening utanför testets band.
+```json
+{ "id": 1, "takenAt": "2026-11-29T22:00:00Z", "estimatedVocabulary": 3500, "cefr": "B2", "partial": false,
+  "suggestedStartRank": 1501, "items": 20, "correct": 14,
+  "bands": [ { "fromRank": 1, "toRank": 500, "items": 4, "correct": 4, "knownShare": 1.0 } ] }
+```
+`suggestedStartRank` = första bandet där användaren kan mindre än 80 % av orden (0 om redan de vanligaste orden är osäkra, annars
+efter sista testade bandet om allt sitter).
+
+### GET /api/v1/placement/results
+Alla tidigare resultat för kursen, nyast först (för att följa utvecklingen över tid).
+
+### PUT /api/v1/courses/{id}/start-rank
+`{ "startRank": 1501 }` → `204`. Nya kort börjar från den här lemmarangen (0 = från början). Förfallna repetitioner påverkas inte.
+`400` utanför 0–50 000, `404` om användaren inte är inskriven. Syns som `startRank` per kurs i `GET /me`, tillsammans med senaste
+`estimatedVocabulary`, `cefr` och `placementAt`.
 
 ## % mastered och poäng
 

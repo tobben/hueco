@@ -22,6 +22,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<Cloze> Clozes => Set<Cloze>();
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
+    public DbSet<PlacementResult> PlacementResults => Set<PlacementResult>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
 
     // Läses av query-filtren och räknas om per fråga (EF behandlar det som en parameter).
@@ -124,6 +125,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasOne(x => x.Cloze).WithMany().HasForeignKey(x => x.ClozeId);
             e.HasIndex(x => new { x.UserId, x.Due });
+            e.Property(x => x.Version).IsConcurrencyToken();
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
 
@@ -133,6 +135,14 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasIndex(x => new { x.UserId, x.ReviewedAt });
             e.HasIndex(x => new { x.UserId, x.ClientId }).IsUnique();
             e.HasIndex(x => x.ClozeId);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<PlacementResult>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.UserId, x.CourseId, x.TakenAt });
+            e.Property(x => x.Cefr).HasMaxLength(4);
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
 

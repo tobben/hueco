@@ -87,7 +87,15 @@ public record LoginRequest(string? Email, string? Password);
 public record RefreshRequest(string? RefreshToken);
 public record LogoutRequest(string? RefreshToken);
 
-public record CourseInfoDto(int Id, string Name, string TargetLanguage, string SupportLanguage);
+public record CourseInfoDto(
+    int Id,
+    string Name,
+    string TargetLanguage,
+    string SupportLanguage,
+    int StartRank = 0,
+    int? EstimatedVocabulary = null,
+    string? Cefr = null,
+    DateTime? PlacementAt = null);
 
 public record MeDto(
     Guid Id,
@@ -120,3 +128,21 @@ public record ResetPasswordRequest(string? Token, string? NewPassword);
 public record ChangePasswordRequest(string? CurrentPassword, string? NewPassword);
 public record ChangeEmailRequest(string? NewEmail, string? Password);
 public record ConfirmEmailChangeRequest(string? Token);
+
+public record PlacementItemDto(long ClozeId, string Before, string After, string Translation, IReadOnlyList<string> Options, int Band);
+public record PlacementBandDto(int FromRank, int ToRank);
+public record PlacementStartDto(IReadOnlyList<PlacementItemDto> Items, IReadOnlyList<PlacementBandDto> Bands);
+public record PlacementAnswerDto(long ClozeId, string? Answer);
+public record PlacementSubmitRequest(List<PlacementAnswerDto>? Answers);
+public record PlacementBandResultDto(int FromRank, int ToRank, int Items, int Correct, double KnownShare);
+public record PlacementResultDto(
+    long Id,
+    DateTime TakenAt,
+    int EstimatedVocabulary,
+    string Cefr,
+    bool Partial,
+    int SuggestedStartRank,
+    int Items,
+    int Correct,
+    IReadOnlyList<PlacementBandResultDto> Bands);
+public record StartRankRequest(int StartRank);
