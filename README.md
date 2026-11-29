@@ -1,11 +1,69 @@
 # Hueco
 
-En personlig cloze-app för spanska (från engelska) som tränar läsning och hörförståelse. Fyll i luckan i en mening,
-i tre lägen: **flerval**, **skriv** och **lyssna**. Repetitionen schemaläggs med **FSRS**. Appen har en användare och är
-en PWA som går att installera på hemskärmen.
+**En personlig cloze-app för spanska, inspirerad av Clozemaster.** Du fyller i det saknade ordet i en riktig mening och
+lär dig ord genom att se dem i sammanhang, tusentals gånger, i tre lägen: **flerval**, **skriv** och **lyssna**.
+Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är en PWA som installeras på hemskärmen.
 
-Specen finns i dokumentet *Clozemaster-klon för spanska – MVP-spec* och designen i canvasen *Cloze-appen för spanska – designer*.
-Det här repot implementerar MVP:n. Fas 2 (berättelser) ingår inte, se längst ned.
+|  |  |
+|---|---|
+| **Användare** | En (Tobias). Inga konton, inga sociala funktioner. |
+| **Språk** | Spanska (es) med engelska (en) som stödspråk. |
+| **Mål** | Samma funktioner som Clozemaster, i den ordning som ger mest nytta först. |
+| **Status** | MVP byggd och provad med syntetisk data. Ännu inte körd på riktig Tatoeba-data eller med riktigt ljud. |
+| **Nästa steg** | Sprint 1 i [`docs/BACKLOG.md`](docs/BACKLOG.md): riktig data, riktigt ljud, CI. |
+
+## Dokument
+
+| Dokument | Innehåll |
+|---|---|
+| [`docs/BACKLOG.md`](docs/BACKLOG.md) | **Arbetslistan.** Alla Clozemaster-funktioner som epics med acceptanskriterier, prioritet, storlek och status. Börja här. |
+| [`docs/API.md`](docs/API.md) | API-kontraktet mellan PWA och server. |
+| Den här filen | Vad appen är, hur man kör den och vad som är verifierat. |
+
+Specen (*Clozemaster-klon för spanska – MVP-spec*) och designen (*Cloze-appen för spanska – designer*) ligger i Claude.
+
+## Funktioner jämfört med Clozemaster
+
+Fullständig lista med acceptanskriterier finns i backloggen. Det här är överblicken.
+
+**Källan till Clozemasters funktioner är sekundär.** Deras egna sidor gick inte att nå när listan skrevs, så den bygger på
+deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den mot en riktig session är första uppgiften (epic V).
+
+| Område | Clozemaster | Hueco nu | Backlog |
+|---|---|---|---|
+| Cloze-meningar med översättning | ✔ | ✅ | |
+| Flerval och skriv | ✔ | ✅ | |
+| Lyssna | ✔ | 🟡 kod klar, aldrig provad med riktigt ljud | E3-01 |
+| Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
+| Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
+| Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 fast 10 | E1-01, E1-02 |
+| Ledtråd | ✔ | ✅ | E1-05 |
+| Fluency Fast Track (nivåer om 1 000) | ✔ | 🟡 frekvensband | E2-01 |
+| Most Common Words | ✔ | ⬜ | E2-02 |
+| Grammar Challenges | ✔ | ⬜ | E2-03 |
+| Egna samlingar, uppladdning, delning | ✔ | ⬜ | E2-06 – E2-08 |
+| Spaced repetition | ✔ fasta intervall | ✅ **FSRS** (annan motor, medvetet) | D1, E5 |
+| % mastered per mening | ✔ | ⬜ | E5-02 |
+| Poäng | ✔ | ⬜ | E6-01 |
+| Streak, dagligt mål | ✔ | 🟡 streak | E6-02, E6-03 |
+| Statistik | ✔ (mer i Pro) | 🟡 grundnivå | E6-04 |
+| Explain (AI-förklaring) | ✔ | ⬜ | E4-01 |
+| Redigera mening, anteckningar | ✔ (Pro) | ⬜ | E4-03 |
+| Offline | ✔ (Pro, mobil) | 🟡 bara kö och förhämtad runda | E8-02 |
+| Leaderboards | ✔ | ⛔ en användare | D2 |
+| Flera språk | ✔ 50+ | ⛔ bara spanska, tills vidare | E9 |
+| Konton, Pro-prenumeration | ✔ | ⛔ behövs inte | W |
+
+✅ klar · 🟡 delvis · ⬜ ej påbörjad · ⛔ avstår, med skäl i backloggen
+
+## Beslut som väntar på produktägaren
+
+Backloggen listar sex öppna beslut (D1–D6). De två som styr mest:
+
+1. **D1 Repetitionsmotor.** Clozemaster använder fasta intervall per mastery-nivå. Hueco använder FSRS. Rekommendation: behåll
+   FSRS och visa "% mastered" som en härledd siffra.
+2. **D2 Poäng och leaderboards.** Specen utesluter dem, men de är en kärnfunktion i Clozemaster. Rekommendation: bygg
+   poängen, skjut upp leaderboards.
 
 ## Så hänger det ihop
 
@@ -25,8 +83,6 @@ Tatoeba ─► Cloze.Importer ─► Postgres ◄─ Cloze.Api ◄─ PWA (web/)
 | `Cloze.Api` | ASP.NET Core Minimal API, API-nyckel, serverar PWA och ljud | `src/Cloze.Api` |
 | `Cloze.Importer` | Konsolapp i sju steg som bygger korten | `src/Cloze.Importer` |
 | PWA | React + Vite + TypeScript, offline-kö i IndexedDB | `web/` |
-
-API-kontraktet står i [`docs/API.md`](docs/API.md).
 
 ## Kom igång
 
@@ -48,7 +104,7 @@ dotnet run --project src/Cloze.Api
 cd web && npm ci && npm run dev
 ```
 
-Öppna appen, gå till **Inställningar** och ange API-nyckeln. Utan innehåll är databasen tom, så importera först.
+Öppna appen, gå till **Inställningar** och ange API-nyckeln. Databasen är tom tills du importerat, se nedan.
 Vill du bara se gränssnittet utan backend: `cd web && npm run mock`.
 
 ### Allt i en container
@@ -79,7 +135,7 @@ dotnet run --project src/Cloze.Importer -- --help
 | `audio` | En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id | `ConnectionStrings__Cloze` eller `--connection` |
 
-Börja litet: `filter --limit 2000` och `audio --limit 2000` ger de första 2 000 meningarna (helg 1–2 i specen).
+Börja litet: `filter --limit 2000` och `audio --limit 2000` ger de första 2 000 meningarna.
 
 **Köra om importen** (Tatoeba uppdateras varje lördag) är säkert: `load` matchar på Tatoeba-id och samling, så din
 FSRS-historik följer med. Ändras luckordet för en mening nollställs bara det kortet. `ReviewLog` rörs aldrig.
@@ -96,12 +152,12 @@ betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalite
 * **Betyg härleds, du betygsätter aldrig själv.** Fel eller "visa svaret" → Again. Rätt men med ledtråd, efter mer än 15 s,
   med saknad accent eller felstavad på Levenshtein-avstånd 1 → Hard. Rätt → Good. Rätt i skriv/lyssna på under 4 s → Easy.
   Flervalsläget ger aldrig Easy.
-* **Accenter:** *esta* för *está* räknas som rätt men markeras som "nästan" och betygsätts Hard (så som designens
-  efter-svaret-skärm visar). `ñ` räknas inte som accent: *ano* är inte *año*.
+* **Accenter:** *esta* för *está* räknas som rätt men markeras som "nästan" och betygsätts Hard. `ñ` räknas inte som accent:
+  *ano* är inte *año*.
 * **Dagliga gränser:** 20 nya och 200 repetitioner (justerbart). Förfallna kort kommer före nya, de mest försenade först.
   Dygnet byter vid lokal midnatt i vald tidszon (standard Europe/Stockholm).
 * **"Kan redan"** ger en startstabilitet på 60 dagar, så kortet dyker upp igen först om ett par månader.
-* **Inlärt ord** = lemma med ett kort i Review och stabilitet ≥ 21 dagar.
+* **Inlärt ord** = lemma med ett kort i Review och stabilitet ≥ 21 dagar. (Ska bytas mot Clozemasters "100 % mastered", se E5-03.)
 * **Offline:** PWA:n hämtar en runda i förväg, köar svar i IndexedDB med `clientId` och `answeredAt` och skickar dem när nätet
   är tillbaka. Servern är idempotent på `clientId`, och rättningen sker på servern så att `ReviewLog` är sanningen.
 
@@ -124,36 +180,26 @@ Körts på riktigt i utvecklingsmiljön:
 **Inte** verifierat, eftersom det kräver nycklar, nätverk eller verktyg som saknades:
 
 * `fetch` mot tatoeba.org (blockerat härifrån). URL:erna följer Tatoebas exportlayout men är inte provkörda.
-* `filter` mot Anthropic och `audio` mot Azure: testade mot fejkade HTTP-svar, aldrig mot de riktiga tjänsterna.
-  Det betyder att **lyssningsläget aldrig har spelat upp riktigt ljud**.
-* `docker build` och `docker compose` (ingen Docker-daemon fanns). Dockerfilen är genomläst men inte byggd.
-* Offline-läget i en riktig webbläsare med service worker (enhetstestat, inte körts end-to-end).
+* `filter` mot Anthropic och `audio` mot Azure: testade mot fejkade HTTP-svar. **Lyssningsläget har aldrig spelat upp riktigt ljud.**
+* `docker build` och `docker compose` (ingen Docker-daemon fanns).
+* Offline-läget i en riktig webbläsare med service worker.
 * FSRS mot officiella referensvektorer. Algoritmen är FSRS-5 med standardvikterna och testas mot handräknade värden och
-  invarianter, inte mot den officiella implementationens utdata. Jämför gärna mot referensen innan du litar på intervallen
-  (`FsrsParameters.Version` anger versionen).
-* Hela appen med **riktiga** Tatoeba-data i full skala (10 000 meningar). Kvaliteten på luckor och distraktorer är bedömd
-  på 74 fixturmeningar. Att fler distraktorer än tänkt passar i luckan (till exempel *hoy* för *mañana*) är precis vad LLM-filtret ska fånga.
+  invarianter (E5-07).
+* Appen på riktiga Tatoeba-data i full skala. Kvaliteten på luckor och distraktorer är bedömd på 74 fixturmeningar.
+* Clozemasters funktionslista mot Clozemaster själv (epic V i backloggen).
 
 ## Avvikelser från specen
 
-* **.NET 8, inte "senaste LTS".** Det var den SDK som gick att installera där appen byggdes. Att höja `TargetFramework` och
-  EF-paketen till den senaste LTS-versionen är en mekanisk ändring men är inte provad.
+* **.NET 8, inte "senaste LTS".** Det var den SDK som gick att installera där appen byggdes (E10-08).
 * **Autentisering:** en enda API-nyckel (header `X-Api-Key`). Entra ID-alternativet är inte byggt.
-* **Lång tryckning på ett ord** för lemma och frekvensrang är inte gjort: API:t skickar bara lemmadata för luckordet.
-* **Extra fält** utöver specens datamodell: `Cloze.CharStart/CharLength` (exakt lucka med skiljetecken),
-  `ReviewLog.Verdict/HintUsed/WasNew/ClientId` (statistik, dagliga gränser och idempotent offline-synk) och en
+* **Lång tryckning på ett ord** för lemma och frekvensrang är inte gjort (E4-02).
+* **Extra fält** utöver specens datamodell: `Cloze.CharStart/CharLength`, `ReviewLog.Verdict/HintUsed/WasNew/ClientId` och en
   enradstabell `AppSettings`.
-* **Samlingar** är icke överlappande frekvensband (`top-1000`, `top-2000`, `top-5000`, `top-20000`), inte "Fast Track" och "CEFR A2".
-  Namnen i designen är exempeldata. Samlingar har ingen egen design, så den vyn är min tolkning.
-* **Hosting är fortfarande en öppen fråga** (Azure Container Apps eller QNAP bakom Traefik). Dockerfilen fungerar för båda.
-
-## Fas 2 (inte byggt)
-
-Designen innehåller också **Berättelser** och **Läsvy** (LLM-skrivna berättelser på din nivå med tryck-för-kort). Specen
-placerar dem i fas 2, och de kräver en berättelsegenerator som inte finns än, så de ingår inte.
+* **Samlingar** är icke överlappande frekvensband (`top-1000` …), inte Clozemasters nivåer (E2-01).
+* **Hosting är fortfarande en öppen fråga** (Azure Container Apps eller QNAP bakom Traefik, E10-03).
 
 ## Licens och attribution
 
 Meningarna kommer från [Tatoeba](https://tatoeba.org) under **CC BY 2.0 FR**. Appen visar källa, licens och författarnamn
 per mening (feedbackkortet och Om-sidan). Tatoebas egna ljudfiler används inte. Kontrollera licensen på frekvenslistan du väljer innan
-du släpper appen offentligt. Se avsnittet *Licenser och attribution* i specen.
+du släpper appen offentligt (E7-06). Se avsnittet *Licenser och attribution* i specen.
