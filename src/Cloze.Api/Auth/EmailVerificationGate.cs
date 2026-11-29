@@ -4,7 +4,7 @@ namespace Cloze.Api.Auth;
 
 /// <summary>
 /// När <see cref="AuthOptions.RequireVerifiedEmail"/> är på får en användare med obekräftad adress bara hämta sin profil,
-/// skicka om verifieringsmejlet och logga ut. Allt annat ger 403 med koden <c>email_not_verified</c>.
+/// skicka om verifieringsmejlet, logga ut och hantera sitt konto. Övningsfunktionerna ger 403 med koden <c>email_not_verified</c>.
 /// </summary>
 public sealed class EmailVerificationGate(RequestDelegate next, IOptions<AuthOptions> options)
 {
@@ -24,8 +24,10 @@ public sealed class EmailVerificationGate(RequestDelegate next, IOptions<AuthOpt
         await next(ctx);
     }
 
+    /// <summary>
+    /// Allt som rör kontot självt (/me och under) fungerar alltid: man måste kunna rätta en felskriven adress, byta lösenord, hämta sin
+    /// data och radera kontot utan att först bekräfta. Det är övningsfunktionerna som spärras.
+    /// </summary>
     private static bool Allowed(HttpRequest r) =>
-        r.Path.StartsWithSegments("/api/v1/auth")
-        || (HttpMethods.IsGet(r.Method) && r.Path.Equals("/api/v1/me", StringComparison.OrdinalIgnoreCase))
-        || (r.Path.StartsWithSegments("/api/v1/me/change-email") || r.Path.StartsWithSegments("/api/v1/me/change-password"));
+        r.Path.StartsWithSegments("/api/v1/auth") || r.Path.StartsWithSegments("/api/v1/me");
 }

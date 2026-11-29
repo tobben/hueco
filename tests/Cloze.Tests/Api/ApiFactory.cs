@@ -32,6 +32,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 60;
     public bool AdoptLegacyData { get; init; } = true;
     public bool RequireVerifiedEmail { get; init; }
+    public int RefreshReuseGraceSeconds { get; init; } = 10;
     public bool TrustForwardedHeaders { get; init; }
     public bool ExplainerEnabled { get; init; }
     public int ExplainDailyLimit { get; init; } = 30;
@@ -62,6 +63,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["Auth:AccessTokenMinutes"] = AccessTokenMinutes.ToString(),
             ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
             ["Auth:RequireVerifiedEmail"] = RequireVerifiedEmail.ToString(),
+            ["Auth:RefreshReuseGraceSeconds"] = RefreshReuseGraceSeconds.ToString(),
             ["Auth:PublicUrl"] = "https://hueco.test",
             ["Security:TrustForwardedHeaders"] = TrustForwardedHeaders.ToString(),
             ["Explain:DailyLimitPerUser"] = ExplainDailyLimit.ToString(),

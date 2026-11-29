@@ -11,6 +11,9 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 * Access-token gäller 60 minuter. **Refresh-token** gäller 30 dagar och **roteras** vid varje användning: den gamla blir ogiltig.
   Återanvänds en redan använd refresh-token återkallas hela dess familj och användaren måste logga in igen.
 * Klienten bör förnya vid `401` (en gång) och sedan göra om anropet.
+* **Marginal vid återanvändning:** används samma refresh-token två gånger inom 10 sekunder (flera flikar förnyar samtidigt) får även den som kommer sist en ny
+  token i samma familj, i stället för att loggas ut. Efter marginalen räknas återanvändning som stöld och hela familjen återkallas.
+* `change-password`, `change-email` och `DELETE /me` har samma hastighetsgräns som inloggning (en stulen token ska inte kunna gissa lösenordet).
 
 ### POST /api/v1/auth/register
 
@@ -78,8 +81,8 @@ länken fungerar**. Samma sorts mejl skickas högst en gång per minut och anvä
   återkallas och adressen räknas som bekräftad.
 * `POST /api/v1/auth/confirm-email-change` `{ "token" }` → `204`, `400 invalid_token` eller `409` om adressen hunnit tas av någon annan.
 
-**Spärr för obekräftad adress.** När servern kör med `Auth:RequireVerifiedEmail=true` ger alla anrop utom `GET /me`, `/auth/*` och
-`/me/change-*` från en användare med obekräftad adress `403 { "error", "code": "email_not_verified" }`. Klienten ska då visa en
+**Spärr för obekräftad adress.** När servern kör med `Auth:RequireVerifiedEmail=true` ger alla anrop utom `/auth/*` och `/me` (med underliggande vägar: profil, export,
+byte av lösenord/e-post, radering) från en användare med obekräftad adress `403 { "error", "code": "email_not_verified" }`. Kontohantering fungerar alltid. Klienten ska då visa en
 "bekräfta din e-post"-skärm med en knapp för att skicka om mejlet. `emailVerified` i `/me` säger när det är klart.
 
 ## Kurser

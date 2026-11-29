@@ -120,8 +120,17 @@ public class AuthService(
         var stored = await db.RefreshTokens.FirstOrDefaultAsync(t => t.TokenHash == hash, ct);
         if (stored is null) return new AuthOutcome.Unauthorized();
 
-        // En redan använd (eller återkallad) token som dyker upp igen är ett tecken på stöld: återkalla hela familjen.
-        if (stored.UsedAt is not null || stored.RevokedAt is not null)
+        // Återkallad: aldrig giltig igen.
+        if (stored.RevokedAt is not null)
+        {
+            await RevokeFamilyAsync(stored.FamilyId, now, ct);
+            return new AuthOutcome.Unauthorized();
+        }
+
+        // En redan använd token som dyker upp igen är ett tecken på stöld: återkalla hela familjen. Undantag: inom en kort marginal
+        // (flera flikar förnyar samtidigt). Då får även den som kom sist en ny token i samma familj i stället för att loggas ut.
+        var withinGrace = _o.RefreshReuseGraceSeconds > 0 && stored.UsedAt is { } used && now - used <= TimeSpan.FromSeconds(_o.RefreshReuseGraceSeconds);
+        if (stored.UsedAt is not null && !withinGrace)
         {
             await RevokeFamilyAsync(stored.FamilyId, now, ct);
             return new AuthOutcome.Unauthorized();
@@ -131,7 +140,7 @@ public class AuthService(
         var user = await db.Users.FirstOrDefaultAsync(u => u.Id == stored.UserId, ct);
         if (user is null) return new AuthOutcome.Unauthorized();
 
-        stored.UsedAt = now;
+        stored.UsedAt ??= now;
         return new AuthOutcome.Ok(await IssueAsync(user, stored.FamilyId, ct));
     }
 

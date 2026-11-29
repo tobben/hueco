@@ -10,6 +10,12 @@ public class AuthOptions
     public string Audience { get; set; } = "hueco-api";
     public int AccessTokenMinutes { get; set; } = 60;
     public int RefreshTokenDays { get; set; } = 30;
+
+    /// <summary>
+    /// Marginal i sekunder under vilken en nyss använd refresh-token inte tolkas som stöld. Två flikar eller en omstartad app kan
+    /// förnya samtidigt, och utan marginal skulle den som kommer sist loggas ut. 0 stänger av marginalen.
+    /// </summary>
+    public int RefreshReuseGraceSeconds { get; set; } = 10;
     public int MinPasswordLength { get; set; } = 10;
 
     /// <summary>Max antal anrop per minut och IP mot /auth/*. Bromsar gissning av lösenord.</summary>

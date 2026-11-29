@@ -253,15 +253,17 @@ public static class Endpoints
             return Results.Ok(await BuildMe(db, id, ct));
         }).Produces<MeDto>().Produces<ErrorDto>(400);
 
+        // Känsliga åtgärder som kräver det nuvarande lösenordet har samma hastighetsgräns som inloggning: en stulen access-token
+        // ska inte kunna användas för att gissa lösenordet obegränsat.
         g.MapPost("/change-password", async (ChangePasswordRequest r, ICurrentUser user, AccountService accounts, CancellationToken ct) =>
         {
             var (outcome, session) = await accounts.ChangePasswordAsync(user.Required(), r.CurrentPassword, r.NewPassword, ct);
             return outcome is AccountOutcome.Ok ? Results.Ok(session) : Acc(outcome);
-        }).Produces<AuthResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(403);
+        }).Produces<AuthResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(403).RequireRateLimiting("auth");
 
         g.MapPost("/change-email", async (ChangeEmailRequest r, ICurrentUser user, AccountService accounts, CancellationToken ct) =>
             Acc(await accounts.ChangeEmailAsync(user.Required(), r.NewEmail, r.Password, ct)))
-            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409);
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409).RequireRateLimiting("auth");
 
         g.MapGet("/export", async (ICurrentUser user, ClozeDb db, SettingsService settings, TimeProvider clock, CancellationToken ct) =>
         {
@@ -288,7 +290,7 @@ public static class Endpoints
             // Främmande nycklar med cascade tar bort kort, repetitioner, inställningar, kurser och refresh-tokens.
             await db.Users.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
             return Results.NoContent();
-        }).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(403);
+        }).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(403).RequireRateLimiting("auth");
     }
 }
 

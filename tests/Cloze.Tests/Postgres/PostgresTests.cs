@@ -62,6 +62,7 @@ public sealed class PgApiFactory(string connectionString, Action<IServiceCollect
             ["Database:MigrateOnStartup"] = "true",
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = "10000",
+            ["Auth:RefreshReuseGraceSeconds"] = "0",   // strikt stöldupptäckt i dessa tester (marginalen testas separat med styrd klocka)
         }));
         if (configure is not null) builder.ConfigureServices(configure);
     }

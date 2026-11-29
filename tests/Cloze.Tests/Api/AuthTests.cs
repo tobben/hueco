@@ -114,9 +114,70 @@ public class AuthTests
         Assert.NotEqual(user.Auth.RefreshToken, second.RefreshToken);
         Assert.Equal(HttpStatusCode.OK, (await http.SendAsync(Get("/api/v1/me", second.AccessToken))).StatusCode);
 
-        // Den gamla token används igen (stöld?) -> 401, och hela familjen återkallas, även den nya.
+        // Den gamla token används igen EFTER marginalen (stöld?) -> 401, och hela familjen återkallas, även den nya.
+        f.Clock.Advance(TimeSpan.FromSeconds(11));
         Assert.Equal(HttpStatusCode.Unauthorized, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = second.RefreshToken })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Two_tabs_refreshing_at_the_same_time_both_get_a_working_session_instead_of_being_logged_out()
+    {
+        using var f = new ApiFactory();
+        var user = await f.RegisterAsync();
+        var http = f.CreateClient();
+
+        // Samma refresh-token används två gånger inom marginalen (flik A och flik B).
+        var a = await Auth(await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken }));
+        f.Clock.Advance(TimeSpan.FromSeconds(2));
+        var b = await Auth(await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken }));
+
+        Assert.NotEqual(a.RefreshToken, b.RefreshToken);
+        Assert.Equal(HttpStatusCode.OK, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = a.RefreshToken })).StatusCode);   // båda fortsätter fungera
+        Assert.Equal(HttpStatusCode.OK, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = b.RefreshToken })).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_revoked_token_is_never_accepted_even_within_the_grace_period()
+    {
+        using var f = new ApiFactory();
+        var user = await f.RegisterAsync();
+        var http = f.CreateClient();
+        await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken });     // används nu
+        await Post(http, "/api/v1/auth/logout", new { refreshToken = user.Auth.RefreshToken });      // familjen återkallas
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Reusing_a_token_with_the_grace_period_switched_off_revokes_immediately()
+    {
+        using var f = new ApiFactory { RefreshReuseGraceSeconds = 0 };
+        var user = await f.RegisterAsync();
+        var http = f.CreateClient();
+        var next = await Auth(await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken }));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = user.Auth.RefreshToken })).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = next.RefreshToken })).StatusCode);
+    }
+
+    [Fact]
+    public async Task Sensitive_actions_that_need_the_current_password_are_rate_limited_like_login()
+    {
+        using var f = new ApiFactory { RateLimitPerMinute = 3 };
+        var user = await f.RegisterAsync();       // registrering räknas mot samma gräns (1 av 3)
+
+        var codes = new List<HttpStatusCode>();
+        for (var i = 0; i < 4; i++)
+            codes.Add((await Post(user.Http, "/api/v1/me/change-password", new { currentPassword = "fel-losenord-123", newPassword = "en-helt-ny-hemlighet-123" })).StatusCode);
+
+        // En stulen access-token kan inte användas för att gissa lösenordet obegränsat.
+        Assert.Contains(HttpStatusCode.TooManyRequests, codes);
+        Assert.DoesNotContain(HttpStatusCode.OK, codes);
+
+        var del = await user.Http.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/v1/me") { Content = JsonContent.Create(new { password = "fel-losenord-123" }) });
+        Assert.Equal(HttpStatusCode.TooManyRequests, del.StatusCode);
+        Assert.Equal(1, f.Query(db => db.Users.Count(u => u.Id == user.Id)));   // inget raderades
     }
 
     [Fact]

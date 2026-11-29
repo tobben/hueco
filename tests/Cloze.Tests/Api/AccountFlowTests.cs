@@ -96,7 +96,7 @@ public class AccountFlowTests
         Assert.Equal(HttpStatusCode.NoContent, (await user.Http.PostAsync("/api/v1/auth/resend-verification", null)).StatusCode);
         Assert.Equal(HttpStatusCode.NoContent, (await Post(user.Http, "/api/v1/auth/logout", new { refreshToken = user.Auth.RefreshToken })).StatusCode);
 
-        foreach (var url in new[] { "/api/v1/session", "/api/v1/stats", "/api/v1/collections", "/api/v1/settings", "/api/v1/me/export" })
+        foreach (var url in new[] { "/api/v1/session", "/api/v1/stats", "/api/v1/collections", "/api/v1/settings", "/api/v1/placement", "/api/v1/explain/status" })
         {
             var r = await user.Http.GetAsync(url);
             Assert.Equal(HttpStatusCode.Forbidden, r.StatusCode);
@@ -106,6 +106,24 @@ public class AccountFlowTests
 
         await Post(f.CreateClient(), "/api/v1/auth/verify-email", new { token = f.Emails.LastToken("gate@example.se") });
         Assert.Equal(HttpStatusCode.OK, (await user.Http.GetAsync("/api/v1/session")).StatusCode);   // samma token, nu verifierad
+    }
+
+    [Fact]
+    public async Task An_unverified_user_can_still_manage_the_account_export_data_and_delete_it()
+    {
+        // Dataskydd: man ska kunna hämta och radera sin data utan att först bekräfta en adress.
+        using var f = new ApiFactory { RequireVerifiedEmail = true };
+        f.Init(db => Seed.Clozes(db, 2));
+        var user = await f.RegisterAsync("overifierad@example.se");
+
+        Assert.Equal(HttpStatusCode.OK, (await user.Http.GetAsync("/api/v1/me/export")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await user.Http.PutAsJsonAsync("/api/v1/me", new { displayName = "Ny" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await Post(user.Http, "/api/v1/me/change-password", new { currentPassword = Pw, newPassword = NewPw })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await user.Http.GetAsync("/api/v1/session")).StatusCode);   // övningen är fortfarande spärrad
+
+        var del = await user.Http.SendAsync(new HttpRequestMessage(HttpMethod.Delete, "/api/v1/me") { Content = JsonContent.Create(new { password = NewPw }) });
+        Assert.Equal(HttpStatusCode.NoContent, del.StatusCode);
+        Assert.Equal(0, f.Query(db => db.Users.Count(u => u.Id == user.Id)));
     }
 
     [Fact]
