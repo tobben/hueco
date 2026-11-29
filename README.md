@@ -282,8 +282,6 @@ Körts på riktigt i utvecklingsmiljön:
 * `filter` mot Anthropic och `audio` mot Azure: testade mot fejkade HTTP-svar. **Lyssningsläget har aldrig spelat upp riktigt ljud.**
 * `docker build` och `docker compose` (ingen Docker-daemon fanns).
 * Offline-läget i en riktig webbläsare med service worker.
-* FSRS mot officiella referensvektorer. Algoritmen är FSRS-5 med standardvikterna och testas mot handräknade värden och
-  invarianter (E5-07).
 * Appen på riktiga Tatoeba-data i full skala. Kvaliteten på luckor och distraktorer är bedömd på 74 fixturmeningar.
 * Clozemasters funktionslista mot Clozemaster själv (epic V i backloggen).
 

@@ -97,7 +97,7 @@ public sealed class FsrsScheduler
 
             next = new CardMemory(
                 state,
-                Math.Clamp(s, 0.01, _p.MaximumIntervalDays),
+                Math.Max(s, StabilityMin), // inget övre tak, precis som i referensen; bara intervallet kapas
                 d,
                 nowUtc,
                 card.Reps + 1,
@@ -144,8 +144,11 @@ public sealed class FsrsScheduler
     private double NextForgetStability(double d, double s, double r)
     {
         var sf = _w[11] * Math.Pow(d, -_w[12]) * (Math.Pow(s + 1, _w[13]) - 1) * Math.Exp(_w[14] * (1 - r));
-        return Math.Min(sf, s);
+        // Referensen (py-fsrs, FSRS-5) kapar med S / e^(w17*w18), inte med S.
+        return Math.Min(sf, s / Math.Exp(_w[17] * _w[18]));
     }
+
+    private const double StabilityMin = 0.001;
 
     private static double ClampDifficulty(double d) => Math.Clamp(d, 1, 10);
 }

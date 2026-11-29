@@ -163,7 +163,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E5-04 | **Repetitionsordning**: förfallna först, mest försenade först. | | S | **M** | S | ✅ |
 | E5-05 | **Valbara intervall per mastery-nivå** (alternativ motor). Hos Clozemaster uppges 1 dag, 10 dagar, 30 dagar och 180 dagar, ändringsbara i Pro. | Inställning för motor: FSRS eller fasta intervall. Fasta intervall följer tabellen efter V-04. Ett fel svar nollställer till 0 %. Test för båda. | C | **C** | M | ⬜ |
 | E5-06 | **Optimera FSRS-vikterna** mot min historik. | Python-optimeraren körs mot `ReviewLog` och skriver vikter som API:t läser. | S | **C** | M | ⬜ |
-| E5-07 | **FSRS mot officiella referensvektorer.** | Testerna jämför mot den officiella implementationens utdata för minst 20 sekvenser. | S | **M** | S | ⬜ |
+| E5-07 | **FSRS mot officiella referensvektorer.** | Testerna jämför mot den officiella implementationens utdata för minst 20 sekvenser. | S | **M** | S | ✅ 150 sekvenser, 1 946 steg mot py-fsrs 5.1.1 (`tests/fixtures/fsrs-reference.json`). Hittade två avvikelser, båda rättade. |
 | E5-08 | **Förhandsvisa nästa intervall** per svar. | Efter svar: "Nästa gång om N dagar" (finns). Före svar visas inget. | S | **M** | S | ✅ |
 
 ---

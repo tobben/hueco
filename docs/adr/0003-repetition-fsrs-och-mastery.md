@@ -16,7 +16,8 @@ Clozemaster" och FSRS går inte att få samtidigt.
 ## Konsekvenser
 * Tröskelvärdena är en produktregel, inte vetenskap. De kan justeras utan att röra FSRS.
 * Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får betyget Easy och hamnar direkt på 50 %, vilket ger 16 poäng i stället för 8.
-* FSRS är **inte** provad mot den officiella implementationens referensvektorer, bara mot handräknade värden och invarianter (backlog E5-07). Jämför innan intervallen litas på.
+* FSRS är provad mot den officiella implementationen (py-fsrs 5.1.1, FSRS-5, standardvikter): 150 sekvenser och 1 946 steg ger samma stabilitet, svårighet (1e-9) och intervall (`FsrsReferenceTests`, E5-07). Testet hittade två avvikelser som rättades: forget-stabiliteten kapades med S i stället för S / e^(w17·w18), och stabiliteten hade ett övre tak på 36 500 dagar (referensen kapar bara intervallet).
+* Gränser för jämförelsen: referensen räknar förflutna dagar som heltal medan appen räknar bråkdelar av dygn, så fixturen använder gap under ett dygn eller hela dygn. Inlärningssteg och fuzz är avstängda i referensen. FSRS-6 finns (py-fsrs 6.x) och är en möjlig framtida uppgradering.
 * Valfria fasta intervall som alternativ motor finns i backloggen (E5-05).
 
 ## Valdes bort

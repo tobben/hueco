@@ -32,4 +32,7 @@
     <ProjectReference Include="..\..\src\Cloze.Importer\Cloze.Importer.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\fixtures\fsrs-reference.json" Link="fixtures\fsrs-reference.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
 </Project>
