@@ -281,9 +281,23 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('POST', '/api/v1/auth/confirm-email-change', '/api/v1/auth/confirm-email-change', { body: { token: takenToken }, expect: 409 });
   }, 20000);
 
-  it('alla endpoints i schemat är täckta av kontraktstesterna', () => {
+  /**
+   * Endpoints som finns i schemat men som mocken och klienten ännu inte har (backend byggdes före frontend). Listan är uttrycklig:
+   * en NY endpoint i schemat som ingen medvetet lagt hit fäller testet nedan, och en endpoint som byggts i mocken måste tas bort
+   * härifrån (annars fäller testet också, så att listan inte blir kvar och ljuger).
+   */
+  const NOT_MOCKED_YET = [
+    'PUT /api/v1/admin/clozes/{clozeId}/disabled', 'GET /api/v1/admin/reports', 'POST /api/v1/admin/reports/{clozeId}/resolve',
+    'GET /api/v1/cards/hidden', 'DELETE /api/v1/cards/{clozeId}/hide', 'POST /api/v1/cards/{clozeId}/hide',
+    'PUT /api/v1/cards/{clozeId}/note', 'POST /api/v1/cards/{clozeId}/report',
+    'POST /api/v1/explain', 'GET /api/v1/explain/status'
+  ];
+
+  it('alla endpoints i schemat är täckta av kontraktstesterna, utom de som uttryckligen står som ännu inte mockade', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
-    expect(all.filter((k) => !covered.has(k)), 'endpoints i schemat som testet inte anropar').toEqual([]);
+    expect(all.filter((k) => !covered.has(k) && !NOT_MOCKED_YET.includes(k)), 'endpoints i schemat som testet inte anropar och som inte står i NOT_MOCKED_YET').toEqual([]);
+    expect(NOT_MOCKED_YET.filter((k) => !all.includes(k)), 'NOT_MOCKED_YET listar endpoints som inte längre finns i schemat').toEqual([]);
+    expect(NOT_MOCKED_YET.filter((k) => covered.has(k)), 'NOT_MOCKED_YET listar endpoints som redan täcks: ta bort dem').toEqual([]);
   });
 
   it('validatorn fångar avvikelser (så testet inte är verkningslöst)', () => {

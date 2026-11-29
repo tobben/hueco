@@ -256,7 +256,8 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 
 ```bash
 dotnet test                 # 170 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
-cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll)
+cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
+node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend, se skriptets huvud
 
 # Sex av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
 # De hoppas över om HUECO_TEST_PG saknas:

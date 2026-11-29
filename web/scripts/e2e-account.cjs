@@ -50,6 +50,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await ctx.addInitScript(() => { if (!localStorage.getItem('hueco.settings')) localStorage.setItem('hueco.settings', JSON.stringify({ theme: 'dark', sound: false })); });
   ctx.setDefaultTimeout(8000);
   const p = await ctx.newPage();
+  globalThis.__p = p;
   const errors = [];
   p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
   // 4xx är väntade i flödena (fel lösenord, ogiltiga länkar); 5xx och skriptfel är alltid fel.
@@ -90,7 +91,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     const t = [...answers.keys()].find((k) => text.includes(k));
     await page.fill('#answer', answers.get(t));
     await page.press('#answer', 'Enter');
-    await page.waitForSelector('text=Fortsätt');
+    await page.waitForSelector('.banner[role=status]');   // resultatbanderollen (knappen heter Fortsätt, och Avsluta på sista kortet)
   }
 
   // ======================= A1: registrera och verifiera =======================
@@ -135,9 +136,12 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await p.waitForURL('**/logga-in');
   await p.getByRole('link', { name: 'Glömt lösenord?' }).click();
   await p.waitForURL('**/glomt-losenord');
+  await p.waitForSelector('text=Skicka länk');   // vänta tills nya sidan är ritad (URL:en ändras före själva renderingen)
   await p.getByLabel('E-postadress').fill('inte-en-adress');
   await p.getByRole('button', { name: 'Skicka länk' }).click();
-  ok(await seen(/Ogiltig e-postadress/), 'glömt lösenord: ogiltig adress valideras i klienten');
+  const okInvalid = await seen(/Ogiltig e-postadress/);
+  if (!okInvalid) console.log('DEBUG sidtext:', (await body()).slice(0, 400), '| url', p.url());
+  ok(okInvalid, 'glömt lösenord: ogiltig adress valideras i klienten');
   await p.getByLabel('E-postadress').fill('finns-inte@example.com');
   await p.getByRole('button', { name: 'Skicka länk' }).click();
   await p.waitForSelector('text=Om adressen finns har vi skickat en länk');
@@ -228,7 +232,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   const stepDown = p.getByRole('button', { name: 'Minska: Meningar per runda' });
   for (let i = 0; i < 3; i++) await stepDown.click();
   ok((await p.getByLabel('Meningar per runda', { exact: true }).inputValue()) === '7', 'stepper: 10 → 7 med minus-knappen');
-  await p.getByLabel('Högst så många repetitioner per runda').fill('0');
+  await p.getByLabel('Högst så många repetitioner per runda', { exact: true }).fill('0');
   await shot('17-ovning-installningar');
   await p.getByRole('button', { name: 'Spara', exact: true }).click();
   await p.waitForSelector('text=Sparat.');
@@ -243,6 +247,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(/1\/7/.test(await body()), 'rundan har 7 kort (servern använder inställningen, appen skickar ingen size)');
   ok(await seen(/Ny mening/), '"Högst 0 repetitioner per runda": bara nya meningar');
   await playTyped();
+  // Serverns svar kommer strax efter banderollen: vänta tills behärskningen uppdaterats.
+  await p.waitForFunction(() => /→/.test(document.querySelector('[data-testid=mastery-text]')?.textContent ?? ''));
   const meter = await p.locator('[data-testid=mastery-text]').innerText();
   ok(/0 % → 50 %/.test(meter), `efter första svaret visas behärskning före → efter (${meter.trim()})`);
   ok(/\+16 poäng/.test(await p.locator('[data-testid=points-earned]').innerText()), 'banderollen visar "+16 poäng" (8 × 50/25)');
@@ -369,5 +375,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await browser.close();
   console.log(failures ? `\n${failures} kontroll(er) misslyckades` : '\nAlla kontroller OK');
   process.exitCode = failures ? 1 : 0;
-})().catch((e) => { console.error('E2E AVBRÖTS:', e.message.split('\n')[0]); process.exitCode = 1; })
+})().catch(async (e) => {
+  console.error('E2E AVBRÖTS:', e.message.split('\n')[0]);
+  try { const pg = globalThis.__p; console.error('  url:', pg.url(), '\n  sida:', (await pg.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 500)); } catch { /* */ }
+  process.exitCode = 1;
+})
   .finally(() => { for (const c of children) c.kill(); });

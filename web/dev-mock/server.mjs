@@ -69,7 +69,7 @@ function newState() {
   for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
-    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50 },
+    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100 },
     reviewsToday: [],
     reviewLog: [],
     pointsLog: [],            // { at: ms, points } (finns inte i exporten)
@@ -116,7 +116,7 @@ function toCard(c, mode, isNew, state) {
     options: mode === 'choice' ? shuffle([c.answer, ...c.distractors]) : null,
     audioUrl: `/audio/${c.sentenceId}.wav`, voice: settings.preferredVoice,
     lemma: c.lemma, partOfSpeech: c.partOfSpeech, frequencyRank: c.frequencyRank,
-    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st)
+    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: null
   };
 }
 
@@ -203,6 +203,11 @@ function pointsStats(state) {
   return { today, week: sum(Date.now() - 7 * 864e5) + 300, total: sum(0) + 5000 };
 }
 
+function goalOf(state) {
+  const target = state.settings.dailyGoalPoints ?? 100, points = pointsStats(state).today;
+  return { target, points, reached: target > 0 && points >= target };   // target 0 = inget mål, reached då alltid false
+}
+
 function stats(state) {
   const { cards, reviewsToday, settings } = state;
   const perDay = [];
@@ -215,7 +220,8 @@ function stats(state) {
     streak: 12, learnedLemmas: 1248 + cards.size, learnedThisWeek: 18, retentionPct: process.env.MOCK_NO_RETENTION ? null : 91, targetRetentionPct: Math.round(settings.targetRetention * 100),
     perDay, today: { reviewed: reviewsToday.length, ...remaining(state) }, tomorrow: { due: 41 + tomorrowDue, new: settings.newPerDay },
     hardest: ['por / para', 'quedarse', 'aunque', 'soler'],
-    points: pointsStats(state)
+    points: pointsStats(state),
+    goal: goalOf(state)
   };
 }
 
@@ -515,7 +521,8 @@ const server = http.createServer(async (req, res) => {
     return send(200, {
       exportedAt: iso(new Date()), profile: publicUser(user), settings: st.settings,
       cards: [...st.cards].map(([clozeId, c]) => ({ clozeId, state: 'Review', stability: c.stability ?? 1, difficulty: c.difficulty ?? 5, due: iso(c.due), lastReview: c.lastReview ? iso(c.lastReview) : null, reps: c.reps, lapses: c.lapses ?? 0 })),
-      reviews: st.reviewLog
+      reviews: st.reviewLog,
+      notes: [], reports: [], hiddenClozeIds: [], llmUsage: [], placementResults: st.placements
     },
       { 'Content-Disposition': 'attachment; filename="hueco-min-data.json"' });
   }
@@ -542,7 +549,9 @@ const server = http.createServer(async (req, res) => {
     const roundSize = b.roundSize ?? 10, maxReviewsPerRound = b.maxReviewsPerRound ?? 50;
     if (!Number.isInteger(roundSize) || roundSize < 5 || roundSize > 50) return send(400, { error: 'roundSize måste vara 5–50.' });
     if (!Number.isInteger(maxReviewsPerRound) || maxReviewsPerRound < 0 || maxReviewsPerRound > 50) return send(400, { error: 'maxReviewsPerRound måste vara 0–50.' });
-    st.settings = { ...st.settings, ...b, roundSize, maxReviewsPerRound }; return send(200, st.settings);
+    const dailyGoalPoints = b.dailyGoalPoints ?? 100;   // utelämnat blir 100, som servern
+    if (!Number.isInteger(dailyGoalPoints) || dailyGoalPoints < 0 || dailyGoalPoints > 10000) return send(400, { error: 'dailyGoalPoints måste vara 0–10 000.' });
+    st.settings = { ...st.settings, ...b, roundSize, maxReviewsPerRound, dailyGoalPoints }; return send(200, st.settings);
   }
   if (req.method === 'POST' && p === '/reviews') {
     const b = await readBody(req); if (!b) return send(400, { error: 'Ogiltig JSON.' });

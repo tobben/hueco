@@ -11,7 +11,7 @@ Appen kräver inloggning. Första gången skapar du ett konto, sedan loggar du i
 npm install
 npm run dev        # Vite på :5173, proxar /api och /audio till http://localhost:5080
 npm run mock       # mock-API v1 på :5080 med hårdkodade meningar (ingen backend behövs)
-npm test           # plattformskontroll + vitest (97 tester): rättning, betyg, format, offline-kö, auth, plattformsadapter, mock mot OpenAPI
+npm test           # plattformskontroll + vitest (146 tester): rättning, betyg, format, offline-kö, auth, spärr, formulär, aktiv samling, rundresultat, plattformsadapter, mock mot OpenAPI
 npm run check:platform  # bara plattformskontrollen (se Plattformsadapter)
 npm run gen:api    # genererar src/api/schema.d.ts ur ../docs/openapi.json (se Typer ur OpenAPI)
 npm run check:api  # failar om den incheckade schema.d.ts inte är aktuell (för CI)
@@ -20,19 +20,64 @@ npm run preview    # serverar dist/ på :4173 med samma proxy
 ```
 
 Mocken: `PORT=5080`, `MOCK_NO_RETENTION=1` (retentionPct = null), `MOCK_ACCESS_TTL_MS=2000` (access-token gäller 2 s, för att
-se förnyelsen i praktiken). Den implementerar hela v1 (auth med rotation, `/me`, kurs, export, radering). Inget konto finns från
-start och allt ligger i minnet. `src/mock-contract.test.ts` validerar varje mocksvar mot `docs/openapi.json` (alla fält, `nullable`,
+se förnyelsen i praktiken), `MOCK_REQUIRE_VERIFIED=1` (obekräftad e-post får bara `GET /me`, `/auth/*` och `/me/change-*`, annars
+`403 email_not_verified`), `MOCK_EMAIL_THROTTLE_MS` (standard 60 000, som servern) och `MOCK_PUBLIC_URL` (bas för länkarna i mejlen).
+Den implementerar hela v1: auth med rotation, `/me`, kurs, export, radering, **e-postflöden** (engångstoken som bara senaste länken
+gäller, utgång, throttling, `forgot-password` svarar alltid 204, återställning återkallar alla sessioner), **mastery och poäng enligt
+formeln i API.md**, rundinställningar, `learned` per samling, och **placeringstest och startrang** (bara i mocken, inget UI än).
+Mejl skrivs i konsolen och finns dev-only på `GET /__mock/mails?to=<epost>` (JSON med `link` och `token`; `DELETE` rensar), och
+`POST /__mock/advance {ms}` flyttar mockens klocka (för token-utgång). Inget konto finns från start och allt ligger i minnet. `src/mock-contract.test.ts` validerar varje mocksvar mot `docs/openapi.json` (alla fält, `nullable`,
 inga extra fält) och kräver att varje endpoint i schemat anropas, så mocken kan inte glida från kontraktet.
 
 Skärmdumpar: `node scripts/screens.cjs` (kräver Playwright och körande mock + preview), ligger i `docs/screens/`.
 
-Helhetstest av inloggning, förnyelse och kontohantering i riktig Chromium (20 kontroller):
+Helhetstest av inloggning, förnyelse och kontohantering i riktig Chromium (23 kontroller):
 
 ```bash
 MOCK_ACCESS_TTL_MS=2000 npm run mock &     # :5080
 npm run build && npm run preview &         # :4173
 node scripts/e2e-auth.cjs --shots          # --shots sparar skärmdumpar i docs/screens/
 ```
+
+Helhetstest av e-postflöden, kontohantering, rundinställningar, behärskning, poäng och aktiv samling (54 kontroller). Skriptet startar
+själv två mock-/preview-par (A vanlig, B med `MOCK_REQUIRE_VERIFIED=1`), så det räcker med ett bygge:
+
+```bash
+npm run build && node scripts/e2e-account.cjs --shots     # E2E_DEBUG=1 visar processernas fel
+```
+
+Det täcker: registrera → verifieringsmejl → bekräfta (engångs) → glömt lösenord (samma svar för okänd adress) → återställ → byt
+lösenord (ny session, kvar inloggad) → byt e-post (länk till nya adressen) → rundinställningar (stepper, "Starta runda · 7 kort") →
+spela med behärskning före → efter och poäng → rundans sammanfattning → Statistik/Hem-poäng → aktiv samling → offline utan gissade
+poäng, samt spärren för obekräftad e-post (spärrskärm, "Jag har bekräftat", bekräfta i annan flik).
+
+## Konto och e-post
+
+* **Publika sidor** (utan bottennav): `/glomt-losenord`, `/aterstall-losenord?token=`, `/verifiera-epost?token=`, `/bekrafta-epost?token=`.
+  Länkarna ur mejlen öppnar dem och sidan anropar API:t. Token är engångs: sidorna som "öppnar" en länk (`EmailLink.tsx`) anropar en gång
+  (ref-vakt mot dubbelkörning i StrictMode). Återställningssidan kontrollerar länken först när formuläret skickas (det finns ingen
+  endpoint för att förhandsvalidera), och `400 invalid_token` ger "Länken fungerar inte" med väg till en ny länk.
+* **Glömt lösenord** svarar alltid likadant, så skärmen avslöjar inte vilka adresser som har konto.
+* **Spärr för obekräftad e-post** (`src/lib/gate.ts`): API-klienten sätter spärren när servern svarar `403` med `code: "email_not_verified"`
+  och `RequireAuth` skickar då till `/bekrafta-din-epost` tills `GET /me` visar `emailVerified`. `ApiError.code` bär serverns felkod.
+  Köade offline-svar kastas **inte** bort av spärren; de väntar. `DELETE /me` och byt lösenord/e-post skiljer fel lösenord (403) från spärren (403 + kod).
+* **Byt lösenord** ersätter lagrade tokens med den nya sessionen servern ger (övriga enheter loggas ut, den här inte).
+* **Byt e-post** skickar länken till den NYA adressen; adressen byts först när länken öppnats (`409` om någon hunnit före).
+* Formulärvalidering i klienten (`src/lib/forms.ts`) ger snabb återkoppling; servern är alltid sanningen.
+
+## Övning: rundinställningar, behärskning, poäng och samlingar
+
+* **Rundinställningar** (Inställningar → Övning): meningar per runda (5–50) och högst så många repetitioner per runda (0–50, 0 = bara nya).
+  Rundan anropar `GET /session` **utan `size`**, så servern använder inställningen; Hem-knappen visar `Starta runda · N kort`.
+* **Behärskning** (`MasteryMeter`): fyra steg (25/50/75/100 %) som skiljs åt med form och inte bara färg (fylld = tidigare nådd, fylld med
+  accent och "+" = uppnådd nu, streckad = ej nådd) plus ett textalternativ. Visar nivå före (kortet) → efter (svaret).
+* **Poäng** kommer från serverns svar (`points`) och visas som "+N poäng" i banderollen, i rundans slutskärm och i Statistik/Hem.
+* **Offline gissas ingenting.** Klientens egen rättning känner varken poäng eller nivå efter svaret. Köade svar visar bara nivån före, och
+  slutskärmen räknar dem som "väntar på synk" (`src/lib/roundResult.ts`).
+* **Aktiv samling** (`src/lib/activeCollection.ts`): att trycka på en samling gör den aktiv ("Övar: …", med val "Alla samlingar").
+  Sparas per **användare och kurs** via plattformsadaptern. Starta runda skickar `?collection=`, och förhämtningen och cache-nyckeln
+  (`<userId>:<kurs>:session:<läge>:<samling>`) tar hänsyn till vald samling.
+* Samlingar visar "inlärda X av Y" med en tvåfärgad stapel: inlärda (fylld) och sedda (randig).
 
 ## Miljövariabler och inställningar
 
@@ -58,7 +103,7 @@ skickas när nätet är tillbaka (`online`-event och vid start).
 * Utgången session ger tillbaka dig dit du var efter inloggning. Ett medvetet *Logga ut* eller *Radera konto* börjar på Hem (`signOut()`).
 * **Offline-kön är per användare.** Varje köpost har `userId`. Kön skickas bara med den inloggades token och bara hennes egna poster,
   utloggad skickas inget, och andras poster ligger kvar orörda. Poster utan `userId` (från före konton) kastas hellre än att gissa ägare.
-* Förhämtade rundor cachas under nyckeln `<userId>:<kurs>:session:<läge>`. Kontoradering rensar användarens kö och cache.
+* Förhämtade rundor cachas under nyckeln `<userId>:<kurs>:session:<läge>[:<samling>]`. Kontoradering rensar användarens kö och cache.
 * Tokens sparas via plattformsadaptern. På web är det `localStorage`; i en native-app byts det mot Keychain/Keystore utan att koden ändras.
 
 ## Typer ur OpenAPI
@@ -88,6 +133,7 @@ Webbimplementation nu, Capacitor-plugin senare. Resten av koden importerar bara 
 ## Struktur
 
 `src/lib/grading.ts` (rättning/betyg, port av serverlogiken), `src/lib/queue.ts` (offline-kö per användare),
-`src/lib/auth.ts` (tokens, användare, profil, aktiv kurs), `src/lib/session.ts` (hämtar `/me`),
+`src/lib/auth.ts` (tokens, användare, profil, aktiv kurs), `src/lib/session.ts` (hämtar `/me`), `src/lib/gate.ts` (spärr för obekräftad e-post),
+`src/lib/forms.ts`, `src/lib/activeCollection.ts`, `src/lib/roundResult.ts`,
 `src/api.ts` (klient med förnyelse), `src/api/schema.d.ts` (genererad), `tools/gen-api/` (generatorn), `src/platform/*` (adapter), `src/screens/*` (inkl. `Login`, `Settings` med Konto),
 `dev-mock/server.mjs`.

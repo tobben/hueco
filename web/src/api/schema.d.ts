@@ -39,6 +39,126 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clozes/{clozeId}/disabled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetDisabledRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    resolved?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminReportDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{clozeId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/confirm-email-change": {
         parameters: {
             query?: never;
@@ -479,6 +599,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cards/hidden": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["HiddenClozeDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{clozeId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cards/{clozeId}/known": {
         parameters: {
             query?: never;
@@ -510,6 +728,129 @@ export interface paths {
                 };
                 /** @description Not Found */
                 404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{clozeId}/note": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CardNoteRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cards/{clozeId}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReportRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -621,6 +962,125 @@ export interface paths {
                 };
             };
         };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ExplainRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExplanationDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Implemented */
+                501: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Bad Gateway */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/explain/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ExplainStatusDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -1086,6 +1546,7 @@ export interface paths {
                     mode?: string;
                     size?: number;
                     collection?: string;
+                    focus?: string;
                     course?: number;
                 };
                 header?: never;
@@ -1292,6 +1753,22 @@ export interface components {
             name: string;
             url: string;
         };
+        AdminReportDto: {
+            answer: string;
+            /** Format: int64 */
+            clozeId: number;
+            comments: string[];
+            disabled: boolean;
+            /** Format: date-time */
+            latestAt: string;
+            reasons: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            reports: number;
+            sentenceWithGap: string;
+            translation: string;
+        };
         AuthResponse: {
             accessToken: string;
             /** Format: date-time */
@@ -1316,6 +1793,7 @@ export interface components {
             /** Format: int32 */
             masteryPct: number;
             mode: string;
+            note: string | null;
             options: string[] | null;
             partOfSpeech: string;
             /** Format: int32 */
@@ -1324,6 +1802,9 @@ export interface components {
             sentenceId: number;
             translation: string;
             voice: string | null;
+        };
+        CardNoteRequest: {
+            text: string | null;
         };
         ChangeEmailRequest: {
             newEmail: string | null;
@@ -1372,6 +1853,27 @@ export interface components {
             code: string | null;
             error: string;
         };
+        ExplainRequest: {
+            /** Format: int64 */
+            clozeId: number;
+            language: string | null;
+        };
+        ExplainStatusDto: {
+            /** Format: int32 */
+            dailyLimit: number;
+            enabled: boolean;
+            languages: string[];
+            /** Format: int32 */
+            remainingToday: number;
+        };
+        ExplanationDto: {
+            aiGenerated: boolean;
+            cached: boolean;
+            language: string;
+            /** Format: int32 */
+            remainingToday: number;
+            text: string;
+        };
         ExportCardDto: {
             /** Format: int64 */
             clozeId: number;
@@ -1393,9 +1895,30 @@ export interface components {
             cards: components["schemas"]["ExportCardDto"][];
             /** Format: date-time */
             exportedAt: string;
+            hiddenClozeIds: number[];
+            llmUsage: components["schemas"]["ExportUsageDto"][];
+            notes: components["schemas"]["ExportNoteDto"][];
+            placementResults: components["schemas"]["PlacementResultDto"][];
             profile: components["schemas"]["UserDto"];
+            reports: components["schemas"]["ExportReportDto"][];
             reviews: components["schemas"]["ExportReviewDto"][];
             settings: components["schemas"]["SettingsDto"];
+        };
+        ExportNoteDto: {
+            /** Format: int64 */
+            clozeId: number;
+            text: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ExportReportDto: {
+            /** Format: int64 */
+            clozeId: number;
+            comment: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            reason: string;
+            resolved: boolean;
         };
         ExportReviewDto: {
             answer: string | null;
@@ -1412,11 +1935,36 @@ export interface components {
             verdict: string;
             wasNew: boolean;
         };
+        ExportUsageDto: {
+            /** Format: date-time */
+            at: string;
+            /** Format: int32 */
+            inputTokens: number;
+            kind: string;
+            /** Format: int32 */
+            outputTokens: number;
+        };
         ForgotPasswordRequest: {
             email: string | null;
         };
+        GoalDto: {
+            /** Format: int32 */
+            points: number;
+            reached: boolean;
+            /** Format: int32 */
+            target: number;
+        };
         HealthDto: {
             status: string;
+        };
+        HiddenClozeDto: {
+            after: string;
+            answer: string;
+            before: string;
+            /** Format: int64 */
+            clozeId: number;
+            /** Format: date-time */
+            hiddenAt: string;
         };
         KnownResponse: {
             /** Format: int32 */
@@ -1517,6 +2065,10 @@ export interface components {
             email: string | null;
             password: string | null;
         };
+        ReportRequest: {
+            comment: string | null;
+            reason: string | null;
+        };
         ResetPasswordRequest: {
             newPassword: string | null;
             token: string | null;
@@ -1550,7 +2102,12 @@ export interface components {
             cards: components["schemas"]["CardDto"][];
             today: components["schemas"]["TodayCountsDto"];
         };
+        SetDisabledRequest: {
+            disabled: boolean;
+        };
         SettingsDto: {
+            /** Format: int32 */
+            dailyGoalPoints: number;
             /** Format: int32 */
             maxReviewsPerDay: number;
             /** Format: int32 */
@@ -1569,6 +2126,7 @@ export interface components {
             startRank: number;
         };
         StatsDto: {
+            goal: components["schemas"]["GoalDto"];
             hardest: string[];
             /** Format: int32 */
             learnedLemmas: number;
