@@ -31,6 +31,49 @@
         },
         "type": "object"
       },
+      "AdminReportDto": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "clozeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "comments": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "disabled": {
+            "type": "boolean"
+          },
+          "latestAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reasons": {
+            "additionalProperties": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "object"
+          },
+          "reports": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sentenceWithGap": {
+            "type": "string"
+          },
+          "translation": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AuthResponse": {
         "additionalProperties": false,
         "properties": {
@@ -96,6 +139,10 @@
           "mode": {
             "type": "string"
           },
+          "note": {
+            "nullable": true,
+            "type": "string"
+          },
           "options": {
             "items": {
               "type": "string"
@@ -118,6 +165,16 @@
             "type": "string"
           },
           "voice": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CardNoteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
             "nullable": true,
             "type": "string"
           }
@@ -369,8 +426,39 @@
             "format": "date-time",
             "type": "string"
           },
+          "hiddenClozeIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "llmUsage": {
+            "items": {
+              "$ref": "#/components/schemas/ExportUsageDto"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/ExportNoteDto"
+            },
+            "type": "array"
+          },
+          "placementResults": {
+            "items": {
+              "$ref": "#/components/schemas/PlacementResultDto"
+            },
+            "type": "array"
+          },
           "profile": {
             "$ref": "#/components/schemas/UserDto"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/ExportReportDto"
+            },
+            "type": "array"
           },
           "reviews": {
             "items": {
@@ -380,6 +468,47 @@
           },
           "settings": {
             "$ref": "#/components/schemas/SettingsDto"
+          }
+        },
+        "type": "object"
+      },
+      "ExportNoteDto": {
+        "additionalProperties": false,
+        "properties": {
+          "clozeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ExportReportDto": {
+        "additionalProperties": false,
+        "properties": {
+          "clozeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "comment": {
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "resolved": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -422,6 +551,27 @@
         },
         "type": "object"
       },
+      "ExportUsageDto": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "inputTokens": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "outputTokens": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "ForgotPasswordRequest": {
         "additionalProperties": false,
         "properties": {
@@ -453,6 +603,29 @@
         "additionalProperties": false,
         "properties": {
           "status": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "HiddenClozeDto": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "clozeId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "hiddenAt": {
+            "format": "date-time",
             "type": "string"
           }
         },
@@ -735,6 +908,20 @@
         },
         "type": "object"
       },
+      "ReportRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "comment": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ResetPasswordRequest": {
         "additionalProperties": false,
         "properties": {
@@ -825,6 +1012,15 @@
           },
           "today": {
             "$ref": "#/components/schemas/TodayCountsDto"
+          }
+        },
+        "type": "object"
+      },
+      "SetDisabledRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "disabled": {
+            "type": "boolean"
           }
         },
         "type": "object"
@@ -1043,6 +1239,103 @@
         },
         "tags": [
           "Om"
+        ]
+      }
+    },
+    "/api/v1/admin/clozes/{clozeId}/disabled": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetDisabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/reports": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "resolved",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/AdminReportDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/reports/{clozeId}/resolve": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "Administration"
         ]
       }
     },
@@ -1347,6 +1640,82 @@
         ]
       }
     },
+    "/api/v1/cards/hidden": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/HiddenClozeDto"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "Meningar"
+        ]
+      }
+    },
+    "/api/v1/cards/{clozeId}/hide": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        },
+        "tags": [
+          "Meningar"
+        ]
+      },
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Meningar"
+        ]
+      }
+    },
     "/api/v1/cards/{clozeId}/known": {
       "post": {
         "parameters": [
@@ -1384,6 +1753,122 @@
         },
         "tags": [
           "Övning"
+        ]
+      }
+    },
+    "/api/v1/cards/{clozeId}/note": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CardNoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Meningar"
+        ]
+      }
+    },
+    "/api/v1/cards/{clozeId}/report": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "tags": [
+          "Meningar"
         ]
       }
     },

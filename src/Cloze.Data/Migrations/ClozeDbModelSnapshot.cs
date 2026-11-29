@@ -100,6 +100,29 @@ namespace Cloze.Data.Migrations
                     b.ToTable("Cards");
                 });
 
+            modelBuilder.Entity("Cloze.Data.CardNote", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ClozeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "ClozeId");
+
+                    b.HasIndex("ClozeId");
+
+                    b.ToTable("CardNotes");
+                });
+
             modelBuilder.Entity("Cloze.Data.Cloze", b =>
                 {
                     b.Property<long>("Id")
@@ -121,6 +144,9 @@ namespace Cloze.Data.Migrations
                     b.Property<string>("Collection")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<bool>("Disabled")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Distractors")
                         .IsRequired()
@@ -257,6 +283,24 @@ namespace Cloze.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Explanations");
+                });
+
+            modelBuilder.Entity("Cloze.Data.HiddenCloze", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("ClozeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("HiddenAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "ClozeId");
+
+                    b.HasIndex("ClozeId");
+
+                    b.ToTable("HiddenClozes");
                 });
 
             modelBuilder.Entity("Cloze.Data.LlmUsage", b =>
@@ -489,6 +533,44 @@ namespace Cloze.Data.Migrations
                     b.ToTable("Sentences");
                 });
 
+            modelBuilder.Entity("Cloze.Data.SentenceReport", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClozeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<bool>("Resolved")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClozeId", "Resolved");
+
+                    b.HasIndex("UserId", "CreatedAt");
+
+                    b.ToTable("SentenceReports");
+                });
+
             modelBuilder.Entity("Cloze.Data.User", b =>
                 {
                     b.Property<Guid>("Id")
@@ -633,6 +715,21 @@ namespace Cloze.Data.Migrations
                     b.Navigation("Cloze");
                 });
 
+            modelBuilder.Entity("Cloze.Data.CardNote", b =>
+                {
+                    b.HasOne("Cloze.Data.Cloze", null)
+                        .WithMany()
+                        .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Cloze.Data.Cloze", b =>
                 {
                     b.HasOne("Cloze.Data.Sentence", "Sentence")
@@ -666,6 +763,21 @@ namespace Cloze.Data.Migrations
                     b.HasOne("Cloze.Data.Cloze", null)
                         .WithMany()
                         .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.HiddenCloze", b =>
+                {
+                    b.HasOne("Cloze.Data.Cloze", null)
+                        .WithMany()
+                        .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
@@ -711,6 +823,21 @@ namespace Cloze.Data.Migrations
                     b.HasOne("Cloze.Data.Course", null)
                         .WithMany()
                         .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.SentenceReport", b =>
+                {
+                    b.HasOne("Cloze.Data.Cloze", null)
+                        .WithMany()
+                        .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

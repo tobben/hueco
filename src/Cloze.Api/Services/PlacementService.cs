@@ -27,7 +27,7 @@ public class PlacementService(ClozeDb db, ICurrentUser currentUser, TimeProvider
             var (from, to) = Placement.Bands[band];
             var rows = await db.Clozes.AsNoTracking()
                 .Where(z => z.Sentence.CourseId == courseId && z.Rank >= from && z.Rank <= to)
-                .Where(z => !db.Cards.Any(c => c.ClozeId == z.Id))
+                .Where(z => !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id))
                 .OrderBy(_ => EF.Functions.Random())
                 .Take(Placement.ItemsPerBand)
                 .Select(z => new { z.Id, z.Answer, z.Distractors, z.Sentence.Text, z.CharStart, z.CharLength, z.Sentence.Translation })
@@ -101,6 +101,10 @@ public class PlacementService(ClozeDb db, ICurrentUser currentUser, TimeProvider
             .OrderByDescending(p => p.TakenAt).ThenByDescending(p => p.Id).ToListAsync(ct);
         return rows.Select(ToDto).ToList();
     }
+
+    /// <summary>Alla resultat för alla kurser (för dataexport).</summary>
+    public async Task<List<PlacementResultDto>> ListAllAsync(CancellationToken ct) =>
+        (await db.PlacementResults.AsNoTracking().OrderBy(p => p.TakenAt).ToListAsync(ct)).Select(ToDto).ToList();
 
     /// <summary>Returnerar false om användaren inte är inskriven i kursen.</summary>
     public async Task<bool> SetStartRankAsync(int courseId, int startRank, CancellationToken ct)

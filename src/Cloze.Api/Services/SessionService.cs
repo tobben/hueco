@@ -42,12 +42,12 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
     /// </summary>
     private async Task<List<Row>> HardCardsAsync(PlayMode mode, string? collection, int courseId, int size, CancellationToken ct)
     {
-        var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2);
+        var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2 && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
         if (mode == PlayMode.Listen) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return await q.OrderByDescending(c => c.Difficulty).ThenByDescending(c => c.Lapses).ThenBy(c => c.ClozeId)
             .Take(size)
-            .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability))
+            .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability, db.CardNotes.Where(n => n.ClozeId == c.ClozeId).Select(n => n.Text).FirstOrDefault()))
             .ToListAsync(ct);
     }
 
@@ -73,7 +73,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
             : await DueQuery(now, collection, needAudio, courseId)
                 .OrderBy(c => c.Due).ThenBy(c => c.ClozeId)
                 .Take(dueTake)
-                .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability))
+                .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability, db.CardNotes.Where(n => n.ClozeId == c.ClozeId).Select(n => n.Text).FirstOrDefault()))
                 .ToListAsync(ct);
 
         var newTake = Math.Min(size - due.Count, counts.NewRemaining);
@@ -84,7 +84,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
             var candidates = await NewQuery(collection, needAudio, courseId, startRank)
                 .OrderBy(z => z.Rank).ThenBy(z => z.Id)
                 .Take(newTake * 4)
-                .Select(z => new Row(z, z.Sentence, z.Word, 0, true, CardState.New, 0))
+                .Select(z => new Row(z, z.Sentence, z.Word, 0, true, CardState.New, 0, db.CardNotes.Where(n => n.ClozeId == z.Id).Select(n => n.Text).FirstOrDefault()))
                 .ToListAsync(ct);
 
             var lemmas = new HashSet<string>(due.Select(r => r.Word.Lemma));
@@ -101,7 +101,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
 
     private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
     {
-        var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId);
+        var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return q;
@@ -109,13 +109,13 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
 
     private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId, int startRank)
     {
-        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.Rank >= startRank && !db.Cards.Any(c => c.ClozeId == z.Id));
+        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.Rank >= startRank && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
         if (!string.IsNullOrEmpty(collection)) q = q.Where(z => z.Collection == collection);
         if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);
         return q;
     }
 
-    private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew, CardState State, double Stability);
+    private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew, CardState State, double Stability, string? Note);
 
     private static CardDto ToDto(Row r, PlayMode mode)
     {
@@ -154,6 +154,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
             r.Reps,
             r.Sentence.AuthorEs,
             r.Sentence.AuthorEn,
-            Mastery.Percent(r.State, r.Stability));
+            Mastery.Percent(r.State, r.Stability),
+            r.Note);
     }
 }

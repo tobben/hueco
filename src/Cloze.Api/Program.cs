@@ -51,6 +51,7 @@ builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
+builder.Services.AddScoped<CardMetaService>();
 builder.Services.AddScoped<ExplainService>();
 builder.Services.Configure<ExplainOptions>(builder.Configuration.GetSection(ExplainOptions.Section));
 // Förklaringar är avstängda utan provider och nyckel. Då visar klienten ingen knapp (se /explain/status).
@@ -127,7 +128,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
             },
         };
     });
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(o => o.AddPolicy("admin", p => p.RequireAuthenticatedUser().RequireClaim("role", Roles.Admin)));
 
 builder.Services.AddRateLimiter(o =>
 {

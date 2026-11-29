@@ -49,6 +49,8 @@ public class Cloze
     public List<string> Distractors { get; set; } = [];
     public string Collection { get; set; } = "";
     public int Rank { get; set; }
+    /// <summary>Avstängd av en administratör (dålig mening). Visas aldrig för någon.</summary>
+    public bool Disabled { get; set; }
 }
 
 /// <summary>FSRS-tillståndet för en cloze. Skapas första gången du ser den.</summary>
@@ -247,4 +249,39 @@ public class LlmUsage
     public DateTime At { get; set; }
     public int InputTokens { get; set; }
     public int OutputTokens { get; set; }
+}
+
+/// <summary>Användarens egen anteckning till en mening. Privat.</summary>
+public class CardNote
+{
+    public Guid UserId { get; set; }
+    public long ClozeId { get; set; }
+    public string Text { get; set; } = "";
+    public DateTime UpdatedAt { get; set; }
+}
+
+/// <summary>"Visa aldrig mer": meningen tas ur användarens rundor men historiken finns kvar.</summary>
+public class HiddenCloze
+{
+    public Guid UserId { get; set; }
+    public long ClozeId { get; set; }
+    public DateTime HiddenAt { get; set; }
+}
+
+/// <summary>Rapport om en dålig mening. Underlag för att rensa innehållet.</summary>
+public class SentenceReport
+{
+    public const string BadSentence = "bad-sentence";
+    public const string WrongTranslation = "wrong-translation";
+    public const string WrongAudio = "wrong-audio";
+    public const string Other = "other";
+    public static readonly string[] Reasons = [BadSentence, WrongTranslation, WrongAudio, Other];
+
+    public long Id { get; set; }
+    public Guid UserId { get; set; }
+    public long ClozeId { get; set; }
+    public string Reason { get; set; } = "";
+    public string? Comment { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public bool Resolved { get; set; }
 }

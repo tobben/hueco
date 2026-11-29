@@ -23,6 +23,9 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
     public DbSet<PlacementResult> PlacementResults => Set<PlacementResult>();
+    public DbSet<CardNote> CardNotes => Set<CardNote>();
+    public DbSet<HiddenCloze> HiddenClozes => Set<HiddenCloze>();
+    public DbSet<SentenceReport> SentenceReports => Set<SentenceReport>();
     public DbSet<Explanation> Explanations => Set<Explanation>();
     public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
@@ -138,6 +141,33 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasIndex(x => new { x.UserId, x.ClientId }).IsUnique();
             e.HasIndex(x => x.ClozeId);
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<CardNote>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.ClozeId });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Cloze>().WithMany().HasForeignKey(x => x.ClozeId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Text).HasMaxLength(500);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<HiddenCloze>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.ClozeId });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Cloze>().WithMany().HasForeignKey(x => x.ClozeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<SentenceReport>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Cloze>().WithMany().HasForeignKey(x => x.ClozeId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ClozeId, x.Resolved });
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.Property(x => x.Reason).HasMaxLength(30);
+            e.Property(x => x.Comment).HasMaxLength(300);
         });
 
         b.Entity<Explanation>(e =>

@@ -19,7 +19,8 @@ public record CardDto(
     int SeenCount,
     string AuthorEs,
     string AuthorEn,
-    int MasteryPct);
+    int MasteryPct,
+    string? Note);
 
 public record TodayCountsDto(int DueRemaining, int NewRemaining);
 
@@ -122,7 +123,16 @@ public record ExportDto(
     Auth.UserDto Profile,
     SettingsDto Settings,
     IReadOnlyList<ExportCardDto> Cards,
-    IReadOnlyList<ExportReviewDto> Reviews);
+    IReadOnlyList<ExportReviewDto> Reviews,
+    IReadOnlyList<ExportNoteDto> Notes,
+    IReadOnlyList<long> HiddenClozeIds,
+    IReadOnlyList<ExportReportDto> Reports,
+    IReadOnlyList<PlacementResultDto> PlacementResults,
+    IReadOnlyList<ExportUsageDto> LlmUsage);
+
+public record ExportNoteDto(long ClozeId, string Text, DateTime UpdatedAt);
+public record ExportReportDto(long ClozeId, string Reason, string? Comment, DateTime CreatedAt, bool Resolved);
+public record ExportUsageDto(string Kind, DateTime At, int InputTokens, int OutputTokens);
 
 public record HealthDto(string Status);
 
@@ -154,3 +164,18 @@ public record StartRankRequest(int StartRank);
 public record ExplainRequest(long ClozeId, string? Language);
 public record ExplanationDto(string Text, string Language, bool Cached, bool AiGenerated, int RemainingToday);
 public record ExplainStatusDto(bool Enabled, int DailyLimit, int RemainingToday, IReadOnlyList<string> Languages);
+
+public record CardNoteRequest(string? Text);
+public record ReportRequest(string? Reason, string? Comment);
+public record HiddenClozeDto(long ClozeId, string Before, string Answer, string After, DateTime HiddenAt);
+public record AdminReportDto(
+    long ClozeId,
+    string SentenceWithGap,
+    string Answer,
+    string Translation,
+    bool Disabled,
+    int Reports,
+    IReadOnlyDictionary<string, int> Reasons,
+    IReadOnlyList<string> Comments,
+    DateTime LatestAt);
+public record SetDisabledRequest(bool Disabled);

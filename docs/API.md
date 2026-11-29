@@ -52,7 +52,8 @@ Den första registreringen på en databas med data från före konton **övertar
 `{ "displayName": "Tobias" }` → `200` samma som GET.
 
 ### GET /api/v1/me/export
-→ `200` en JSON-fil med allt som hör till användaren: profil, inställningar, kort och alla repetitioner.
+→ `200` en JSON-fil med **allt** som hör till användaren: profil, inställningar, kort, alla repetitioner, anteckningar (`notes`), dolda meningar
+(`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) och användning av kostnadsbärande funktioner (`llmUsage`).
 
 ### DELETE /api/v1/me
 `{ "password": "..." }` → `204`. Raderar kontot och **all** användardata oåterkalleligt. **`403`** vid fel lösenord (`401` betyder alltid ogiltig eller utgången token, så klienten kan skilja på dem).
@@ -127,7 +128,8 @@ räknas som vanliga (de påverkar schemat och ger poäng, men halva poängen om 
       "seenCount": 0,
       "authorEs": "someone",
       "authorEn": "someone",
-      "masteryPct": 0
+      "masteryPct": 0,
+      "note": null
     }
   ],
   "today": { "dueRemaining": 23, "newRemaining": 20 }
@@ -139,6 +141,7 @@ räknas som vanliga (de påverkar schemat och ger poäng, men halva poängen om 
   Servern rättar ändå om vid `POST /api/reviews`, och `ReviewLog` är sanningen.
 * `audioUrl` kan vara `null`.
 * `masteryPct` är 0, 25, 50, 75 eller 100 (se *% mastered* nedan). Nya kort har 0.
+* `note` är användarens egen anteckning till meningen (`null` om ingen).
 
 ## POST /api/v1/reviews
 
@@ -221,6 +224,28 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
 `dailyGoalPoints` 0–10 000 (0 = inget mål, standard 100). Utelämnas de vid `PUT` blir de 10, 50 respektive 100.
+
+## Egna anteckningar, dölj och rapportera mening
+
+* `PUT /api/v1/cards/{clozeId}/note` `{ "text": "…" }` → `204`. Trimmas. Tom text raderar anteckningen. Högst 500 tecken (`400`). `404` om meningen
+  inte finns eller hör till en kurs användaren inte är inskriven i. Anteckningen är privat och följer med kortet som `note`.
+* `POST /api/v1/cards/{clozeId}/hide` → `204` (idempotent). Meningen visas aldrig mer i användarens rundor, räkningar eller placeringstest,
+  men historiken finns kvar. `DELETE /api/v1/cards/{clozeId}/hide` → `204` ångrar. `GET /api/v1/cards/hidden` listar dolda meningar
+  (`clozeId`, `before`, `answer`, `after`, `hiddenAt`).
+* `POST /api/v1/cards/{clozeId}/report` `{ "reason": "bad-sentence|wrong-translation|wrong-audio|other", "comment": "…" }` → `204`.
+  Rapporten döljer också meningen för den som rapporterade. `comment` högst 300 tecken. `400` vid okänd orsak. `429 limit_reached` efter 20
+  rapporter på ett dygn.
+
+### Administration (roll `admin`)
+
+Roll sätts vid registrering via `Auth:AdminEmails`. Rollen ligger i access-token, så ändringar gäller först när den förnyas (högst 60 min).
+Övriga användare får `403`, utan token `401`.
+
+* `GET /api/v1/admin/reports?resolved=false` → rapporter grupperade per mening, flest först: `clozeId`, `sentenceWithGap`, `answer`, `translation`,
+  `disabled`, `reports`, `reasons` (antal per orsak), `comments` (upp till tre) och `latestAt`.
+* `POST /api/v1/admin/reports/{clozeId}/resolve` → `204` markerar rapporterna som hanterade.
+* `PUT /api/v1/admin/clozes/{clozeId}/disabled` `{ "disabled": true }` → `204`. En avstängd mening visas för **ingen** användare. Avstängning markerar också
+  rapporterna som hanterade. `404` om meningen saknas.
 
 ## Förklaringar (AI)
 

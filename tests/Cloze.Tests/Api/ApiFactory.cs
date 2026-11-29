@@ -32,6 +32,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 60;
     public bool AdoptLegacyData { get; init; } = true;
     public bool RequireVerifiedEmail { get; init; }
+    public string? AdminEmail { get; init; }
     public int RefreshReuseGraceSeconds { get; init; } = 10;
     public bool TrustForwardedHeaders { get; init; }
     public bool ExplainerEnabled { get; init; }
@@ -54,6 +55,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         _connection.Open();
         builder.UseEnvironment("Development");
+        if (AdminEmail is not null) builder.UseSetting("Auth:AdminEmails:0", AdminEmail);
         for (var i = 0; i < MediaSources.Length; i++)
             builder.UseSetting($"Security:MediaSources:{i}", MediaSources[i]);
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
