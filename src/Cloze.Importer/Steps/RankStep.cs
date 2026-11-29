@@ -1,0 +1,46 @@
+using System.Text.Json;
+
+namespace Cloze.Importer.Steps;
+
+/// <summary>
+/// Steg 4: frekvensrankning. Lemman rankas mot en frekvenslista byggd på undertexter (OpenSubtitles), som speglar
+/// talad spanska bättre än Tatoeba själv. Lemman utanför topp 20 000 räknas som sällsynta.
+/// </summary>
+public static class RankStep
+{
+    public const int RareAfterRank = 20_000;
+
+    /// <param name="frequencyLines">Rader som "ord antal".</param>
+    /// <param name="formLemmas">Ordform -> lemma. Former som saknas räknas som sitt eget lemma.</param>
+    public static Dictionary<string, int> Rank(IEnumerable<string> frequencyLines, IReadOnlyDictionary<string, string> formLemmas)
+    {
+        var counts = new Dictionary<string, long>();
+        foreach (var line in frequencyLines)
+        {
+            var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length < 2 || !long.TryParse(parts[1], out var n)) continue;
+            var form = parts[0].ToLowerInvariant();
+            if (!form.All(char.IsLetter)) continue; // siffror, skiljetecken, ord med bindestreck
+            var lemma = formLemmas.TryGetValue(form, out var l) && l.Length > 0 ? l : form;
+            counts[lemma] = counts.GetValueOrDefault(lemma) + n;
+        }
+
+        return counts
+            .OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
+            .Select((kv, i) => (kv.Key, Rank: i + 1))
+            .ToDictionary(x => x.Key, x => x.Rank);
+    }
+
+    public static void Run(WorkDir work)
+    {
+        var forms = File.Exists(work.FormLemmas)
+            ? JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(work.FormLemmas)) ?? []
+            : [];
+        if (forms.Count == 0)
+            Console.WriteLine("Varning: form_lemmas.json saknas eller är tom; ranken räknas på ordformer, inte lemman.");
+
+        var ranks = Rank(File.ReadLines(work.FrequencyList), forms);
+        File.WriteAllText(work.LemmaRanks, JsonSerializer.Serialize(ranks, Jsonl.Options));
+        Console.WriteLine($"Rank: {ranks.Count} lemman -> {work.LemmaRanks}");
+    }
+}

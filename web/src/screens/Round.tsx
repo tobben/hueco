@@ -1,0 +1,405 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { api, ApiError } from '../api';
+import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../components/Icons';
+import { SyncBadge } from '../components/SyncBadge';
+import { frequencyLabel, intervalText, posLabel, ratingLabel } from '../lib/format';
+import { deriveRating, gradeAnswer } from '../lib/grading';
+import { onPlayingChange, play, stop } from '../lib/audio';
+import { cacheGet, cacheSet, enqueue, flushQueue, newId } from '../lib/queue';
+import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
+
+interface Result {
+  given: string | null;
+  verdict: Verdict;
+  rating: Rating;
+  nextDueAt?: string;
+  intervalDays?: number;
+  pending: boolean;
+  known: boolean;
+}
+
+const MODES: Mode[] = ['choice', 'type', 'listen'];
+
+function collectionLabel(slug: string): string {
+  const top = /^top-(\d+)$/.exec(slug);
+  if (top) return `Topp ${Number(top[1]).toLocaleString('sv-SE')}`;
+  return slug.replace(/-/g, ' ').replace(/\b(cefr)\b/i, 'CEFR').replace(/\b[a-z]/g, (c) => c.toUpperCase());
+}
+
+function TopBar({ n, total }: { n: number; total: number }) {
+  return (
+    <div className="row" style={{ gap: 12 }}>
+      <Link to="/" className="icon-btn plain" aria-label="Avsluta rundan"><Close /></Link>
+      <div className="bar" style={{ flex: 1 }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(n / total) * 100}%` }} /></div>
+      <div className="muted" style={{ fontSize: 13, minWidth: 36, textAlign: 'right' }}>{n}/{total}</div>
+    </div>
+  );
+}
+
+function Pills({ card, mode }: { card: Card; mode: Mode }) {
+  return (
+    <div className="row" style={{ gap: 8, marginTop: 28 }}>
+      {mode === 'listen' ? <span className="pill">Lyssna</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
+      <span className="pill">{card.isNew ? 'Ny mening' : 'Repetition'}</span>
+    </div>
+  );
+}
+
+function Sentence({ card, reveal, minGap }: { card: Card; reveal: boolean; minGap?: number }) {
+  return (
+    <p className="sentence">
+      {card.before}
+      {reveal ? (
+        <span style={{ fontWeight: 600, borderBottom: '2px solid var(--accent)' }}>{card.answer}</span>
+      ) : (
+        <span className="gap" aria-label="lucka" style={{ minWidth: minGap ?? Math.max(60, card.answer.length * 14) }}>{card.answer}</span>
+      )}
+      {card.after}
+    </p>
+  );
+}
+
+/* ---------- frågevyer ---------- */
+
+function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
+  const opts = card.options ?? [card.answer];
+  const [playing, setPlaying] = useState(false);
+  useEffect(() => onPlayingChange(setPlaying), []);
+  return (
+    <>
+      <Pills card={card} mode="choice" />
+      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
+        <Sentence card={card} reveal={false} minGap={120} />
+        <p className="translation">{card.translation}</p>
+        {card.audioUrl && (
+          <button className="btn-chip" style={{ alignSelf: 'flex-start', height: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void play(card.audioUrl)} aria-pressed={playing}>
+            <Speaker />Lyssna
+          </button>
+        )}
+      </div>
+      <div className="options">
+        {opts.map((o) => <button key={o} className="option" onClick={() => onAnswer(o, false)}>{o}</button>)}
+      </div>
+      <button className="btn-text" style={{ marginTop: 14 }} onClick={() => onAnswer(null, false)}>Visa svaret</button>
+    </>
+  );
+}
+
+const ACCENT_KEYS = ['á', 'é', 'í', 'ó', 'ú', 'ñ', 'ü'];
+
+function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
+  const [val, setVal] = useState('');
+  const [hint, setHint] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  function insert(ch: string) {
+    const el = ref.current;
+    const s = el?.selectionStart ?? val.length;
+    const e = el?.selectionEnd ?? val.length;
+    const next = val.slice(0, s) + ch + val.slice(e);
+    setVal(next);
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(s + 1, s + 1); });
+  }
+  const submit = () => onAnswer(val, hint);
+  return (
+    <>
+      <Pills card={card} mode="type" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 40 }}>
+        <Sentence card={card} reveal={false} minGap={84} />
+        <p className="translation">{card.translation}</p>
+      </div>
+      <div className="field" style={{ marginTop: 32 }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <label htmlFor="answer">Ditt svar</label>
+          {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
+        </div>
+        <input id="answer" ref={ref} className="text-input active" value={val} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
+        {hint && <div className="muted" style={{ fontSize: 13 }}>Ledtråd: börjar på <b style={{ color: 'var(--text)' }}>{card.answer[0]}</b>, {card.answer.length} bokstäver</div>}
+      </div>
+      <div style={{ flex: 1 }} />
+      <div className="accent-keys" role="group" aria-label="Specialtecken">
+        {ACCENT_KEYS.map((k) => <button key={k} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} aria-label={`Infoga ${k}`}>{k}</button>)}
+      </div>
+      <div className="row" style={{ gap: 10, marginTop: 14 }}>
+        <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa svaret</button>
+        <button className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+      </div>
+    </>
+  );
+}
+
+function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
+  const [val, setVal] = useState('');
+  const [rate, setRate] = useState(1);
+  const [shown, setShown] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => onPlayingChange(setPlaying), []);
+  useEffect(() => {
+    void play(card.audioUrl, 1).then((ok) => { if (!ok && card.audioUrl) setFailed(true); });
+    return () => stop();
+  }, [card.audioUrl]);
+  const wave = useMemo(() => {
+    const hs = [10,18,26,14,30,38,22,12,28,34,20,16,36,40,24,14,10,22,32,26,18,12,30,36,28,16,22,34,20,12,26,18,14,24,16,10];
+    return hs;
+  }, []);
+  const words = useMemo(() => {
+    const w = (t: string) => t.split(/\s+/).filter(Boolean).map((x) => Math.max(24, x.length * 9));
+    return { before: w(card.before), after: w(card.after) };
+  }, [card]);
+  const replay = () => { setFailed(false); void play(card.audioUrl, rate); };
+  const submit = () => onAnswer(val, shown);
+  return (
+    <>
+      <Pills card={card} mode="listen" />
+      <div className="center" style={{ gap: 28 }}>
+        <button className="play-big" aria-label="Spela upp" onClick={replay}><Play /></button>
+        <div className="wave" aria-hidden="true">
+          {wave.map((h, i) => <div key={i} className={playing && i < 13 ? 'on' : ''} style={{ height: h }} />)}
+        </div>
+        <div className="seg two" role="group" aria-label="Hastighet" style={{ width: 200 }}>
+          <button aria-pressed={rate === 1} onClick={() => { setRate(1); void play(card.audioUrl, 1); }}>1×</button>
+          <button aria-pressed={rate === 0.75} onClick={() => { setRate(0.75); void play(card.audioUrl, 0.75); }}>0,75×</button>
+        </div>
+        {shown ? (
+          <div style={{ maxWidth: 320 }}><Sentence card={card} reveal={false} minGap={90} /></div>
+        ) : (
+          <>
+            <div className="skel" aria-label="Meningen är dold tills du svarat">
+              {words.before.map((w, i) => <span key={`b${i}`} style={{ width: w }} />)}
+              <span className="gapmark" style={{ width: 72 }} />
+              {words.after.map((w, i) => <span key={`a${i}`} style={{ width: w }} />)}
+            </div>
+            <div className="muted" style={{ fontSize: 13, marginTop: -16 }}>{failed ? 'Tryck på knappen för att höra meningen.' : card.audioUrl ? 'Texten visas när du svarat' : 'Det här kortet saknar ljud – tryck Visa texten.'}</div>
+          </>
+        )}
+      </div>
+      <div className="field">
+        <label htmlFor="heard">Ordet i luckan</label>
+        <input id="heard" ref={ref} className="text-input" style={{ fontSize: 20 }} placeholder="Skriv det du hörde" value={val} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
+      </div>
+      <div className="row" style={{ gap: 10, marginTop: 14 }}>
+        <button className="btn-ghost" onClick={() => setShown(true)} disabled={shown}>Visa texten</button>
+        <button className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+      </div>
+    </>
+  );
+}
+
+/* ---------- efter svaret ---------- */
+
+function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onNext: () => void }) {
+  const [slow, setSlow] = useState(false);
+  const given = res.given?.trim() ?? '';
+  let tone: 'good' | 'warn' | 'bad' = 'good';
+  let title = 'Rätt!';
+  let detail: React.ReactNode = <>Rätt svar: <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+  switch (res.verdict) {
+    case 'accent':
+      tone = 'warn'; title = 'Nästan rätt';
+      detail = <>Du skrev <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>. Accenten kan ändra betydelsen.</>;
+      break;
+    case 'almost':
+      tone = 'warn'; title = 'Nästan rätt';
+      detail = <>Du skrev <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      break;
+    case 'wrong':
+      tone = 'bad'; title = 'Inte riktigt';
+      detail = <>Du {card.mode === 'choice' ? 'valde' : 'skrev'} <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      break;
+    case 'shown':
+      tone = 'bad'; title = 'Här är svaret';
+      detail = <>Rätt svar är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>. Du får se kortet snart igen.</>;
+      break;
+  }
+  useEffect(() => {
+    // Fördröjd, så att Enter som skickade svaret inte även går vidare till nästa kort.
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Enter' && !e.repeat) onNext(); };
+    const t = setTimeout(() => window.addEventListener('keydown', onKey), 300);
+    return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
+  }, [onNext]);
+
+  return (
+    <>
+      <TopBar n={n} total={total} />
+      <div className={`banner ${tone}`} role="status" style={{ marginTop: 24 }}>
+        {tone === 'good' ? <Check /> : <Info />}
+        <div><div className="t">{title}</div><div className="d">{detail}</div></div>
+      </div>
+
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
+        <Sentence card={card} reveal />
+        <p className="translation">{card.translation}</p>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8, marginTop: 22 }}>
+        <button className="btn-chip" onClick={() => void play(card.audioUrl, slow ? 0.75 : 1)}><Replay />Spela igen</button>
+        <button className="btn-chip" aria-pressed={slow} onClick={() => { setSlow(!slow); void play(card.audioUrl, !slow ? 0.75 : 1); }}>0,75×</button>
+        <button className="btn-chip" aria-pressed={res.known} disabled={res.known} onClick={onKnown}>{res.known ? 'Markerad' : 'Kan redan'}</button>
+      </div>
+
+      <div className="word-card" style={{ marginTop: 22 }}>
+        <div><span className="serif" style={{ fontSize: 22, fontWeight: 600 }}>{card.lemma}</span><span className="muted" style={{ fontSize: 13, marginLeft: 8 }}>{posLabel(card.partOfSpeech)}</span></div>
+        <div className="row muted" style={{ gap: 16, fontSize: 13 }}>
+          <div>Frekvens <b style={{ color: 'var(--text)' }}>{frequencyLabel(card.frequencyRank)}</b></div>
+          <div>Sett <b style={{ color: 'var(--text)' }}>{card.seenCount + 1} {card.seenCount === 0 ? 'gång' : 'gånger'}</b></div>
+        </div>
+        <div className="credit" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
+          Mening från <a href="https://tatoeba.org" target="_blank" rel="noreferrer">Tatoeba</a> (CC BY 2.0 FR) · es: {card.authorEs || 'okänd'} · en: {card.authorEn || 'okänd'}
+        </div>
+      </div>
+
+      <div style={{ flex: 1 }} />
+      <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 13, margin: '16px 0 12px' }}>
+        <span>Räknas som <span style={{ color: 'var(--text)' }}>{ratingLabel(res.rating)}</span></span>
+        <span>{res.intervalDays ? <>Nästa gång om <span style={{ color: 'var(--text)' }}>{intervalText(res.intervalDays)}</span></> : res.pending ? 'Synkas när nätet är tillbaka' : ''}</span>
+      </div>
+      <button className="btn-primary" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
+    </>
+  );
+}
+
+/* ---------- container ---------- */
+
+type Phase = 'loading' | 'error' | 'empty' | 'question' | 'feedback' | 'done';
+
+export function Round() {
+  const params = useParams();
+  const [sp] = useSearchParams();
+  const nav = useNavigate();
+  const mode: Mode = MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'choice';
+  const collection = sp.get('collection') ?? undefined;
+
+  const [cards, setCards] = useState<Card[]>([]);
+  const [idx, setIdx] = useState(0);
+  const [phase, setPhase] = useState<Phase>('loading');
+  const [error, setError] = useState('');
+  const [res, setRes] = useState<Result | null>(null);
+  const [tally, setTally] = useState<Rating[]>([]);
+  const shownAt = useRef(0);
+  const [offlineNote, setOfflineNote] = useState(false);
+
+  const load = useCallback(async () => {
+    setPhase('loading'); setError(''); setIdx(0); setTally([]); setRes(null);
+    let r: SessionResponse | undefined;
+    try {
+      r = await api.session(mode, 10, collection);
+      if (!collection) void cacheSet(`session:${mode}`, r);
+    } catch (e) {
+      if (e instanceof ApiError && e.network && !collection) {
+        r = await cacheGet<SessionResponse>(`session:${mode}`);
+        if (r) setOfflineNote(true);
+      }
+      if (!r) { setError((e as Error).message); setPhase('error'); return; }
+    }
+    // Servern avgör läget per kort, men vi spelar alltid det valda läget.
+    const list = r.cards.map((c) => ({ ...c, mode, options: mode === 'choice' ? c.options ?? [c.answer] : null }));
+    setCards(list);
+    shownAt.current = Date.now();
+    setPhase(list.length ? 'question' : 'empty');
+  }, [mode, collection]);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void flushQueue(); }, []);
+
+  const card = cards[idx];
+
+  async function answer(given: string | null, hint: boolean) {
+    if (!card) return;
+    const elapsedMs = Date.now() - shownAt.current;
+    const verdict = gradeAnswer(given, card.answer);
+    const rating = deriveRating(verdict, mode, elapsedMs, hint);
+    const result: Result = { given, verdict, rating, pending: false, known: false };
+    setRes(result);
+    setPhase('feedback');
+    void play(card.audioUrl);
+    const body = { clozeId: card.clozeId, mode, answer: given, elapsedMs, hintUsed: hint, clientId: newId(), answeredAt: new Date().toISOString() };
+    setTally((t) => [...t, rating]);
+    try {
+      const s: ReviewResponse = await api.review(body);
+      setRes((r) => (r ? { ...r, verdict: s.verdict, rating: s.rating, nextDueAt: s.nextDueAt, intervalDays: s.intervalDays } : r));
+      setTally((t) => [...t.slice(0, -1), s.rating]);
+    } catch (e) {
+      if (e instanceof ApiError && !e.network && e.status !== 401) return; // servern nekade; spara inte om
+      await enqueue({ id: body.clientId, kind: 'review', body, createdAt: Date.now() });
+      setRes((r) => (r ? { ...r, pending: true } : r));
+    }
+  }
+
+  async function known() {
+    if (!card) return;
+    setRes((r) => (r ? { ...r, known: true } : r));
+    try {
+      const k = await api.known(card.clozeId);
+      setRes((r) => (r ? { ...r, intervalDays: k.intervalDays, nextDueAt: k.nextDueAt, rating: 'easy' } : r));
+    } catch {
+      await enqueue({ id: newId(), kind: 'known', clozeId: card.clozeId, createdAt: Date.now() });
+      setRes((r) => (r ? { ...r, pending: true } : r));
+    }
+  }
+
+  const next = useCallback(() => {
+    stop();
+    if (idx + 1 >= cards.length) { setPhase('done'); return; }
+    setIdx(idx + 1); setRes(null);
+    shownAt.current = Date.now();
+    setPhase('question');
+  }, [idx, cards.length]);
+
+  if (phase === 'loading') return <div className="screen"><div className="center muted" role="status">Hämtar kort…</div></div>;
+  if (phase === 'error') return (
+    <div className="screen">
+      <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
+      <div className="center"><div className="notice" role="alert">{error}</div><button className="btn-primary" style={{ maxWidth: 240 }} onClick={() => void load()}>Försök igen</button></div>
+    </div>
+  );
+  if (phase === 'empty') return (
+    <div className="screen">
+      <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
+      <div className="center"><h1 className="title">Klart för idag</h1><p className="muted">Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
+    </div>
+  );
+  if (phase === 'done') {
+    const good = tally.filter((r) => r === 'good' || r === 'easy').length;
+    const hard = tally.filter((r) => r === 'hard').length;
+    const again = tally.filter((r) => r === 'again').length;
+    return (
+      <div className="screen">
+        <div className="center">
+          <h1 className="title" style={{ fontSize: 34 }}>Bra jobbat!</h1>
+          <p className="muted">{tally.length} kort i rundan</p>
+          <div className="tiles" style={{ width: '100%' }}>
+            <div className="tile"><b style={{ color: 'var(--good)' }}>{good}</b><span>rätt</span></div>
+            <div className="tile"><b style={{ color: 'var(--warn)' }}>{hard}</b><span>svåra</span></div>
+            <div className="tile"><b style={{ color: 'var(--bad)' }}>{again}</b><span>missade</span></div>
+          </div>
+          <SyncBadge />
+        </div>
+        <button className="btn-primary" onClick={() => void load()}>En runda till</button>
+        <Link to="/" className="btn-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => nav('/')}>Till startsidan</Link>
+      </div>
+    );
+  }
+
+  if (!card) return null;
+  return (
+    <div className="screen" key={`${idx}-${phase}`}>
+      {phase === 'feedback' && res ? (
+        <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onNext={next} />
+      ) : (
+        <>
+          <TopBar n={idx + 1} total={cards.length} />
+          {offlineNote && idx === 0 && <div className="toast" style={{ marginTop: 12 }}>Offline – spelar den hämtade rundan.</div>}
+          <SyncBadge />
+          {mode === 'choice' && <ChoiceView card={card} onAnswer={answer} />}
+          {mode === 'type' && <TypeView card={card} onAnswer={answer} />}
+          {mode === 'listen' && <ListenView card={card} onAnswer={answer} />}
+        </>
+      )}
+    </div>
+  );
+}

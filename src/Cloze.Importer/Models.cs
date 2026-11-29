@@ -1,0 +1,97 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace Cloze.Importer;
+
+/// <summary>Steg 2: ett spanskt meningspar. Skrivs till pairs.jsonl.</summary>
+public record PairRecord(
+    long Id,
+    string Text,
+    long TranslationId,
+    string Translation,
+    string AuthorEs,
+    string AuthorEn);
+
+/// <summary>Steg 3: en token från spaCy. Skrivs i tokens.jsonl, en rad per mening.</summary>
+public record TokenRecord(
+    string Text,
+    string Lemma,
+    string Pos,
+    string Morph,
+    int Start,
+    int End,
+    bool IsAlpha,
+    string Ent);
+
+public record SentenceTokens(long Id, List<TokenRecord> Tokens);
+
+/// <summary>Steg 5: en vald lucka. Skrivs till clozes.jsonl.</summary>
+public record ClozeRecord(
+    long SentenceId,
+    string Lemma,
+    string Form,
+    string PartOfSpeech,
+    int TokenIndex,
+    int CharStart,
+    int CharLength,
+    string Answer,
+    List<string> Distractors,
+    int FrequencyRank,
+    string Collection);
+
+/// <summary>Steg 6: LLM-bedömning 0–3. Skrivs till quality.jsonl.</summary>
+public record QualityRecord(long SentenceId, int Score, string? Note);
+
+/// <summary>Steg 7: genererat ljud. Skrivs till audio.jsonl.</summary>
+public record AudioRecord(long SentenceId, string Url, string Voice);
+
+public static class Jsonl
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        WriteIndented = false,
+        Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+    };
+
+    public static IEnumerable<T> Read<T>(string path)
+    {
+        foreach (var line in File.ReadLines(path))
+        {
+            if (string.IsNullOrWhiteSpace(line)) continue;
+            yield return JsonSerializer.Deserialize<T>(line, Options)
+                         ?? throw new InvalidDataException($"Tom rad i {path}");
+        }
+    }
+
+    public static void Write<T>(string path, IEnumerable<T> items)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        // Skriv till en temporär fil först så att ett avbrutet steg inte lämnar en halv mellanfil.
+        var tmp = path + ".tmp";
+        using (var w = new StreamWriter(tmp, false, new System.Text.UTF8Encoding(false)))
+        {
+            foreach (var item in items) w.WriteLine(JsonSerializer.Serialize(item, Options));
+        }
+        File.Move(tmp, path, overwrite: true);
+    }
+}
+
+/// <summary>Var mellanfilerna ligger. Varje steg läser och skriver bara här så att de kan köras om ett i taget.</summary>
+public sealed class WorkDir(string root)
+{
+    public string Root { get; } = Path.GetFullPath(root);
+    public string Raw => Path.Combine(Root, "raw");
+    public string SpaSentences => Path.Combine(Raw, "spa_sentences_detailed.tsv");
+    public string EngSentences => Path.Combine(Raw, "eng_sentences_detailed.tsv");
+    public string Links => Path.Combine(Raw, "links.csv");
+    public string AudioIndex => Path.Combine(Raw, "sentences_with_audio.csv");
+    public string FrequencyList => Path.Combine(Raw, "es_50k.txt");
+    public string Pairs => Path.Combine(Root, "pairs.jsonl");
+    public string Tokens => Path.Combine(Root, "tokens.jsonl");
+    public string FormLemmas => Path.Combine(Root, "form_lemmas.json");
+    public string LemmaRanks => Path.Combine(Root, "lemma_ranks.json");
+    public string Clozes => Path.Combine(Root, "clozes.jsonl");
+    public string Quality => Path.Combine(Root, "quality.jsonl");
+    public string AudioDir => Path.Combine(Root, "audio");
+    public string AudioResults => Path.Combine(Root, "audio.jsonl");
+}

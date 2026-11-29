@@ -1,0 +1,128 @@
+using System.Text.Json;
+
+namespace Cloze.Importer.Steps;
+
+/// <summary>Steg 5: välj lucka och distraktorer för varje mening.</summary>
+public static class ClozeStep
+{
+    private static readonly HashSet<string> ContentPos = ["NOUN", "VERB", "ADJ", "ADV"];
+    public const int MinAnswerLength = 3;
+
+    /// <summary>Samlingar efter lemmats frekvensrang. Icke överlappande så att ingen mening dyker upp i två samlingar.</summary>
+    public static string CollectionFor(int rank) => rank switch
+    {
+        <= 1000 => "top-1000",
+        <= 2000 => "top-2000",
+        <= 5000 => "top-5000",
+        _ => "top-20000",
+    };
+
+    private sealed record PoolEntry(string Form, string Lemma, int Rank);
+
+    /// <summary>Kandidater för luckor, och en pool av ordformer att hämta distraktorer ur.</summary>
+    public static List<ClozeRecord> Select(
+        IReadOnlyList<SentenceTokens> sentences,
+        IReadOnlyDictionary<string, int> lemmaRanks)
+    {
+        // Pool per (ordklass, morfologi) och per ordklass, sorterad på rang, så att distraktorer kan väljas
+        // med samma böjning och närliggande frekvens.
+        var byMorph = new Dictionary<(string Pos, string Morph), List<PoolEntry>>();
+        var byPos = new Dictionary<string, List<PoolEntry>>();
+        var seenForms = new HashSet<(string, string, string)>();
+
+        foreach (var s in sentences)
+            foreach (var t in s.Tokens)
+            {
+                if (!IsCandidateToken(t, lemmaRanks, out var rank)) continue;
+                var form = t.Text.ToLowerInvariant();
+                if (!seenForms.Add((t.Pos, t.Morph, form))) continue;
+                var e = new PoolEntry(form, t.Lemma, rank);
+                (byMorph.TryGetValue((t.Pos, t.Morph), out var l1) ? l1 : byMorph[(t.Pos, t.Morph)] = []).Add(e);
+                (byPos.TryGetValue(t.Pos, out var l2) ? l2 : byPos[t.Pos] = []).Add(e);
+            }
+        foreach (var l in byMorph.Values.Concat(byPos.Values))
+            l.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) : string.CompareOrdinal(a.Form, b.Form));
+
+        var result = new List<ClozeRecord>();
+        foreach (var s in sentences)
+        {
+            // Det mest sällsynta innehållsordet som låter sig gissas. Förekommer samma ordform två gånger är luckan tvetydig.
+            var formCounts = s.Tokens.GroupBy(t => t.Text.ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Count());
+            var best = -1;
+            var bestRank = -1;
+            for (var i = 0; i < s.Tokens.Count; i++)
+            {
+                var t = s.Tokens[i];
+                if (!IsCandidateToken(t, lemmaRanks, out var rank)) continue;
+                if (formCounts[t.Text.ToLowerInvariant()] > 1) continue;
+                if (rank > bestRank) { best = i; bestRank = rank; }
+            }
+            if (best < 0) continue;
+
+            var token = s.Tokens[best];
+            var distractors = PickDistractors(token, bestRank, byMorph, byPos);
+            if (distractors.Count < 3) continue;
+
+            result.Add(new ClozeRecord(
+                s.Id, token.Lemma, token.Text.ToLowerInvariant(), token.Pos, best,
+                token.Start, token.End - token.Start, token.Text,
+                distractors.Select(d => MatchCase(d, token.Text)).ToList(),
+                bestRank, CollectionFor(bestRank)));
+        }
+        return result;
+    }
+
+    /// <summary>Inget egennamn, ingen siffra, bara riktiga innehållsord inom topp 20 000.</summary>
+    private static bool IsCandidateToken(TokenRecord t, IReadOnlyDictionary<string, int> ranks, out int rank)
+    {
+        rank = 0;
+        if (!t.IsAlpha || t.Text.Length < MinAnswerLength) return false;
+        if (!ContentPos.Contains(t.Pos)) return false;
+        if (!string.IsNullOrEmpty(t.Ent)) return false;
+        if (!ranks.TryGetValue(t.Lemma, out rank)) return false;
+        return rank <= RankStep.RareAfterRank;
+    }
+
+    /// <summary>Tre ord med samma ordklass och närliggande frekvensrang, helst samma böjning.</summary>
+    private static List<string> PickDistractors(
+        TokenRecord answer, int rank,
+        Dictionary<(string Pos, string Morph), List<PoolEntry>> byMorph,
+        Dictionary<string, List<PoolEntry>> byPos)
+    {
+        var form = answer.Text.ToLowerInvariant();
+        var picked = new List<PoolEntry>();
+        var lemmas = new HashSet<string> { answer.Lemma };
+
+        void Fill(List<PoolEntry>? pool)
+        {
+            if (pool is null || picked.Count >= 3) return;
+            foreach (var e in pool.Where(e => e.Form != form && !lemmas.Contains(e.Lemma))
+                         .OrderBy(e => Math.Abs(e.Rank - rank)).ThenBy(e => e.Form, StringComparer.Ordinal))
+            {
+                if (picked.Count >= 3) break;
+                if (lemmas.Add(e.Lemma)) picked.Add(e);
+            }
+        }
+
+        Fill(byMorph.GetValueOrDefault((answer.Pos, answer.Morph)));
+        Fill(byPos.GetValueOrDefault(answer.Pos));
+        return picked.Select(p => p.Form).ToList();
+    }
+
+    private static string MatchCase(string distractor, string answer) =>
+        answer.Length > 0 && char.IsUpper(answer[0]) && distractor.Length > 0
+            ? char.ToUpperInvariant(distractor[0]) + distractor[1..]
+            : distractor;
+
+    public static void Run(WorkDir work)
+    {
+        var ranks = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) ?? [];
+        var sentences = Jsonl.Read<SentenceTokens>(work.Tokens).ToList();
+        var clozes = Select(sentences, ranks);
+        Jsonl.Write(work.Clozes, clozes);
+
+        Console.WriteLine($"Luckor: {clozes.Count} av {sentences.Count} meningar -> {work.Clozes}");
+        foreach (var g in clozes.GroupBy(c => c.Collection).OrderBy(g => g.Key))
+            Console.WriteLine($"  {g.Key}: {g.Count()}");
+    }
+}

@@ -1,0 +1,123 @@
+using Azure.Storage.Blobs;
+using Cloze.Importer;
+using Cloze.Importer.Steps;
+
+const string Usage = """
+    Cloze.Importer – bygger cloze-kort ur Tatoeba. Varje steg läser och skriver filer i --work så att det går att köra om ett steg.
+
+    Användning: Cloze.Importer <steg> [flaggor]
+
+    Steg (i ordning):
+      fetch        1  Hämta Tatoeba-exporter och frekvenslista (kräver bzip2 och tar)       [--force]
+      pair         2  Para spanska meningar med den kortaste engelska översättningen
+      lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
+      rank         4  Ranka lemman mot frekvenslistan (topp 20 000)
+      cloze        5  Välj lucka och distraktorer, tilldela samling
+      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm]
+      audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
+      load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate]
+      all          Kör 2–8 i ordning (fetch körs separat)
+
+    Gemensamt: --work <katalog> (standard ./work)
+
+    Miljövariabler:
+      ConnectionStrings__Cloze      Postgres (alternativt --connection)
+      ANTHROPIC_API_KEY, ANTHROPIC_MODEL (standard claude-haiku-5-5)
+      AZURE_SPEECH_KEY, AZURE_SPEECH_REGION
+      AZURE_STORAGE_CONNECTION_STRING + --blob-container <namn> --audio-base-url <CDN-URL> för Blob Storage;
+        utan dem sparas ljudet i <work>/audio och --audio-base-url blir /audio.
+    """;
+
+if (args.Length == 0 || args[0] is "-h" or "--help" or "help") { Console.WriteLine(Usage); return 0; }
+
+var command = args[0];
+var opts = Args.Parse(args.Skip(1));
+var work = new WorkDir(opts.Get("work") ?? "work");
+using var cts = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
+try
+{
+    switch (command)
+    {
+        case "fetch": await FetchStep.RunAsync(work, opts.Has("force")); break;
+        case "pair": PairStep.Run(work); break;
+        case "lemmatize": await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script")); break;
+        case "rank": RankStep.Run(work); break;
+        case "cloze": ClozeStep.Run(work); break;
+        case "filter": await Filter(); break;
+        case "audio": await Audio(); break;
+        case "load": await Load(); break;
+        case "all":
+            PairStep.Run(work);
+            await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
+            RankStep.Run(work);
+            ClozeStep.Run(work);
+            await Filter();
+            await Audio();
+            await Load();
+            break;
+        default:
+            Console.Error.WriteLine($"Okänt steg: {command}\n\n{Usage}");
+            return 2;
+    }
+    return 0;
+}
+catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationException or HttpRequestException or ArgumentException)
+{
+    Console.Error.WriteLine($"Fel: {ex.Message}");
+    return 1;
+}
+
+async Task Filter()
+{
+    IQualityScorer scorer;
+    if (opts.Has("no-llm"))
+    {
+        Console.WriteLine("VARNING: --no-llm ger alla meningar betyg 2 utan granskning. Använd bara för att prova kedjan.");
+        scorer = new ConstantScorer();
+    }
+    else
+    {
+        var key = Environment.GetEnvironmentVariable("ANTHROPIC_API_KEY")
+                  ?? throw new InvalidOperationException("ANTHROPIC_API_KEY saknas (eller använd --no-llm).");
+        var model = Environment.GetEnvironmentVariable("ANTHROPIC_MODEL") ?? "claude-haiku-5-5";
+        scorer = new ClaudeBatchScorer(new HttpClient { Timeout = TimeSpan.FromMinutes(5) }, key, model);
+    }
+    await FilterStep.RunAsync(work, scorer, opts.GetInt("limit"), cts.Token);
+}
+
+async Task Audio()
+{
+    var key = Environment.GetEnvironmentVariable("AZURE_SPEECH_KEY");
+    var region = Environment.GetEnvironmentVariable("AZURE_SPEECH_REGION");
+    if (string.IsNullOrEmpty(key) || string.IsNullOrEmpty(region))
+        throw new InvalidOperationException("AZURE_SPEECH_KEY och AZURE_SPEECH_REGION måste vara satta.");
+
+    var baseUrl = opts.Get("audio-base-url") ?? "/audio";
+    IAudioSink sink;
+    var blobConn = Environment.GetEnvironmentVariable("AZURE_STORAGE_CONNECTION_STRING");
+    if (!string.IsNullOrEmpty(blobConn) && opts.Get("blob-container") is { } container)
+    {
+        var client = new BlobContainerClient(blobConn, container);
+        await client.CreateIfNotExistsAsync(cancellationToken: cts.Token);
+        sink = new BlobAudioSink(client, baseUrl);
+    }
+    else
+    {
+        sink = new LocalAudioSink(work.AudioDir, baseUrl);
+    }
+
+    var voices = opts.Get("voices")?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                 ?? AudioStep.DefaultVoices;
+    await AudioStep.RunAsync(work, new HttpClient { Timeout = TimeSpan.FromMinutes(2) }, region, key, sink, voices,
+        opts.GetInt("limit"), opts.GetInt("concurrency") ?? 4, cts.Token);
+}
+
+async Task Load()
+{
+    var conn = opts.Get("connection")
+               ?? Environment.GetEnvironmentVariable("ConnectionStrings__Cloze")
+               ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze";
+    await LoadStep.RunAsync(work, conn, !opts.Has("no-migrate"), cts.Token);
+}

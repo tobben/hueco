@@ -1,0 +1,128 @@
+using Cloze.Core.Fsrs;
+using Cloze.Core.Grading;
+using Cloze.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Cloze.Api.Services;
+
+public class SessionService(ClozeDb db, SettingsService settingsService, TimeProvider clock)
+{
+    public const int MaxRoundSize = 50;
+
+    /// <summary>Hur mycket som återstår av dagens gränser.</summary>
+    public async Task<TodayCountsDto> TodayCountsAsync(AppSettings settings, DayWindow window, string? collection, bool needAudio, CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+
+        var reviewedToday = await db.ReviewLogs.CountAsync(l => l.ReviewedAt >= window.TodayStartUtc && !l.WasNew, ct);
+        var newToday = await db.ReviewLogs.CountAsync(l => l.ReviewedAt >= window.TodayStartUtc && l.WasNew, ct);
+
+        var dueQuery = DueQuery(now, collection, needAudio);
+        var dueAvailable = await dueQuery.CountAsync(ct);
+        var newAvailable = await NewQuery(collection, needAudio).CountAsync(ct);
+
+        return new TodayCountsDto(
+            Math.Min(dueAvailable, Math.Max(0, settings.MaxReviewsPerDay - reviewedToday)),
+            Math.Min(newAvailable, Math.Max(0, settings.NewPerDay - newToday)));
+    }
+
+    public async Task<SessionDto> BuildAsync(PlayMode mode, int size, string? collection, CancellationToken ct)
+    {
+        size = Math.Clamp(size, 1, MaxRoundSize);
+        var settings = await settingsService.GetAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var window = DayWindow.For(settings.TimeZone, now);
+        var needAudio = mode == PlayMode.Listen;
+
+        var counts = await TodayCountsAsync(settings, window, collection, needAudio, ct);
+
+        // Förfallna kort först, de mest försenade först.
+        var dueTake = Math.Min(size, counts.DueRemaining);
+        var due = dueTake == 0
+            ? []
+            : await DueQuery(now, collection, needAudio)
+                .OrderBy(c => c.Due).ThenBy(c => c.ClozeId)
+                .Take(dueTake)
+                .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false))
+                .ToListAsync(ct);
+
+        var newTake = Math.Min(size - due.Count, counts.NewRemaining);
+        var fresh = new List<Row>();
+        if (newTake > 0)
+        {
+            // Hämta lite fler än vi behöver så att samma lemma inte dyker upp två gånger i en runda.
+            var candidates = await NewQuery(collection, needAudio)
+                .OrderBy(z => z.Rank).ThenBy(z => z.Id)
+                .Take(newTake * 4)
+                .Select(z => new Row(z, z.Sentence, z.Word, 0, true))
+                .ToListAsync(ct);
+
+            var lemmas = new HashSet<string>(due.Select(r => r.Word.Lemma));
+            foreach (var r in candidates)
+            {
+                if (fresh.Count == newTake) break;
+                if (lemmas.Add(r.Word.Lemma)) fresh.Add(r);
+            }
+        }
+
+        var cards = due.Concat(fresh).Select(r => ToDto(r, mode)).ToList();
+        return new SessionDto(cards, counts);
+    }
+
+    private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio)
+    {
+        var q = db.Cards.Where(c => c.Due <= now);
+        if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
+        if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
+        return q;
+    }
+
+    private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio)
+    {
+        var q = db.Clozes.Where(z => !db.Cards.Any(c => c.ClozeId == z.Id));
+        if (!string.IsNullOrEmpty(collection)) q = q.Where(z => z.Collection == collection);
+        if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);
+        return q;
+    }
+
+    private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew);
+
+    private static CardDto ToDto(Row r, PlayMode mode)
+    {
+        var text = r.Sentence.Text;
+        var start = Math.Clamp(r.Cloze.CharStart, 0, text.Length);
+        var length = Math.Clamp(r.Cloze.CharLength, 0, text.Length - start);
+
+        IReadOnlyList<string>? options = null;
+        if (mode == PlayMode.Choice)
+        {
+            options = r.Cloze.Distractors
+                .Where(d => !string.Equals(d, r.Cloze.Answer, StringComparison.OrdinalIgnoreCase))
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .Take(3)
+                .Append(r.Cloze.Answer)
+                .OrderBy(_ => Random.Shared.Next())
+                .ToList();
+        }
+
+        return new CardDto(
+            r.Cloze.Id,
+            r.Sentence.Id,
+            mode.ToWire(),
+            r.Cloze.Collection,
+            r.IsNew,
+            text[..start],
+            r.Cloze.Answer,
+            text[(start + length)..],
+            r.Sentence.Translation,
+            options,
+            r.Sentence.AudioUrl,
+            r.Sentence.Voice,
+            r.Word.Lemma,
+            r.Word.PartOfSpeech,
+            r.Word.FrequencyRank,
+            r.Reps,
+            r.Sentence.AuthorEs,
+            r.Sentence.AuthorEn);
+    }
+}

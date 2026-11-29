@@ -1,0 +1,29 @@
+# Postgres + API/PWA. Starta: cp .env.example .env && docker compose up -d --build
+# Importera innehåll mot databasen: se README ("Importera").
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cloze
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?sätt POSTGRES_PASSWORD i .env}
+      POSTGRES_DB: cloze
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:5432:5432"   # för importern; ta bort om du importerar från containern
+
+  api:
+    build: .
+    restart: unless-stopped
+    depends_on: [db]
+    environment:
+      ConnectionStrings__Cloze: Host=db;Database=cloze;Username=cloze;Password=${POSTGRES_PASSWORD}
+      Auth__ApiKey: ${HUECO_API_KEY:?sätt HUECO_API_KEY i .env}
+    volumes:
+      - ./work/audio:/audio:ro   # ljud från importern, om du inte använder Blob Storage + CDN
+    ports:
+      - "8080:8080"
+
+volumes:
+  pgdata:

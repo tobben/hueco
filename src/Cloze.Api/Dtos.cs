@@ -1,0 +1,73 @@
+namespace Cloze.Api;
+
+public record CardDto(
+    long ClozeId,
+    long SentenceId,
+    string Mode,
+    string Collection,
+    bool IsNew,
+    string Before,
+    string Answer,
+    string After,
+    string Translation,
+    IReadOnlyList<string>? Options,
+    string? AudioUrl,
+    string? Voice,
+    string Lemma,
+    string PartOfSpeech,
+    int FrequencyRank,
+    int SeenCount,
+    string AuthorEs,
+    string AuthorEn);
+
+public record TodayCountsDto(int DueRemaining, int NewRemaining);
+
+public record SessionDto(IReadOnlyList<CardDto> Cards, TodayCountsDto Today);
+
+public record ReviewRequest(
+    long ClozeId,
+    string? Mode,
+    string? Answer,
+    long ElapsedMs,
+    bool HintUsed,
+    string? ClientId,
+    DateTime? AnsweredAt);
+
+public record ReviewResponse(
+    string Verdict,
+    string Rating,
+    string CorrectAnswer,
+    DateTime NextDueAt,
+    int IntervalDays);
+
+public record KnownResponse(DateTime NextDueAt, int IntervalDays);
+
+public record DayCountDto(string Date, int Count);
+
+public record StatsDto(
+    int Streak,
+    int LearnedLemmas,
+    int LearnedThisWeek,
+    int? RetentionPct,
+    int TargetRetentionPct,
+    IReadOnlyList<DayCountDto> PerDay,
+    TodayStatsDto Today,
+    TomorrowStatsDto Tomorrow,
+    IReadOnlyList<string> Hardest);
+
+public record TodayStatsDto(int Reviewed, int DueRemaining, int NewRemaining);
+
+public record TomorrowStatsDto(int Due, int New);
+
+public record CollectionDto(string Slug, string Name, int Total, int Seen);
+
+public record SettingsDto(
+    int NewPerDay,
+    int MaxReviewsPerDay,
+    double TargetRetention,
+    string PreferredVoice,
+    string TimeZone);
+
+public record AboutSource(string Name, string Url, string License, string LicenseUrl);
+
+public record AboutDto(IReadOnlyList<AboutSource> Sources);
