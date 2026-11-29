@@ -219,3 +219,30 @@ public class PlacementResult
     /// <summary>Utfall per frekvensband som JSON: [{fromRank,toRank,items,correct}].</summary>
     public string BandsJson { get; set; } = "[]";
 }
+
+/// <summary>
+/// AI-förklaring av en mening. Delas av alla användare och genereras en gång per mening och språk, så kostnaden växer med
+/// innehållet och inte med antalet användare. Innehåller aldrig något om användaren.
+/// </summary>
+public class Explanation
+{
+    public long Id { get; set; }
+    public long ClozeId { get; set; }
+    /// <summary>"sv" eller "en".</summary>
+    public string Language { get; set; } = "";
+    public string Text { get; set; } = "";
+    public string Model { get; set; } = "";
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>Kostnadsbärande anrop (LLM, TTS) per användare. Underlag för dagsgränser och för att räkna kostnad per användare.</summary>
+public class LlmUsage
+{
+    public long Id { get; set; }
+    public Guid UserId { get; set; }
+    /// <summary>Till exempel "explain".</summary>
+    public string Kind { get; set; } = "";
+    public DateTime At { get; set; }
+    public int InputTokens { get; set; }
+    public int OutputTokens { get; set; }
+}

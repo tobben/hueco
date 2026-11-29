@@ -220,6 +220,74 @@ namespace Cloze.Data.Migrations
                     b.ToTable("EmailTokens");
                 });
 
+            modelBuilder.Entity("Cloze.Data.Explanation", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ClozeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
+                    b.Property<string>("Model")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClozeId", "Language")
+                        .IsUnique();
+
+                    b.ToTable("Explanations");
+                });
+
+            modelBuilder.Entity("Cloze.Data.LlmUsage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("At")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("OutputTokens")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Kind", "At");
+
+                    b.ToTable("LlmUsages");
+                });
+
             modelBuilder.Entity("Cloze.Data.PlacementResult", b =>
                 {
                     b.Property<long>("Id")
@@ -582,6 +650,24 @@ namespace Cloze.Data.Migrations
                 });
 
             modelBuilder.Entity("Cloze.Data.EmailToken", b =>
+                {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.Explanation", b =>
+                {
+                    b.HasOne("Cloze.Data.Cloze", null)
+                        .WithMany()
+                        .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.LlmUsage", b =>
                 {
                     b.HasOne("Cloze.Data.User", null)
                         .WithMany()

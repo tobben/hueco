@@ -63,6 +63,23 @@ public static class Endpoints
                     : Results.NotFound(new ErrorDto("Clozen finns inte.")))
             .WithTags("Övning").Produces<KnownResponse>().Produces<ErrorDto>(404);
 
+        var explain = api.MapGroup("/explain").WithTags("Förklaringar");
+
+        explain.MapGet("/status", async (ExplainService svc, CancellationToken ct) => Results.Ok(await svc.StatusAsync(ct)))
+            .Produces<ExplainStatusDto>();
+
+        explain.MapPost("", async (ExplainRequest req, ExplainService svc, CancellationToken ct) =>
+                await svc.ExplainAsync(req, ct) switch
+                {
+                    ExplainService.Outcome.Ok ok => Results.Ok(ok.Result),
+                    ExplainService.Outcome.Invalid i => Results.BadRequest(new ErrorDto(i.Error)),
+                    ExplainService.Outcome.NotFound => Results.NotFound(new ErrorDto("Clozen finns inte.")),
+                    ExplainService.Outcome.Disabled => Results.Json(new ErrorDto("Förklaringar är inte påslagna.", "feature_disabled"), statusCode: StatusCodes.Status501NotImplemented),
+                    ExplainService.Outcome.LimitReached l => Results.Json(new ErrorDto($"Du har nått dagens gräns på {l.Limit} nya förklaringar. Redan hämtade förklaringar går fortfarande att läsa.", "limit_reached"), statusCode: StatusCodes.Status429TooManyRequests),
+                    _ => Results.Json(new ErrorDto("Förklaringen kunde inte skapas just nu. Försök igen senare.", "explain_failed"), statusCode: StatusCodes.Status502BadGateway),
+                })
+            .Produces<ExplanationDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429).Produces<ErrorDto>(501).Produces<ErrorDto>(502);
+
         var placement = api.MapGroup("/placement").WithTags("Placeringstest");
 
         placement.MapGet("", async (int? course, PlacementService svc, CourseContext courses, CancellationToken ct) =>

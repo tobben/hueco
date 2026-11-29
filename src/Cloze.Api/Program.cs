@@ -3,6 +3,7 @@ using System.Threading.RateLimiting;
 using Cloze.Api;
 using Cloze.Api.Auth;
 using Cloze.Api.Email;
+using Cloze.Api.Explain;
 using Cloze.Api.Services;
 using Cloze.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -13,6 +14,9 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// API-anropen är små. En låg gräns skyddar mot onödigt stora kroppar.
+builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 256 * 1024);
 
 // ---- konfiguration ----
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
@@ -39,6 +43,7 @@ builder.Services.AddDbContext<ClozeDb>(o =>
                 ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze"));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<TokenService>();
+builder.Services.Configure<SecurityOptions>(builder.Configuration.GetSection(SecurityOptions.Section));
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
@@ -46,6 +51,13 @@ builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
+builder.Services.AddScoped<ExplainService>();
+builder.Services.Configure<ExplainOptions>(builder.Configuration.GetSection(ExplainOptions.Section));
+// Förklaringar är avstängda utan provider och nyckel. Då visar klienten ingen knapp (se /explain/status).
+if (builder.Configuration["Explain:Provider"] == "anthropic")
+    builder.Services.AddHttpClient<IExplainer, ClaudeExplainer>(c => c.Timeout = TimeSpan.FromSeconds(40));
+else
+    builder.Services.AddSingleton<IExplainer, DisabledExplainer>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<StatsService>();
 
@@ -160,6 +172,10 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", true))
     var db = scope.ServiceProvider.GetRequiredService<ClozeDb>();
     if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
 }
+
+app.UseMiddleware<TrustedProxyMiddleware>();
+if (app.Environment.IsProduction()) app.UseHsts();   // header läggs bara till på https-anrop
+app.UseMiddleware<SecurityHeadersMiddleware>();
 
 if (origins.Length > 0) app.UseCors();
 

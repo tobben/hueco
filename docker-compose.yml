@@ -28,6 +28,21 @@ services:
       ConnectionStrings__Cloze: Host=db;Database=cloze;Username=cloze;Password=${POSTGRES_PASSWORD}
       Auth__SigningKey: ${HUECO_SIGNING_KEY:?sätt HUECO_SIGNING_KEY i .env}
       ASPNETCORE_ENVIRONMENT: Production
+      Auth__PublicUrl: ${HUECO_PUBLIC_URL:-http://localhost:8080}
+      Auth__RequireVerifiedEmail: ${HUECO_REQUIRE_VERIFIED_EMAIL:-false}
+      # E-post (krävs i produktion): "smtp" med Email__SmtpHost m.fl., eller "log" för prov (länkar hamnar då i loggen!).
+      Email__Provider: ${EMAIL_PROVIDER:-log}
+      Email__From: ${EMAIL_FROM:-Hueco <no-reply@localhost>}
+      Email__SmtpHost: ${EMAIL_SMTP_HOST:-}
+      Email__SmtpPort: ${EMAIL_SMTP_PORT:-587}
+      Email__SmtpUser: ${EMAIL_SMTP_USER:-}
+      Email__SmtpPassword: ${EMAIL_SMTP_PASSWORD:-}
+      # Sätt till true ENDAST när API:t bara nås via din reverse proxy (annars kan klient-IP förfalskas).
+      Security__TrustForwardedHeaders: ${HUECO_TRUST_PROXY:-false}
+      # AI-förklaringar (valfritt). Tomma = avstängt.
+      Explain__Provider: ${EXPLAIN_PROVIDER:-}
+      Explain__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Explain__DailyLimitPerUser: ${EXPLAIN_DAILY_LIMIT:-30}
     volumes:
       - ./work/audio:/audio:ro   # ljud från importern, om du inte använder Blob Storage + CDN
     ports:

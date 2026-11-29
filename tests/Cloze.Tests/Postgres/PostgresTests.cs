@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 using Xunit;
 
@@ -50,7 +51,7 @@ public sealed class PgDatabase : IDisposable
     }
 }
 
-public sealed class PgApiFactory(string connectionString) : WebApplicationFactory<Program>
+public sealed class PgApiFactory(string connectionString, Action<IServiceCollection>? configure = null) : WebApplicationFactory<Program>
 {
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -62,6 +63,7 @@ public sealed class PgApiFactory(string connectionString) : WebApplicationFactor
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = "10000",
         }));
+        if (configure is not null) builder.ConfigureServices(configure);
     }
 
     public async Task<(HttpClient Http, AuthResponse Auth)> RegisterAsync(string email, string password = ApiFactory.DefaultPassword)
@@ -255,6 +257,28 @@ public class PostgresTests
 
         Assert.All(results, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
         Assert.Equal(1, f.Query(db => db.Settings.IgnoreQueryFilters().Count(s => s.UserId == auth.User.Id)));
+    }
+
+    [SkippableFact]
+    public async Task Simultaneous_requests_for_the_same_new_explanation_all_succeed_and_store_one_row()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        var fake = new FakeExplainer { EnabledFlag = true };
+        using var f = new PgApiFactory(pg.ConnectionString, s =>
+        {
+            s.RemoveAll<Cloze.Api.Explain.IExplainer>();
+            s.AddSingleton<Cloze.Api.Explain.IExplainer>(fake);
+        });
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 3));
+        var (http, auth) = await f.RegisterAsync("exp@example.se");
+
+        var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => http.PostAsJsonAsync("/api/v1/explain", new { clozeId = 1, language = "sv" })));
+
+        Assert.All(results, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.Equal(1, f.Query(db => db.Explanations.Count(e => e.ClozeId == 1 && e.Language == "sv")));   // exakt en delad förklaring
+        // Varje faktiskt LLM-anrop kostade och loggades, även de som förlorade kapplöpningen.
+        Assert.Equal(fake.Calls.Count, f.Query(db => db.LlmUsages.IgnoreQueryFilters().Count(u => u.UserId == auth.User.Id)));
     }
 
     [SkippableFact]

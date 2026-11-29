@@ -213,6 +213,27 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
 Utelämnas de vid `PUT` blir de 10 respektive 50.
 
+## Förklaringar (AI)
+
+En kort förklaring av en mening och dess grammatik, skriven av en språkmodell. **Markera alltid att den är AI-genererad** (`aiGenerated: true`),
+och visa den som ett hjälpmedel, inte som facit. Förklaringen innehåller aldrig något om användaren: bara meningen, det rätta ordet och översättningen skickas till modellen.
+
+* **Delad cache:** en förklaring genereras en gång per mening och språk och delas av alla användare. Cachade förklaringar kostar inget och räknas inte mot gränsen.
+* **Dagsgräns:** högst `dailyLimit` (standard 30) *nya* förklaringar per användare och lokalt dygn.
+* **Av som standard:** utan `Explain:Provider=anthropic` och en nyckel svarar `status` med `enabled: false`. Klienten ska då dölja knappen.
+
+### GET /api/v1/explain/status
+`{ "enabled": true, "dailyLimit": 30, "remainingToday": 28, "languages": ["sv", "en"] }`
+
+### POST /api/v1/explain
+`{ "clozeId": 12, "language": "sv" }` (`language` valfri, standard `sv`) →
+`{ "text": "…", "language": "sv", "cached": false, "aiGenerated": true, "remainingToday": 27 }`
+
+* `400` okänt språk. `404` okänd mening eller kurs användaren inte är inskriven i.
+* `501 { "code": "feature_disabled" }` när funktionen är avstängd och förklaringen inte redan är cachad.
+* `429 { "code": "limit_reached" }` när dagens gräns är nådd (cachade förklaringar går fortfarande att hämta).
+* `502 { "code": "explain_failed" }` om modellen inte svarade. Misslyckade försök räknas inte mot gränsen och inga detaljer läcker ut.
+
 ## Placeringstest
 
 Ett test på ~20 flervalsfrågor som uppskattar ordförrådets storlek och nivå, och föreslår var nya kort ska börja. Alla vägar tar

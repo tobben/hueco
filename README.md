@@ -169,6 +169,27 @@ en CDN: sätt `AZURE_STORAGE_CONNECTION_STRING` och ange `--blob-container` och 
 (`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm`. `--no-llm` ger alla meningar
 betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalitetskontroll.
 
+## Konfiguration
+
+Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. Viktigast:
+
+| Variabel | Standard | Betydelse |
+|---|---|---|
+| `ConnectionStrings__Cloze` | lokal Postgres | Databasen |
+| `Auth__SigningKey` | tillfällig i utveckling | Signerar inloggningar. Minst 32 tecken. **Krävs i produktion.** |
+| `Auth__PublicUrl` | `http://localhost:5080` | Appens publika adress (länkar i mejl) |
+| `Auth__RequireVerifiedEmail` | `false` | Kräv bekräftad e-post. **Slå på innan registrering öppnas för andra.** |
+| `Auth__RateLimitPerMinute` | `10` | Inloggningsförsök per minut och IP |
+| `Auth__AdoptLegacyData` | `true` | Första kontot övertar data från före konton |
+| `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion** (`log` skriver länkar i loggen). |
+| `Email__SmtpHost/Port/User/Password`, `Email__From` | | SMTP |
+| `Security__TrustForwardedHeaders` | `false` | Använd klient-IP från `X-Forwarded-For`. Bara bakom en proxy du kontrollerar. |
+| `Security__ConnectSources`, `Security__MediaSources` | tomt | Extra källor i CSP (API på annan adress, ljud-CDN) |
+| `Explain__Provider` | tomt (av) | `anthropic` slår på AI-förklaringar |
+| `Explain__ApiKey` | | Anthropic-nyckel. Sätt aldrig i koden. |
+| `Explain__DailyLimitPerUser` | `30` | Nya förklaringar per användare och dygn |
+| `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
+
 ## Konton och säkerhet
 
 * **Inloggning:** e-post och lösenord (minst 10 tecken, hashas med ASP.NET Identity). Access-token (JWT, 60 min) och en **roterande
@@ -180,8 +201,14 @@ betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalite
 * **Din data:** `GET /me/export` hämtar allt, `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
 * **Övertagande av gammal data:** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
   **Den första som registrerar sig övertar den** (atomärt, bara en kan lyckas). Slå av med `Auth:AdoptLegacyData=false` om du inte vill det.
-* **Inte byggt än** (se backloggen): e-postverifiering och lösenordsåterställning (E11-13), extern inloggningsleverantör (E11-12).
-  **Öppna inte registreringen för andra förrän E11-13 är klar:** en användare som glömt sitt lösenord kan inte komma in.
+* **E-post:** verifiering, glömt lösenord, byte av lösenord och e-post. Engångslänkar lagras som hash, bara den senaste gäller, samma mejl skickas
+  högst en gång per minut och `forgot-password` svarar alltid likadant (inget går att lista). Återställning loggar ut alla enheter.
+  **Innan du öppnar registreringen:** sätt `Email__Provider=smtp` och `Auth__RequireVerifiedEmail=true` (mejlflödet är aldrig provat mot en riktig SMTP-server).
+* **Säkerhetsrubriker:** `nosniff`, `X-Frame-Options`, strikt CSP på PWA:n, `Cache-Control: no-store` på API:t, HSTS i produktion, begränsad body-storlek.
+* **Samtidighet:** kort har optimistisk versionskontroll, så samtidiga repetitioner (offline-kön, dubbeltryck) aldrig skriver över varandra.
+* **Inte byggt än** (se backloggen): extern inloggningsleverantör (E11-12) och kvoter för TTS.
+* **AI-förklaringar** (valfria, `Explain__Provider=anthropic`): cachas per mening, delas av alla, har dagsgräns per användare och skickar aldrig något om användaren till modellen.
+  Anropet mot Anthropic är bara testat mot ett fejkat svar, inte mot riktiga API:t.
 
 ## Teknikval och prestanda
 

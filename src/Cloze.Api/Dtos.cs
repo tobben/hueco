@@ -146,3 +146,7 @@ public record PlacementResultDto(
     int Correct,
     IReadOnlyList<PlacementBandResultDto> Bands);
 public record StartRankRequest(int StartRank);
+
+public record ExplainRequest(long ClozeId, string? Language);
+public record ExplanationDto(string Text, string Language, bool Cached, bool AiGenerated, int RemainingToday);
+public record ExplainStatusDto(bool Enabled, int DailyLimit, int RemainingToday, IReadOnlyList<string> Languages);

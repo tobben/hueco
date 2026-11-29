@@ -32,6 +32,14 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 60;
     public bool AdoptLegacyData { get; init; } = true;
     public bool RequireVerifiedEmail { get; init; }
+    public bool TrustForwardedHeaders { get; init; }
+    public bool ExplainerEnabled { get; init; }
+    public int ExplainDailyLimit { get; init; } = 30;
+
+    /// <summary>Förklaringsmotorn i testet: räknar anrop och går att få att misslyckas.</summary>
+    public FakeExplainer Explainer { get; } = new();
+    public string? WebDirectory { get; init; }
+    public string[] MediaSources { get; init; } = [];
 
     /// <summary>Låt e-postsändaren kasta, som när SMTP-servern ligger nere.</summary>
     public bool EmailSenderThrows { get; init; }
@@ -45,6 +53,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         _connection.Open();
         builder.UseEnvironment("Development");
+        for (var i = 0; i < MediaSources.Length; i++)
+            builder.UseSetting($"Security:MediaSources:{i}", MediaSources[i]);
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
@@ -53,6 +63,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
             ["Auth:RequireVerifiedEmail"] = RequireVerifiedEmail.ToString(),
             ["Auth:PublicUrl"] = "https://hueco.test",
+            ["Security:TrustForwardedHeaders"] = TrustForwardedHeaders.ToString(),
+            ["Explain:DailyLimitPerUser"] = ExplainDailyLimit.ToString(),
+            ["Web:Directory"] = WebDirectory ?? "",
             ["Database:MigrateOnStartup"] = "false",
         }));
         builder.ConfigureServices(s =>
@@ -64,6 +77,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             s.RemoveAll<Cloze.Api.Email.IEmailSender>();
             if (EmailSenderThrows) s.AddSingleton<Cloze.Api.Email.IEmailSender, ThrowingEmailSender>();
             else s.AddSingleton<Cloze.Api.Email.IEmailSender>(Emails);
+            Explainer.EnabledFlag = ExplainerEnabled;
+            s.RemoveAll<Cloze.Api.Explain.IExplainer>();
+            s.AddSingleton<Cloze.Api.Explain.IExplainer>(Explainer);
             s.RemoveAll<TimeProvider>();
             s.AddSingleton<TimeProvider>(Clock);
         });
@@ -132,6 +148,23 @@ public sealed class CapturingEmailSender : Cloze.Api.Email.IEmailSender
         var match = System.Text.RegularExpressions.Regex.Match(m.Body, @"token=([A-Za-z0-9_\-%]+)");
         Assert.True(match.Success, "mejlet innehåller ingen länk med token: " + m.Body);
         return Uri.UnescapeDataString(match.Groups[1].Value);
+    }
+}
+
+public sealed class FakeExplainer : Cloze.Api.Explain.IExplainer
+{
+    private readonly List<Cloze.Api.Explain.ExplainInput> _calls = [];
+    public bool EnabledFlag { get; set; }
+    public Exception? Throw { get; set; }
+    public bool Enabled => EnabledFlag;
+    public IReadOnlyList<Cloze.Api.Explain.ExplainInput> Calls { get { lock (_calls) return _calls.ToList(); } }
+
+    public Task<Cloze.Api.Explain.ExplainOutput> ExplainAsync(Cloze.Api.Explain.ExplainInput input, CancellationToken ct)
+    {
+        lock (_calls) _calls.Add(input);
+        if (Throw is not null) throw Throw;
+        return Task.FromResult(new Cloze.Api.Explain.ExplainOutput(
+            $"Förklaring ({input.Language}) av {input.Answer}: {input.Translation}", "test-model", 120, 80));
     }
 }
 
