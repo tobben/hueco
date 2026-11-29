@@ -1,0 +1,62 @@
+import { useSyncExternalStore } from 'react';
+import { kv } from '../platform';
+import { getAuth } from './auth';
+
+/**
+ * Vald samling ("Övar: …"). Sparas lokalt per användare och kurs, så att den inte läcker mellan konton på samma enhet.
+ * Ingen vald samling (null) betyder alla samlingar.
+ */
+const PREFIX = 'hueco.collection';
+
+export interface Scope {
+  userId: string;
+  /** null = kursen är ännu okänd (profilen är inte hämtad). */
+  courseId: number | null;
+}
+
+/** Den inloggade användaren och aktiva kursen, eller null om ingen är inloggad. */
+export function currentScope(): Scope | null {
+  const a = getAuth();
+  return a.user ? { userId: a.user.id, courseId: a.me?.activeCourseId ?? null } : null;
+}
+
+export const activeCollectionKey = (s: Scope) => `${PREFIX}:${s.userId}:${s.courseId ?? 0}`;
+
+const listeners = new Set<() => void>();
+
+export function getActiveCollection(scope: Scope | null = currentScope()): string | null {
+  if (!scope) return null;
+  try {
+    return kv.get(activeCollectionKey(scope)) || null;
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveCollection(slug: string | null, scope: Scope | null = currentScope()) {
+  if (!scope) return;
+  try {
+    if (slug) kv.set(activeCollectionKey(scope), slug);
+    else kv.remove(activeCollectionKey(scope));
+  } catch {
+    /* ignorera */
+  }
+  listeners.forEach((l) => l());
+}
+
+function subscribe(l: () => void) {
+  listeners.add(l);
+  return () => {
+    listeners.delete(l);
+  };
+}
+
+/** Vald samling för den inloggade användaren och aktiva kursen. Komponenten bör även följa `useAuth()` så att den uppdateras vid kontobyte. */
+export function useActiveCollection(): string | null {
+  return useSyncExternalStore(subscribe, () => getActiveCollection(), () => null);
+}
+
+/** Söksträng för en runda: `?collection=slug`, eller tom för alla samlingar. */
+export function roundQuery(collection: string | null | undefined): string {
+  return collection ? `?collection=${encodeURIComponent(collection)}` : '';
+}

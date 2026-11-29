@@ -1,5 +1,6 @@
 import { api } from '../api';
 import { getAuth, setMe } from './auth';
+import { clearEmailBlock } from './gate';
 
 /**
  * Hämtar kontoprofilen (`GET /me`) och sparar den, så att `activeCourseId` finns för innehållsanrop.
@@ -8,7 +9,9 @@ import { getAuth, setMe } from './auth';
 export async function loadMe(): Promise<boolean> {
   if (!getAuth().user) return false;
   try {
-    setMe(await api.me());
+    const me = await api.me();
+    setMe(me);
+    if (me.emailVerified) clearEmailBlock();   // adressen är bekräftad: lyft spärren
     return true;
   } catch {
     return false;

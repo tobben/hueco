@@ -1,9 +1,13 @@
 import { useEffect, type ReactElement } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { RequireAuth } from './components/RequireAuth';
+import { RequireAuth, VERIFY_GATE_PATH } from './components/RequireAuth';
 import { Collections } from './screens/Collections';
 import { Home } from './screens/Home';
 import { Login } from './screens/Login';
+import { ForgotPassword } from './screens/ForgotPassword';
+import { ResetPassword } from './screens/ResetPassword';
+import { ConfirmEmailChange, VerifyEmail } from './screens/EmailLink';
+import { VerifyGate } from './screens/VerifyGate';
 import { Round } from './screens/Round';
 import { Settings } from './screens/Settings';
 import { Stats } from './screens/Stats';
@@ -36,6 +40,11 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/logga-in" element={<Login />} />
+        <Route path="/glomt-losenord" element={<ForgotPassword />} />
+        <Route path="/aterstall-losenord" element={<ResetPassword />} />
+        <Route path="/verifiera-epost" element={<VerifyEmail />} />
+        <Route path="/bekrafta-epost" element={<ConfirmEmailChange />} />
+        <Route path={VERIFY_GATE_PATH} element={guard(<VerifyGate />)} />
         <Route path="/om" element={<AboutPage />} />
         <Route path="/" element={guard(<Home />)} />
         <Route path="/samlingar" element={guard(<Collections />)} />

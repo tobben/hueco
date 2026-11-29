@@ -124,15 +124,26 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('GET', '/api/v1/collections', '/api/v1/collections?course=999', { token, expect: 404 });
     await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 });
     await call('GET', '/api/v1/stats', '/api/v1/stats?course=999', { token, expect: 404 });
-    const choice = (await call('GET', '/api/v1/session', `/api/v1/session?mode=choice&size=3&${course}`, { token, expect: 200 })).body as { cards: { clozeId: number; options: string[] | null; answer: string }[] };
+    const choice = (await call('GET', '/api/v1/session', `/api/v1/session?mode=choice&size=10&${course}`, { token, expect: 200 })).body as { cards: { clozeId: number; options: string[] | null; answer: string; isNew: boolean; masteryPct: number }[] };
     expect(choice.cards[0].options).toContain(choice.cards[0].answer);
     const typed = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&size=3', { token, expect: 200 })).body as { cards: { options: string[] | null }[] };
     expect(typed.cards[0].options).toBeNull();
     await call('GET', '/api/v1/session', '/api/v1/session?mode=listen&size=2', { token, expect: 200 });
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&course=999', { token, expect: 404 });
 
-    const first = choice.cards[0];
-    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: first.clozeId, mode: 'choice', answer: first.answer, elapsedMs: 2500, hintUsed: false, clientId: 'k1', answeredAt: new Date().toISOString() }, expect: 200 });
+    // Ett NYTT kort: 0 % före, och rätt i flerval (Good) ger 25 % och 4 poäng.
+    const first = choice.cards.find((c) => c.isNew)!;
+    expect(first.masteryPct).toBe(0);
+    // Förfallna kort har redan en nivå.
+    expect(choice.cards.filter((c) => !c.isNew).every((c) => [25, 50, 75, 100].includes(c.masteryPct))).toBe(true);
+    const rev = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: first.clozeId, mode: 'choice', answer: first.answer, elapsedMs: 2500, hintUsed: false, clientId: 'k1', answeredAt: new Date().toISOString() }, expect: 200 })).body as { masteryPct: number; points: number };
+    // Nytt kort, rätt i flerval (Good): 25 % och 4 poäng enligt formeln i API.md.
+    expect(rev).toMatchObject({ masteryPct: 25, points: 4 });
+    // Samma clientId igen ger samma svar utan att räknas två gånger.
+    const replay = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: first.clozeId, mode: 'choice', answer: first.answer, elapsedMs: 2500, hintUsed: false, clientId: 'k1' }, expect: 200 })).body;
+    expect(replay).toMatchObject(rev);
+    const pts = ((await call('GET', '/api/v1/stats', '/api/v1/stats', { token, expect: 200 })).body as { points: { today: number } }).points.today;
+    expect(pts).toBe(4);
     await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: first.clozeId, mode: 'nej', answer: 'x', elapsedMs: 1, hintUsed: false }, expect: 400 });
     await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: 424242, mode: 'type', answer: 'x', elapsedMs: 1, hintUsed: false }, expect: 404 });
     await call('POST', '/api/v1/cards/{clozeId}/known', `/api/v1/cards/${choice.cards[1].clozeId}/known`, { token, expect: 200 });
@@ -141,7 +152,35 @@ describe('mock-servern följer docs/openapi.json', () => {
     const settings = (await call('GET', '/api/v1/settings', '/api/v1/settings', { token, expect: 200 })).body as Record<string, unknown>;
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, newPerDay: 15 }, expect: 200 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, newPerDay: -1 }, expect: 400 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 4 }, expect: 400 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 51 }, expect: 400 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, maxReviewsPerRound: 51 }, expect: 400 });
+    expect(settings).toMatchObject({ roundSize: 10, maxReviewsPerRound: 50 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 7, maxReviewsPerRound: 0 }, expect: 200 });
+    // Rundstorleken styr sessionen när size utelämnas, och 0 förfallna per runda ger bara nya kort.
+    const small = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type', { token, expect: 200 })).body as { cards: { isNew: boolean }[] };
+    expect(small.cards).toHaveLength(7);
+    expect(small.cards.every((c) => c.isNew)).toBe(true);
     await call('GET', '/api/v1/about', '/api/v1/about', { token, expect: 200 });
+
+    // --- placeringstest och startrang (docs/API.md) ---
+    await call('GET', '/api/v1/placement', '/api/v1/placement?course=999', { token, expect: 404 });
+    const placement = (await call('GET', '/api/v1/placement', '/api/v1/placement', { token, expect: 200 })).body as { items: { clozeId: number; options: string[]; band: number }[]; bands: unknown[] };
+    expect(placement.items.length).toBeGreaterThan(0);
+    expect(placement.bands).toHaveLength(5);
+    await call('POST', '/api/v1/placement/results', '/api/v1/placement/results', { token, body: { answers: [] }, expect: 400 });
+    await call('POST', '/api/v1/placement/results', '/api/v1/placement/results', { token, body: { answers: [{ clozeId: 424242, answer: 'x' }] }, expect: 400 });
+    await call('POST', '/api/v1/placement/results', '/api/v1/placement/results?course=999', { token, body: { answers: [{ clozeId: placement.items[0].clozeId, answer: null }] }, expect: 404 });
+    const result = (await call('POST', '/api/v1/placement/results', '/api/v1/placement/results', { token, body: { answers: placement.items.map((i, n) => ({ clozeId: i.clozeId, answer: n % 2 ? i.options[0] : null })) }, expect: 200 })).body as { items: number; cefr: string; estimatedVocabulary: number };
+    expect(result.items).toBe(placement.items.length);
+    expect(['A1', 'A2', 'B1', 'B2', 'C1', 'C2']).toContain(result.cefr);
+    await call('GET', '/api/v1/placement/results', '/api/v1/placement/results?course=999', { token, expect: 404 });
+    expect((await call('GET', '/api/v1/placement/results', '/api/v1/placement/results', { token, expect: 200 })).body).toHaveLength(1);
+    await call('PUT', '/api/v1/courses/{courseId}/start-rank', '/api/v1/courses/1/start-rank', { token, body: { startRank: -1 }, expect: 400 });
+    await call('PUT', '/api/v1/courses/{courseId}/start-rank', '/api/v1/courses/999/start-rank', { token, body: { startRank: 10 }, expect: 404 });
+    await call('PUT', '/api/v1/courses/{courseId}/start-rank', '/api/v1/courses/1/start-rank', { token, body: { startRank: 1500 }, expect: 204 });
+    const meAfter = (await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { courses: { startRank: number; estimatedVocabulary: number | null; cefr: string | null }[] };
+    expect(meAfter.courses[0]).toMatchObject({ startRank: 1500, cefr: result.cefr, estimatedVocabulary: result.estimatedVocabulary });
 
     // --- export (ExportDto) ---
     const exp = (await call('GET', '/api/v1/me/export', '/api/v1/me/export', { token, expect: 200 })).body as { profile: { email: string }; reviews: unknown[]; cards: unknown[] };
@@ -162,19 +201,98 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('DELETE', '/api/v1/me', '/api/v1/me', { token: 'utgången', body: { password: pw }, expect: 401 });
     await call('DELETE', '/api/v1/me', '/api/v1/me', { token: again.accessToken, body: { password: pw }, expect: 204 });
     await call('POST', '/api/v1/auth/login', '/api/v1/auth/login', { body: { email, password: pw }, expect: 401 });
+  }, 20000);
 
-    // --- täckning: varje endpoint i schemat har anropats ---
+  it('e-postflöden: verifiera, glömt lösenord, byt lösenord och e-post följer schemat och reglerna', async () => {
+    const email = 'flode@example.com', pw = 'ett-langt-losenord', pw2 = 'ett-annat-langt-losenord';
+    const mailsOf = async (to: string) => (await (await fetch(`${BASE}/__mock/mails?to=${encodeURIComponent(to)}`)).json()) as { token: string; purpose: string; link: string }[];
+    const last = async (to: string, purpose: string) => (await mailsOf(to)).filter((m) => m.purpose === purpose).at(-1)!.token;
+    const advance = (ms: number) => fetch(`${BASE}/__mock/advance`, { method: 'POST', body: JSON.stringify({ ms }) });
+    const ok = (r: Res) => r.body as { accessToken: string; refreshToken: string };
+
+    const reg = ok(await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email, password: pw, displayName: 'Flöde' }, expect: 201 }));
+    let token = reg.accessToken;
+    expect(((await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { emailVerified: boolean }).emailVerified).toBe(false);
+
+    // Verifieringsmejlet skickades vid registreringen och länken pekar på appen.
+    const verifyMail = (await mailsOf(email)).find((m) => m.purpose === 'verify-email')!;
+    expect(verifyMail.link).toContain('/verifiera-epost?token=');
+    await call('POST', '/api/v1/auth/verify-email', '/api/v1/auth/verify-email', { body: { token: 'skräp' }, expect: 400 });
+    const bad = (await call('POST', '/api/v1/auth/verify-email', '/api/v1/auth/verify-email', { body: {}, expect: 400 })).body as { code: string };
+    expect(bad.code).toBe('invalid_token');
+    // Skicka igen inom en minut: tyst (inget nytt mejl).
+    await call('POST', '/api/v1/auth/resend-verification', '/api/v1/auth/resend-verification', { token, expect: 204 });
+    expect((await mailsOf(email)).filter((m) => m.purpose === 'verify-email')).toHaveLength(1);
+    await call('POST', '/api/v1/auth/verify-email', '/api/v1/auth/verify-email', { body: { token: verifyMail.token }, expect: 204 });
+    await call('POST', '/api/v1/auth/verify-email', '/api/v1/auth/verify-email', { body: { token: verifyMail.token }, expect: 400 });   // engångs
+    expect(((await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { emailVerified: boolean }).emailVerified).toBe(true);
+
+    // --- glömt lösenord ---
+    await call('POST', '/api/v1/auth/forgot-password', '/api/v1/auth/forgot-password', { body: { email: 'finns-inte@example.com' }, expect: 204 });
+    expect(await mailsOf('finns-inte@example.com')).toHaveLength(0);                 // inget mejl, men samma svar
+    await call('POST', '/api/v1/auth/forgot-password', '/api/v1/auth/forgot-password', { body: { email: email.toUpperCase() }, expect: 204 });
+    await call('POST', '/api/v1/auth/forgot-password', '/api/v1/auth/forgot-password', { body: { email }, expect: 204 });
+    expect((await mailsOf(email)).filter((m) => m.purpose === 'reset-password')).toHaveLength(1);   // throttling: ett mejl
+    const resetToken = await last(email, 'reset-password');
+    const weak = (await call('POST', '/api/v1/auth/reset-password', '/api/v1/auth/reset-password', { body: { token: resetToken, newPassword: 'kort' }, expect: 400 })).body as { code: string | null };
+    expect(weak.code).toBeNull();                                                    // lösenordsfel, inte token-fel
+    await call('POST', '/api/v1/auth/reset-password', '/api/v1/auth/reset-password', { body: { token: 'skräp', newPassword: pw2 }, expect: 400 });
+    await call('POST', '/api/v1/auth/reset-password', '/api/v1/auth/reset-password', { body: { token: resetToken, newPassword: pw2 }, expect: 204 });   // länken brändes inte av det svaga försöket
+    await call('POST', '/api/v1/auth/reset-password', '/api/v1/auth/reset-password', { body: { token: resetToken, newPassword: pw }, expect: 400 });  // engångs
+    await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 401 });            // alla sessioner återkallades
+    await call('POST', '/api/v1/auth/login', '/api/v1/auth/login', { body: { email, password: pw }, expect: 401 });
+    token = ok(await call('POST', '/api/v1/auth/login', '/api/v1/auth/login', { body: { email, password: pw2 }, expect: 200 })).accessToken;
+
+    // Utgången länk: två timmar och en minut senare.
+    await advance(61_000);
+    await call('POST', '/api/v1/auth/forgot-password', '/api/v1/auth/forgot-password', { body: { email }, expect: 204 });
+    const stale = await last(email, 'reset-password');
+    await advance(121 * 60_000);
+    await call('POST', '/api/v1/auth/reset-password', '/api/v1/auth/reset-password', { body: { token: stale, newPassword: pw }, expect: 400 });
+
+    // --- byt lösenord: ny session till den här enheten, andra loggas ut ---
+    await call('POST', '/api/v1/me/change-password', '/api/v1/me/change-password', { token, body: { currentPassword: 'fel-fel-fel-fel', newPassword: pw }, expect: 403 });
+    await call('POST', '/api/v1/me/change-password', '/api/v1/me/change-password', { token, body: { currentPassword: pw2, newPassword: 'kort' }, expect: 400 });
+    const other = ok(await call('POST', '/api/v1/auth/login', '/api/v1/auth/login', { body: { email, password: pw2 }, expect: 200 }));
+    const changed = ok(await call('POST', '/api/v1/me/change-password', '/api/v1/me/change-password', { token, body: { currentPassword: pw2, newPassword: pw }, expect: 200 }));
+    await call('GET', '/api/v1/me', '/api/v1/me', { token: other.accessToken, expect: 401 });
+    await call('GET', '/api/v1/me', '/api/v1/me', { token: changed.accessToken, expect: 200 });
+    token = changed.accessToken;
+
+    // --- byt e-post: till den NYA adressen, byts först när länken öppnas ---
+    await call('POST', '/api/v1/me/change-email', '/api/v1/me/change-email', { token, body: { newEmail: 'ny@example.com', password: 'fel-fel-fel-fel' }, expect: 403 });
+    await call('POST', '/api/v1/me/change-email', '/api/v1/me/change-email', { token, body: { newEmail: 'inte-en-adress', password: pw }, expect: 400 });
+    await call('POST', '/api/v1/me/change-email', '/api/v1/me/change-email', { token, body: { newEmail: email, password: pw }, expect: 400 });
+    await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email: 'belagd@example.com', password: pw, displayName: 'B' }, expect: 201 });
+    await call('POST', '/api/v1/me/change-email', '/api/v1/me/change-email', { token, body: { newEmail: 'belagd@example.com', password: pw }, expect: 409 });
+    await call('POST', '/api/v1/me/change-email', '/api/v1/me/change-email', { token, body: { newEmail: 'Ny@Example.com', password: pw }, expect: 204 });
+    expect((await mailsOf('ny@example.com')).filter((m) => m.purpose === 'change-email')).toHaveLength(1);
+    expect(((await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { email: string }).email).toBe(email);
+    await call('POST', '/api/v1/auth/confirm-email-change', '/api/v1/auth/confirm-email-change', { body: { token: 'skräp' }, expect: 400 });
+    const changeToken = await last('ny@example.com', 'change-email');
+    await call('POST', '/api/v1/auth/confirm-email-change', '/api/v1/auth/confirm-email-change', { body: { token: changeToken }, expect: 204 });
+    expect(((await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { email: string }).email).toBe('ny@example.com');
+
+    // En adress som hinner tas av någon annan efter att mejlet skickats: 409 vid bekräftelse.
+    await advance(61_000);
+    await call('POST', '/api/v1/me/change-email', '/api/v1/me/change-email', { token, body: { newEmail: 'upptagen@example.com', password: pw }, expect: 204 });
+    const takenToken = await last('upptagen@example.com', 'change-email');
+    await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email: 'upptagen@example.com', password: pw, displayName: 'X' }, expect: 201 });
+    await call('POST', '/api/v1/auth/confirm-email-change', '/api/v1/auth/confirm-email-change', { body: { token: takenToken }, expect: 409 });
+  }, 20000);
+
+  it('alla endpoints i schemat är täckta av kontraktstesterna', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
     expect(all.filter((k) => !covered.has(k)), 'endpoints i schemat som testet inte anropar').toEqual([]);
-  }, 20000);
+  });
 
   it('validatorn fångar avvikelser (så testet inte är verkningslöst)', () => {
     const card = spec.components.schemas.CollectionDto;
-    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1 }, '$')).toEqual([]);
-    expect(validate(card, { slug: 'a', name: 'b', total: 1 }, '$')).toEqual(['$.seen: saknas']);
-    expect(validate(card, { slug: 'a', name: 'b', total: 1.5, seen: 1 }, '$')[0]).toMatch(/heltal/);
-    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, extra: 1 }, '$')).toEqual(['$.extra: finns inte i schemat']);
-    expect(validate(card, { slug: null, name: 'b', total: 1, seen: 1 }, '$')[0]).toMatch(/nullable/);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0 }, '$')).toEqual([]);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1 }, '$')).toEqual(['$.learned: saknas']);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1.5, seen: 1, learned: 0 }, '$')[0]).toMatch(/heltal/);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0, extra: 1 }, '$')).toEqual(['$.extra: finns inte i schemat']);
+    expect(validate(card, { slug: null, name: 'b', total: 1, seen: 1, learned: 0 }, '$')[0]).toMatch(/nullable/);
     expect(validate(spec.components.schemas.CardDto, { audioUrl: null }, '$').some((e) => e.includes('audioUrl'))).toBe(false);
   });
 });

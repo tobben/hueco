@@ -4,7 +4,7 @@ import { clearAuth, getActiveCourseId, getAuth, isLoggedIn, returnPathAfterLogin
 
 const user = (id: string) => ({ id, email: `${id}@x.se`, displayName: id, role: 'user' });
 const tokens = (id: string, n = 1) => ({ accessToken: `a${n}`, expiresAt: '2099-01-01T00:00:00Z', refreshToken: `r${n}`, user: user(id) });
-const me = (id: string, course = 1) => ({ ...user(id), courses: [{ id: course, name: 'Spanska', targetLanguage: 'es', supportLanguage: 'en' }], activeCourseId: course });
+const me = (id: string, course = 1) => ({ ...user(id), courses: [{ id: course, name: 'Spanska', targetLanguage: 'es', supportLanguage: 'en', startRank: 0, estimatedVocabulary: null, cefr: null, placementAt: null }], activeCourseId: course, emailVerified: true });
 
 beforeEach(() => clearAuth());
 

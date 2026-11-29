@@ -1,4 +1,5 @@
 import { clearAuth, getActiveCourseId, getAuth, setTokens } from './lib/auth';
+import { EMAIL_NOT_VERIFIED, markEmailBlocked } from './lib/gate';
 import { getSettings } from './lib/settings';
 import type { components } from './api/schema';
 import type {
@@ -19,7 +20,9 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
-    public network = false
+    public network = false,
+    /** Maskinläsbar felkod från servern, till exempel `invalid_token` eller `email_not_verified`. */
+    public code: string | null = null
   ) {
     super(message);
   }
@@ -41,13 +44,36 @@ export function resolveUrl(url: string): string {
 const NETWORK_MSG = 'Kan inte nå servern. Kontrollera nätet och API-adressen i Inställningar.';
 const SESSION_MSG = 'Din session har gått ut. Logga in igen.';
 const WRONG_PASSWORD_MSG = 'Fel lösenord. Kontot är inte raderat.';
+const INVALID_LINK_MSG = 'Länken är ogiltig eller har gått ut.';
+
+interface ErrorBody {
+  error: string;
+  code: string | null;
+}
+
+async function errorBody(res: Response): Promise<ErrorBody> {
+  try {
+    const b = (await res.json()) as { error?: string; code?: string | null };
+    return { error: b.error ?? '', code: b.code ?? null };
+  } catch {
+    return { error: '', code: null }; // ingen JSON
+  }
+}
 
 async function detail(res: Response): Promise<string> {
-  try {
-    return ((await res.json()) as { error?: string }).error ?? '';
-  } catch {
-    return ''; // ingen JSON
-  }
+  return (await errorBody(res)).error;
+}
+
+/** Bygger ett ApiError ur ett felsvar och behåller serverns felkod. */
+async function toError(res: Response, overrides: Record<number, string> = {}): Promise<ApiError> {
+  const b = await errorBody(res);
+  return new ApiError(overrides[res.status] ?? (b.error || `Servern svarade ${res.status}.`), res.status, false, b.code);
+}
+
+/** Sätter spärren om servern kräver bekräftad e-post. Läser en kopia, så att svaret fortfarande går att läsa. */
+async function noteGate(res: Response): Promise<void> {
+  if (res.status !== 403) return;
+  if ((await errorBody(res.clone())).code === EMAIL_NOT_VERIFIED) markEmailBlocked();
 }
 
 async function rawFetch(path: string, init: RequestInit, token: string): Promise<Response> {
@@ -90,18 +116,24 @@ async function doRefresh(): Promise<boolean> {
 /** Skickar ett inloggat anrop. Vid 401 förnyas tokens en gång och anropet görs om, annars loggas användaren ut. */
 async function send(path: string, init: RequestInit = {}): Promise<Response> {
   let res = await rawFetch(path, init, getAuth().accessToken);
-  if (res.status !== 401) return res;
+  if (res.status !== 401) {
+    await noteGate(res);
+    return res;
+  }
 
   if (await refreshTokens()) {
     res = await rawFetch(path, init, getAuth().accessToken);
-    if (res.status !== 401) return res;
+    if (res.status !== 401) {
+      await noteGate(res);
+      return res;
+    }
     clearAuth();
   }
   throw new ApiError(SESSION_MSG, 401);
 }
 
 async function parse<T>(res: Response): Promise<T> {
-  if (!res.ok) throw new ApiError((await detail(res)) || `Servern svarade ${res.status}.`, res.status);
+  if (!res.ok) throw await toError(res);
   if (res.status === 204) return undefined as T;
   const text = await res.text();
   return (text ? JSON.parse(text) : undefined) as T;
@@ -112,11 +144,19 @@ const req = async <T>(path: string, init: RequestInit = {}) => parse<T>(await se
 /** Anrop utan token (inloggning och registrering). Statuskoder tolkas av anroparen. */
 async function open(path: string, body: unknown, errors: Record<number, string>): Promise<AuthResponse> {
   const res = await rawFetch(`${V1}${path}`, { method: 'POST', body: JSON.stringify(body) }, '');
-  if (!res.ok) {
-    const d = await detail(res);
-    throw new ApiError(errors[res.status] ?? (d || `Servern svarade ${res.status}.`), res.status);
-  }
+  if (!res.ok) throw await toError(res, errors);
   return (await res.json()) as AuthResponse;
+}
+
+/** Anrop utan token som svarar utan kropp (204): glömt lösenord, återställning, verifiering. */
+async function openVoid(path: string, body: unknown, errors: Record<number, string> = {}): Promise<void> {
+  const res = await rawFetch(`${V1}${path}`, { method: 'POST', body: JSON.stringify(body) }, '');
+  if (!res.ok) {
+    const e = await toError(res, errors);
+    // 400 med invalid_token: samma tydliga text oavsett vad servern skriver.
+    if (e.code === 'invalid_token') e.message = INVALID_LINK_MSG;
+    throw e;
+  }
 }
 
 function course(first: boolean): string {
@@ -155,14 +195,53 @@ export const api = {
    */
   deleteMe: async (password: string) => {
     const res = await send(`${V1}/me`, { method: 'DELETE', body: JSON.stringify({ password } satisfies Schemas['DeleteMeRequest']) });
-    if (res.status === 403) throw new ApiError(WRONG_PASSWORD_MSG, 403);
+    // 403 betyder fel lösenord, utom när det är spärren för obekräftad e-post (då är lösenordet inte det som är fel).
+    if (res.status === 403 && (await errorBody(res.clone())).code !== EMAIL_NOT_VERIFIED) throw new ApiError(WRONG_PASSWORD_MSG, 403);
+    return parse<void>(res);
+  },
+
+  // --- e-post och lösenord ---
+  /** Svarar alltid lyckat, oavsett om adressen finns (servern avslöjar inte vilka konton som finns). */
+  forgotPassword: (email: string) => openVoid('/auth/forgot-password', { email } satisfies Schemas['ForgotPasswordRequest']),
+  resetPassword: (token: string, newPassword: string) =>
+    openVoid('/auth/reset-password', { token, newPassword } satisfies Schemas['ResetPasswordRequest']),
+  verifyEmail: (token: string) => openVoid('/auth/verify-email', { token } satisfies Schemas['VerifyEmailRequest']),
+  confirmEmailChange: (token: string) =>
+    openVoid('/auth/confirm-email-change', { token } satisfies Schemas['ConfirmEmailChangeRequest'], {
+      409: 'Den adressen hann bli upptagen. Välj en annan i Inställningar.'
+    }),
+  /** Skickar om verifieringsmejlet. Servern är tyst om adressen redan är bekräftad eller om ett mejl nyss skickades. */
+  resendVerification: () => req<void>(`${V1}/auth/resend-verification`, { method: 'POST' }),
+  /**
+   * Byter lösenord. Servern loggar ut alla andra enheter men ger den här en ny session, som ersätter de lagrade tokens
+   * så att man inte kastas ut. 403 betyder fel nuvarande lösenord.
+   */
+  changePassword: async (currentPassword: string, newPassword: string) => {
+    const res = await send(`${V1}/me/change-password`, {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword } satisfies Schemas['ChangePasswordRequest'])
+    });
+    if (res.status === 403 && (await errorBody(res.clone())).code !== EMAIL_NOT_VERIFIED) throw new ApiError('Fel nuvarande lösenord.', 403);
+    const session = await parse<AuthResponse>(res);
+    setTokens(session);
+    return session;
+  },
+  /** Skickar en bekräftelselänk till den nya adressen. Adressen byts först när länken öppnats. */
+  changeEmail: async (newEmail: string, password: string) => {
+    const res = await send(`${V1}/me/change-email`, {
+      method: 'POST',
+      body: JSON.stringify({ newEmail, password } satisfies Schemas['ChangeEmailRequest'])
+    });
+    if (res.status === 403 && (await errorBody(res.clone())).code !== EMAIL_NOT_VERIFIED) throw new ApiError('Fel lösenord.', 403);
+    if (res.status === 409) throw new ApiError('Den adressen används redan.', 409);
     return parse<void>(res);
   },
 
   // --- innehåll (gäller aktiv kurs) ---
-  session: (mode: Mode, size = 10, collection?: string) =>
+  /** Utan `size` använder servern rundstorleken ur inställningarna. */
+  session: (mode: Mode, size?: number, collection?: string | null) =>
     req<SessionResponse>(
-      `${V1}/session?mode=${mode}&size=${size}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${course(false)}`
+      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${course(false)}`
     ),
   review: (body: ReviewRequest) => req<ReviewResponse>(`${V1}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
   known: (clozeId: number) => req<KnownResponse>(`${V1}/cards/${clozeId}/known`, { method: 'POST' }),

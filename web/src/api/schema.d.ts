@@ -39,6 +39,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/confirm-email-change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmEmailChangeRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ForgotPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -262,6 +354,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/resend-verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ResetPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/verify-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VerifyEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cards/{clozeId}/known": {
         parameters: {
             query?: never;
@@ -347,6 +564,63 @@ export interface paths {
             };
         };
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/courses/{courseId}/start-rank": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    courseId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartRankRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -451,6 +725,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/change-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeEmailRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AuthResponse"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/export": {
         parameters: {
             query?: never;
@@ -480,6 +875,141 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlacementStartDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/placement/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlacementResultDto"][];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["PlacementSubmitRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlacementResultDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -783,6 +1313,8 @@ export interface components {
             frequencyRank: number;
             isNew: boolean;
             lemma: string;
+            /** Format: int32 */
+            masteryPct: number;
             mode: string;
             options: string[] | null;
             partOfSpeech: string;
@@ -793,7 +1325,17 @@ export interface components {
             translation: string;
             voice: string | null;
         };
+        ChangeEmailRequest: {
+            newEmail: string | null;
+            password: string | null;
+        };
+        ChangePasswordRequest: {
+            currentPassword: string | null;
+            newPassword: string | null;
+        };
         CollectionDto: {
+            /** Format: int32 */
+            learned: number;
             name: string;
             /** Format: int32 */
             seen: number;
@@ -801,10 +1343,20 @@ export interface components {
             /** Format: int32 */
             total: number;
         };
+        ConfirmEmailChangeRequest: {
+            token: string | null;
+        };
         CourseInfoDto: {
+            cefr: string | null;
+            /** Format: int32 */
+            estimatedVocabulary: number | null;
             /** Format: int32 */
             id: number;
             name: string;
+            /** Format: date-time */
+            placementAt: string | null;
+            /** Format: int32 */
+            startRank: number;
             supportLanguage: string;
             targetLanguage: string;
         };
@@ -817,6 +1369,7 @@ export interface components {
             password: string | null;
         };
         ErrorDto: {
+            code: string | null;
             error: string;
         };
         ExportCardDto: {
@@ -859,12 +1412,17 @@ export interface components {
             verdict: string;
             wasNew: boolean;
         };
+        ForgotPasswordRequest: {
+            email: string | null;
+        };
         HealthDto: {
             status: string;
         };
         KnownResponse: {
             /** Format: int32 */
             intervalDays: number;
+            /** Format: int32 */
+            masteryPct: number;
             /** Format: date-time */
             nextDueAt: string;
         };
@@ -881,9 +1439,75 @@ export interface components {
             courses: components["schemas"]["CourseInfoDto"][];
             displayName: string;
             email: string;
+            emailVerified: boolean;
             /** Format: uuid */
             id: string;
             role: string;
+        };
+        PlacementAnswerDto: {
+            answer: string | null;
+            /** Format: int64 */
+            clozeId: number;
+        };
+        PlacementBandDto: {
+            /** Format: int32 */
+            fromRank: number;
+            /** Format: int32 */
+            toRank: number;
+        };
+        PlacementBandResultDto: {
+            /** Format: int32 */
+            correct: number;
+            /** Format: int32 */
+            fromRank: number;
+            /** Format: int32 */
+            items: number;
+            /** Format: double */
+            knownShare: number;
+            /** Format: int32 */
+            toRank: number;
+        };
+        PlacementItemDto: {
+            after: string;
+            /** Format: int32 */
+            band: number;
+            before: string;
+            /** Format: int64 */
+            clozeId: number;
+            options: string[];
+            translation: string;
+        };
+        PlacementResultDto: {
+            bands: components["schemas"]["PlacementBandResultDto"][];
+            cefr: string;
+            /** Format: int32 */
+            correct: number;
+            /** Format: int32 */
+            estimatedVocabulary: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            items: number;
+            partial: boolean;
+            /** Format: int32 */
+            suggestedStartRank: number;
+            /** Format: date-time */
+            takenAt: string;
+        };
+        PlacementStartDto: {
+            bands: components["schemas"]["PlacementBandDto"][];
+            items: components["schemas"]["PlacementItemDto"][];
+        };
+        PlacementSubmitRequest: {
+            answers: components["schemas"]["PlacementAnswerDto"][] | null;
+        };
+        PointsDto: {
+            /** Format: int32 */
+            today: number;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            week: number;
         };
         RefreshRequest: {
             refreshToken: string | null;
@@ -892,6 +1516,10 @@ export interface components {
             displayName: string | null;
             email: string | null;
             password: string | null;
+        };
+        ResetPasswordRequest: {
+            newPassword: string | null;
+            token: string | null;
         };
         ReviewRequest: {
             answer: string | null;
@@ -909,8 +1537,12 @@ export interface components {
             correctAnswer: string;
             /** Format: int32 */
             intervalDays: number;
+            /** Format: int32 */
+            masteryPct: number;
             /** Format: date-time */
             nextDueAt: string;
+            /** Format: int32 */
+            points: number;
             rating: string;
             verdict: string;
         };
@@ -922,11 +1554,19 @@ export interface components {
             /** Format: int32 */
             maxReviewsPerDay: number;
             /** Format: int32 */
+            maxReviewsPerRound: number;
+            /** Format: int32 */
             newPerDay: number;
             preferredVoice: string;
+            /** Format: int32 */
+            roundSize: number;
             /** Format: double */
             targetRetention: number;
             timeZone: string;
+        };
+        StartRankRequest: {
+            /** Format: int32 */
+            startRank: number;
         };
         StatsDto: {
             hardest: string[];
@@ -935,6 +1575,7 @@ export interface components {
             /** Format: int32 */
             learnedThisWeek: number;
             perDay: components["schemas"]["DayCountDto"][];
+            points: components["schemas"]["PointsDto"];
             /** Format: int32 */
             retentionPct: number | null;
             /** Format: int32 */
@@ -973,6 +1614,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             role: string;
+        };
+        VerifyEmailRequest: {
+            token: string | null;
         };
     };
     responses: never;

@@ -33,6 +33,15 @@ export function Stats() {
             <div className="tile"><b>{s.retentionPct == null ? "–" : `${s.retentionPct} %`}</b><span>minns (mål {s.targetRetentionPct})</span></div>
           </div>
 
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="sec-title">Poäng</div>
+            <div className="tiles" data-testid="points-tiles">
+              <div className="tile"><b>{thousands(s.points.today)}</b><span>idag</span></div>
+              <div className="tile"><b>{thousands(s.points.week)}</b><span>7 dagar</span></div>
+              <div className="tile"><b>{thousands(s.points.total)}</b><span>totalt</span></div>
+            </div>
+          </div>
+
           <div className="card" style={{ padding: 16, gap: 12, borderRadius: 16 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
               <div className="sec-title">Repetitioner per dag</div>

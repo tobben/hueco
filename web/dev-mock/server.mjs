@@ -3,6 +3,11 @@
 // Start: npm run mock   (lyssnar på :5080, ändra med PORT)
 //   MOCK_NO_RETENTION=1   retentionPct: null
 //   MOCK_ACCESS_TTL_MS=N  access-tokens gäller N ms (standard 3 600 000). Kort värde visar förnyelsen i appen.
+//   MOCK_REQUIRE_VERIFIED=1  obekräftad e-post får bara GET /me, /auth/* och /me/change-* (annars 403, code email_not_verified)
+//   MOCK_EMAIL_THROTTLE_MS=N  minsta tid mellan två mejl av samma sort till samma användare (standard 60 000, som servern)
+//   MOCK_PUBLIC_URL=...   bas för länkarna i mejlen (standard http://localhost:4173)
+// Mejl skrivs i konsolen och finns dev-only på GET /__mock/mails?to=<epost> (DELETE rensar). POST /__mock/advance {ms} flyttar
+// mockens klocka framåt (för token-utgång).
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
 import crypto from 'node:crypto';
 import http from 'node:http';
@@ -11,6 +16,9 @@ const PORT = Number(process.env.PORT ?? 5080);
 const ACCESS_TTL_MS = Number(process.env.MOCK_ACCESS_TTL_MS ?? 3600e3);
 const REFRESH_TTL_MS = 30 * 864e5;
 const MIN_PASSWORD = 10;
+const REQUIRE_VERIFIED = process.env.MOCK_REQUIRE_VERIFIED === '1';
+const EMAIL_THROTTLE_MS = Number(process.env.MOCK_EMAIL_THROTTLE_MS ?? 60000);
+const PUBLIC_URL = (process.env.MOCK_PUBLIC_URL ?? 'http://localhost:4173').replace(/\/+$/, '');
 const V1 = '/api/v1';
 const COURSES = [{ id: 1, name: 'Spanska från engelska', targetLanguage: 'es', supportLanguage: 'en' }];
 
@@ -44,6 +52,7 @@ const DATA = [
 
 const COLLECTION_NAMES = { 'top-1000': 'Topp 1 000 ord', 'top-2000': 'Topp 2 000 ord' };
 const COLLECTION_TOTALS = { 'top-1000': 1000, 'top-2000': 1000 };
+const COLLECTION_LEARNED_BASE = { 'top-1000': 212, 'top-2000': 31 };
 
 const cloze = DATA.map((d, i) => ({
   clozeId: i + 1, sentenceId: 1000 + i, before: d[0], answer: d[1], after: d[2], translation: d[3],
@@ -57,13 +66,17 @@ function newState() {
   // clozeId -> { due: Date, reps, difficulty, seen }
   const cards = new Map();
   // Några kort är redan förfallna så att "att repetera" inte är noll.
-  for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i, lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
+  for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
-    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm' },
+    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50 },
     reviewsToday: [],
     reviewLog: [],
-    seenClientIds: new Set()
+    pointsLog: [],            // { at: ms, points } (finns inte i exporten)
+    seenClientIds: new Map(),  // clientId -> sparat svar (idempotens, som servern)
+    placements: [],
+    placementServed: null,
+    startRank: 0
   };
 }
 
@@ -79,6 +92,21 @@ function remaining(st) {
   return { dueRemaining: Math.max(0, Math.min(due, settings.maxReviewsPerDay - (reviewsToday.length - newToday))), newRemaining: Math.max(0, settings.newPerDay - newToday) };
 }
 
+/** % mastered ur stabilitet, som i docs/API.md (0 för nytt kort eller första svaret fel). */
+function mastery(c) {
+  if (!c || c.state === 'new' || c.state === 'learning') return 0;
+  const s = c.stability ?? 0;
+  return s < 7 ? 25 : s < 21 ? 50 : s < 60 ? 75 : 100;
+}
+/** Poäng som i docs/API.md: (4 flerval, 8 skriv/lyssna) × (nivå efter ÷ 25). Ledtråd och för tidig repetition halverar. */
+function pointsFor(verdict, mode, masteryAfter, hint, early) {
+  if (verdict !== 'correct' && verdict !== 'accent') return 0;
+  let p = (mode === 'choice' ? 4 : 8) * Math.max(1, Math.floor(masteryAfter / 25));
+  if (hint) p = Math.floor(p / 2);
+  if (early) p = Math.floor(p / 2);
+  return Math.max(1, p);
+}
+
 function toCard(c, mode, isNew, state) {
   const { cards, settings } = state;
   const st = cards.get(c.clozeId);
@@ -88,21 +116,23 @@ function toCard(c, mode, isNew, state) {
     options: mode === 'choice' ? shuffle([c.answer, ...c.distractors]) : null,
     audioUrl: `/audio/${c.sentenceId}.wav`, voice: settings.preferredVoice,
     lemma: c.lemma, partOfSpeech: c.partOfSpeech, frequencyRank: c.frequencyRank,
-    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn
+    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st)
   };
 }
 
 function session(url, state) {
   const { cards } = state;
   const mode = url.searchParams.get('mode') ?? 'choice';
-  const size = Math.min(50, Number(url.searchParams.get('size') ?? 10));
+  const size = Math.max(1, Math.min(50, Number(url.searchParams.get('size') ?? state.settings.roundSize)));
   const col = url.searchParams.get('collection');
   const pool = cloze.filter((c) => !col || c.collection === col);
   const now = Date.now();
   const due = pool.filter((c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now)
     .sort((a, b) => cards.get(a.clozeId).due - cards.get(b.clozeId).due).map((c) => toCard(c, mode, false, state));
-  const fresh = pool.filter((c) => !cards.has(c.clozeId)).sort((a, b) => a.frequencyRank - b.frequencyRank).map((c) => toCard(c, mode, true, state));
-  return { cards: [...due, ...fresh].slice(0, size), today: remaining(state) };
+  const fresh = pool.filter((c) => !cards.has(c.clozeId) && (state.startRank === 0 || c.frequencyRank >= state.startRank)).sort((a, b) => a.frequencyRank - b.frequencyRank).map((c) => toCard(c, mode, true, state));
+  // Högst maxReviewsPerRound förfallna kort (0 = bara nya), resten fylls med nya.
+  const dueTake = due.slice(0, Math.min(size, state.settings.maxReviewsPerRound));
+  return { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state) };
 }
 
 // --- rättning (samma regler som docs/API.md)
@@ -124,25 +154,53 @@ function rate(v, mode, ms, hint) {
 }
 const DAYS = { again: 1, hard: 2, good: 4, easy: 9 };
 const RATING_NUM = { again: 1, hard: 2, good: 3, easy: 4 };
+const EARLY_MS = 12 * 3600e3;
 
 function review(body, state) {
   const { cards, reviewsToday, seenClientIds } = state;
   const c = cloze.find((x) => x.clozeId === body.clozeId);
   if (!c) return [404, { error: 'Okänd cloze.' }];
   if (!['choice', 'type', 'listen'].includes(body.mode)) return [400, { error: 'Ogiltigt läge.' }];
+  // Samma clientId igen: samma svar, ingen ny skrivning (idempotens per användare, som servern).
+  if (body.clientId && seenClientIds.has(body.clientId)) return [200, seenClientIds.get(body.clientId)];
+
   const verdict = grade(body.answer, c.answer);
   const rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed);
-  const st = cards.get(c.clozeId) ?? { reps: 0, seen: 0, difficulty: 5 };
-  const days = DAYS[rating] * Math.max(1, Math.ceil(st.reps / 2));
-  const due = new Date((body.answeredAt ? new Date(body.answeredAt).getTime() : Date.now()) + days * 864e5);
-  if (!(body.clientId && seenClientIds.has(body.clientId))) {
-    const wasNew = !cards.has(c.clozeId);
-    reviewsToday.push({ wasNew, rating });
-    state.reviewLog.push({ clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) });
-    cards.set(c.clozeId, { ...st, due, reps: st.reps + 1, seen: st.seen + 1, stability: st.stability ?? days, lapses: (st.lapses ?? 0) + (rating === 'again' ? 1 : 0), lastReview: new Date() });
-    if (body.clientId) seenClientIds.add(body.clientId);
-  }
-  return [200, { verdict, rating, correctAnswer: c.answer, nextDueAt: iso(due), intervalDays: days }];
+  const prev = cards.get(c.clozeId);
+  const wasNew = !prev;
+  const st = prev ?? { reps: 0, seen: 0, difficulty: 5, stability: 0, state: 'new' };
+  const answeredAt = body.answeredAt ? new Date(body.answeredAt).getTime() : Date.now();
+
+  // Förenklad minnesmodell: stabiliteten växer med varje rätt svar, så att nivån syns stiga i appen.
+  const correct = rating !== 'again';
+  const stability = !correct
+    ? Math.max(1, (st.stability ?? 0) * 0.3)
+    : st.state === 'review' && st.stability > 0 ? st.stability * 2.2 + DAYS[rating] : DAYS[rating];
+  const newState = correct ? 'review' : st.state === 'review' ? 'relearning' : 'learning';
+  const days = Math.max(1, Math.round(stability));
+  const due = new Date(answeredAt + days * 864e5);
+
+  const next = { ...st, due, reps: st.reps + 1, seen: st.seen + 1, stability, state: newState, lapses: (st.lapses ?? 0) + (rating === 'again' && st.state === 'review' ? 1 : 0), lastReview: new Date() };
+  const masteryAfter = mastery(next);
+  const early = !wasNew && st.due.getTime() - answeredAt > EARLY_MS;
+  const points = pointsFor(verdict, body.mode, masteryAfter, !!body.hintUsed, early);
+
+  reviewsToday.push({ wasNew, rating });
+  state.reviewLog.push({ clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) });
+  state.pointsLog.push({ at: Date.now(), points });
+  cards.set(c.clozeId, next);
+
+  const out = { verdict, rating, correctAnswer: c.answer, nextDueAt: iso(due), intervalDays: days, masteryPct: masteryAfter, points };
+  if (body.clientId) seenClientIds.set(body.clientId, out);
+  return [200, out];
+}
+
+function pointsStats(state) {
+  const sod = new Date(); sod.setHours(0, 0, 0, 0);
+  const sum = (from) => state.pointsLog.filter((p) => p.at >= from).reduce((a, p) => a + p.points, 0);
+  const today = sum(sod.getTime());
+  // Veckan och totalen innehåller en påhittad historik så att demon inte börjar på noll.
+  return { today, week: sum(Date.now() - 7 * 864e5) + 300, total: sum(0) + 5000 };
 }
 
 function stats(state) {
@@ -156,7 +214,8 @@ function stats(state) {
   return {
     streak: 12, learnedLemmas: 1248 + cards.size, learnedThisWeek: 18, retentionPct: process.env.MOCK_NO_RETENTION ? null : 91, targetRetentionPct: Math.round(settings.targetRetention * 100),
     perDay, today: { reviewed: reviewsToday.length, ...remaining(state) }, tomorrow: { due: 41 + tomorrowDue, new: settings.newPerDay },
-    hardest: ['por / para', 'quedarse', 'aunque', 'soler']
+    hardest: ['por / para', 'quedarse', 'aunque', 'soler'],
+    points: pointsStats(state)
   };
 }
 
@@ -164,7 +223,8 @@ function collections(state) {
   const { cards } = state;
   return Object.keys(COLLECTION_NAMES).map((slug) => ({
     slug, name: COLLECTION_NAMES[slug], total: COLLECTION_TOTALS[slug],
-    seen: (slug === 'top-1000' ? 640 : 240) + cloze.filter((c) => c.collection === slug && cards.has(c.clozeId)).length
+    seen: (slug === 'top-1000' ? 640 : 240) + cloze.filter((c) => c.collection === slug && cards.has(c.clozeId)).length,
+    learned: COLLECTION_LEARNED_BASE[slug] + cloze.filter((c) => c.collection === slug && mastery(cards.get(c.clozeId)) === 100).length
   }));
 }
 
@@ -191,7 +251,91 @@ const refresh = new Map();        // token -> { userId, family, used, exp }
 const rand = () => crypto.randomBytes(24).toString('base64url');
 
 function publicUser(u) { return { id: u.id, email: u.email, displayName: u.displayName, role: u.role }; }
-function meOf(u) { return { ...publicUser(u), courses: COURSES, activeCourseId: COURSES[0].id }; }
+function courseOf(u, c) {
+  const last = u.state.placements.at(-1);
+  return { ...c, startRank: u.state.startRank, estimatedVocabulary: last?.estimatedVocabulary ?? null, cefr: last?.cefr ?? null, placementAt: last?.takenAt ?? null };
+}
+function meOf(u) { return { ...publicUser(u), courses: COURSES.map((c) => courseOf(u, c)), activeCourseId: COURSES[0].id, emailVerified: !!u.emailVerifiedAt }; }
+
+// ---------- placeringstest (docs/API.md) ----------
+const BANDS = [[1, 500], [501, 1500], [1501, 3000], [3001, 6000], [6001, 12000]];
+const bandOf = (rank) => BANDS.findIndex(([a, b]) => rank >= a && rank <= b);
+const cefrFor = (v) => (v < 1000 ? 'A1' : v < 2000 ? 'A2' : v < 3500 ? 'B1' : v < 5500 ? 'B2' : v < 9000 ? 'C1' : 'C2');
+
+function placementStart(st) {
+  // Osedda meningar, lätt först. Svaret skickas aldrig separat, bara som ett av alternativen.
+  const items = cloze.filter((c) => !st.cards.has(c.clozeId) && bandOf(c.frequencyRank) >= 0)
+    .sort((a, b) => a.frequencyRank - b.frequencyRank).slice(0, 20)
+    .map((c) => ({ clozeId: c.clozeId, before: c.before, after: c.after, translation: c.translation, options: shuffle([c.answer, ...c.distractors]), band: bandOf(c.frequencyRank) }));
+  st.placementServed = new Set(items.map((i) => i.clozeId));
+  return { items, bands: BANDS.map(([fromRank, toRank]) => ({ fromRank, toRank })) };
+}
+
+function placementSubmit(b, st) {
+  const answers = b?.answers;
+  if (!Array.isArray(answers) || answers.length === 0 || answers.length > 60) return [400, { error: 'Skicka mellan 1 och 60 svar.' }];
+  const seen = new Set();
+  for (const a of answers) {
+    if (seen.has(a.clozeId)) return [400, { error: 'Dubbletter bland svaren.' }];
+    seen.add(a.clozeId);
+    if (!st.placementServed?.has(a.clozeId)) return [400, { error: 'Okänd mening, eller en som inte ingår i testet.' }];
+  }
+  const per = BANDS.map(([fromRank, toRank]) => ({ fromRank, toRank, items: 0, correct: 0, knownShare: 0 }));
+  for (const a of answers) {
+    const c = cloze.find((x) => x.clozeId === a.clozeId);
+    const band = per[bandOf(c.frequencyRank)];
+    band.items++;
+    if (a.answer != null && a.answer === c.answer) band.correct++;
+  }
+  let partial = false, vocab = 0;
+  for (const band of per) {
+    if (band.items === 0) { partial = true; continue; }
+    // Korrigera för gissning (flerval med fyra alternativ: 25 % slump).
+    band.knownShare = Math.max(0, Math.min(1, (band.correct / band.items - 0.25) / 0.75));
+    vocab += (band.toRank - band.fromRank + 1) * band.knownShare;
+  }
+  const tested = per.filter((x) => x.items > 0);
+  const weak = tested.find((x) => x.knownShare < 0.8);
+  const suggestedStartRank = weak ? (weak === tested[0] ? 0 : weak.fromRank) : (tested.at(-1)?.toRank ?? 0) + 1;
+  const estimatedVocabulary = Math.round(vocab);
+  const result = {
+    id: st.placements.length + 1, takenAt: iso(new Date(now())), estimatedVocabulary, cefr: cefrFor(estimatedVocabulary), partial,
+    suggestedStartRank, items: answers.length, correct: per.reduce((a, x) => a + x.correct, 0), bands: per
+  };
+  st.placements.push(result);
+  return [200, result];
+}
+
+// ---------- e-post (engångstoken, som servern) ----------
+const clock = { offset: 0 };
+const now = () => Date.now() + clock.offset;
+const mails = [];                  // { to, subject, purpose, token, link, at }
+const emailTokens = new Map();     // token -> { userId, purpose, newEmail, createdAt, expires, used }
+const TTL = { 'verify-email': 48 * 3600e3, 'reset-password': 120 * 60e3, 'change-email': 120 * 60e3 };
+const LINK = { 'verify-email': '/verifiera-epost', 'reset-password': '/aterstall-losenord', 'change-email': '/bekrafta-epost' };
+const SUBJECT = { 'verify-email': 'Bekräfta din e-postadress', 'reset-password': 'Återställ ditt lösenord', 'change-email': 'Bekräfta din nya e-postadress' };
+
+/** Skapar en token och "skickar" mejlet. Returnerar null om samma sorts mejl nyss skickades (throttling). */
+function sendMail(to, purpose, user, newEmail = null) {
+  const recent = [...emailTokens.values()].some((t) => t.userId === user.id && t.purpose === purpose && !t.used && now() - t.createdAt < EMAIL_THROTTLE_MS);
+  if (recent) return null;
+  // Bara den senaste länken fungerar.
+  for (const t of emailTokens.values()) if (t.userId === user.id && t.purpose === purpose && !t.used) t.used = true;
+  const token = rand();
+  emailTokens.set(token, { userId: user.id, purpose, newEmail, createdAt: now(), expires: now() + TTL[purpose], used: false });
+  const link = `${PUBLIC_URL}${LINK[purpose]}?token=${token}`;
+  mails.push({ to, subject: SUBJECT[purpose], purpose, token, link, at: iso(new Date()) });
+  console.log(`[mejl] till ${to}: ${SUBJECT[purpose]} ${link}`);
+  return token;
+}
+/** Förbrukar en token (engångs). Returnerar null om den är okänd, använd, utgången eller av fel sort. */
+function consume(token, purpose) {
+  const t = emailTokens.get(String(token ?? ''));
+  if (!t || t.purpose !== purpose || t.used || t.expires <= now()) return null;
+  t.used = true;
+  return t;
+}
+const INVALID_TOKEN = { error: 'Länken är ogiltig eller har gått ut.', code: 'invalid_token' };
 
 function issue(u, family = crypto.randomUUID()) {
   const accessToken = rand(), refreshToken = rand();
@@ -216,6 +360,8 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://${req.headers.host}`);
   const send = (code, obj, extra = {}) => {
+    // Felkroppar har alltid `code` (null när det inte finns någon), som servern.
+    if (code >= 400 && obj && typeof obj.error === 'string' && !('code' in obj)) obj = { ...obj, code: null };
     res.writeHead(code, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', ...extra });
     res.end(code === 204 || obj === undefined ? undefined : JSON.stringify(obj));
   };
@@ -229,6 +375,17 @@ const server = http.createServer(async (req, res) => {
 
   const path = url.pathname;
   if (req.method === 'GET' && path === '/healthz') return send(200, { status: 'ok' });
+  // ----- bara för utveckling och test -----
+  if (path === '/__mock/mails') {
+    if (req.method === 'DELETE') { mails.length = 0; emailTokens.clear(); return send(204); }
+    const to = url.searchParams.get('to')?.toLowerCase();
+    return send(200, mails.filter((m) => !to || m.to === to));
+  }
+  if (path === '/__mock/advance' && req.method === 'POST') {
+    const b = await readBody(req);
+    clock.offset += Number(b?.ms ?? 0);
+    return send(200, { offsetMs: clock.offset });
+  }
   if (!path.startsWith(V1 + '/')) return send(404, { error: 'Hittades inte.' });
   const p = path.slice(V1.length);
 
@@ -242,8 +399,9 @@ const server = http.createServer(async (req, res) => {
       const email = String(b.email ?? '').trim().toLowerCase();
       if (!EMAIL.test(email) || String(b.password ?? '').length < MIN_PASSWORD) return send(400, { error: `Ogiltig e-post eller lösenord (minst ${MIN_PASSWORD} tecken).` });
       if (byEmail.has(email)) return send(409, { error: 'E-posten används redan.' });
-      const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: 'user', state: newState() };
+      const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: 'user', emailVerifiedAt: null, state: newState() };
       users.set(u.id, u); byEmail.set(email, u.id);
+      sendMail(u.email, 'verify-email', u);
       return send(201, issue(u));
     }
     if (p === '/auth/login') {
@@ -265,6 +423,48 @@ const server = http.createServer(async (req, res) => {
       if (r) revokeFamily(r.family);
       return send(204);
     }
+    if (p === '/auth/verify-email') {
+      const t = consume(b.token, 'verify-email');
+      if (!t) return send(400, INVALID_TOKEN);
+      const u = users.get(t.userId);
+      if (u && !u.emailVerifiedAt) u.emailVerifiedAt = iso(new Date(now()));
+      return send(204);
+    }
+    if (p === '/auth/forgot-password') {
+      // Alltid 204, oavsett om adressen finns.
+      const u = users.get(byEmail.get(String(b.email ?? '').trim().toLowerCase()));
+      if (u) sendMail(u.email, 'reset-password', u);
+      return send(204);
+    }
+    if (p === '/auth/reset-password') {
+      // Lösenordet kontrolleras före token förbrukas: ett för svagt lösenord bränner inte länken.
+      if (String(b.newPassword ?? '').length < MIN_PASSWORD) return send(400, { error: `Lösenordet måste vara minst ${MIN_PASSWORD} tecken.` });
+      const t = consume(b.token, 'reset-password');
+      if (!t) return send(400, INVALID_TOKEN);
+      const u = users.get(t.userId);
+      if (!u) return send(400, INVALID_TOKEN);
+      u.password = b.newPassword;
+      u.emailVerifiedAt ??= iso(new Date(now()));
+      revokeUser(u.id);   // alla sessioner återkallas
+      return send(204);
+    }
+    if (p === '/auth/confirm-email-change') {
+      const t = consume(b.token, 'change-email');
+      if (!t || !t.newEmail) return send(400, INVALID_TOKEN);
+      const u = users.get(t.userId);
+      if (!u) return send(400, INVALID_TOKEN);
+      if (byEmail.has(t.newEmail)) return send(409, { error: 'E-postadressen används redan.' });
+      byEmail.delete(u.email); u.email = t.newEmail; byEmail.set(u.email, u.id);
+      u.emailVerifiedAt = iso(new Date(now()));
+      return send(204);
+    }
+    if (p === '/auth/resend-verification') {
+      const u = authed(req);
+      if (!u) return send(401, { error: 'Ogiltig eller saknad token.' });
+      // Tyst om adressen redan är bekräftad eller om ett mejl nyss skickades.
+      if (!u.emailVerifiedAt) sendMail(u.email, 'verify-email', u);
+      return send(204);
+    }
     if (p === '/auth/logout-all') {
       const u = authed(req);
       if (!u) return send(401, { error: 'Ogiltig eller saknad token.' });
@@ -278,6 +478,30 @@ const server = http.createServer(async (req, res) => {
   const user = authed(req);
   if (!user) return send(401, { error: 'Ogiltig eller saknad token.' });
   const st = user.state;
+
+  // Spärr för obekräftad e-post: bara GET /me, /auth/* (ovan) och /me/change-* släpps igenom.
+  if (REQUIRE_VERIFIED && !user.emailVerifiedAt && !((req.method === 'GET' && p === '/me') || p.startsWith('/me/change-'))) {
+    return send(403, { error: 'Bekräfta din e-postadress först.', code: 'email_not_verified' });
+  }
+
+  if (req.method === 'POST' && p === '/me/change-password') {
+    const b = await readBody(req);
+    if (!b || b.currentPassword !== user.password) return send(403, { error: 'Fel lösenord.' });
+    if (String(b.newPassword ?? '').length < MIN_PASSWORD) return send(400, { error: `Lösenordet måste vara minst ${MIN_PASSWORD} tecken.` });
+    user.password = b.newPassword;
+    revokeUser(user.id);   // alla andra enheter loggas ut ...
+    return send(200, issue(user));   // ... men den här får en ny session
+  }
+  if (req.method === 'POST' && p === '/me/change-email') {
+    const b = await readBody(req);
+    if (!b || b.password !== user.password) return send(403, { error: 'Fel lösenord.' });
+    const next = String(b.newEmail ?? '').trim().toLowerCase();
+    if (!EMAIL.test(next)) return send(400, { error: 'Ogiltig e-postadress.' });
+    if (next === user.email) return send(400, { error: 'Det är redan din e-postadress.' });
+    if (byEmail.has(next)) return send(409, { error: 'E-postadressen används redan.' });
+    sendMail(next, 'change-email', user, next);   // till den NYA adressen
+    return send(204);
+  }
 
   if (req.method === 'GET' && p === '/me') return send(200, meOf(user));
   if (req.method === 'PUT' && p === '/me') {
@@ -314,18 +538,35 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'PUT' && p === '/settings') {
     const b = await readBody(req);
     if (!b || typeof b.newPerDay !== 'number' || b.newPerDay < 0) return send(400, { error: 'Ogiltiga inställningar.' });
-    st.settings = { ...st.settings, ...b }; return send(200, st.settings);
+    // Som servern: utelämnade rundfält blir 10 respektive 50. roundSize 5–50, maxReviewsPerRound 0–50.
+    const roundSize = b.roundSize ?? 10, maxReviewsPerRound = b.maxReviewsPerRound ?? 50;
+    if (!Number.isInteger(roundSize) || roundSize < 5 || roundSize > 50) return send(400, { error: 'roundSize måste vara 5–50.' });
+    if (!Number.isInteger(maxReviewsPerRound) || maxReviewsPerRound < 0 || maxReviewsPerRound > 50) return send(400, { error: 'maxReviewsPerRound måste vara 0–50.' });
+    st.settings = { ...st.settings, ...b, roundSize, maxReviewsPerRound }; return send(200, st.settings);
   }
   if (req.method === 'POST' && p === '/reviews') {
     const b = await readBody(req); if (!b) return send(400, { error: 'Ogiltig JSON.' });
     const [code, out] = review(b, st); return send(code, out);
   }
+  if (req.method === 'GET' && p === '/placement') return send(200, placementStart(st));
+  if (req.method === 'POST' && p === '/placement/results') {
+    const [code, out] = placementSubmit(await readBody(req), st); return send(code, out);
+  }
+  if (req.method === 'GET' && p === '/placement/results') return send(200, [...st.placements].reverse());
+  const sr = /^\/courses\/(\d+)\/start-rank$/.exec(p);
+  if (req.method === 'PUT' && sr) {
+    if (!COURSES.some((c) => String(c.id) === sr[1])) return send(404, { error: 'Okänd kurs.' });
+    const b = await readBody(req);
+    if (!b || !Number.isInteger(b.startRank) || b.startRank < 0 || b.startRank > 50000) return send(400, { error: 'startRank måste vara 0–50 000.' });
+    st.startRank = b.startRank;
+    return send(204);
+  }
   const known = /^\/cards\/(\d+)\/known$/.exec(p);
   if (req.method === 'POST' && known) {
     const id = Number(known[1]); if (!cloze.some((c) => c.clozeId === id)) return send(404, { error: 'Okänd cloze.' });
     const prev = st.cards.get(id) ?? { seen: 0, reps: 0 };
-    st.cards.set(id, { ...prev, reps: 1, due: new Date(Date.now() + 60 * 864e5) });
-    return send(200, { nextDueAt: iso(new Date(Date.now() + 60 * 864e5)), intervalDays: 60 });
+    st.cards.set(id, { ...prev, reps: 1, stability: 60, state: 'review', due: new Date(Date.now() + 60 * 864e5) });
+    return send(200, { nextDueAt: iso(new Date(Date.now() + 60 * 864e5)), intervalDays: 60, masteryPct: 100 });
   }
   send(404, { error: 'Hittades inte.' });
 });

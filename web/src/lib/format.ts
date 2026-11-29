@@ -48,3 +48,8 @@ export function posLabel(pos: string): string {
 export function milestone(n: number): number {
   return Math.max(500, Math.ceil((n + 1) / 500) * 500);
 }
+
+/** "+16 poäng" (singular finns inte: poäng är oböjligt). */
+export function pointsText(n: number): string {
+  return `+${thousands(n)} poäng`;
+}

@@ -3,7 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api';
 import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
-import { frequencyLabel, intervalText, posLabel, ratingLabel } from '../lib/format';
+import { MasteryMeter } from '../components/MasteryMeter';
+import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
+import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
 import { deriveRating, gradeAnswer } from '../lib/grading';
 import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
 import { getAuth } from '../lib/auth';
@@ -18,6 +20,8 @@ interface Result {
   intervalDays?: number;
   pending: boolean;
   known: boolean;
+  /** Behärskning och poäng från servern. Saknas poäng/`masteryAfter` (offline, eller svaret ännu inte bekräftat) visas inget. */
+  outcome: ServerOutcome;
 }
 
 const MODES: Mode[] = ['choice', 'type', 'listen'];
@@ -229,7 +233,10 @@ function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; re
       <TopBar n={n} total={total} />
       <div className={`banner ${tone}`} role="status" style={{ marginTop: 24 }}>
         {tone === 'good' ? <Check /> : <Info />}
-        <div><div className="t">{title}</div><div className="d">{detail}</div></div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div className="t">{title}{(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned">{pointsText(res.outcome.points!)}</span>}</div>
+          <div className="d">{detail}</div>
+        </div>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
@@ -249,6 +256,7 @@ function FeedbackView({ card, res, n, total, onKnown, onNext }: { card: Card; re
           <div>Frekvens <b style={{ color: 'var(--text)' }}>{frequencyLabel(card.frequencyRank)}</b></div>
           <div>Sett <b style={{ color: 'var(--text)' }}>{card.seenCount + 1} {card.seenCount === 0 ? 'gång' : 'gånger'}</b></div>
         </div>
+        <MasteryMeter before={res.outcome.masteryBefore} after={res.outcome.masteryAfter} />
         <div className="credit" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
           Mening från <a href="https://tatoeba.org" target="_blank" rel="noreferrer">Tatoeba</a> (CC BY 2.0 FR) · es: {card.authorEs || 'okänd'} · en: {card.authorEn || 'okänd'}
         </div>
@@ -283,18 +291,21 @@ export function Round() {
   const [error, setError] = useState('');
   const [res, setRes] = useState<Result | null>(null);
   const [tally, setTally] = useState<Rating[]>([]);
+  /** Ett resultat per kort (samma index som `cards`), för sammanfattningen i slutet. */
+  const [outcomes, setOutcomes] = useState<ServerOutcome[]>([]);
   const shownAt = useRef(0);
   const [offlineNote, setOfflineNote] = useState(false);
 
   const load = useCallback(async () => {
-    setPhase('loading'); setError(''); setIdx(0); setTally([]); setRes(null);
+    setPhase('loading'); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null);
     let r: SessionResponse | undefined;
     try {
-      r = await api.session(mode, 10, collection);
-      if (!collection) void cacheSet(sessionCacheKey(mode), r);
+      // Utan size: servern använder rundstorleken ur inställningarna.
+      r = await api.session(mode, undefined, collection);
+      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection), r);
     } catch (e) {
-      if (e instanceof ApiError && e.network && !collection) {
-        r = await cacheGet<SessionResponse>(sessionCacheKey(mode));
+      if (e instanceof ApiError && e.network) {
+        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection));
         if (r) setOfflineNote(true);
       }
       if (!r) { setError((e as Error).message); setPhase('error'); return; }
@@ -316,8 +327,11 @@ export function Round() {
     const elapsedMs = Date.now() - shownAt.current;
     const verdict = gradeAnswer(given, card.answer);
     const rating = deriveRating(verdict, mode, elapsedMs, hint);
-    const result: Result = { given, verdict, rating, pending: false, known: false };
+    const at = idx;
+    const before = card.masteryPct;
+    const result: Result = { given, verdict, rating, pending: false, known: false, outcome: { masteryBefore: before } };
     setRes(result);
+    setOutcomes((o) => { const n = [...o]; n[at] = result.outcome; return n; });
     setPhase('feedback');
     void play(card.audioUrl);
     const body = { clozeId: card.clozeId, mode, answer: given, elapsedMs, hintUsed: hint, clientId: newId(), answeredAt: new Date().toISOString() };
@@ -325,7 +339,9 @@ export function Round() {
     setTally((t) => [...t, rating]);
     try {
       const s: ReviewResponse = await api.review(body);
-      setRes((r) => (r ? { ...r, verdict: s.verdict, rating: s.rating, nextDueAt: s.nextDueAt, intervalDays: s.intervalDays } : r));
+      const outcome = applyServerReview(before, s);
+      setRes((r) => (r ? { ...r, verdict: s.verdict, rating: s.rating, nextDueAt: s.nextDueAt, intervalDays: s.intervalDays, outcome } : r));
+      setOutcomes((o) => { const n = [...o]; n[at] = outcome; return n; });
       setTally((t) => [...t.slice(0, -1), s.rating]);
     } catch (e) {
       if (e instanceof ApiError && !e.network && e.status !== 401) return; // servern nekade; spara inte om
@@ -337,10 +353,13 @@ export function Round() {
 
   async function known() {
     if (!card) return;
+    const at = idx;
     setRes((r) => (r ? { ...r, known: true } : r));
     try {
       const k = await api.known(card.clozeId);
-      setRes((r) => (r ? { ...r, intervalDays: k.intervalDays, nextDueAt: k.nextDueAt, rating: 'easy' } : r));
+      const outcome = applyKnown(card.masteryPct, k.masteryPct);
+      setRes((r) => (r ? { ...r, intervalDays: k.intervalDays, nextDueAt: k.nextDueAt, rating: 'easy', outcome } : r));
+      setOutcomes((o) => { const n = [...o]; n[at] = outcome; return n; });
     } catch {
       const userId = getAuth().user?.id;
       if (!userId) return;
@@ -374,6 +393,7 @@ export function Round() {
     const good = tally.filter((r) => r === 'good' || r === 'easy').length;
     const hard = tally.filter((r) => r === 'hard').length;
     const again = tally.filter((r) => r === 'again').length;
+    const sum = summarizeRound(outcomes);
     return (
       <div className="screen">
         <div className="center">
@@ -384,6 +404,11 @@ export function Round() {
             <div className="tile"><b style={{ color: 'var(--warn)' }}>{hard}</b><span>svåra</span></div>
             <div className="tile"><b style={{ color: 'var(--bad)' }}>{again}</b><span>missade</span></div>
           </div>
+          <div className="tiles" style={{ width: '100%', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }} data-testid="round-summary">
+            <div className="tile"><b style={{ color: 'var(--accent-ink)' }}>{thousands(sum.points)}</b><span>poäng i rundan</span></div>
+            <div className="tile"><b>{sum.levelUps}</b><span>{sum.levelUps === 1 ? 'kort steg i nivå' : 'kort steg i nivå'}</span></div>
+          </div>
+          {sum.unconfirmed > 0 && <p className="muted" style={{ fontSize: 13 }}>{sum.unconfirmed} svar väntar på synk. Poäng och nivå visas när de är skickade.</p>}
           <SyncBadge />
         </div>
         <button className="btn-primary" onClick={() => void load()}>En runda till</button>

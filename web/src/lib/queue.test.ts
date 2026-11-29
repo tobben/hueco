@@ -20,6 +20,26 @@ const body = (id: number) => ({ clozeId: id, mode: 'type' as const, answer: 'x',
 const review = (id: number, userId: string, createdAt = id) => ({ id: `c${id}`, kind: 'review' as const, body: body(id), createdAt, userId });
 const ok = () => new Response(JSON.stringify({ verdict: 'correct', rating: 'good', correctAnswer: 'x', nextDueAt: '2026-12-01T00:00:00Z', intervalDays: 2 }), { status: 200 });
 
+describe('förhämtad runda per samling', () => {
+  it('nyckeln skiljer samlingar åt, och "alla samlingar" skiljs från en vald', () => {
+    const all = sessionCacheKey('type', 'u1', 1);
+    const one = sessionCacheKey('type', 'u1', 1, 'top-1000');
+    const other = sessionCacheKey('type', 'u1', 1, 'top-5000');
+    expect(new Set([all, one, other]).size).toBe(3);
+    expect(sessionCacheKey('type', 'u1', 1, null)).toBe(all);
+    expect(sessionCacheKey('type', 'u1', 1, undefined)).toBe(all);
+    expect(one).toBe('u1:1:session:type:top-1000');
+  });
+
+  it('en runda ur en samling hamnar inte under en annan samlings nyckel', async () => {
+    await cacheSet(sessionCacheKey('type', 'u2', 1, 'top-1000'), { cards: [1] });
+    expect(await cacheGet(sessionCacheKey('type', 'u2', 1, 'top-5000'))).toBeUndefined();
+    expect(await cacheGet(sessionCacheKey('type', 'u2', 1))).toBeUndefined();
+    expect(await cacheGet(sessionCacheKey('type', 'u2', 1, 'top-1000'))).toEqual({ cards: [1] });
+    await purgeUser('u2');
+  });
+});
+
 describe('offline-kö', () => {
   beforeEach(async () => {
     vi.restoreAllMocks();
@@ -27,6 +47,24 @@ describe('offline-kö', () => {
     for (const u of ['u1', 'u2', 'u3']) await purgeUser(u);
     login('u1');
     await flushQueue(); // tömmer eventuella legacy-poster
+  });
+
+  it('obekräftad e-post (403 email_not_verified) kastar inte bort köade svar: de väntar tills adressen är bekräftad', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ error: 'Bekräfta din e-postadress först.', code: 'email_not_verified' }), { status: 403 }));
+    await enqueue(review(1, 'u1'));
+    await enqueue(review(2, 'u1'));
+    expect(await flushQueue()).toBe(0);
+    expect(await queueSize()).toBe(2);            // kvar, inte bortkastade
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok());
+    expect(await flushQueue()).toBe(2);           // skickas när spärren är lyft
+    expect(await queueSize()).toBe(0);
+  });
+
+  it('ett vanligt 403 (inte spärren) kastas bort som övriga 4xx', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify({ error: 'Nej', code: null }), { status: 403 }));
+    await enqueue(review(9, 'u1'));
+    await flushQueue();
+    expect(await queueSize()).toBe(0);
   });
 
   it('töms i ordning när nätet fungerar', async () => {

@@ -1,7 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
-import { Back } from '../components/Icons';
+import { Back, Check, Info } from '../components/Icons';
+import { EmailBanner } from '../components/EmailBanner';
+import { NumberStepper } from '../components/NumberStepper';
+import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
 import { flushQueue, purgeUser } from '../lib/queue';
 import { files } from '../platform';
@@ -54,6 +57,55 @@ export function Settings() {
       setAccMsg('Namnet är sparat.');
     } catch (e) { setAccErr((e as Error).message); }
   }
+  // --- byt lösenord ---
+  const [pwOpen, setPwOpen] = useState(false);
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [repPw, setRepPw] = useState('');
+  const [pwMsg, setPwMsg] = useState('');
+  const [pwErr, setPwErr] = useState('');
+  const [pwBusy, setPwBusy] = useState(false);
+
+  async function changePassword(e: FormEvent) {
+    e.preventDefault();
+    setPwMsg(''); setPwErr('');
+    if (!curPw) { setPwErr('Skriv ditt nuvarande lösenord.'); return; }
+    const invalid = validatePasswordPair(newPw, repPw);
+    if (invalid) { setPwErr(invalid); return; }
+    setPwBusy(true);
+    try {
+      // Svaret är en ny session som ersätter de lagrade tokens, så att den här enheten inte loggas ut.
+      await api.changePassword(curPw, newPw);
+      setPwMsg('Lösenordet är bytt. Dina andra enheter är utloggade.');
+      setPwOpen(false); setCurPw(''); setNewPw(''); setRepPw('');
+      void flushQueue();
+    } catch (err) { setPwErr((err as Error).message); }
+    finally { setPwBusy(false); }
+  }
+
+  // --- byt e-post ---
+  const [emOpen, setEmOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState('');
+  const [emPw, setEmPw] = useState('');
+  const [emMsg, setEmMsg] = useState('');
+  const [emErr, setEmErr] = useState('');
+  const [emBusy, setEmBusy] = useState(false);
+
+  async function changeEmail(e: FormEvent) {
+    e.preventDefault();
+    setEmMsg(''); setEmErr('');
+    const invalid = validateEmail(newEmail);
+    if (invalid) { setEmErr(invalid); return; }
+    if (!emPw) { setEmErr('Skriv ditt lösenord för att bekräfta.'); return; }
+    setEmBusy(true);
+    try {
+      await api.changeEmail(newEmail.trim(), emPw);
+      setEmMsg('Vi har skickat en länk till den nya adressen. Adressen byts när du öppnar den.');
+      setEmOpen(false); setNewEmail(''); setEmPw('');
+    } catch (err) { setEmErr((err as Error).message); }
+    finally { setEmBusy(false); }
+  }
+
   async function logout() {
     await api.logout(getAuth().refreshToken);
     signOut();
@@ -98,10 +150,14 @@ export function Settings() {
           <h1 className="title">Inställningar</h1>
         </div>
 
+        <EmailBanner />
         <div className="sec-title">Konto</div>
         <div className="field">
           <span className="lab">Inloggad som</span>
           <div id="acc-email" style={{ fontSize: 16, overflowWrap: 'anywhere' }}>{auth.user?.email}</div>
+          {auth.me && (auth.me.emailVerified
+            ? <span className="status-badge ok" data-testid="verified-status"><Check width={16} height={16} />E-postadressen är bekräftad</span>
+            : <span className="status-badge no" data-testid="verified-status"><Info width={16} height={16} />E-postadressen är inte bekräftad</span>)}
         </div>
         <div className="field">
           <label htmlFor="dname">Visningsnamn (visas i hälsningen)</label>
@@ -114,6 +170,36 @@ export function Settings() {
           <button className="btn-ghost" style={{ flex: 1 }} onClick={logout}>Logga ut</button>
           <button className="btn-ghost" style={{ flex: 1 }} onClick={logoutAll}>Logga ut överallt</button>
         </div>
+
+        {pwMsg && <div className="toast" role="status">{pwMsg}</div>}
+        {!pwOpen ? (
+          <button className="btn-ghost" onClick={() => { setPwOpen(true); setPwMsg(''); }}>Byt lösenord</button>
+        ) : (
+          <form className="sub-section" aria-labelledby="pw-h" onSubmit={changePassword} noValidate>
+            <div className="sec-title" id="pw-h">Byt lösenord</div>
+            <div className="field"><label htmlFor="cp-cur">Nuvarande lösenord</label><input id="cp-cur" type="password" value={curPw} autoComplete="current-password" onChange={(e) => setCurPw(e.target.value)} /></div>
+            <div className="field"><label htmlFor="cp-new">Nytt lösenord</label><input id="cp-new" type="password" value={newPw} autoComplete="new-password" onChange={(e) => setNewPw(e.target.value)} /><span className="hint">Minst 10 tecken. Dina andra enheter loggas ut.</span></div>
+            <div className="field"><label htmlFor="cp-rep">Upprepa nya lösenordet</label><input id="cp-rep" type="password" value={repPw} autoComplete="new-password" onChange={(e) => setRepPw(e.target.value)} /></div>
+            {pwErr && <div className="notice" role="alert">{pwErr}</div>}
+            <button className="btn-primary" type="submit" disabled={pwBusy}>{pwBusy ? 'Sparar…' : 'Byt lösenord'}</button>
+            <button className="btn-text" type="button" onClick={() => { setPwOpen(false); setPwErr(''); setCurPw(''); setNewPw(''); setRepPw(''); }}>Avbryt</button>
+          </form>
+        )}
+
+        {emMsg && <div className="toast" role="status">{emMsg}</div>}
+        {!emOpen ? (
+          <button className="btn-ghost" onClick={() => { setEmOpen(true); setEmMsg(''); }}>Byt e-postadress</button>
+        ) : (
+          <form className="sub-section" aria-labelledby="em-h" onSubmit={changeEmail} noValidate>
+            <div className="sec-title" id="em-h">Byt e-postadress</div>
+            <div className="field"><label htmlFor="ce-new">Ny e-postadress</label><input id="ce-new" type="email" value={newEmail} autoComplete="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setNewEmail(e.target.value)} /><span className="hint">Vi skickar en länk till den nya adressen. Den byts först när du öppnar länken.</span></div>
+            <div className="field"><label htmlFor="ce-pw">Ditt lösenord</label><input id="ce-pw" type="password" value={emPw} autoComplete="current-password" onChange={(e) => setEmPw(e.target.value)} /></div>
+            {emErr && <div className="notice" role="alert">{emErr}</div>}
+            <button className="btn-primary" type="submit" disabled={emBusy}>{emBusy ? 'Skickar…' : 'Skicka bekräftelselänk'}</button>
+            <button className="btn-text" type="button" onClick={() => { setEmOpen(false); setEmErr(''); setNewEmail(''); setEmPw(''); }}>Avbryt</button>
+          </form>
+        )}
+
         <button className="btn-ghost" onClick={exportData}>Hämta min data</button>
         {!confirmDelete ? (
           <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmDelete(true)}>Radera mitt konto…</button>
@@ -156,8 +242,16 @@ export function Settings() {
           </div>
         </div>
 
-        <div className="sec-title" style={{ marginTop: 8 }}>Träning</div>
+        <div className="sec-title" style={{ marginTop: 8 }}>Övning</div>
         {error && <div className="notice" role="alert">{error}</div>}
+        {srv && (
+          <>
+            <NumberStepper label="Meningar per runda" min={5} max={50} value={srv.roundSize} onChange={(v) => setSrv({ ...srv, roundSize: v })} hint="Så många kort får du i varje runda (5–50)." />
+            <NumberStepper label="Högst så många repetitioner per runda" min={0} max={50} value={srv.maxReviewsPerRound} onChange={(v) => setSrv({ ...srv, maxReviewsPerRound: v })} hint="0 = bara nya meningar. Resten av rundan fylls med nya meningar." />
+          </>
+        )}
+
+        <div className="sec-title" style={{ marginTop: 8 }}>Träning</div>
         {srv && (
           <>
             <div className="field">

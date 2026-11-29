@@ -2,16 +2,20 @@ import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { setTokens, useAuth } from '../lib/auth';
+import { MIN_PASSWORD } from '../lib/forms';
 import { loadMe } from '../lib/session';
 
 type Tab = 'login' | 'register';
-export const MIN_PASSWORD = 10;
+export { MIN_PASSWORD };
 
 export function Login() {
   const auth = useAuth();
   const nav = useNavigate();
   const loc = useLocation();
-  const from = (loc.state as { from?: string } | null)?.from ?? '/';
+  const navState = loc.state as { from?: string; notice?: string } | null;
+  const from = navState?.from ?? '/';
+  // Visas till exempel efter ett lyckat lösenordsbyte via länk i mejl.
+  const notice = navState?.notice ?? '';
 
   const [tab, setTab] = useState<Tab>('login');
   const [email, setEmail] = useState('');
@@ -61,6 +65,8 @@ export function Login() {
           <button role="tab" id="tab-register" aria-selected={register} aria-controls="auth-panel" type="button" onClick={() => { setTab('register'); setError(''); }}>Skapa konto</button>
         </div>
 
+        {notice && <div className="notice-ok" role="status">{notice}</div>}
+
         <form id="auth-panel" role="tabpanel" aria-labelledby={register ? 'tab-register' : 'tab-login'} onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {register && (
             <div className="field">
@@ -79,6 +85,7 @@ export function Login() {
           </div>
           {error && <div className="notice" role="alert">{error}</div>}
           <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Vänta…' : register ? 'Skapa konto' : 'Logga in'}</button>
+          {!register && <Link to="/glomt-losenord" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>Glömt lösenord?</Link>}
         </form>
 
         <Link to="/om" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>Om Hueco och källor</Link>

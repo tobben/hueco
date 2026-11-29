@@ -4,6 +4,9 @@ import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Arrow, Flame, Gear } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
+import { EmailBanner } from '../components/EmailBanner';
+import { CollectionProgress } from '../components/CollectionProgress';
+import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cacheSet, sessionCacheKey } from '../lib/queue';
@@ -24,20 +27,29 @@ export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [cols, setCols] = useState<CollectionInfo[]>([]);
   const [error, setError] = useState('');
+  const [roundSize, setRoundSize] = useState<number | null>(null);
+  const active = useActiveCollection();
 
   useEffect(() => {
     api.stats().then(setStats).catch((e: Error) => setError(e.message));
     api.collections().then(setCols).catch(() => undefined);
+    api.settings().then((r) => setRoundSize(r.roundSize)).catch(() => undefined);
   }, [courseId]);
 
-  // Hämta rundan i förväg så att den går att spela offline.
+  // En vald samling som inte finns längre nollställs, så att man inte fastnar på en tom runda.
   useEffect(() => {
-    api.session(s.mode, 10).then((r) => cacheSet(sessionCacheKey(s.mode), r)).catch(() => undefined);
-  }, [s.mode, courseId]);
+    if (active && cols.length > 0 && !cols.some((c) => c.slug === active)) setActiveCollection(null);
+  }, [active, cols]);
+
+  // Hämta rundan i förväg så att den går att spela offline. Servern bestämmer rundstorleken ur inställningarna.
+  useEffect(() => {
+    api.session(s.mode, undefined, active).then((r) => cacheSet(sessionCacheKey(s.mode, undefined, undefined, active), r)).catch(() => undefined);
+  }, [s.mode, courseId, active]);
 
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
   const pct = stats ? Math.min(100, Math.round((stats.learnedLemmas / goal) * 100)) : 0;
   const first = (auth.me?.displayName ?? auth.user?.displayName ?? '').trim();
+  const activeName = cols.find((c) => c.slug === active)?.name ?? null;
   const modes = s.sound ? MODES : MODES.filter((m) => m.id !== 'listen');
 
   // Ljud av: ett sparat Lyssna-val faller tillbaka på Flerval.
@@ -58,6 +70,7 @@ export function Home() {
       </div>
 
       <SyncBadge />
+      <EmailBanner />
       {error && <div className="notice" role="alert">{error}</div>}
 
       <div className="card">
@@ -69,14 +82,21 @@ export function Home() {
               <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>nya meningar</div></div>
             </div>
           </div>
-          <div className="streak"><Flame />{stats?.streak ?? 0} {stats?.streak === 1 ? 'dag' : 'dagar'}</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
+            <div className="streak"><Flame />{stats?.streak ?? 0} {stats?.streak === 1 ? 'dag' : 'dagar'}</div>
+            {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
+          </div>
         </div>
         <div className="seg" role="group" aria-label="Spelläge" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
           ))}
         </div>
-        <button className="btn-primary" onClick={() => nav(`/runda/${s.mode}`)}>Starta runda · 10 kort <Arrow /></button>
+        <div className="active-chip">
+          <span className="chip" data-testid="active-collection">Övar: {active ? (activeName ?? active) : 'Alla samlingar'}</span>
+          {active && <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>}
+        </div>
+        <button className="btn-primary" onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -93,15 +113,19 @@ export function Home() {
 
       <div>
         <div className="sec-title" style={{ marginBottom: 8 }}>Samlingar</div>
-        {cols.map((c) => (
-          <div className="list-row" key={c.slug}>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: 15 }}>{c.name}</div>
-              <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{thousands(c.seen)} av {thousands(c.total)} meningar</div>
-            </div>
-            <div style={{ fontSize: 14, fontWeight: 600 }}>{c.total ? Math.round((c.seen / c.total) * 100) : 0} %</div>
-          </div>
-        ))}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          {cols.map((c) => (
+            <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}
+              onClick={() => setActiveCollection(active === c.slug ? null : c.slug)}>
+              <span className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+                <span style={{ fontSize: 15 }}>{c.name}</span>
+                <span style={{ fontSize: 14, fontWeight: 600 }}>{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
+              </span>
+              <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
+              <span className="muted" style={{ fontSize: 13 }}>inlärda {thousands(c.learned)} av {thousands(c.total)} · sedda {thousands(c.seen)}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </Shell>
   );

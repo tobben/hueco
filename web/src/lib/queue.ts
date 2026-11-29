@@ -1,6 +1,7 @@
 import { api, ApiError } from '../api';
 import { asyncStore } from '../platform';
 import { getAuth } from './auth';
+import { EMAIL_NOT_VERIFIED } from './gate';
 import type { ReviewRequest } from './types';
 
 /**
@@ -52,9 +53,17 @@ export async function purgeUser(userId: string) {
   notify();
 }
 
-/** Nyckel för en förhämtad runda. Innehåller användare och kurs så att inget läcker mellan konton eller kurser. */
-export function sessionCacheKey(mode: string, userId = getAuth().user?.id, courseId = getAuth().me?.activeCourseId): string {
-  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}`;
+/**
+ * Nyckel för en förhämtad runda. Innehåller användare, kurs och vald samling så att inget läcker mellan konton, kurser
+ * eller samlingar (en runda ur "Topp 1 000" ska inte spelas när man valt en annan).
+ */
+export function sessionCacheKey(
+  mode: string,
+  userId = getAuth().user?.id,
+  courseId = getAuth().me?.activeCourseId,
+  collection?: string | null
+): string {
+  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}${collection ? `:${collection}` : ''}`;
 }
 
 export async function cacheSet(key: string, value: unknown) {
@@ -87,6 +96,8 @@ export async function flushQueue(): Promise<number> {
         await queue.del(it.id);
         sent++;
       } catch (e) {
+        // Obekräftad e-post: svaren är inte fel, de får vänta tills adressen är bekräftad.
+        if (e instanceof ApiError && e.code === EMAIL_NOT_VERIFIED) break;
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
           await queue.del(it.id);
           continue;

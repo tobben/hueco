@@ -55,7 +55,7 @@ describe('v1-anrop', () => {
     const s = fakeServer();
     await api.stats();
     await api.session('type', 5, 'top-1000');
-    setMe({ ...user, courses: [{ id: 7, name: 'Spanska', targetLanguage: 'es', supportLanguage: 'en' }], activeCourseId: 7 });
+    setMe({ ...user, courses: [{ id: 7, name: 'Spanska', targetLanguage: 'es', supportLanguage: 'en', startRank: 0, estimatedVocabulary: null, cefr: null, placementAt: null }], activeCourseId: 7, emailVerified: true });
     expect(getActiveCourseId()).toBe(7);
     await api.stats();
     await api.collections();
@@ -211,5 +211,133 @@ describe('konto', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"a":1}', { status: 200 }));
     const blob = await api.exportMe();
     expect(await blob.text()).toBe('{"a":1}');
+  });
+});
+
+describe('byta lösenord och e-post', () => {
+  const calls = () => (globalThis.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
+
+  it('ersätter lagrade tokens med den nya sessionen, så att den här enheten inte loggas ut', async () => {
+    setMe({ ...user, courses: [{ id: 1, name: 'Spanska', targetLanguage: 'es', supportLanguage: 'en', startRank: 0, estimatedVocabulary: null, cefr: null, placementAt: null }], activeCourseId: 1, emailVerified: true });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json(tokens(5)));
+    const before = getAuth().refreshToken;
+
+    await api.changePassword('gammalt-losenord', 'nytt-langt-losenord');
+
+    const [url, init] = calls()[0];
+    expect(url).toBe('/api/v1/me/change-password');
+    expect(JSON.parse(String(init.body))).toEqual({ currentPassword: 'gammalt-losenord', newPassword: 'nytt-langt-losenord' });
+    expect(before).toBe('refresh-1');
+    expect(getAuth().accessToken).toBe('access-5');
+    expect(getAuth().refreshToken).toBe('refresh-5');
+    expect(isLoggedIn()).toBe(true);
+    expect(getAuth().me?.activeCourseId).toBe(1);   // profilen behålls (samma användare)
+  });
+
+  it('fel nuvarande lösenord (403): tydligt meddelande, tokens oförändrade, fortfarande inloggad', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'Fel lösenord.', code: null }, 403));
+    const err = await api.changePassword('fel', 'nytt-langt-losenord').catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.status).toBe(403);
+    expect(err.message).toBe('Fel nuvarande lösenord.');
+    expect(getAuth().accessToken).toBe('access-1');
+    expect(isLoggedIn()).toBe(true);
+  });
+
+  it('för kort nytt lösenord (400): serverns text visas', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'Lösenordet måste vara minst 10 tecken.', code: null }, 400));
+    const err = await api.changePassword('gammalt', 'kort').catch((e) => e);
+    expect(err.message).toBe('Lösenordet måste vara minst 10 tecken.');
+    expect(getAuth().accessToken).toBe('access-1');
+  });
+
+  it('byt e-post: 204 lyckas, 403 = fel lösenord, 409 = upptagen, 400 = serverns text', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+    spy.mockResolvedValueOnce(new Response(null, { status: 204 }));
+    await expect(api.changeEmail('ny@b.se', 'losenord-123')).resolves.toBeUndefined();
+    expect(JSON.parse(String(calls()[0][1].body))).toEqual({ newEmail: 'ny@b.se', password: 'losenord-123' });
+
+    spy.mockResolvedValueOnce(json({ error: 'Fel lösenord.', code: null }, 403));
+    expect((await api.changeEmail('ny@b.se', 'x').catch((e) => e)).message).toBe('Fel lösenord.');
+    spy.mockResolvedValueOnce(json({ error: 'E-postadressen används redan.', code: null }, 409));
+    expect((await api.changeEmail('ny@b.se', 'x').catch((e) => e)).message).toBe('Den adressen används redan.');
+    spy.mockResolvedValueOnce(json({ error: 'Det är redan din e-postadress.', code: null }, 400));
+    expect((await api.changeEmail('a@b.se', 'x').catch((e) => e)).message).toBe('Det är redan din e-postadress.');
+  });
+});
+
+describe('publika flöden (länkar i mejl)', () => {
+  const lastCall = () => {
+    const c = (globalThis.fetch as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls.at(-1)!;
+    return { url: c[0], init: c[1], auth: new Headers(c[1].headers).get('Authorization') };
+  };
+
+  it('skickas utan token, till rätt adress och med rätt kropp', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
+    await api.forgotPassword('a@b.se');
+    expect(lastCall().url).toBe('/api/v1/auth/forgot-password');
+    expect(lastCall().auth).toBeNull();
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({ email: 'a@b.se' });
+
+    await api.resetPassword('tok', 'nytt-langt-losenord');
+    expect(lastCall().url).toBe('/api/v1/auth/reset-password');
+    expect(JSON.parse(String(lastCall().init.body))).toEqual({ token: 'tok', newPassword: 'nytt-langt-losenord' });
+
+    await api.verifyEmail('tok2');
+    expect(lastCall().url).toBe('/api/v1/auth/verify-email');
+    await api.confirmEmailChange('tok3');
+    expect(lastCall().url).toBe('/api/v1/auth/confirm-email-change');
+    expect(lastCall().auth).toBeNull();
+  });
+
+  it('en ogiltig länk (400 invalid_token) ger samma tydliga text och exponerar koden', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => json({ error: 'servertext', code: 'invalid_token' }, 400));
+    for (const call of [() => api.verifyEmail('x'), () => api.resetPassword('x', 'nytt-langt-losenord'), () => api.confirmEmailChange('x')]) {
+      const err = await call().catch((e) => e);
+      expect(err).toBeInstanceOf(ApiError);
+      expect(err.code).toBe('invalid_token');
+      expect(err.message).toBe('Länken är ogiltig eller har gått ut.');
+    }
+  });
+
+  it('för svagt lösenord vid återställning (400 utan kod) visar serverns text och är inte ett länkfel', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'Lösenordet måste vara minst 10 tecken.', code: null }, 400));
+    const err = await api.resetPassword('tok', 'kort').catch((e) => e);
+    expect(err.code).toBeNull();
+    expect(err.message).toBe('Lösenordet måste vara minst 10 tecken.');
+  });
+
+  it('upptagen adress vid bekräftelse (409) ger en tydlig text', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(json({ error: 'E-postadressen används redan.', code: null }, 409));
+    expect((await api.confirmEmailChange('x').catch((e) => e)).message).toBe('Den adressen hann bli upptagen. Välj en annan i Inställningar.');
+  });
+
+  it('nätverksfel är ett nätverksfel (inte ett länkfel)', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('offline'));
+    const err = await api.forgotPassword('a@b.se').catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.network).toBe(true);
+  });
+
+  it('skicka om verifiering kräver inloggning och går till rätt adress', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(null, { status: 204 }));
+    await api.resendVerification();
+    expect(lastCall().url).toBe('/api/v1/auth/resend-verification');
+    expect(lastCall().init.method).toBe('POST');
+    expect(lastCall().auth).toBe('Bearer access-1');
+  });
+});
+
+describe('session utan size', () => {
+  it('utelämnar size så att servern använder rundstorleken ur inställningarna', async () => {
+    const s = fakeServer();
+    await api.session('type');
+    await api.session('choice', undefined, 'top-1000');
+    await api.session('choice', undefined, null);
+    expect(s.calls.map((c) => c.url)).toEqual([
+      '/api/v1/session?mode=type',
+      '/api/v1/session?mode=choice&collection=top-1000',
+      '/api/v1/session?mode=choice'
+    ]);
   });
 });
