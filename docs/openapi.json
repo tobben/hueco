@@ -432,6 +432,23 @@
         },
         "type": "object"
       },
+      "GoalDto": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reached": {
+            "type": "boolean"
+          },
+          "target": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "HealthDto": {
         "additionalProperties": false,
         "properties": {
@@ -815,6 +832,10 @@
       "SettingsDto": {
         "additionalProperties": false,
         "properties": {
+          "dailyGoalPoints": {
+            "format": "int32",
+            "type": "integer"
+          },
           "maxReviewsPerDay": {
             "format": "int32",
             "type": "integer"
@@ -857,6 +878,9 @@
       "StatsDto": {
         "additionalProperties": false,
         "properties": {
+          "goal": {
+            "$ref": "#/components/schemas/GoalDto"
+          },
           "hardest": {
             "items": {
               "type": "string"
@@ -1970,6 +1994,13 @@
           {
             "in": "query",
             "name": "collection",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "focus",
             "schema": {
               "type": "string"
             }

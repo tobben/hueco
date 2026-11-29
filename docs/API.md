@@ -98,6 +98,10 @@ Nästa runda. Förfallna kort först (mest försenade först), sedan nya kort ef
 inom dagens gränser. `collection` är valfri. `size` är valfri: utelämnas den används `roundSize` ur inställningarna (standard 10).
 Högst `maxReviewsPerRound` förfallna kort tas med (0 = bara nya meningar).
 
+**`focus=hard`** ger i stället en omgång **extra övning på svåra ord**: kort man sett minst två gånger, med högst FSRS-svårighet först
+(därefter flest missar), oavsett förfallodatum och utan hänsyn till dagens gränser. Respekterar `size`, `collection` och läge. Repetitionerna
+räknas som vanliga (de påverkar schemat och ger poäng, men halva poängen om de sker långt före förfallodagen). Okänt `focus` ger `400`.
+
 ```json
 {
   "cards": [
@@ -182,7 +186,8 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   "today": { "reviewed": 14, "dueRemaining": 23, "newRemaining": 20 },
   "tomorrow": { "due": 41, "new": 20 },
   "hardest": [ "por / para", "quedarse" ],
-  "points": { "today": 120, "week": 640, "total": 5210 }
+  "points": { "today": 120, "week": 640, "total": 5210 },
+  "goal": { "target": 100, "points": 120, "reached": true }
 }
 ```
 
@@ -192,6 +197,7 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 * `learnedThisWeek` = lemman vars första repetition skedde de senaste 7 dagarna.
 * `learnedLemmas` = distinkta lemman med ett kort som är 100 % mastered (Review-tillstånd och stabilitet ≥ 60 dagar).
 * `points` = summa av poäng för kursen: idag (lokalt dygn), senaste 7 dagarna och totalt.
+* `goal` = dagligt mål i poäng (`dailyGoalPoints` i inställningarna). `target` 0 betyder inget mål, och `reached` är då alltid false.
 * `hardest` = upp till 4 lemman med högst svårighet bland nyligen sedda kort.
 
 ## GET /api/v1/collections
@@ -207,11 +213,11 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 ```json
 { "newPerDay": 20, "maxReviewsPerDay": 200, "targetRetention": 0.9,
   "preferredVoice": "es-ES-ElviraNeural", "timeZone": "Europe/Stockholm",
-  "roundSize": 10, "maxReviewsPerRound": 50 }
+  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100 }
 ```
 
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
-Utelämnas de vid `PUT` blir de 10 respektive 50.
+`dailyGoalPoints` 0–10 000 (0 = inget mål, standard 100). Utelämnas de vid `PUT` blir de 10, 50 respektive 100.
 
 ## Förklaringar (AI)
 

@@ -57,7 +57,10 @@ public record StatsDto(
     TodayStatsDto Today,
     TomorrowStatsDto Tomorrow,
     IReadOnlyList<string> Hardest,
-    PointsDto Points);
+    PointsDto Points,
+    GoalDto Goal);
+
+public record GoalDto(int Target, int Points, bool Reached);
 
 public record PointsDto(int Today, int Week, int Total);
 
@@ -74,7 +77,8 @@ public record SettingsDto(
     string PreferredVoice,
     string TimeZone,
     int RoundSize = 10,
-    int MaxReviewsPerRound = 50);
+    int MaxReviewsPerRound = 50,
+    int DailyGoalPoints = 100);
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl);
 

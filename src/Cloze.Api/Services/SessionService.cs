@@ -36,7 +36,22 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
         return new TodayCountsDto(dueAvailable, newAvailable);
     }
 
-    public async Task<SessionDto> BuildAsync(PlayMode mode, int? requestedSize, string? collection, int courseId, CancellationToken ct)
+    /// <summary>
+    /// Extra övning på det som är svårast just nu: kort man sett minst två gånger, med högst FSRS-svårighet först och därefter flest
+    /// missar. Ignorerar förfallodatum och dagens gränser (det är frivillig extra övning), men repetitionerna räknas som vanliga.
+    /// </summary>
+    private async Task<List<Row>> HardCardsAsync(PlayMode mode, string? collection, int courseId, int size, CancellationToken ct)
+    {
+        var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2);
+        if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
+        if (mode == PlayMode.Listen) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
+        return await q.OrderByDescending(c => c.Difficulty).ThenByDescending(c => c.Lapses).ThenBy(c => c.ClozeId)
+            .Take(size)
+            .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability))
+            .ToListAsync(ct);
+    }
+
+    public async Task<SessionDto> BuildAsync(PlayMode mode, int? requestedSize, string? collection, int courseId, CancellationToken ct, bool hardOnly = false)
     {
         var settings = await settingsService.GetAsync(ct);
         var size = Math.Clamp(requestedSize ?? settings.RoundSize, 1, MaxRoundSize);
@@ -46,6 +61,9 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
 
         var startRank = await GetStartRankAsync(courseId, ct);
         var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, startRank, ct);
+
+        if (hardOnly)
+            return new SessionDto((await HardCardsAsync(mode, collection, courseId, size, ct)).Select(r => ToDto(r, mode)).ToList(), counts);
 
         // Förfallna kort först, de mest försenade först.
         // Högst så många repetitioner per runda som användaren ställt in (0 = bara nya meningar).

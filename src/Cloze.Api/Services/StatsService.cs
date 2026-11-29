@@ -92,6 +92,7 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             new TodayStatsDto(reviewedToday, today.DueRemaining, today.NewRemaining),
             new TomorrowStatsDto(Math.Min(dueByTomorrowEnd, settings.MaxReviewsPerDay), Math.Min(newAvailable, settings.NewPerDay)),
             hardest.Distinct().Take(4).ToList(),
-            new PointsDto(pointsToday, pointsWeek, pointsTotal));
+            new PointsDto(pointsToday, pointsWeek, pointsTotal),
+            new GoalDto(settings.DailyGoalPoints, pointsToday, settings.DailyGoalPoints > 0 && pointsToday >= settings.DailyGoalPoints));
     }
 }

@@ -118,6 +118,8 @@ public class AppSettings
     public int RoundSize { get; set; } = 10;
     /// <summary>Högst så här många förfallna kort i en runda. 0 = bara nya meningar.</summary>
     public int MaxReviewsPerRound { get; set; } = 50;
+    /// <summary>Dagligt mål i poäng. 0 = inget mål.</summary>
+    public int DailyGoalPoints { get; set; } = 100;
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";

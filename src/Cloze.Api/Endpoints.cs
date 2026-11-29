@@ -38,13 +38,14 @@ public static class Endpoints
 
         MapMe(api.MapGroup("/me").WithTags("Konto"));
 
-        api.MapGet("/session", async (string? mode, int? size, string? collection, int? course,
+        api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, int? course,
                 SessionService sessions, CourseContext courses, CancellationToken ct) =>
             {
                 if (!PlayModeExtensions.TryParse(mode ?? "choice", out var m))
                     return Results.BadRequest(new ErrorDto("mode måste vara choice, type eller listen."));
+                if (focus is not (null or "" or "hard")) return Results.BadRequest(new ErrorDto("focus måste vara hard eller utelämnas."));
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
-                return Results.Ok(await sessions.BuildAsync(m, size, collection, courseId, ct));
+                return Results.Ok(await sessions.BuildAsync(m, size, collection, courseId, ct, hardOnly: focus == "hard"));
             }).WithTags("Övning")
             .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
@@ -150,6 +151,7 @@ public static class Endpoints
                 s.TimeZone = dto.TimeZone;
                 s.RoundSize = dto.RoundSize;
                 s.MaxReviewsPerRound = dto.MaxReviewsPerRound;
+                s.DailyGoalPoints = dto.DailyGoalPoints;
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);

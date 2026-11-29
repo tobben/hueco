@@ -27,6 +27,9 @@ namespace Cloze.Data.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("DailyGoalPoints")
+                        .HasColumnType("integer");
+
                     b.Property<int>("MaxReviewsPerDay")
                         .HasColumnType("integer");
 
