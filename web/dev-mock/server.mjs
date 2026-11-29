@@ -76,7 +76,11 @@ function newState() {
     seenClientIds: new Map(),  // clientId -> sparat svar (idempotens, som servern)
     placements: [],
     placementServed: null,
-    startRank: 0
+    startRank: 0,
+    notes: new Map(),          // clozeId -> { text, updatedAt }
+    hidden: new Map(),         // clozeId -> hiddenAt (ISO)
+    reports: [],               // { clozeId, reason, comment, createdAt, resolved }
+    explainLog: []             // { at: ms } nya (inte cachade) förklaringar
   };
 }
 
@@ -107,6 +111,19 @@ function pointsFor(verdict, mode, masteryAfter, hint, early) {
   return Math.max(1, p);
 }
 
+/** Delat för alla användare, som på servern. */
+const disabledClozes = new Set();
+const explainCache = new Set();    // `${språk}:${clozeId}`
+/** Styrs via POST /__mock/explain så att tester kan simulera av, fel och dagsgräns. */
+const explainCtl = { enabled: process.env.MOCK_EXPLAIN !== 'off', fail: false, dailyLimit: 30 };
+const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowerCase();
+const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other'];
+const visible = (c, state) => !disabledClozes.has(c.clozeId) && !state.hidden.has(c.clozeId);
+const explainLeft = (state) => {
+  const sod = new Date(); sod.setHours(0, 0, 0, 0);
+  return Math.max(0, explainCtl.dailyLimit - state.explainLog.filter((e) => e.at >= sod.getTime()).length);
+};
+
 function toCard(c, mode, isNew, state) {
   const { cards, settings } = state;
   const st = cards.get(c.clozeId);
@@ -116,7 +133,7 @@ function toCard(c, mode, isNew, state) {
     options: mode === 'choice' ? shuffle([c.answer, ...c.distractors]) : null,
     audioUrl: `/audio/${c.sentenceId}.wav`, voice: settings.preferredVoice,
     lemma: c.lemma, partOfSpeech: c.partOfSpeech, frequencyRank: c.frequencyRank,
-    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: null
+    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: state.notes.get(c.clozeId)?.text ?? null
   };
 }
 
@@ -125,14 +142,22 @@ function session(url, state) {
   const mode = url.searchParams.get('mode') ?? 'choice';
   const size = Math.max(1, Math.min(50, Number(url.searchParams.get('size') ?? state.settings.roundSize)));
   const col = url.searchParams.get('collection');
-  const pool = cloze.filter((c) => !col || c.collection === col);
+  const focus = url.searchParams.get('focus');
+  if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
+  const pool = cloze.filter((c) => (!col || c.collection === col) && visible(c, state));
   const now = Date.now();
+  if (focus === 'hard') {
+    const hard = pool.filter((c) => (cards.get(c.clozeId)?.seen ?? 0) >= 2)
+      .sort((a, b) => (cards.get(b.clozeId).difficulty ?? 0) - (cards.get(a.clozeId).difficulty ?? 0) || (cards.get(b.clozeId).lapses ?? 0) - (cards.get(a.clozeId).lapses ?? 0))
+      .slice(0, size).map((c) => toCard(c, mode, false, state));
+    return [200, { cards: hard, today: remaining(state) }];
+  }
   const due = pool.filter((c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now)
     .sort((a, b) => cards.get(a.clozeId).due - cards.get(b.clozeId).due).map((c) => toCard(c, mode, false, state));
   const fresh = pool.filter((c) => !cards.has(c.clozeId) && (state.startRank === 0 || c.frequencyRank >= state.startRank)).sort((a, b) => a.frequencyRank - b.frequencyRank).map((c) => toCard(c, mode, true, state));
   // Högst maxReviewsPerRound förfallna kort (0 = bara nya), resten fylls med nya.
   const dueTake = due.slice(0, Math.min(size, state.settings.maxReviewsPerRound));
-  return { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state) };
+  return [200, { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state) }];
 }
 
 // --- rättning (samma regler som docs/API.md)
@@ -270,7 +295,7 @@ const cefrFor = (v) => (v < 1000 ? 'A1' : v < 2000 ? 'A2' : v < 3500 ? 'B1' : v 
 
 function placementStart(st) {
   // Osedda meningar, lätt först. Svaret skickas aldrig separat, bara som ett av alternativen.
-  const items = cloze.filter((c) => !st.cards.has(c.clozeId) && bandOf(c.frequencyRank) >= 0)
+  const items = cloze.filter((c) => !st.cards.has(c.clozeId) && visible(c, st) && bandOf(c.frequencyRank) >= 0)
     .sort((a, b) => a.frequencyRank - b.frequencyRank).slice(0, 20)
     .map((c) => ({ clozeId: c.clozeId, before: c.before, after: c.after, translation: c.translation, options: shuffle([c.answer, ...c.distractors]), band: bandOf(c.frequencyRank) }));
   st.placementServed = new Set(items.map((i) => i.clozeId));
@@ -387,6 +412,13 @@ const server = http.createServer(async (req, res) => {
     const to = url.searchParams.get('to')?.toLowerCase();
     return send(200, mails.filter((m) => !to || m.to === to));
   }
+  if (path === '/__mock/explain' && req.method === 'POST') {
+    const b = await readBody(req);
+    if (typeof b?.enabled === 'boolean') explainCtl.enabled = b.enabled;
+    if (typeof b?.fail === 'boolean') explainCtl.fail = b.fail;
+    if (Number.isInteger(b?.dailyLimit)) explainCtl.dailyLimit = b.dailyLimit;
+    return send(200, explainCtl);
+  }
   if (path === '/__mock/advance' && req.method === 'POST') {
     const b = await readBody(req);
     clock.offset += Number(b?.ms ?? 0);
@@ -405,7 +437,7 @@ const server = http.createServer(async (req, res) => {
       const email = String(b.email ?? '').trim().toLowerCase();
       if (!EMAIL.test(email) || String(b.password ?? '').length < MIN_PASSWORD) return send(400, { error: `Ogiltig e-post eller lösenord (minst ${MIN_PASSWORD} tecken).` });
       if (byEmail.has(email)) return send(409, { error: 'E-posten används redan.' });
-      const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: 'user', emailVerifiedAt: null, state: newState() };
+      const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: email === ADMIN_EMAIL ? 'admin' : 'user', emailVerifiedAt: null, state: newState() };
       users.set(u.id, u); byEmail.set(email, u.id);
       sendMail(u.email, 'verify-email', u);
       return send(201, issue(u));
@@ -522,7 +554,11 @@ const server = http.createServer(async (req, res) => {
       exportedAt: iso(new Date()), profile: publicUser(user), settings: st.settings,
       cards: [...st.cards].map(([clozeId, c]) => ({ clozeId, state: 'Review', stability: c.stability ?? 1, difficulty: c.difficulty ?? 5, due: iso(c.due), lastReview: c.lastReview ? iso(c.lastReview) : null, reps: c.reps, lapses: c.lapses ?? 0 })),
       reviews: st.reviewLog,
-      notes: [], reports: [], hiddenClozeIds: [], llmUsage: [], placementResults: st.placements
+      notes: [...st.notes].map(([clozeId, n]) => ({ clozeId, text: n.text, updatedAt: n.updatedAt })),
+      reports: st.reports.map((r) => ({ clozeId: r.clozeId, reason: r.reason, comment: r.comment, createdAt: r.createdAt, resolved: r.resolved })),
+      hiddenClozeIds: [...st.hidden.keys()],
+      llmUsage: st.explainLog.map((e) => ({ at: iso(new Date(e.at)), kind: 'explain', inputTokens: 120, outputTokens: 180 })),
+      placementResults: st.placements
     },
       { 'Content-Disposition': 'attachment; filename="hueco-min-data.json"' });
   }
@@ -537,7 +573,7 @@ const server = http.createServer(async (req, res) => {
   const course = url.searchParams.get('course');
   if (course !== null && !COURSES.some((c) => String(c.id) === course)) return send(404, { error: 'Okänd kurs.' });
 
-  if (req.method === 'GET' && p === '/session') return send(200, session(url, st));
+  if (req.method === 'GET' && p === '/session') { const [code, out] = session(url, st); return send(code, out); }
   if (req.method === 'GET' && p === '/stats') return send(200, stats(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
@@ -570,6 +606,100 @@ const server = http.createServer(async (req, res) => {
     st.startRank = b.startRank;
     return send(204);
   }
+  // ----- förklaringar (AI) -----
+  if (req.method === 'GET' && p === '/explain/status') return send(200, { enabled: explainCtl.enabled, dailyLimit: explainCtl.dailyLimit, remainingToday: explainLeft(st), languages: ['sv', 'en'] });
+  if (req.method === 'POST' && p === '/explain') {
+    const b = await readBody(req);
+    const language = b?.language ?? 'sv';
+    if (!b || !['sv', 'en'].includes(language)) return send(400, { error: 'Okänt språk.' });
+    const c = cloze.find((x) => x.clozeId === b.clozeId);
+    if (!c) return send(404, { error: 'Okänd cloze.' });
+    const key = `${language}:${c.clozeId}`;
+    const text = language === 'sv'
+      ? `I meningen "${c.before}___${c.after}" passar "${c.answer}" eftersom den grammatiska formen måste stämma med subjektet. Översättning: ${c.translation}`
+      : `In "${c.before}___${c.after}" the word "${c.answer}" fits because the form must agree with the subject. Translation: ${c.translation}`;
+    const cached = explainCache.has(key);
+    if (!cached) {
+      if (!explainCtl.enabled) return send(501, { error: 'Förklaringar är avstängda.', code: 'feature_disabled' });
+      if (explainLeft(st) <= 0) return send(429, { error: 'Dagens gräns är nådd.', code: 'limit_reached' });
+      if (explainCtl.fail) return send(502, { error: 'Förklaringen kunde inte skapas just nu.', code: 'explain_failed' });
+      explainCache.add(key); st.explainLog.push({ at: Date.now() });
+    }
+    return send(200, { text, language, cached, aiGenerated: true, remainingToday: explainLeft(st) });
+  }
+
+  // ----- anteckning, dölj, rapportera -----
+  const cardAct = /^\/cards\/(\d+)\/(note|hide|report)$/.exec(p);
+  if (cardAct) {
+    const id = Number(cardAct[1]), kind = cardAct[2];
+    const known404 = cloze.some((c) => c.clozeId === id);
+    if (kind === 'note' && req.method === 'PUT') {
+      const b = await readBody(req);
+      if (!known404) return send(404, { error: 'Okänd cloze.' });
+      const text = String(b?.text ?? '').trim();
+      if (text.length > 500) return send(400, { error: 'Anteckningen får vara högst 500 tecken.' });
+      if (text) st.notes.set(id, { text, updatedAt: iso(new Date()) }); else st.notes.delete(id);
+      return send(204);
+    }
+    if (kind === 'hide' && req.method === 'POST') {
+      if (!known404) return send(404, { error: 'Okänd cloze.' });
+      if (!st.hidden.has(id)) st.hidden.set(id, iso(new Date()));
+      return send(204);
+    }
+    if (kind === 'hide' && req.method === 'DELETE') { st.hidden.delete(id); return send(204); }
+    if (kind === 'report' && req.method === 'POST') {
+      const b = await readBody(req);
+      if (!known404) return send(404, { error: 'Okänd cloze.' });
+      if (!REPORT_REASONS.includes(b?.reason)) return send(400, { error: 'Okänd orsak.' });
+      const comment = String(b.comment ?? '').trim();
+      if (comment.length > 300) return send(400, { error: 'Kommentaren får vara högst 300 tecken.' });
+      const sod = Date.now() - 864e5;
+      if (st.reports.filter((r) => Date.parse(r.createdAt) >= sod).length >= 20) return send(429, { error: 'För många rapporter idag.', code: 'limit_reached' });
+      st.reports.push({ clozeId: id, reason: b.reason, comment: comment || null, createdAt: iso(new Date()), resolved: false });
+      if (!st.hidden.has(id)) st.hidden.set(id, iso(new Date()));
+      return send(204);
+    }
+  }
+  if (req.method === 'GET' && p === '/cards/hidden') {
+    return send(200, [...st.hidden].map(([clozeId, hiddenAt]) => { const c = cloze.find((x) => x.clozeId === clozeId); return { clozeId, before: c.before, answer: c.answer, after: c.after, hiddenAt }; }).reverse());
+  }
+
+  // ----- administration -----
+  if (p.startsWith('/admin/')) {
+    if (user.role !== 'admin') return send(403, { error: 'Bara administratörer.' });
+    if (req.method === 'GET' && p === '/admin/reports') {
+      const wantResolved = url.searchParams.get('resolved') === 'true';
+      const groups = new Map();
+      for (const u of users.values()) for (const r of u.state.reports) {
+        if (r.resolved !== wantResolved) continue;
+        const g = groups.get(r.clozeId) ?? [];
+        g.push(r); groups.set(r.clozeId, g);
+      }
+      const out = [...groups].map(([clozeId, rs]) => {
+        const c = cloze.find((x) => x.clozeId === clozeId);
+        const reasons = {}; for (const r of rs) reasons[r.reason] = (reasons[r.reason] ?? 0) + 1;
+        return {
+          clozeId, sentenceWithGap: `${c.before}____${c.after}`, answer: c.answer, translation: c.translation, disabled: disabledClozes.has(clozeId),
+          reports: rs.length, reasons, comments: rs.map((r) => r.comment).filter(Boolean).slice(0, 3), latestAt: rs.map((r) => r.createdAt).sort().at(-1)
+        };
+      });
+      return send(200, out.sort((a, b) => b.reports - a.reports));
+    }
+    const ar = /^\/admin\/reports\/(\d+)\/resolve$/.exec(p);
+    if (req.method === 'POST' && ar) {
+      for (const u of users.values()) for (const r of u.state.reports) if (r.clozeId === Number(ar[1])) r.resolved = true;
+      return send(204);
+    }
+    const ad = /^\/admin\/clozes\/(\d+)\/disabled$/.exec(p);
+    if (req.method === 'PUT' && ad) {
+      const id = Number(ad[1]); const b = await readBody(req);
+      if (!cloze.some((c) => c.clozeId === id)) return send(404, { error: 'Okänd cloze.' });
+      if (b?.disabled) { disabledClozes.add(id); for (const u of users.values()) for (const r of u.state.reports) if (r.clozeId === id) r.resolved = true; }
+      else disabledClozes.delete(id);
+      return send(204);
+    }
+  }
+
   const known = /^\/cards\/(\d+)\/known$/.exec(p);
   if (req.method === 'POST' && known) {
     const id = Number(known[1]); if (!cloze.some((c) => c.clozeId === id)) return send(404, { error: 'Okänd cloze.' });

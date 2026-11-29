@@ -12,6 +12,8 @@ export interface LocalSettings {
   mode: Mode;
   /** Ljud på/av. Av = inget ljud spelas och Lyssna-läget döljs. */
   sound: boolean;
+  /** Språk för AI-förklaringar. Lokalt val, standard svenska. */
+  explainLanguage: 'sv' | 'en';
 }
 
 export const ACCENTS = ['#F2B544', '#FF8A65', '#7CC4F5', '#B8A6FF'] as const;
@@ -29,7 +31,8 @@ const defaults: LocalSettings = {
   theme: 'auto',
   accent: ACCENTS[0],
   mode: 'choice',
-  sound: true
+  sound: true,
+  explainLanguage: 'sv'
 };
 
 function load(): LocalSettings {

@@ -61,9 +61,10 @@ export function sessionCacheKey(
   mode: string,
   userId = getAuth().user?.id,
   courseId = getAuth().me?.activeCourseId,
-  collection?: string | null
+  collection?: string | null,
+  focus?: 'hard' | null
 ): string {
-  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}${collection ? `:${collection}` : ''}`;
+  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}${collection ? `:${collection}` : ''}${focus ? `:${focus}` : ''}`;
 }
 
 export async function cacheSet(key: string, value: unknown) {

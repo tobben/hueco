@@ -6,6 +6,12 @@ import type {
   About,
   AuthResponse,
   CollectionInfo,
+  AdminReport,
+  ExplainStatus,
+  Explanation,
+  HiddenCloze,
+  PlacementResult,
+  PlacementStart,
   KnownResponse,
   Me,
   Mode,
@@ -239,9 +245,9 @@ export const api = {
 
   // --- innehåll (gäller aktiv kurs) ---
   /** Utan `size` använder servern rundstorleken ur inställningarna. */
-  session: (mode: Mode, size?: number, collection?: string | null) =>
+  session: (mode: Mode, size?: number, collection?: string | null, focus?: 'hard' | null) =>
     req<SessionResponse>(
-      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${course(false)}`
+      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${focus ? `&focus=${focus}` : ''}${course(false)}`
     ),
   review: (body: ReviewRequest) => req<ReviewResponse>(`${V1}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
   known: (clozeId: number) => req<KnownResponse>(`${V1}/cards/${clozeId}/known`, { method: 'POST' }),
@@ -249,5 +255,34 @@ export const api = {
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
-  about: () => req<About>(`${V1}/about`)
+  about: () => req<About>(`${V1}/about`),
+
+  // --- placeringstest och startrang ---
+  placement: () => req<PlacementStart>(`${V1}/placement${course(true)}`),
+  /** `answer: null` = "Vet inte". Räknas som fel i uppskattningen men aldrig som en gissning. */
+  submitPlacement: (answers: { clozeId: number; answer: string | null }[]) =>
+    req<PlacementResult>(`${V1}/placement/results${course(true)}`, { method: 'POST', body: JSON.stringify({ answers } satisfies Schemas['PlacementSubmitRequest']) }),
+  placementResults: () => req<PlacementResult[]>(`${V1}/placement/results${course(true)}`),
+  setStartRank: (courseId: number, startRank: number) =>
+    req<void>(`${V1}/courses/${courseId}/start-rank`, { method: 'PUT', body: JSON.stringify({ startRank } satisfies Schemas['StartRankRequest']) }),
+
+  // --- AI-förklaring (kräver nät, köas aldrig) ---
+  explainStatus: () => req<ExplainStatus>(`${V1}/explain/status`),
+  explain: (clozeId: number, language: 'sv' | 'en') =>
+    req<Explanation>(`${V1}/explain`, { method: 'POST', body: JSON.stringify({ clozeId, language } satisfies Schemas['ExplainRequest']) }),
+
+  // --- anteckning, dölj, rapportera (kräver nät, köas aldrig) ---
+  saveNote: (clozeId: number, text: string) =>
+    req<void>(`${V1}/cards/${clozeId}/note`, { method: 'PUT', body: JSON.stringify({ text } satisfies Schemas['CardNoteRequest']) }),
+  hide: (clozeId: number) => req<void>(`${V1}/cards/${clozeId}/hide`, { method: 'POST' }),
+  unhide: (clozeId: number) => req<void>(`${V1}/cards/${clozeId}/hide`, { method: 'DELETE' }),
+  hidden: () => req<HiddenCloze[]>(`${V1}/cards/hidden`),
+  report: (clozeId: number, reason: string, comment: string) =>
+    req<void>(`${V1}/cards/${clozeId}/report`, { method: 'POST', body: JSON.stringify({ reason, comment: comment.trim() || null } satisfies Schemas['ReportRequest']) }),
+
+  // --- administration (roll admin) ---
+  adminReports: (resolved: boolean) => req<AdminReport[]>(`${V1}/admin/reports?resolved=${resolved}`),
+  adminResolve: (clozeId: number) => req<void>(`${V1}/admin/reports/${clozeId}/resolve`, { method: 'POST' }),
+  adminSetDisabled: (clozeId: number, disabled: boolean) =>
+    req<void>(`${V1}/admin/clozes/${clozeId}/disabled`, { method: 'PUT', body: JSON.stringify({ disabled } satisfies Schemas['SetDisabledRequest']) })
 };

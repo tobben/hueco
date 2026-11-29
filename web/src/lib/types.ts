@@ -30,3 +30,17 @@ export type AuthResponse = Schemas['AuthResponse'];
 export type Course = Schemas['CourseInfoDto'];
 /** Kontoprofilen. `activeCourseId` är null om användaren inte har någon kurs. */
 export type Me = Schemas['MeDto'];
+
+export type PlacementStart = Schemas['PlacementStartDto'];
+export type PlacementItem = Schemas['PlacementItemDto'];
+export type PlacementResult = Schemas['PlacementResultDto'];
+export type PlacementBandResult = Schemas['PlacementBandResultDto'];
+export type ExplainStatus = Schemas['ExplainStatusDto'];
+export type Explanation = Schemas['ExplanationDto'];
+export type HiddenCloze = Schemas['HiddenClozeDto'];
+export type AdminReport = Schemas['AdminReportDto'];
+export type Goal = Schemas['GoalDto'];
+
+/** Orsaker som servern accepterar för en rapport. */
+export type ReportReason = 'bad-sentence' | 'wrong-translation' | 'wrong-audio' | 'other';
+export type ExplainLanguage = 'sv' | 'en';

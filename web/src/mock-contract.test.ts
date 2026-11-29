@@ -182,10 +182,86 @@ describe('mock-servern följer docs/openapi.json', () => {
     const meAfter = (await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { courses: { startRank: number; estimatedVocabulary: number | null; cefr: string | null }[] };
     expect(meAfter.courses[0]).toMatchObject({ startRank: 1500, cefr: result.cefr, estimatedVocabulary: result.estimatedVocabulary });
 
+    // --- svåra ord, förklaringar, anteckning, dölj, rapportera (docs/API.md) ---
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&focus=nej', { token, expect: 400 });
+    const hard = (await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&focus=hard&size=5', { token, expect: 200 })).body as { cards: { clozeId: number; seenCount: number; isNew: boolean }[] };
+    expect(hard.cards.length).toBeGreaterThan(0);
+    expect(hard.cards.every((c) => !c.isNew && c.seenCount >= 2)).toBe(true);
+
+    const exStatus = (await call('GET', '/api/v1/explain/status', '/api/v1/explain/status', { token, expect: 200 })).body as { enabled: boolean; remainingToday: number };
+    expect(exStatus.enabled).toBe(true);
+    const target = hard.cards[0].clozeId;
+    await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'xx' }, expect: 400 });
+    await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: 424242, language: 'sv' }, expect: 404 });
+    const ex1 = (await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'sv' }, expect: 200 })).body as { cached: boolean; aiGenerated: boolean; remainingToday: number };
+    expect(ex1).toMatchObject({ cached: false, aiGenerated: true, remainingToday: exStatus.remainingToday - 1 });
+    expect((await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target }, expect: 200 })).body).toMatchObject({ cached: true, remainingToday: exStatus.remainingToday - 1 });
+    const ctl = (b: object) => fetch(`${BASE}/__mock/explain`, { method: 'POST', body: JSON.stringify(b) });
+    await ctl({ fail: true });
+    const fail = (await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'en' }, expect: 502 })).body as { code: string };
+    expect(fail.code).toBe('explain_failed');
+    await ctl({ fail: false, dailyLimit: 1 });
+    expect(((await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'en' }, expect: 429 })).body as { code: string }).code).toBe('limit_reached');
+    await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'sv' }, expect: 200 });   // cachad går ändå
+    await ctl({ enabled: false, dailyLimit: 30 });
+    expect(((await call('GET', '/api/v1/explain/status', '/api/v1/explain/status', { token, expect: 200 })).body as { enabled: boolean }).enabled).toBe(false);
+    expect(((await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: choice.cards[2].clozeId, language: 'sv' }, expect: 501 })).body as { code: string }).code).toBe('feature_disabled');
+    await ctl({ enabled: true });
+
+    const noteId = hard.cards[1].clozeId;
+    await call('PUT', '/api/v1/cards/{clozeId}/note', '/api/v1/cards/424242/note', { token, body: { text: 'x' }, expect: 404 });
+    await call('PUT', '/api/v1/cards/{clozeId}/note', `/api/v1/cards/${noteId}/note`, { token, body: { text: 'x'.repeat(501) }, expect: 400 });
+    await call('PUT', '/api/v1/cards/{clozeId}/note', `/api/v1/cards/${noteId}/note`, { token, body: { text: '  Min minnesregel  ' }, expect: 204 });
+    const withNote = (await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&focus=hard&size=50', { token, expect: 200 })).body as { cards: { clozeId: number; note: string | null }[] };
+    expect(withNote.cards.find((c) => c.clozeId === noteId)?.note).toBe('Min minnesregel');
+    await call('PUT', '/api/v1/cards/{clozeId}/note', `/api/v1/cards/${noteId}/note`, { token, body: { text: '   ' }, expect: 204 });
+    expect(((await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&focus=hard&size=50', { token, expect: 200 })).body as typeof withNote).cards.find((c) => c.clozeId === noteId)?.note).toBeNull();
+
+    const hideId = hard.cards[2].clozeId;
+    await call('POST', '/api/v1/cards/{clozeId}/hide', '/api/v1/cards/424242/hide', { token, expect: 404 });
+    await call('POST', '/api/v1/cards/{clozeId}/hide', `/api/v1/cards/${hideId}/hide`, { token, expect: 204 });
+    await call('POST', '/api/v1/cards/{clozeId}/hide', `/api/v1/cards/${hideId}/hide`, { token, expect: 204 });   // idempotent
+    const hidden = (await call('GET', '/api/v1/cards/hidden', '/api/v1/cards/hidden', { token, expect: 200 })).body as { clozeId: number }[];
+    expect(hidden.map((h) => h.clozeId)).toEqual([hideId]);
+    const afterHide = (await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&focus=hard&size=50', { token, expect: 200 })).body as typeof withNote;
+    expect(afterHide.cards.some((c) => c.clozeId === hideId)).toBe(false);
+    await call('DELETE', '/api/v1/cards/{clozeId}/hide', `/api/v1/cards/${hideId}/hide`, { token, expect: 204 });
+    expect((await call('GET', '/api/v1/cards/hidden', '/api/v1/cards/hidden', { token, expect: 200 })).body).toEqual([]);
+
+    const repId = hard.cards[3].clozeId;
+    await call('POST', '/api/v1/cards/{clozeId}/report', '/api/v1/cards/424242/report', { token, body: { reason: 'other' }, expect: 404 });
+    await call('POST', '/api/v1/cards/{clozeId}/report', `/api/v1/cards/${repId}/report`, { token, body: { reason: 'konstig' }, expect: 400 });
+    await call('POST', '/api/v1/cards/{clozeId}/report', `/api/v1/cards/${repId}/report`, { token, body: { reason: 'other', comment: 'x'.repeat(301) }, expect: 400 });
+    await call('POST', '/api/v1/cards/{clozeId}/report', `/api/v1/cards/${repId}/report`, { token, body: { reason: 'wrong-translation', comment: 'Fel översättning' }, expect: 204 });
+    expect(((await call('GET', '/api/v1/cards/hidden', '/api/v1/cards/hidden', { token, expect: 200 })).body as { clozeId: number }[]).map((h) => h.clozeId)).toEqual([repId]);   // rapporten döljer
+    for (let i = 0; i < 19; i++) await call('POST', '/api/v1/cards/{clozeId}/report', `/api/v1/cards/${repId}/report`, { token, body: { reason: 'other' }, expect: 204 });
+    expect(((await call('POST', '/api/v1/cards/{clozeId}/report', `/api/v1/cards/${repId}/report`, { token, body: { reason: 'other' }, expect: 429 })).body as { code: string }).code).toBe('limit_reached');
+
+    // --- administration: bara rollen admin ---
+    // Schemat dokumenterar inte 403 på admin-endpoints (förslag i rapporten), så de kontrolleras utan schemamatchning.
+    const asUser = (method: string, path: string, body?: object) => fetch(BASE + path, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+    expect((await asUser('GET', '/api/v1/admin/reports')).status).toBe(403);
+    expect((await asUser('POST', `/api/v1/admin/reports/${repId}/resolve`)).status).toBe(403);
+    expect((await asUser('PUT', `/api/v1/admin/clozes/${repId}/disabled`, { disabled: true })).status).toBe(403);
+    expect((await fetch(BASE + '/api/v1/admin/reports')).status).toBe(401);
+    const adm = (await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email: 'admin@example.com', password: pw, displayName: 'Admin' }, expect: 201 })).body as { accessToken: string; user: { role: string } };
+    expect(adm.user.role).toBe('admin');
+    const open = (await call('GET', '/api/v1/admin/reports', '/api/v1/admin/reports', { token: adm.accessToken, expect: 200 })).body as { clozeId: number; reports: number; reasons: Record<string, number>; comments: string[]; disabled: boolean }[];
+    expect(open[0]).toMatchObject({ clozeId: repId, reports: 20, disabled: false, comments: ['Fel översättning'] });
+    expect(open[0].reasons).toMatchObject({ 'wrong-translation': 1, other: 19 });
+    await call('PUT', '/api/v1/admin/clozes/{clozeId}/disabled', '/api/v1/admin/clozes/424242/disabled', { token: adm.accessToken, body: { disabled: true }, expect: 404 });
+    await call('PUT', '/api/v1/admin/clozes/{clozeId}/disabled', `/api/v1/admin/clozes/${repId}/disabled`, { token: adm.accessToken, body: { disabled: true }, expect: 204 });
+    expect((await call('GET', '/api/v1/admin/reports', '/api/v1/admin/reports?resolved=false', { token: adm.accessToken, expect: 200 })).body).toEqual([]);
+    const done = (await call('GET', '/api/v1/admin/reports', '/api/v1/admin/reports?resolved=true', { token: adm.accessToken, expect: 200 })).body as { disabled: boolean }[];
+    expect(done[0].disabled).toBe(true);
+    await call('PUT', '/api/v1/admin/clozes/{clozeId}/disabled', `/api/v1/admin/clozes/${repId}/disabled`, { token: adm.accessToken, body: { disabled: false }, expect: 204 });
+    await call('POST', '/api/v1/admin/reports/{clozeId}/resolve', `/api/v1/admin/reports/${repId}/resolve`, { token: adm.accessToken, expect: 204 });
+
     // --- export (ExportDto) ---
     const exp = (await call('GET', '/api/v1/me/export', '/api/v1/me/export', { token, expect: 200 })).body as { profile: { email: string }; reviews: unknown[]; cards: unknown[] };
     expect(exp.profile.email).toBe(email);
     expect(exp.reviews).toHaveLength(1);
+    expect((exp as unknown as { reports: unknown[] }).reports).toHaveLength(20);
     expect(exp.cards.length).toBeGreaterThan(0);
 
     // --- hälsa ---
@@ -286,12 +362,7 @@ describe('mock-servern följer docs/openapi.json', () => {
    * en NY endpoint i schemat som ingen medvetet lagt hit fäller testet nedan, och en endpoint som byggts i mocken måste tas bort
    * härifrån (annars fäller testet också, så att listan inte blir kvar och ljuger).
    */
-  const NOT_MOCKED_YET = [
-    'PUT /api/v1/admin/clozes/{clozeId}/disabled', 'GET /api/v1/admin/reports', 'POST /api/v1/admin/reports/{clozeId}/resolve',
-    'GET /api/v1/cards/hidden', 'DELETE /api/v1/cards/{clozeId}/hide', 'POST /api/v1/cards/{clozeId}/hide',
-    'PUT /api/v1/cards/{clozeId}/note', 'POST /api/v1/cards/{clozeId}/report',
-    'POST /api/v1/explain', 'GET /api/v1/explain/status'
-  ];
+  const NOT_MOCKED_YET: string[] = [];
 
   it('alla endpoints i schemat är täckta av kontraktstesterna, utom de som uttryckligen står som ännu inte mockade', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
