@@ -278,7 +278,7 @@ public class AuthTests
         using var other = new ApiFactory();     // annan (men likadan) konfiguration; vi förfalskar i stället en token manuellt
         var tokenFromOtherKey = new System.IdentityModel.Tokens.Jwt.JwtSecurityTokenHandler().WriteToken(
             new System.IdentityModel.Tokens.Jwt.JwtSecurityToken("hueco", "hueco-api",
-                [new System.Security.Claims.Claim("sub", user.Id.ToString())], expires: DateTime.UtcNow.AddDays(1),
+                [new System.Security.Claims.Claim("sub", user.Id.ToString())], expires: f.Clock.Now.UtcDateTime.AddDays(1),   // giltig tid enligt appens klocka: signaturen är det enda som kan avvisa den
                 signingCredentials: new Microsoft.IdentityModel.Tokens.SigningCredentials(
                     TokenService.KeyFrom("en-helt-annan-hemlig-nyckel-som-ar-lang-nog"), Microsoft.IdentityModel.Tokens.SecurityAlgorithms.HmacSha256)));
         var r = await f.CreateClient().SendAsync(Get("/api/v1/me", tokenFromOtherKey));
@@ -305,8 +305,8 @@ public class AuthTests
         f.Init(db =>
         {
             Seed.Clozes(db, 5);
-            db.Cards.Add(new Card { UserId = User.LegacyId, ClozeId = 1, State = CardState.Review, Stability = 30, Difficulty = 4, Due = DateTime.UtcNow.AddDays(5), LastReview = DateTime.UtcNow, Reps = 4 });
-            db.ReviewLogs.Add(new ReviewLog { UserId = User.LegacyId, ClozeId = 1, Mode = "type", Rating = 3, Verdict = "correct", ReviewedAt = DateTime.UtcNow });
+            db.Cards.Add(new Card { UserId = User.LegacyId, ClozeId = 1, State = CardState.Review, Stability = 30, Difficulty = 4, Due = f.Clock.Now.UtcDateTime.AddDays(5), LastReview = f.Clock.Now.UtcDateTime, Reps = 4 });
+            db.ReviewLogs.Add(new ReviewLog { UserId = User.LegacyId, ClozeId = 1, Mode = "type", Rating = 3, Verdict = "correct", ReviewedAt = f.Clock.Now.UtcDateTime });
         });
 
         var first = await f.RegisterAsync("forst@example.se");
