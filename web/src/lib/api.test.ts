@@ -178,6 +178,16 @@ describe('konto', () => {
     expect(isLoggedIn()).toBe(true);
   });
 
+  it('deleteMe, changePassword och changeEmail: ett 403 med kod är en spärr som servern förklarar, inte "fel lösenord"', async () => {
+    fakeServer();
+    const forbidden = () => json({ error: 'Den åtgärden är avstängd för det här kontot.', code: 'some_block' }, 403);
+    for (const call of [() => api.deleteMe('x'), () => api.changePassword('x', 'yyyyyyyyyyyy'), () => api.changeEmail('a@b.se', 'x')]) {
+      vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => forbidden());
+      await expect(call()).rejects.toMatchObject({ status: 403, message: 'Den åtgärden är avstängd för det här kontot.' });
+    }
+    expect(isLoggedIn()).toBe(true);
+  });
+
   it('deleteMe: rätt lösenord ger 204', async () => {
     const s = fakeServer();
     await expect(api.deleteMe('rätt-lösenord')).resolves.toBeUndefined();

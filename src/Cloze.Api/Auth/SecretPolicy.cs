@@ -52,9 +52,30 @@ public static class SecretPolicy
         return null;
     }
 
-    private static bool LowEntropy(string key)
+    /// <summary>
+    /// Kontroll av demokontots lösenord utanför Development: minst 16 tecken, inte en känd platshållare, inte ett vanligt lösenord eller en
+    /// talföljd, inte adressen, och inte låg entropi. Ett lösenord från <c>openssl rand -base64 18</c> (24 tecken) klarar kraven.
+    /// Null om det duger. Felmeddelandet innehåller aldrig lösenordet.
+    /// </summary>
+    public static string? CheckDemoPassword(string password, string email)
     {
-        if (key.Distinct().Count() < 16) return true;
+        const string how = "Skapa ett med:  openssl rand -base64 18";
+        if (password.Length < 16) return "Demo__Password måste vara minst 16 tecken utanför Development. " + how;
+        var lower = password.ToLowerInvariant();
+        if (PlaceholderParts.Any(lower.Contains) || DemoPlaceholderParts.Any(lower.Contains))
+            return "Demo__Password är en känd platshållare eller ett gissningsbart ord. " + how;
+        if (Passwords.Validate(password, 16, email) is not null)
+            return "Demo__Password är för vanligt, en rak talföljd eller liknar adressen. " + how;
+        // Lägre gräns än för signeringsnyckeln: ett slumpat lösenord på 16 tecken har sällan fler än 14 olika, men aldrig under 8.
+        if (LowEntropy(password, minDistinct: 10)) return "Demo__Password har för låg entropi (för få olika tecken eller ett upprepat mönster). " + how;
+        return null;
+    }
+
+    private static readonly string[] DemoPlaceholderParts = ["demo", "hueco", "spanska", "spanish", "qwerty", "letmein", "welcome", "hunter2", "12345", "abcde"];
+
+    private static bool LowEntropy(string key, int minDistinct = 16)
+    {
+        if (key.Distinct().Count() < minDistinct) return true;
         // Ett kort block som upprepas (abcabcabc..., 0123456789 0123456789 ...) ger bara skenbar längd.
         for (var period = 1; period <= key.Length / 2; period++)
         {

@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Cloze.Api.Auth;
+using Cloze.Api.Demo;
 using Cloze.Api.Services;
 using Cloze.Core.Fsrs;
 using Cloze.Core.Grading;
@@ -29,7 +30,7 @@ public static class Endpoints
         {
             await auth.LogoutAllAsync(user.Required(), ct);
             return Results.NoContent();
-        }).WithTags("Inloggning").Produces(StatusCodes.Status204NoContent);
+        }).WithTags("Inloggning").Produces(StatusCodes.Status204NoContent).RejectDemoAccount();
 
         api.MapPost("/auth/resend-verification", async (ICurrentUser user, AccountService accounts, CancellationToken ct) =>
         {
@@ -327,11 +328,11 @@ public static class Endpoints
         {
             var (outcome, session) = await accounts.ChangePasswordAsync(user.Required(), r.CurrentPassword, r.NewPassword, ct);
             return outcome is AccountOutcome.Ok ? Results.Ok(session) : Acc(outcome);
-        }).Produces<AuthResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(403).RequireRateLimiting("auth");
+        }).Produces<AuthResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(403).RequireRateLimiting("auth").RejectDemoAccount();
 
         g.MapPost("/change-email", async (ChangeEmailRequest r, ICurrentUser user, AccountService accounts, CancellationToken ct) =>
             Acc(await accounts.ChangeEmailAsync(user.Required(), r.NewEmail, r.Password, ct)))
-            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409).RequireRateLimiting("auth");
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409).RequireRateLimiting("auth").RejectDemoAccount();
 
         g.MapGet("/export", async (ICurrentUser user, ClozeDb db, IOptions<AuthOptions> authOptions, SettingsService settings, PlacementService placementSvc, TimeProvider clock, CancellationToken ct) =>
         {
@@ -388,7 +389,7 @@ public static class Endpoints
             // Främmande nycklar med cascade tar bort kort, repetitioner, inställningar, kurser och refresh-tokens.
             await db.Users.Where(x => x.Id == id).ExecuteDeleteAsync(ct);
             return Results.NoContent();
-        }).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(403).RequireRateLimiting("auth");
+        }).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(403).RequireRateLimiting("auth").RejectDemoAccount();
     }
 }
 

@@ -72,6 +72,16 @@ async function errorBody(res: Response): Promise<ErrorBody> {
   }
 }
 
+/**
+ * 403 från en åtgärd som kräver lösenordet betyder normalt fel lösenord (svaret har ingen kod). Spärren för obekräftad e-post går den vanliga vägen
+ * (parse). Ett 403 med någon annan kod är en spärr som servern förklarar själv: visa dess text i stället för att gissa "fel lösenord".
+ */
+async function throwForbidden(res: Response, wrongPassword: string): Promise<void> {
+  const b = await errorBody(res.clone());
+  if (b.code === EMAIL_NOT_VERIFIED) return;
+  throw new ApiError(b.code && b.error ? b.error : wrongPassword, 403);
+}
+
 async function detail(res: Response): Promise<string> {
   return (await errorBody(res)).error;
 }
@@ -227,7 +237,7 @@ export const api = {
   deleteMe: async (password: string) => {
     const res = await send(`${V1}/me`, { method: 'DELETE', body: JSON.stringify({ password } satisfies Schemas['DeleteMeRequest']) });
     // 403 betyder fel lösenord, utom när det är spärren för obekräftad e-post (då är lösenordet inte det som är fel).
-    if (res.status === 403 && (await errorBody(res.clone())).code !== EMAIL_NOT_VERIFIED) throw new ApiError(WRONG_PASSWORD_MSG, 403);
+    if (res.status === 403) await throwForbidden(res, WRONG_PASSWORD_MSG);
     return parse<void>(res);
   },
 
@@ -252,7 +262,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ currentPassword, newPassword } satisfies Schemas['ChangePasswordRequest'])
     });
-    if (res.status === 403 && (await errorBody(res.clone())).code !== EMAIL_NOT_VERIFIED) throw new ApiError('Fel nuvarande lösenord.', 403);
+    if (res.status === 403) await throwForbidden(res, 'Fel nuvarande lösenord.');
     const session = await parse<AuthResponse>(res);
     setTokens(session);
     return session;
@@ -263,7 +273,7 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ newEmail, password } satisfies Schemas['ChangeEmailRequest'])
     });
-    if (res.status === 403 && (await errorBody(res.clone())).code !== EMAIL_NOT_VERIFIED) throw new ApiError('Fel lösenord.', 403);
+    if (res.status === 403) await throwForbidden(res, 'Fel lösenord.');
     if (res.status === 409) throw new ApiError('Den adressen används redan.', 409);
     return parse<void>(res);
   },

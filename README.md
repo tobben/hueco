@@ -239,6 +239,8 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare (gäller både `/me/export` och Anki-exporten, som delar gränsen) |
 | `Security__AnkiExportMaxRows` | `20000` | Högst så många rader i en Anki-export (fler ger `422 export_too_large`) |
 | `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
+| `Demo__Enabled`, `Demo__Email`, `Demo__Password` | av, tomma | **Tillfälligt demokonto.** Se *Demo-konto (tillfälligt)* nedan. Inga standardvärden. |
+| `Demo__ResetOnStartup`, `Demo__ResetDaily` | `true`, `true` | Återställ demokontots data vid varje start respektive kl. 04:00 Europe/Stockholm varje dygn |
 
 ## Konton och säkerhet
 
@@ -325,6 +327,36 @@ HUECO_ANKI_PYTHON=/tmp/ankienv/bin/python dotnet test --filter AnkiCompatibility
 Inte provat: skrivbordsprogrammets gränssnitt (importfönstret), AnkiDroid och AnkiMobile (som har egna importvägar), och Ankis äldre versioner (före 2.1.54 saknar
 stöd för filhuvudets `#guid column` och `#notetype`).
 
+## Demo-konto (tillfälligt)
+
+Ett **hemligt demokonto** så att appen kan prövas och visas utan registrering. Det är en vanlig inloggning (ingen länk eller text om det finns i appen eller API:t), men
+med levande exempeldata, några spärrar och ett dagligt nollställande. **Det är en medveten, tillfällig bakdörr och ska stängas av (`Demo__Enabled=false`) före publik lansering.**
+Avvägningen och de kända riskerna står i [ADR 0007](docs/adr/0007-demokonto.md).
+
+**Slå på** (miljövariabler, aldrig i repot; inga standardvärden):
+
+```bash
+Demo__Enabled=true
+Demo__Email=<adressen kontot ska ha>
+Demo__Password=$(openssl rand -base64 18)     # slumpat, minst 16 tecken
+```
+
+Med `docker compose` heter de `DEMO_ENABLED`, `DEMO_EMAIL` och `DEMO_PASSWORD` i `.env` (tomma, utkommenterade rader finns i `.env.example`). Spara lösenordet själv: det visas ingenstans.
+
+* **Startkrav:** påslaget utan adress eller lösenord startar inte API:t (felet säger vad som saknas). Utanför Development vägras ett svagt lösenord (under 16 tecken, platshållare, upprepning, talföljd, adressen)
+  med instruktionen `openssl rand -base64 18`. I Development får lösenordet vara enkelt. Lösenordet loggas aldrig.
+* **Vid uppstart** (efter migreringarna) skapas kontot om det saknas: verifierad e-post, visningsnamn "Demo", roll `user`, inskrivet i kurserna. Finns det redan uppdateras lösenordshashen om lösenordet ändrats
+  (gamla sessioner slutar då gälla); övrig data bevaras om `Demo__ResetOnStartup=false`. **Demokontot kan aldrig bli admin**, inte ens om adressen står i `Auth__AdminEmails` (den tas bort därifrån i minnet vid uppstart).
+* **Innehåll:** ~150 kort (de vanligaste luckorna; färre om importen är liten, och några luckor lämnas alltid orörda som nya ord) i inlärning, granskning och inlärda, en streak på exakt 12 dagar som alltid slutar idag,
+  100 dagars historik, poäng, ett placeringstest, fyra anteckningar och några svåra ord. Datan är en simulering med de riktiga delarna (`FsrsScheduler`, betygshärledningen, poängformeln): varje korts tillstånd
+  stämmer med dess `ReviewLog` (ett test spelar upp loggen och jämför). Deterministisk, med tider räknade bakåt från "nu". Saknas luckor i databasen hoppas datan över utan fel (importera och starta om, eller vänta på nästa återställning).
+* **Återställning:** `Demo__ResetOnStartup` (standard `true`) och `Demo__ResetDaily` (standard `true`, kl. 04:00 Europe/Stockholm) raderar demokontots data och sår om, så att besökare inte ärver varandras ändringar. Bara
+  demokontots rader berörs. AI-förklaringarnas användningsrader (kostnadsräkningen) raderas **inte**.
+* **Spärrar** (avgörs av att inloggad e-post är `Demo__Email`): radera konto, byta lösenord, byta e-post och *Logga ut överallt* ger `403` med "Det här är ett demokonto…". Glömt lösenord skickar inget mejl för kontot. Allt annat fungerar
+  (öva, inställningar, anteckningar, export, vanlig utloggning). Appen har inga API-nycklar att skapa. AI-förklaringar fungerar som för andra verifierade konton och räknas mot den globala gränsen.
+* **Hemligt:** fel lösenord ger exakt samma svar som för vilket konto som helst, och hastighetsgränserna (per IP och per adress) gäller som vanligt. Den som vet adressen kan alltså, som för alla konton, stänga inloggningen en stund med felförsök (ADR 0005).
+* **Stänga av:** sätt `Demo__Enabled=false` och **låt `Demo__Email` stå kvar**: vid nästa start görs ett tidigare demokonto obrukbart (lösenordet tas bort, sessioner återkallas). Kontrollera att inloggningen ger 401. Se checklistan i [`docs/DRIFT.md`](docs/DRIFT.md).
+
 ## Teknikval och prestanda
 
 Backenden är ASP.NET Core och byttes **inte** ut mot något annat (beslut D13). Underlag, mätt 2026-11-29 med 10 000 luckor i riktig Postgres
@@ -375,10 +407,11 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # 606 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
+dotnet test                 # ANTAL tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
 cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
 node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
+DEMO_E2E_EMAIL=… DEMO_E2E_PASSWORD=… node web/scripts/e2e-demo.cjs   # demokontot i Chromium mot RIKTIG backend i Production-läge (se huvudet)
 
 # Sju av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
 # De hoppas över om HUECO_TEST_PG saknas:
