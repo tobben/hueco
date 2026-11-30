@@ -34,6 +34,15 @@ export async function enqueue(item: QueueItem) {
   notify();
 }
 
+/** Tar bort en köad post som ännu inte skickats (till exempel när användaren ångrar ett offline-svar). Sant om den fanns. */
+export async function dequeue(id: string): Promise<boolean> {
+  const had = await queue.get<QueueItem>(id);
+  if (!had) return false;
+  await queue.del(id);
+  notify();
+  return true;
+}
+
 async function all(): Promise<QueueItem[]> {
   const ks = await queue.keys();
   const items = await Promise.all(ks.map((k) => queue.get<QueueItem>(k)));

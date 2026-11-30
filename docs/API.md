@@ -176,6 +176,18 @@ Betyg: `wrong`/`shown` → again. `accent`/`almost` → hard. `correct` → hard
 `elapsedMs > 15000`, easy om läge `type`/`listen`, utan ledtråd och `elapsedMs < 4000`, annars good.
 `choice` ger aldrig easy.
 
+## POST /api/v1/reviews/{clientId}/undo
+
+Ångrar ett svar som skickats med `clientId` (E1-07). Kortet återställs exakt till tillståndet före svaret och loggraden tas bort,
+så poäng, dagens mål och statistik följer med. Ett nytt kort blir nytt igen.
+
+* `204`: återställt.
+* `404`: inget svar med det id:t hos den inloggade användaren (okänt, redan ångrat, eller någon annans).
+* `409`: går inte att ångra: för sent (mer än 2 minuter efter svaret), ett nyare svar finns på kortet, kortet har ändrats sedan (till exempel "kan redan"),
+  eller svaret skrevs innan funktionen fanns och saknar sparat tillstånd.
+
+Gränssnittet erbjuder "Ångra" i 10 sekunder. Ligger svaret i offline-kön har det aldrig nått servern, och då tas det bara bort ur kön.
+
 ## POST /api/v1/cards/{clozeId}/known
 
 Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60, "masteryPct": 100 }`.

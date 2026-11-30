@@ -435,6 +435,9 @@ namespace Cloze.Data.Migrations
                     b.Property<string>("Answer")
                         .HasColumnType("text");
 
+                    b.Property<string>("BeforeJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("ClientId")
                         .HasColumnType("text");
 

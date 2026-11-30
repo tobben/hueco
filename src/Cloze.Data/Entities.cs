@@ -108,6 +108,32 @@ public class ReviewLog
     public DateTime ReviewedAt { get; set; }
     /// <summary>Klientgenererat id så att offline-kön kan skicka om utan dubbletter.</summary>
     public string? ClientId { get; set; }
+    /// <summary>
+    /// Kortets tillstånd precis före svaret (JSON, se <see cref="CardSnapshot"/>), så att "Ångra" kan återställa det.
+    /// Tom för nya kort (då tas kortet bort) och för loggrader som skrevs innan funktionen fanns.
+    /// </summary>
+    public string? BeforeJson { get; set; }
+}
+
+/// <summary>Kortets schemaläggningstillstånd, sparat i <see cref="ReviewLog.BeforeJson"/>.</summary>
+public record CardSnapshot(CardState State, double Stability, double Difficulty, DateTime Due, DateTime? LastReview, int Reps, int Lapses)
+{
+    public static CardSnapshot Of(Card c) => new(c.State, c.Stability, c.Difficulty, c.Due, c.LastReview, c.Reps, c.Lapses);
+    public string ToJson() => System.Text.Json.JsonSerializer.Serialize(this);
+    public static CardSnapshot? FromJson(string? json)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<CardSnapshot>(json); }
+        catch (System.Text.Json.JsonException) { return null; }
+    }
+
+    /// <summary>Lägger tillbaka tillståndet. <see cref="Card.Version"/> ökas som vid all annan ändring.</summary>
+    public void RestoreTo(Card c)
+    {
+        c.State = State; c.Stability = Stability; c.Difficulty = Difficulty; c.Due = Due;
+        c.LastReview = LastReview; c.Reps = Reps; c.Lapses = Lapses;
+        c.Version++;
+    }
 }
 
 /// <summary>Inställningar, en rad per användare. Skapas första gången de behövs.</summary>

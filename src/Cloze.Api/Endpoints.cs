@@ -58,6 +58,17 @@ public static class Endpoints
                 }).WithTags("Övning")
             .Produces<ReviewResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
+        api.MapPost("/reviews/{clientId}/undo", async (string clientId, ReviewService reviews, CancellationToken ct) =>
+                await reviews.UndoAsync(clientId, ct) switch
+                {
+                    ReviewService.UndoOutcome.Done => Results.NoContent(),
+                    ReviewService.UndoOutcome.NotFound => Results.NotFound(new ErrorDto("Svaret finns inte.")),
+                    ReviewService.UndoOutcome.TooLate => Results.Conflict(new ErrorDto("Det är för sent att ångra svaret.")),
+                    ReviewService.UndoOutcome.NotLatest => Results.Conflict(new ErrorDto("Kortet har ändrats sedan svaret, så det går inte att ångra.")),
+                    _ => Results.Conflict(new ErrorDto("Det här svaret går inte att ångra.")),
+                }).WithTags("Övning")
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces<ErrorDto>(409);
+
         var cardMeta = api.MapGroup("/cards/{clozeId:long}").WithTags("Meningar");
         static IResult Meta(CardMetaService.Outcome o) => o switch
         {

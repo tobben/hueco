@@ -74,6 +74,7 @@ function newState() {
     reviewLog: [],
     pointsLog: [],            // { at: ms, points } (finns inte i exporten)
     seenClientIds: new Map(),  // clientId -> sparat svar (idempotens, som servern)
+    undo: new Map(),           // clientId -> { clozeId, prev, wasNew, answeredAt, today, log, points } för 'Ångra'
     placements: [],
     placementServed: null,
     startRank: 0,
@@ -210,10 +211,14 @@ function review(body, state) {
   const early = !wasNew && st.due.getTime() - answeredAt > EARLY_MS;
   const points = pointsFor(verdict, body.mode, masteryAfter, !!body.hintUsed, early);
 
-  reviewsToday.push({ wasNew, rating });
-  state.reviewLog.push({ clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) });
-  state.pointsLog.push({ at: Date.now(), points });
+  const todayEntry = { wasNew, rating };
+  const logEntry = { clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) };
+  const pointsEntry = { at: Date.now(), points };
+  reviewsToday.push(todayEntry);
+  state.reviewLog.push(logEntry);
+  state.pointsLog.push(pointsEntry);
   cards.set(c.clozeId, next);
+  if (body.clientId) state.undo.set(body.clientId, { clozeId: c.clozeId, prev, wasNew, next, today: todayEntry, log: logEntry, points: pointsEntry, at: Date.now() });
 
   const out = { verdict, rating, correctAnswer: c.answer, nextDueAt: iso(due), intervalDays: days, masteryPct: masteryAfter, points };
   if (body.clientId) seenClientIds.set(body.clientId, out);
@@ -698,6 +703,21 @@ const server = http.createServer(async (req, res) => {
       else disabledClozes.delete(id);
       return send(204);
     }
+  }
+
+  const undo = /^\/reviews\/([^/]+)\/undo$/.exec(p);
+  if (req.method === 'POST' && undo) {
+    const u = st.undo.get(decodeURIComponent(undo[1]));
+    if (!u) return send(404, { error: 'Svaret finns inte.' });
+    if (Date.now() - u.at > 2 * 60e3) return send(409, { error: 'Det är för sent att ångra svaret.' });
+    // Som servern: bara det senaste svaret på kortet, och bara om kortet inte ändrats sedan (till exempel via "kan redan").
+    const newer = [...st.undo.values()].some((o) => o !== u && o.clozeId === u.clozeId && o.at > u.at);
+    if (newer || st.cards.get(u.clozeId) !== u.next) return send(409, { error: 'Kortet har ändrats sedan svaret, så det går inte att ångra.' });
+    if (u.wasNew) st.cards.delete(u.clozeId); else st.cards.set(u.clozeId, u.prev);
+    for (const [arr, item] of [[st.reviewsToday, u.today], [st.reviewLog, u.log], [st.pointsLog, u.points]]) { const i = arr.indexOf(item); if (i >= 0) arr.splice(i, 1); }
+    for (const [k, v] of st.undo) if (v === u) st.undo.delete(k);
+    for (const [k] of st.seenClientIds) if (k === decodeURIComponent(undo[1])) st.seenClientIds.delete(k);
+    return send(204);
   }
 
   const known = /^\/cards\/(\d+)\/known$/.exec(p);

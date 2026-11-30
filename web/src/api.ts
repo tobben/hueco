@@ -250,6 +250,8 @@ export const api = {
       `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${focus ? `&focus=${focus}` : ''}${course(false)}`
     ),
   review: (body: ReviewRequest) => req<ReviewResponse>(`${V1}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
+  /** Ångra ett svar (E1-07). 204 = återställt; 409 = för sent eller kortet har ändrats; 404 = okänt. */
+  undoReview: (clientId: string) => req<void>(`${V1}/reviews/${encodeURIComponent(clientId)}/undo`, { method: 'POST' }),
   known: (clozeId: number) => req<KnownResponse>(`${V1}/cards/${clozeId}/known`, { method: 'POST' }),
   stats: () => req<Stats>(`${V1}/stats${course(true)}`),
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),

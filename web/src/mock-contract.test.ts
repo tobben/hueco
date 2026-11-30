@@ -146,6 +146,15 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(pts).toBe(4);
     await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: first.clozeId, mode: 'nej', answer: 'x', elapsedMs: 1, hintUsed: false }, expect: 400 });
     await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: 424242, mode: 'type', answer: 'x', elapsedMs: 1, hintUsed: false }, expect: 404 });
+    // Ångra (E1-07): det första svaret på ett kort ångras; ett okänt id är 404; ett andra försök på samma id är också 404.
+    const second = choice.cards[2];
+    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: second.clozeId, mode: 'choice', answer: second.answer, elapsedMs: 2500, hintUsed: false, clientId: 'undo1' }, expect: 200 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/undo1/undo', { token, expect: 204 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/undo1/undo', { token, expect: 404 });
+    // Efter "kan redan" går det inte att ångra svaret (409), som på servern.
+    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: second.clozeId, mode: 'choice', answer: 'fel', elapsedMs: 2500, hintUsed: false, clientId: 'undo2' }, expect: 200 });
+    await call('POST', '/api/v1/cards/{clozeId}/known', `/api/v1/cards/${second.clozeId}/known`, { token, expect: 200 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/undo2/undo', { token, expect: 409 });
     await call('POST', '/api/v1/cards/{clozeId}/known', `/api/v1/cards/${choice.cards[1].clozeId}/known`, { token, expect: 200 });
     await call('POST', '/api/v1/cards/{clozeId}/known', '/api/v1/cards/424242/known', { token, expect: 404 });
 
@@ -260,7 +269,7 @@ describe('mock-servern följer docs/openapi.json', () => {
     // --- export (ExportDto) ---
     const exp = (await call('GET', '/api/v1/me/export', '/api/v1/me/export', { token, expect: 200 })).body as { profile: { email: string }; reviews: unknown[]; cards: unknown[] };
     expect(exp.profile.email).toBe(email);
-    expect(exp.reviews).toHaveLength(1);
+    expect(exp.reviews).toHaveLength(2);   // ett vanligt svar + svaret som inte gick att ångra efter "kan redan" (det ångrade är borta)
     expect((exp as unknown as { reports: unknown[] }).reports).toHaveLength(20);
     expect(exp.cards.length).toBeGreaterThan(0);
 

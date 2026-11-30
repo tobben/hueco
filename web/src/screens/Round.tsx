@@ -11,10 +11,12 @@ import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
 import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
-import { cacheGet, cacheSet, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
+import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 
 interface Result {
+  /** Klientens id för svaret; används för att ångra det (E1-07). */
+  clientId: string;
   given: string | null;
   verdict: Verdict;
   rating: Rating;
@@ -212,8 +214,12 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
 
 /* ---------- efter svaret ---------- */
 
-function FeedbackView({ card, res, n, total, onKnown, onNext, onNote, onSkipped }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
+function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, onSkipped }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onUndo: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
   const [slow, setSlow] = useState(false);
+  // "Ångra" erbjuds i 10 sekunder, och först när svaret är bekräftat av servern eller ligger i offline-kön.
+  const [undoOpen, setUndoOpen] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setUndoOpen(false), 10_000); return () => clearTimeout(t); }, []);
+  const canUndo = undoOpen && !res.known && (res.pending || !!res.nextDueAt);
   const explain = useExplainStatus();
   const given = res.given?.trim() ?? '';
   let tone: 'good' | 'warn' | 'bad' = 'good';
@@ -291,7 +297,7 @@ function FeedbackView({ card, res, n, total, onKnown, onNext, onNote, onSkipped 
 
       <div style={{ flex: 1 }} />
       <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 13, margin: '16px 0 12px' }}>
-        <span>Räknas som <span style={{ color: 'var(--text)' }}>{ratingLabel(res.rating)}</span></span>
+        <span>Räknas som <span style={{ color: 'var(--text)' }}>{ratingLabel(res.rating)}</span>{canUndo && <button className="btn-text" style={{ marginLeft: 10 }} onClick={onUndo}>Ångra</button>}</span>
         <span>{res.intervalDays ? <>Nästa gång om <span style={{ color: 'var(--text)' }}>{intervalText(res.intervalDays)}</span></> : res.pending ? 'Synkas när nätet är tillbaka' : ''}</span>
       </div>
       <button className="btn-primary" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
@@ -360,12 +366,13 @@ export function Round() {
     const rating = deriveRating(verdict, mode, elapsedMs, hint);
     const at = idx;
     const before = card.masteryPct;
-    const result: Result = { given, verdict, rating, pending: false, known: false, outcome: { masteryBefore: before } };
+    const clientId = newId();
+    const result: Result = { clientId, given, verdict, rating, pending: false, known: false, outcome: { masteryBefore: before } };
     setRes(result);
     setOutcomes((o) => { const n = [...o]; n[at] = result.outcome; return n; });
     setPhase('feedback');
     void play(card.audioUrl);
-    const body = { clozeId: card.clozeId, mode, answer: given, elapsedMs, hintUsed: hint, clientId: newId(), answeredAt: new Date().toISOString() };
+    const body = { clozeId: card.clozeId, mode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
     const userId = getAuth().user?.id ?? '';
     setTally((t) => [...t, rating]);
     try {
@@ -380,6 +387,27 @@ export function Round() {
       await enqueue({ id: body.clientId, kind: 'review', body, createdAt: Date.now(), userId });
       setRes((r) => (r ? { ...r, pending: true } : r));
     }
+  }
+
+  /** Ångrar senaste svaret (E1-07): kortet och poängen återställs och frågan visas igen. */
+  async function undo() {
+    if (!res || res.known) return;
+    const { clientId } = res;
+    try {
+      // Ett svar som ännu ligger i offline-kön har aldrig nått servern: ta bara bort det därifrån.
+      if (!(res.pending && await dequeue(clientId))) await api.undoReview(clientId);
+    } catch (e) {
+      setToast(e instanceof ApiError && !e.network ? e.message : 'Det gick inte att ångra just nu.');
+      setRes((r) => (r ? { ...r, nextDueAt: undefined, pending: false } : r)); // knappen försvinner; svaret står kvar
+      return;
+    }
+    stop();
+    setTally((t) => t.slice(0, -1));
+    setOutcomes((o) => { const n = [...o]; n[idx] = { masteryBefore: card?.masteryPct ?? 0 }; return n; });
+    setRes(null);
+    setToast('Svaret ångrades.');
+    shownAt.current = Date.now();
+    setPhase('question');
   }
 
   async function known() {
@@ -455,7 +483,7 @@ export function Round() {
   return (
     <div className="screen" key={`${idx}-${phase}`}>
       {phase === 'feedback' && res ? (
-        <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
+        <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
       ) : (
         <>
           <TopBar n={idx + 1} total={cards.length} />

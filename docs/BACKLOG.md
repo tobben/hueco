@@ -98,7 +98,7 @@ Backloggens största risk är att den bygger på andrahandskällor. Den här epi
 | E1-04 | Som spelare byter jag **mellan flerval och skriv per kort** utan att byta runda. | Bytesknapp på kortet. Betyget följer det läge som faktiskt användes. | ? | **C** | S | ⬜ |
 | E1-05 | Som spelare får jag **ledtråd** och förstår vad den kostar. | Ledtråd visar första bokstaven. Kostnaden visas innan jag använder den (poäng halveras, se E6-01). | B | **M** | S | 🟡 ledtråd finns, ingen poängkonsekvens |
 | E1-06 | Som spelare kan jag **visa svaret** och går vidare utan att gissa. | Knapp finns och ger Again. | S | **M** | S | ✅ |
-| E1-07 | Som spelare kan jag **ångra** senaste svaret. | "Ångra" i 10 sekunder efter svar. Servern återställer `Card` och tar bort loggraden. | ? | **C** | M | ⬜ |
+| E1-07 | Som spelare kan jag **ångra** senaste svaret. | "Ångra" i 10 sekunder efter svar. Servern återställer `Card` och tar bort loggraden. | ? | **C** | M | ✅ 2026-11-30 `POST /reviews/{clientId}/undo`, 7 API-tester, provat i Chromium. Offline-svar tas bort ur kön. |
 | E1-08 | Som spelare ser jag **översättningen på/av** (dölj för svårare övning). | Inställning. Av = bara den spanska meningen före svar. | ? | **C** | S | ⬜ |
 | E1-09 | Som spelare kan jag pausa och **återuppta en avbruten runda**. | Pågående runda sparas lokalt och erbjuds vid nästa start. | ? | **C** | M | ⬜ |
 | E1-10 | Som spelare får jag **tangentbordsgenvägar** (1–4, Enter, mellanslag för ljud) på dator. | Alla lägen går att spela utan mus. | ? | **C** | S | ✅ 2026-11-30 Flerval: 1–9 väljer, mellanslag spelar ljud, 0 visar svaret. Skriv/lyssna: Enter (siffror och mellanslag är text). Provat i Chromium (`web/scripts/e2e-keys.cjs`). |

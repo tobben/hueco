@@ -1,5 +1,5 @@
 // Tangentbordsgenvägar i riktig Chromium (mot mocken, desktop-storlek): 1–4 väljer, 0 visar svaret, Enter går vidare,
-// siffror i skrivläget hamnar i textfältet i stället för att välja något.
+// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen.
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-keys.cjs
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -33,6 +33,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   const errors = [];
   p.on('pageerror', (e) => errors.push(e.message));
   const reviews = [];
+  const undos = [];
+  p.on('response', (r) => { if (/\/undo$/.test(r.url())) undos.push(r.status()); });
   p.on('request', (r) => { if (/\/api\/v1\/reviews/.test(r.url()) && r.method() === 'POST') reviews.push(r.postData()); });
   try {
     await p.goto(base + '/logga-in');
@@ -67,6 +69,25 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.keyboard.type('12 ');
     ok((await p.locator('input').first().inputValue()) === '12 ', 'i skrivläget hamnar siffror och mellanslag i textfältet');
     ok(reviews.length === 2, 'och inget svar skickas av att man skriver siffror');
+
+    // ---- Ångra
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    const before = (await p.locator('.translation').first().innerText()).trim();
+    const nBefore = reviews.length;
+    await p.keyboard.press('1');
+    await p.getByRole('button', { name: 'Ångra' }).waitFor();
+    ok(reviews.length === nBefore + 1, 'svaret skickades till servern innan det ångras');
+    await p.getByRole('button', { name: 'Ångra' }).click();
+    await p.waitForSelector('text=Svaret ångrades.');
+    await p.waitForSelector('.option');
+    ok(undos.length === 1 && undos[0] === 204, 'ångra anropade servern och fick 204');
+    ok((await p.locator('.translation').first().innerText()).trim() === before, 'samma kort visas igen efter ångra');
+    ok((await p.locator('body').innerText()).includes('1 av') || (await p.locator('body').innerText()).includes('1/'), 'rundans räknare står kvar på samma kort');
+    await p.keyboard.press('1');
+    await p.getByRole('button', { name: 'Ångra' }).waitFor();
+    await sleep(10500);
+    ok(await p.getByRole('button', { name: 'Ångra' }).count() === 0, 'knappen Ångra försvinner efter 10 sekunder');
   } finally {
     ok(errors.length === 0, 'inga skriptfel i webbläsaren' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await browser.close();

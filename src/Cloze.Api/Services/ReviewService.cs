@@ -92,6 +92,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
 
         // För tidig repetition (kortet förfaller först om mer än 12 timmar) ger halva poängen.
         var early = !wasNew && card.Due - answeredAt > Scoring.EarlyThreshold;
+        var before = wasNew ? null : CardSnapshot.Of(card).ToJson();
         var result = scheduler.Review(card.ToMemory(), rating, answeredAt);
         card.Apply(result);
         var masteryAfter = Mastery.Percent(result.Memory);
@@ -112,11 +113,54 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
             WasNew = wasNew,
             ReviewedAt = answeredAt,
             ClientId = string.IsNullOrEmpty(req.ClientId) ? null : req.ClientId,
+            BeforeJson = before,
         });
 
         await db.SaveChangesAsync(ct);
 
         return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays, masteryAfter, points));
+    }
+
+    /// <summary>Hur länge efter svaret det går att ångra. Gränssnittet erbjuder det bara i några sekunder; servern är generösare.</summary>
+    public static readonly TimeSpan UndoWindow = TimeSpan.FromMinutes(2);
+
+    public enum UndoOutcome { Done, NotFound, TooLate, NotLatest, Unsupported }
+
+    /// <summary>
+    /// Ångrar ett svar: kortet återställs till tillståndet före svaret och loggraden tas bort (poäng och statistik följer med).
+    /// Bara det senaste svaret på kortet kan ångras, och bara om kortet inte ändrats sedan (till exempel via "kan redan").
+    /// </summary>
+    public async Task<UndoOutcome> UndoAsync(string clientId, CancellationToken ct)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            try { return await UndoOnceAsync(clientId, ct); }
+            catch (DbUpdateException) when (attempt < MaxAttempts) { await BackOffAsync(ct); }
+        }
+    }
+
+    private async Task<UndoOutcome> UndoOnceAsync(string clientId, CancellationToken ct)
+    {
+        var log = await db.ReviewLogs.FirstOrDefaultAsync(l => l.ClientId == clientId, ct);
+        if (log is null) return UndoOutcome.NotFound;
+        if (clock.GetUtcNow().UtcDateTime - log.ReviewedAt > UndoWindow) return UndoOutcome.TooLate;
+
+        var newer = await db.ReviewLogs.AnyAsync(l => l.ClozeId == log.ClozeId
+            && (l.ReviewedAt > log.ReviewedAt || (l.ReviewedAt == log.ReviewedAt && l.Id > log.Id)), ct);
+        var card = await db.Cards.FirstOrDefaultAsync(c => c.ClozeId == log.ClozeId, ct);
+        // LastReview måste fortfarande vara det här svarets tid; annars har kortet ändrats på annat sätt efteråt.
+        if (newer || card is null || card.LastReview != log.ReviewedAt) return UndoOutcome.NotLatest;
+
+        if (log.WasNew) db.Cards.Remove(card);
+        else
+        {
+            var snapshot = CardSnapshot.FromJson(log.BeforeJson);
+            if (snapshot is null) return UndoOutcome.Unsupported;
+            snapshot.RestoreTo(card);
+        }
+        db.ReviewLogs.Remove(log);
+        await db.SaveChangesAsync(ct);
+        return UndoOutcome.Done;
     }
 
     public async Task<KnownResponse?> MarkKnownAsync(long clozeId, CancellationToken ct)
