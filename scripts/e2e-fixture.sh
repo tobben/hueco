@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Kör hela importkedjan på den syntetiska fixturen (ingen Tatoeba-nedladdning).
 # Kräver: dotnet, en Postgres (--connection), och Python med spaCy + es_core_news_md (PYTHON=sökväg).
-# Frekvenslistan hämtas från GitHub om den saknas. Steget "filter" körs med --no-llm och "audio" hoppas över.
+# Frekvenslistan hämtas från GitHub om den saknas. Steget "filter" körs med --no-llm --no-heuristics och "audio" hoppas över.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 WORK="${WORK:-$ROOT/work-fixture}"
@@ -17,5 +17,5 @@ cp "$ROOT/tests/fixtures/tatoeba/"* "$WORK/raw/"
 "${IMP[@]}" lemmatize --work "$WORK" --python "$PYTHON"
 "${IMP[@]}" rank --work "$WORK"
 "${IMP[@]}" cloze --work "$WORK"
-"${IMP[@]}" filter --work "$WORK" --no-llm
+"${IMP[@]}" filter --work "$WORK" --no-llm --no-heuristics
 "${IMP[@]}" load --work "$WORK" --connection "$CONN"

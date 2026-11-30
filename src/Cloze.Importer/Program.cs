@@ -17,7 +17,7 @@ const string Usage = """
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
                       [--distractor-check trigram|bigrams|sentence|off] [--distractor-min-count 1]
                       avvisar distraktorer vars sammanhang finns i korpusen (standard trigram)
-      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm] [--force]
+      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm [--strict|--no-heuristics]] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
       load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
       all          Kör 2–8 i ordning (fetch körs separat)
@@ -100,8 +100,16 @@ async Task Filter()
     IQualityScorer scorer;
     if (opts.Has("no-llm"))
     {
-        Console.WriteLine("VARNING: --no-llm ger alla meningar betyg 2 utan granskning. Använd bara för att prova kedjan.");
-        scorer = new ConstantScorer();
+        if (opts.Has("no-heuristics"))
+        {
+            Console.WriteLine("VARNING: --no-llm --no-heuristics ger alla meningar betyg 2 utan granskning. Använd bara för att prova kedjan.");
+            scorer = new ConstantScorer();
+        }
+        else
+        {
+            Console.WriteLine("Filter utan LLM: enkla regler ger betyg 0-2 (formella brister). Det ersätter inte en granskning av naturlighet och översättning.");
+            scorer = new HeuristicScorer(opts.Has("strict") ? HeuristicOptions.Strict : null);
+        }
     }
     else
     {

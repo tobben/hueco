@@ -155,7 +155,7 @@ dotnet run --project src/Cloze.Importer -- --help
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
 | `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. | |
-| `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
+| `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. `--no-llm` ger i stället betyg 0–2 med enkla regler (se nedan). **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id | `ConnectionStrings__Cloze` eller `--connection` |
 
@@ -168,8 +168,8 @@ FSRS-historik följer med. Ändras luckordet för en mening nollställs bara det
 en CDN: sätt `AZURE_STORAGE_CONNECTION_STRING` och ange `--blob-container` och `--audio-base-url`.
 
 **Prova kedjan utan nätverk:** `scripts/e2e-fixture.sh` kör steg 2–5 och `load` på en liten syntetisk fixture
-(`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm`. `--no-llm` ger alla meningar
-betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalitetskontroll.
+(`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm --no-heuristics`, som ger alla meningar
+betyg 2 utan granskning och bara är till för att prova kedjan.
 
 **Riktiga meningar när tatoeba.org inte går att nå:** [doozan/spanish_data](https://github.com/doozan/spanish_data) på GitHub har ett
 utdrag av Tatoeba (cirka 160 000 engelska–spanska par, CC BY 2.0 FR, med Tatoeba-id och författare). Importern kan hämta och konvertera det själv
@@ -185,6 +185,13 @@ imp load --connection "..."
 
 `fetch --source doozan` följer inga omdirigeringar till andra värdar och avbryter vid storleksgränsen. `pair --source doozan` skriver ut hur många rader
 som föll bort och varför (trasiga, saknad attribution, för låg nivå, fel längd, dubbletter). På hela filen (160 945 rader) blir det 133 861 par.
+
+**Filter utan LLM (`filter --no-llm`):** betyg 0–2 med regler som går att förklara, så att det inte är "allt får 2". Standard: URL/e-post/markup,
+andra skriftsystem än latinska och oöversatt text ger 0; ett orimligt längdförhållande mot översättningen (spanska/engelska ordkvot under 0,4 eller
+över 2,5) ger 0 och ett ovanligt (under 0,55 eller över 1,9) ger 1; under 4 eller över 18 ord och bara versaler ger 1. Betyg under 2 slängs. `--strict`
+lägger till siffror (1) och fler än två egennamn (0); `--no-heuristics` ger tillbaka "allt är 2". **Mätt på de 133 861 doozan-paren** får 0,05 % betyg 0 och
+0,7 % betyg 1 (standard), och regeln som visade sig hitta något verkligt är längdförhållandet (fria översättningar och idiom); de andra träffar sällan eller
+bara hela, bra meningar. Reglerna ersätter alltså inte LLM-granskningen av naturlighet och översättning.
 
 `cloze` väljer ut de bästa 10 000 luckorna (högst två per ord, korta meningar, vanligaste orden först). Utan LLM-granskning (`--no-llm`)
 är kvaliteten sämre än med den; kör `filter` med en Anthropic-nyckel när du vill ha granskade luckor.
