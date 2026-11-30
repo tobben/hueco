@@ -4,6 +4,7 @@
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-anki.cjs
 // Kan inte visa att Anki läser filen: det bevisas i backendtestet AnkiCompatibilityTests (Ankis eget importbibliotek).
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -58,6 +59,7 @@ let uid = 0;
   const section = (p) => p.getByTestId('anki-export');
   async function openSettings(p) {
     await p.goto(base + '/installningar');
+    await openSections(p, 'data');
     await section(p).waitFor();
   }
   /** Klickar på nedladdningsknappen och ger det som hamnade i filen. */
@@ -75,7 +77,7 @@ let uid = 0;
     await register(p);
     await openSettings(p);
 
-    ok(await p.getByRole('heading', { level: 2, name: 'Exportera till Anki', exact: true }).count() === 1, 'Avsnittet "Exportera till Anki" är en h2');
+    ok(await p.getByRole('heading', { level: 3, name: 'Exportera till Anki', exact: true }).count() === 1, 'Avsnittet "Exportera till Anki" är en h3 under h2 Mina data');
     ok(/Anki planerar repetitionerna själv; det du lärt dig i Hueco räknas inte över/.test(await section(p).innerText()), 'Texten om att Anki planerar själv och att inlärningen inte räknas över finns');
     const steps = await section(p).innerText();
     ok(/Arkiv, Importera/.test(steps) && /Cloze/.test(steps) && /Hueco/.test(steps) && /Tatoeba, CC BY 2\.0 FR/.test(steps), 'Importstegen och källhänvisningen finns i avsnittet');

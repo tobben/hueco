@@ -2,6 +2,7 @@
 // Kräver: mock på :5080 med MOCK_ACCESS_TTL_MS=2000 (node dev-mock/server.mjs) och `npm run preview` på :4173.
 // Kör:  node scripts/e2e-auth.cjs [--shots]   (--shots sparar skärmdumpar i docs/screens/)
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 const path = require('path');
 const fs = require('fs');
 const BASE = 'http://127.0.0.1:4173';
@@ -94,6 +95,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // 6) Inställningar > Konto
   await p.getByRole('link', { name: 'Inställningar' }).click();
+  await openSections(p, 'konto', 'data');
   await p.waitForSelector('text=Inloggad som');
   ok((await body()).includes('tobias@example.com'), 'kontot visar e-postadressen');
   await shot('10-konto');
@@ -131,6 +133,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // 9) logga ut överallt
   await p.getByRole('link', { name: 'Inställningar' }).click();
+  await openSections(p, 'konto');
   await p.getByRole('button', { name: 'Logga ut överallt' }).click();
   await p.waitForURL('**/logga-in');
   ok(true, 'logga ut överallt leder till inloggningen');
@@ -141,6 +144,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // 10) radera konto: fel lösenord, sedan rätt
   await p.getByRole('link', { name: 'Inställningar' }).click();
+  await openSections(p, 'data');
   await p.getByRole('button', { name: 'Radera mitt konto…' }).click();
   await p.getByLabel('Skriv ditt lösenord för att bekräfta').fill('fel-losenord-1');
   await shot('11-radera-konto');

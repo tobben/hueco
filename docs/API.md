@@ -186,7 +186,9 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`. Samma sa
       "authorEs": "someone",
       "authorEn": "someone",
       "masteryPct": 0,
-      "note": null
+      "note": null,
+      "grammarTag": null,
+      "morph": null
     }
   ],
   "today": { "dueRemaining": 23, "newRemaining": 20 },
@@ -210,6 +212,15 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`. Samma sa
 * `audioUrl` kan vara `null`.
 * `masteryPct` är 0, 25, 50, 75 eller 100 (se *% mastered* nedan). Nya kort har 0.
 * `note` är användarens egen anteckning till meningen (`null` om ingen).
+* **Grammatikluckor (E2-03, E14-07, ADR 0011).** `grammarTag` är grammatikspåret luckan tränar (`preteritum`, `imperfekt`, `presens-konjunktiv`, `futurum`,
+  `konditionalis`, `imperativ`, `participio`, `gerundio`, `ser-estar`, `por-para`) och `null` för luckor i frekvenssamlingarna. `morph` är verbformens böjning som en
+  liten sträng, t.ex. `Mood=Ind|Tense=Past|Person=3|Number=Sing`; `Person=1/3` betyder att formen är densamma för 1:a och 3:e person (hablaba, hable). `null` när luckan inte är en
+  verbform (por/para). Klienten förklarar formen ur `morph` på svenska först **efter** svaret ("Pretérito indefinido · 3:e person singular · entrar → entró") och
+  visar aldrig förklaringen före svar. `answer` och `morph` ligger i svaret som alla andra kortfält; klienten får inte rendera dem före svaret.
+* Nya grammatikkort serveras bara när en grammatiksamling är vald (`collection=gram-…`); den vanliga rundan (utan `collection`) och "Idag/Imorgon" räknar bara
+  frekvenskort. Förfallna grammatikkort repeteras överallt, som alla kort. **Startrangen (placeringstestet) gäller inte grammatiksamlingarna**: att man kan ordet
+  *entrar* betyder inte att man kan pretérito. I ser/estar och por/para (där lemmat är samma för alla kort) kan samma lemma förekomma flera gånger i en runda; i
+  verbspåren väljs först ett kort per verb, och fyller det inte rundan fylls den upp med fler kort av samma verb. Placeringstestet och demokontot använder aldrig grammatikluckor.
 
 ## POST /api/v1/reviews
 
@@ -254,6 +265,9 @@ Ordning i Skriv och Lyssna (Översätt gör samma sak för varje ord i meningen 
    *Förlåtande* läge (standard): räknas som rätt, `lenient`. *Strikt*: som före E15 (verdict `accent`, betyg Hard). Undantag i båda lägena, **betydelsepar**:
    esta/está, si/sí, el/él, tu/tú, mas/más, solo/sólo, se/sé, de/dé, te/té, mi/mí, aun/aún (`AccentPairs`, båda hållen): accenten byter ord, så det är
    aldrig förlåtet och feedbacken säger "Accenten ändrar betydelsen". (RAE avråder sedan 2010 från tilde på *solo*; paret ingår ändå enligt produktbeslut.)
+   **Grammatikluckor (`grammarTag` satt) förlåter aldrig en accent**, i något läge: *entro* (jag) och *entró* (hon) är olika former, och *hable*/*hablé* är olika tempus. Verdict `accent`,
+   betyg Hard, `meaningChanged`. Ett annat tempus eller en annan person är `wrong`, inte `almost`, även om det bara skiljer ett tecken (en känd form är aldrig ett stavfel).
+   Gäller Skriv, Lyssna och Översätt (ordet i meningen); Diktamen rättar hela meningen och är oförändrad.
 3. Ordet är ett av luckans godtagbara **alternativ** (exakt normaliserad träff) → `alternative`.
 4. Stavfel → `almost`: Damerau-Levenshtein (infogning, borttagning, ersättning **och två ombytta grannbokstäver** kostar ett fel var) mellan svaret och målordet,
    båda utan accenter, högst `MaxTypos(längd)`: målord på ≤ 3 bokstäver **0** fel, 4–7 bokstäver **1**, ≥ 8 bokstäver **2**. **Men:** är det som skrevs i sig ett känt
@@ -495,10 +509,32 @@ Kostnad: en gruppering per dag, en `MIN` per läge, en räkning av inlärda ord 
 ## GET /api/v1/collections
 
 ```json
-[ { "slug": "top-1000", "name": "Topp 1 000 ord", "total": 1000, "seen": 640, "learned": 212 } ]
+[
+  { "slug": "top-1000", "name": "Topp 1 000 ord", "total": 1000, "seen": 640, "learned": 212, "kind": "frequency", "description": null },
+  { "slug": "gram-preteritum", "name": "Pretérito indefinido", "total": 1498, "seen": 3, "learned": 0, "kind": "grammar",
+    "description": "Avslutade händelser i det förflutna: ayer entró, comió, fue." }
+]
 ```
 
-`learned` = meningar som är 100 % mastered.
+`learned` = meningar som är 100 % mastered. `kind` är `frequency` (topp-N-ord, efter lägsta rang) eller `grammar` (grammatikspår, slug `gram-<spår>`, i fast ordning efter
+frekvenssamlingarna). `description` är en kort svensk förklaring och bara satt för grammatiksamlingar; namn och förklaringar ligger i `src/Cloze.Api/GrammarTracks.cs`.
+En mening kan ligga i en grammatiksamling **och** i en frekvenssamling (olika luckor); unikt är (mening, samling).
+
+Spåren: `gram-preteritum` (pretérito indefinido), `gram-imperfekt`, `gram-participio` (haber + participio), `gram-futurum`, `gram-konditionalis`,
+`gram-presens-konjunktiv`, `gram-imperativ`, `gram-gerundio`, `gram-ser-estar` och `gram-por-para`.
+
+## GET /api/v1/stats/grammar
+
+Svagaste grammatikpunkterna (E14-04): träffsäkerhet per grammatikspår de senaste 30 dagarna, **svagast först**. Rent härlett ur `ReviewLog` joinad mot `Cloze.GrammarTag`
+(ingen egen tabell), per användare och kurs. Ett spår tas med först vid minst **10 svar** i fönstret. En träff är verdict `correct`, `alternative` eller `almost` (man kunde formen,
+ett tryckfel är ingen miss); `accent`, `wrong` och `shown` är missar. Att en saknad accent räknas som miss är avsiktligt: i grammatiken är den ofta hela skillnaden (*entro*/*entró*).
+Egen endpoint så att `GET /stats`, som Hem anropar, inte får en extra fråga.
+
+```json
+[ { "tag": "imperfekt", "collection": "gram-imperfekt", "name": "Pretérito imperfecto", "answers": 10, "correct": 4, "accuracyPct": 40 } ]
+```
+
+`collection` är samlingen som knappen "Träna <spår>" startar en runda i. Sortering: lägst `accuracyPct` först, därefter flest svar, därefter `tag`.
 
 ## GET /api/v1/settings · PUT /api/v1/settings
 
@@ -624,7 +660,9 @@ Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får bety
 ## GET /api/v1/about
 
 **Publik, kräver ingen token** (Om-sidan visas även utloggad). Licens och attribution för alla källor:
-`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … }, { "name": "Wiktionary via doozan/spanish_data", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/", … } ] }` (Wiktionary är ordboken för ordslagningen, E3).
+`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … }, { "name": "Wiktionary via doozan/spanish_data", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/", … } ], "version": { "buildTimeUtc": "2026-11-30T12:00:00Z", "environment": "Production" } }`
+
+`version` visar vilken serverversion som körs: `buildTimeUtc` är byggtiden i UTC (bakad i assemblyn vid bygget, `null` om den saknas) och `environment` är miljönamnet (Development, Production). Inga sökvägar, nycklar eller andra interna uppgifter.
 
 ## Fel
 

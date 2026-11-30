@@ -51,7 +51,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Ledtråd | ✔ | ✅ | E1-05 |
 | Fluency Fast Track (nivåer om 1 000) | ✔ | 🟡 frekvensband | E2-01 |
 | Most Common Words | ✔ | ⬜ | E2-02 |
-| Grammar Challenges | ✔ | ⬜ | E2-03 |
+| Grammar Challenges | ✔ (Pro) | 🟡 Tio grammatikspår som egna samlingar `gram-*` (pretérito indefinido, imperfecto, perfecto, futuro, condicional, presente de subjuntivo, imperativo, gerundio, ser/estar, por/para) med 7 700 luckor ur Tatoeba, **bedömd** taggprecision 38–40 av 40 per spår på stickprov (min egen bedömning, se ADR 0011; ingen LLM-granskning), distraktorer som är andra former av *samma verb*, förklaring av formen ur morfologin på feedbackkortet och en kort regel för ser/estar och por/para, svagpunkter i Statistik. Provat i Chromium (mock och riktig backend/Postgres), inte med riktiga användare | E2-03, E14-07 (ADR 0011) |
 | Egna samlingar, uppladdning, delning | ✔ | ⬜ | E2-06 – E2-08 |
 | Spaced repetition | ✔ fasta intervall | ✅ **FSRS** (annan motor, medvetet) | D1, E5 |
 | % mastered per mening | ✔ | ✅ | E5-02 |
@@ -80,6 +80,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 * **Flera användare:** ja, från början. Användarmodell, bearer-auth och språkneutral modell görs **före** riktig data (epic 11).
 * **Mobil:** PWA nu, **Capacitor** runt samma kod sedan (D4, epic 13).
 * **Betalning:** förbereds (entitlements, användningsmätning), byggs inte (D5, epic 12).
+* **Inställningar är indelade i hopfällbara avsnitt** (Övning, Utseende och ljud, Konto, Mina data, Övrigt). Övning och Utseende och ljud är öppna från start; valet minns per enhet, och länkar som `/installningar#konto` öppnar rätt avsnitt. Om-sidan visar byggdatum (UTC) för appen och servern, så att du ser vilken version som körs (`version` i `GET /api/v1/about`).
 * **Ljud är valfritt** (D12). **Inställningar → Ljud → Av** döljer Lyssna-läget och alla ljudknappar. Med ljud på läser enhetens egen talsyntes upp meningar som saknar ljudfil, så Lyssna fungerar utan någon TTS-tjänst; `audio`-steget i importen ger bättre och jämnare röster när du vill ha det.
 * **Poäng** byggs nu, **leaderboards** efter konton (D2).
 
@@ -174,6 +175,7 @@ dotnet run --project src/Cloze.Importer -- --help
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles). Skriver också `lemma_counts.json` (antal förekomster per lemma, summerat över formerna): nämnaren i ordförrådstäckningen | |
 | `gloss` | **Ordboken för ordslagning (E3).** Läser `raw/es-en.data` (hämtas med `fetch --source wiktionary`: doozan/spanish_data, Wiktionary, CC BY-SA 3.0; bara https och `raw.githubusercontent.com`, max 30 MB) och bygger `glosses.jsonl`, **begränsad till ord som behövs** (frekvenslistans 50 000 vanligaste former, orden i luckornas meningar och de grundformer de pekar på): ordklass, genus, högst tre korta översättningar per ordklass (wikimarkup rensat), och för böjda former en pekare till grundformen (lemmat enligt lemmatiseringen, eller ordbokens egen "plural av …"). Se ADR 0012 | `raw/es-en.data` |
 | `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. **Alternativ:** ord som också passar i luckan (`alternatives` i `clozes.jsonl`): en annan mening i korpusen som är identisk utom i luckan och har samma engelska översättning, med samma ordklass och böjning (`AlternativeFinder`, ADR 0009); ett alternativ är aldrig en distraktor. | |
+| `grammar` | Grammatikspår (ADR 0011): luckor för pretérito, imperfecto, perfecto (participio), futuro, condicional, presente de subjuntivo, imperativo, gerundio, ser/estar och por/para i egna samlingar `gram-*`, lagda till `clozes.jsonl` (gamla `gram-`-luckor ersätts; frekvenssamlingarna rörs inte). Taggen kräver både spaCys morfologi och en ändelsekontroll mot lemmat; distraktorerna är andra former av samma verb. `--max-per-collection 1500`, `--per-lemma 3`. Alla möjliga luckor före urvalet i `clozes.grammar.jsonl`. Körs efter `cloze` (och ingår i `all`). | |
 | `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. `--no-llm` ger i stället betyg 0–2 med enkla regler (se nedan). **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id. Läser också in `Word.FrequencyCount` och `LemmaFrequencies` (täckningen) samt `WordGlosses` (ordboken), alla idempotenta och valfria (en arbetskatalog från före E3 laddas som förut). Läser också in alternativen (`ClozeAlternatives`, bara importens egna rader ersätts, nollställer inga kort) och ordlistan `KnownForms` (former ur korpusen och frekvenslistan, för att skilja stavfel från andra ord) | `ConnectionStrings__Cloze` eller `--connection` |
@@ -198,7 +200,7 @@ med `--source doozan`; resten av kedjan är densamma:
 imp() { dotnet run --project src/Cloze.Importer -c Release -- "$@" --work work; }
 imp fetch --source doozan    # sentences.tsv och frekvenslistan från raw.githubusercontent.com (bara den värden, https, max 200 MB)
 imp pair --source doozan     # behåller spanska författare med nivå >= 5 (--min-level), 3–20 ord, utan dubbletter
-imp lemmatize && imp rank && imp cloze && imp filter --no-llm
+imp lemmatize && imp rank && imp cloze && imp grammar && imp filter --no-llm
 imp fetch --source wiktionary && imp gloss    # ordboken för ordslagning (valfri; utan den ger /lookup 404 för alla ord)
 imp load --connection "..."
 ```
@@ -427,8 +429,8 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # 1076 tester (med Postgres och Anki): FSRS, rättning, konton, isolering mellan användare, API, importsteg, ordslagning och täckning
-cd web && npm test          # 549 klienttester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen, ordslagning och täckning)
+dotnet test                 # 1184 tester (med Postgres och Anki): FSRS, rättning, konton, isolering mellan användare, API, importsteg, ordslagning och täckning
+cd web && npm test          # 600 klienttester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen, ordslagning och täckning)
 node web/scripts/e2e-lookup.cjs         # ordslagning och täckning i Chromium mot mocken (tangentbord, fokus, tryckytor på 320 px, offline, aria-snapshot); ingår i `npm run e2e`
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
 node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)

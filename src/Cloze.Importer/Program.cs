@@ -18,6 +18,8 @@ const string Usage = """
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
                       [--distractor-check trigram|bigrams|sentence|off] [--distractor-min-count 1]
                       avvisar distraktorer vars sammanhang finns i korpusen (standard trigram)
+      grammar      5b Grammatikspår: luckor för tempus/modus, ser/estar och por/para (samlingar gram-*)  [--max-per-collection 1500] [--per-lemma 3] [--distractor-check ...]
+                      körs efter cloze och lägger till luckorna i clozes.jsonl (gamla gram-luckor ersätts)
       filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm [--strict|--no-heuristics]] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
       gloss        8  Bygg ordboken för ordslagning ur es-en.data (kräver fetch --source wiktionary) för de ord som behövs
@@ -56,6 +58,7 @@ try
         case "rank": RankStep.Run(work); break;
         case "gloss": GlossStep.Run(work); break;
         case "cloze": RunCloze(); break;
+        case "grammar": RunGrammar(); break;
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
         case "load": await Load(); break;
@@ -64,6 +67,7 @@ try
             await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
             RankStep.Run(work);
             RunCloze();
+            RunGrammar();
             await Filter();
             await Audio();
             if (File.Exists(work.Dictionary)) GlossStep.Run(work);
@@ -100,6 +104,17 @@ void RunCloze()
         throw new ArgumentException("--distractor-check måste vara trigram, bigrams, sentence eller off.");
     var check = new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1);
     ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma, check);
+}
+
+void RunGrammar()
+{
+    var mode = DistractorCheckMode.Trigram;
+    if (opts.Get("distractor-check") is { } m && !DistractorCheckOptions.TryParseMode(m, out mode))
+        throw new ArgumentException("--distractor-check måste vara trigram, bigrams, sentence eller off.");
+    var defaults = new GrammarStep.Options();
+    GrammarStep.Run(work,
+        new GrammarStep.Options(opts.GetInt("max-per-collection") ?? defaults.MaxPerCollection, opts.GetInt("per-lemma") ?? defaults.PerLemma, defaults.PerForm, defaults.MaxPerPreposition),
+        new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1));
 }
 
 async Task Filter()

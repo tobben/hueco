@@ -10,6 +10,7 @@ const EMAIL = process.env.DEMO_E2E_EMAIL;
 const PW = process.env.DEMO_E2E_PASSWORD;
 if (!EMAIL || !PW) { console.error('Sätt DEMO_E2E_EMAIL och DEMO_E2E_PASSWORD i miljön.'); process.exit(2); }
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 
 let failed = 0;
 const ok = (n, c) => { console.log((c ? 'OK   ' : 'FEL  ') + n); if (!c) failed++; };
@@ -63,6 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // --- spärrad åtgärd: radera konto ger ett begripligt fel och kontot finns kvar ---
   await p.goto(BASE + '/installningar');
+  await openSections(p, 'data');
   await p.waitForSelector('text=Konto');
   await p.getByRole('button', { name: /Radera mitt konto/ }).click();
   await p.locator('#delpw').fill(PW);

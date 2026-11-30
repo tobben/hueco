@@ -195,6 +195,9 @@ public static class Endpoints
                 };
             }).WithTags("Ordbok").RequireRateLimiting(Policies.Lookup)
             .Produces<LookupDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
+        api.MapGet("/stats/grammar", async (int? course, StatsService stats, CourseContext courses, CancellationToken ct) =>
+                await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await stats.WeakPointsAsync(courseId, ct)) : NoCourse())
+            .WithTags("Statistik").Produces<List<WeakPointDto>>().Produces<ErrorDto>(404);
 
         api.MapGet("/collections", async (int? course, ClozeDb db, CourseContext courses, CancellationToken ct) =>
             {
@@ -213,8 +216,13 @@ public static class Endpoints
                     .Select(g => new { Slug = g.Key, N = g.Count() })
                     .ToDictionaryAsync(x => x.Slug, x => x.N, ct);
 
-                return Results.Ok(totals.OrderBy(t => t.MinRank).ThenBy(t => t.Slug)
-                    .Select(t => new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList());
+                // Frekvenssamlingarna efter lägsta rang, därefter grammatikspåren i fast ordning (se GrammarTracks).
+                return Results.Ok(totals
+                    .OrderBy(t => GrammarTracks.Find(t.Slug) is null ? 0 : 1).ThenBy(t => GrammarTracks.OrderOf(t.Slug) is var o and >= 0 ? o : 0)
+                    .ThenBy(t => t.MinRank).ThenBy(t => t.Slug)
+                    .Select(t => GrammarTracks.Find(t.Slug) is { } g
+                        ? new CollectionDto(t.Slug, g.Name, t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug), "grammar", g.Description)
+                        : new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList());
             }).WithTags("Samlingar").Produces<List<CollectionDto>>().Produces<ErrorDto>(404);
 
         api.MapGet("/settings", async (SettingsService settings, CancellationToken ct) =>
@@ -239,14 +247,14 @@ public static class Endpoints
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);
 
-        api.MapGet("/about", () => Results.Ok(new AboutDto([
+        api.MapGet("/about", (IHostEnvironment env) => Results.Ok(new AboutDto([
                 new AboutSource("Tatoeba", "https://tatoeba.org", "CC BY 2.0 FR", "https://creativecommons.org/licenses/by/2.0/fr/",
                     "Meningar och översättningar. Författare anges på varje kort."),
                 new AboutSource("FrequencyWords (Hermit Dave)", "https://github.com/hermitdave/FrequencyWords", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
                     "Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare."),
                 new AboutSource("Wiktionary via doozan/spanish_data", "https://github.com/doozan/spanish_data", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/",
                     "Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare."),
-            ]))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
+            ], new AboutVersion(BuildInfo.BuildTimeUtc, env.EnvironmentName)))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
     }
 
     private static void MapAuth(RouteGroupBuilder g)

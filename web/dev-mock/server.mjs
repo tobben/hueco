@@ -15,6 +15,8 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { confusableFor, grade, gradeDictation, norm, rate, wordsOf, strip } from './grading.mjs';
 
+/** Mockens "byggtid": när mocken startade (servern svarar med sin riktiga byggtid). */
+const MOCK_BUILD_TIME = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const PORT = Number(process.env.PORT ?? 5080);
 const ACCESS_TTL_MS = Number(process.env.MOCK_ACCESS_TTL_MS ?? 3600e3);
 const REFRESH_TTL_MS = 30 * 864e5;
@@ -25,7 +27,7 @@ const PUBLIC_URL = (process.env.MOCK_PUBLIC_URL ?? 'http://localhost:4173').repl
 const V1 = '/api/v1';
 const COURSES = [{ id: 1, name: 'Spanska från engelska', targetLanguage: 'es', supportLanguage: 'en' }];
 
-// [före, svar, efter, översättning, lemma, ordklass, rank, distraktorer, samling]
+// [före, svar, efter, översättning, lemma, ordklass, rank, distraktorer, samling, (grammarTag, morph)]
 const DATA = [
   ['¿Sabes dónde ', 'está', ' la estación de metro?', 'Do you know where the metro station is?', 'estar', 'VERB', 14, ['esta', 'estaba', 'estén'], 'top-1000'],
   ['Mañana tengo que ', 'levantarme', ' temprano para el tren.', 'Tomorrow I have to get up early for the train.', 'levantar', 'VERB', 812, ['acostarme', 'quedarme', 'despertarse'], 'top-1000'],
@@ -50,16 +52,53 @@ const DATA = [
   ['Nunca he ', 'visto', ' el mar.', "I've never seen the sea.", 'ver', 'VERB', 40, ['dicho', 'hecho', 'sido'], 'top-1000'],
   ['Está ', 'lloviendo', ' desde la mañana.', "It's been raining since the morning.", 'llover', 'VERB', 2100, ['nevando', 'cayendo', 'soplando'], 'top-2000'],
   ['Prefiero el café ', 'sin', ' azúcar.', 'I prefer coffee without sugar.', 'sin', 'ADP', 70, ['con', 'por', 'para'], 'top-1000'],
-  ['Los niños ', 'juegan', ' en el patio.', 'The children play in the yard.', 'jugar', 'VERB', 980, ['duermen', 'comen', 'corren'], 'top-1000']
+  ['Los niños ', 'juegan', ' en el patio.', 'The children play in the yard.', 'jugar', 'VERB', 980, ['duermen', 'comen', 'corren'], 'top-1000'],
+  // Grammatikspår (ADR 0011): [..., samling, grammarTag, morph]. Samma texter och namn som servern (src/Cloze.Api/GrammarTracks.cs).
+  ['Ayer ', 'entró', ' en la casa sin hacer ruido.', 'Yesterday he entered the house without making a noise.', 'entrar', 'VERB', 300, ['entraba', 'entra', 'entrará'], 'gram-preteritum', 'preteritum', 'Mood=Ind|Tense=Past|Person=3|Number=Sing'],
+  ['Anoche ', 'comí', ' demasiado en la cena.', 'Last night I ate too much at dinner.', 'comer', 'VERB', 120, ['comía', 'como', 'comeré'], 'gram-preteritum', 'preteritum', 'Mood=Ind|Tense=Past|Person=1|Number=Sing'],
+  ['Ellos ', 'llegaron', ' tarde a la fiesta.', 'They arrived late to the party.', 'llegar', 'VERB', 450, ['llegaban', 'llegan', 'llegarán'], 'gram-preteritum', 'preteritum', 'Mood=Ind|Tense=Past|Person=3|Number=Plur'],
+  ['Tú ', 'hablaste', ' con el jefe ayer.', 'You spoke with the boss yesterday.', 'hablar', 'VERB', 100, ['hablabas', 'hablas', 'hablarás'], 'gram-preteritum', 'preteritum', 'Mood=Ind|Tense=Past|Person=2|Number=Sing'],
+  ['El sábado él ', 'fue', ' al mercado.', 'On Saturday he went to the market.', 'ir', 'VERB', 25, ['iba', 'va', 'irá'], 'gram-preteritum', 'preteritum', 'Mood=Ind|Tense=Past|Person=3|Number=Sing'],
+  ['Ella ', 'dijo', ' la verdad.', 'She told the truth.', 'decir', 'VERB', 60, ['decía', 'dice', 'dirá'], 'gram-preteritum', 'preteritum', 'Mood=Ind|Tense=Past|Person=3|Number=Sing'],
+  ['Cuando era niño, ', 'jugaba', ' todos los días.', 'When I was a child, I played every day.', 'jugar', 'VERB', 980, ['jugué', 'juega', 'jugaría'], 'gram-imperfekt', 'imperfekt', 'Mood=Ind|Tense=Imp|Person=1/3|Number=Sing'],
+  ['Mientras ella ', 'cocinaba', ', él leía el periódico.', 'While she was cooking, he read the paper.', 'cocinar', 'VERB', 1900, ['cocinó', 'cocina', 'cocinará'], 'gram-imperfekt', 'imperfekt', 'Mood=Ind|Tense=Imp|Person=1/3|Number=Sing'],
+  ['Nosotros ', 'vivíamos', ' cerca del mar.', 'We lived near the sea.', 'vivir', 'VERB', 190, ['vivimos', 'viviremos', 'vivieron'], 'gram-imperfekt', 'imperfekt', 'Mood=Ind|Tense=Imp|Person=1|Number=Plur'],
+  ['Nunca he ', 'comido', ' pulpo.', "I have never eaten octopus.", 'comer', 'VERB', 120, ['comer', 'comiendo', 'comió'], 'gram-participio', 'participio', 'VerbForm=Part|Tense=Past'],
+  ['Ya han ', 'llegado', ' los invitados.', 'The guests have already arrived.', 'llegar', 'VERB', 450, ['llegar', 'llegando', 'llegó'], 'gram-participio', 'participio', 'VerbForm=Part|Tense=Past'],
+  ['Mañana ', 'hablaré', ' con ella.', "Tomorrow I'll talk to her.", 'hablar', 'VERB', 100, ['hablo', 'hablaría', 'hablé'], 'gram-futurum', 'futurum', 'Mood=Ind|Tense=Fut|Person=1|Number=Sing'],
+  ['Me ', 'gustaría', ' viajar a Chile.', 'I would like to travel to Chile.', 'gustar', 'VERB', 700, ['gustará', 'gustaba', 'gusta'], 'gram-konditionalis', 'konditionalis', 'Mood=Cnd|Person=1/3|Number=Sing'],
+  ['Quiero que ', 'vengas', ' a la fiesta.', 'I want you to come to the party.', 'venir', 'VERB', 200, ['vienes', 'vendrás', 'veniste'], 'gram-presens-konjunktiv', 'presens-konjunktiv', 'Mood=Sub|Tense=Pres|Person=2|Number=Sing'],
+  ['Por favor, ', 'espere', ' un momento.', 'Please wait a moment.', 'esperar', 'VERB', 600, ['espera', 'esperar', 'esperó'], 'gram-imperativ', 'imperativ', 'Mood=Imp'],
+  ['Los niños están ', 'jugando', ' en el parque.', 'The children are playing in the park.', 'jugar', 'VERB', 980, ['jugar', 'jugado', 'juegan'], 'gram-gerundio', 'gerundio', 'VerbForm=Ger'],
+  ['La tienda ', 'está', ' cerca de la estación.', 'The shop is near the station.', 'estar', 'VERB', 14, ['es', 'estaba', 'era'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Sing'],
+  ['Mi hermana ', 'es', ' médica.', 'My sister is a doctor.', 'ser', 'VERB', 4, ['está', 'era', 'estaba'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Sing'],
+  ['Ellos ', 'son', ' de Argentina.', 'They are from Argentina.', 'ser', 'VERB', 4, ['están', 'eran', 'estaban'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Plur'],
+  ['Gracias ', 'por', ' tu ayuda.', 'Thanks for your help.', 'por', 'ADP', 10, ['para', 'en', 'de'], 'gram-por-para', 'por-para', null],
+  ['Necesito dinero ', 'para', ' comprar un regalo.', 'I need money to buy a present.', 'para', 'ADP', 11, ['por', 'con', 'en'], 'gram-por-para', 'por-para', null],
+  ['Este regalo es ', 'para', ' ti.', 'This present is for you.', 'para', 'ADP', 11, ['por', 'de', 'con'], 'gram-por-para', 'por-para', null]
 ];
 
 const COLLECTION_NAMES = { 'top-1000': 'Topp 1 000 ord', 'top-2000': 'Topp 2 000 ord' };
+/** Grammatikspåren i visningsordning, med samma namn och förklaringar som servern (src/Cloze.Api/GrammarTracks.cs). */
+const GRAMMAR_TRACKS = [
+  ['preteritum', 'Pretérito indefinido', 'Avslutade händelser i det förflutna: ayer entró, comió, fue.'],
+  ['imperfekt', 'Pretérito imperfecto', 'Vanor och pågående eller beskrivande tillstånd i det förflutna: hablaba, era, tenía.'],
+  ['participio', 'Pretérito perfecto', 'Haber + participio, det som har hänt: he comido, ha llegado.'],
+  ['futurum', 'Futuro simple', 'Det som kommer att hända: hablaré, vendrá.'],
+  ['konditionalis', 'Condicional', 'Det som skulle hända, och artiga önskemål: hablaría, me gustaría.'],
+  ['presens-konjunktiv', 'Presente de subjuntivo', 'Önskan, tvivel och känslor, ofta efter que: quiero que vengas.'],
+  ['imperativ', 'Imperativo', 'Uppmaningar och order: mira, dime, no hablen.'],
+  ['gerundio', 'Gerundio', 'Något som pågår, ofta med estar: estoy comiendo.'],
+  ['ser-estar', 'Ser eller estar', 'Båda betyder "vara". Ser för vad något är, estar för hur något är just nu eller var det finns.'],
+  ['por-para', 'Por eller para', 'Por för orsak, väg och tid, para för syfte, mål och mottagare.']
+];
+const GRAMMAR_MIN_ANSWERS = 10;
 const COLLECTION_TOTALS = { 'top-1000': 1000, 'top-2000': 1000 };
 const COLLECTION_LEARNED_BASE = { 'top-1000': 212, 'top-2000': 31 };
 
 const cloze = DATA.map((d, i) => ({
   clozeId: i + 1, sentenceId: 1000 + i, before: d[0], answer: d[1], after: d[2], translation: d[3],
-  lemma: d[4], partOfSpeech: d[5], frequencyRank: d[6], distractors: d[7], collection: d[8],
+  lemma: d[4], partOfSpeech: d[5], frequencyRank: d[6], distractors: d[7], collection: d[8], grammarTag: d[9] ?? null, morph: d[10] ?? null,
   authorEs: 'mock_user', authorEn: 'mock_user_en'
 }));
 /**
@@ -159,7 +198,8 @@ function toCard(c, mode, isNew, state) {
     lemma: c.lemma, partOfSpeech: c.partOfSpeech, frequencyRank: c.frequencyRank,
     seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: state.notes.get(c.clozeId)?.text ?? null,
     // Lookalikes (aldrig alternativen): bara i lägen där ett ord skrivs, och Flerval (man kan byta till Skriv).
-    confusable: mode === 'dictate' ? null : confusableFor(c.answer, KNOWN).filter((w) => !alternativesOf(c.clozeId).includes(w))
+    confusable: mode === 'dictate' ? null : confusableFor(c.answer, KNOWN).filter((w) => !alternativesOf(c.clozeId).includes(w)),
+    grammarTag: c.grammarTag, morph: c.morph
   };
 }
 
@@ -172,6 +212,7 @@ function session(url, state) {
   if (!['choice', 'type', 'listen', 'translate', 'dictate'].includes(mode)) return [400, { error: 'mode måste vara choice, type, listen, translate eller dictate.' }];
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
   if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 }, accents: state.settings.accents }];
+  // Som servern: nya grammatikkort bara när ett spår är valt (och startrangen gäller inte grammatik); förfallna grammatikkort repeteras överallt.
   const pool = cloze.filter((c) => (!col || c.collection === col) && visible(c, state));
   const now = Date.now();
   if (focus === 'hard') {
@@ -182,14 +223,14 @@ function session(url, state) {
   }
   const due = pool.filter((c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now)
     .sort((a, b) => cards.get(a.clozeId).due - cards.get(b.clozeId).due).map((c) => toCard(c, mode, false, state));
-  const fresh = pool.filter((c) => !cards.has(c.clozeId) && (state.startRank === 0 || c.frequencyRank >= state.startRank)).sort((a, b) => a.frequencyRank - b.frequencyRank).map((c) => toCard(c, mode, true, state));
+  const fresh = pool.filter((c) => !cards.has(c.clozeId) && (col ? true : !c.grammarTag) && (c.grammarTag || state.startRank === 0 || c.frequencyRank >= state.startRank)).sort((a, b) => a.frequencyRank - b.frequencyRank).map((c) => toCard(c, mode, true, state));
   // Högst maxReviewsPerRound förfallna kort (0 = bara nya), resten fylls med nya.
   const dueTake = due.slice(0, Math.min(size, state.settings.maxReviewsPerRound));
   return [200, { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state), accents: state.settings.accents }];
 }
 
 // --- rättning: samma regler som servern, se dev-mock/grading.mjs (som tests/shared/grading-cases.json körs mot)
-const gradeCtx = (st, c) => ({ accents: st.settings.accents ?? 'forgiving', known: KNOWN, alternatives: alternativesOf(c.clozeId) });
+const gradeCtx = (st, c) => ({ accents: st.settings.accents ?? 'forgiving', known: KNOWN, alternatives: alternativesOf(c.clozeId), accentsMatter: !!c.grammarTag });
 
 const DAYS = { again: 1, hard: 2, good: 4, easy: 9 };
 const RATING_NUM = { again: 1, hard: 2, good: 3, easy: 4 };
@@ -473,11 +514,37 @@ function stats(state, withProgress = false) {
 
 function collections(state) {
   const { cards } = state;
-  return Object.keys(COLLECTION_NAMES).map((slug) => ({
+  const frequency = Object.keys(COLLECTION_NAMES).map((slug) => ({
     slug, name: COLLECTION_NAMES[slug], total: COLLECTION_TOTALS[slug],
     seen: (slug === 'top-1000' ? 640 : 240) + cloze.filter((c) => c.collection === slug && cards.has(c.clozeId)).length,
-    learned: COLLECTION_LEARNED_BASE[slug] + cloze.filter((c) => c.collection === slug && mastery(cards.get(c.clozeId)) === 100).length
+    learned: COLLECTION_LEARNED_BASE[slug] + cloze.filter((c) => c.collection === slug && mastery(cards.get(c.clozeId)) === 100).length,
+    kind: 'frequency', description: null
   }));
+  const grammar = GRAMMAR_TRACKS.map(([tag, name, description]) => {
+    const own = cloze.filter((c) => c.grammarTag === tag);
+    return { slug: `gram-${tag}`, name, total: own.length, seen: own.filter((c) => cards.has(c.clozeId)).length, learned: own.filter((c) => mastery(cards.get(c.clozeId)) === 100).length, kind: 'grammar', description };
+  }).filter((c) => c.total > 0);
+  return [...frequency, ...grammar];
+}
+
+/** Svagpunkter (GET /stats/grammar): träffsäkerhet per spår de senaste 30 dagarna ur svarsloggen, som servern. Träff = correct, alternative eller almost. */
+function weakPoints(state) {
+  const since = Date.now() - 30 * 864e5;
+  const per = new Map();
+  for (const l of state.reviewLog) {
+    const c = cloze.find((x) => x.clozeId === l.clozeId);
+    if (!c?.grammarTag || Date.parse(l.reviewedAt) < since) continue;
+    const e = per.get(c.grammarTag) ?? { answers: 0, correct: 0 };
+    e.answers++;
+    if (l.verdict === 'correct' || l.verdict === 'alternative' || l.verdict === 'almost') e.correct++;
+    per.set(c.grammarTag, e);
+  }
+  return [...per.entries()].filter(([, e]) => e.answers >= GRAMMAR_MIN_ANSWERS)
+    .map(([tag, e]) => {
+      const t = GRAMMAR_TRACKS.find((x) => x[0] === tag);
+      return { tag, collection: `gram-${tag}`, name: t[1], answers: e.answers, correct: e.correct, accuracyPct: Math.round(100 * e.correct / e.answers) };
+    })
+    .sort((a, b) => a.accuracyPct - b.accuracyPct || b.answers - a.answers || (a.tag < b.tag ? -1 : 1));
 }
 
 // 1 s sinuston som WAV, så ljudspelaren går att testa.
@@ -516,7 +583,7 @@ const cefrFor = (v) => (v < 1000 ? 'A1' : v < 2000 ? 'A2' : v < 3500 ? 'B1' : v 
 
 function placementStart(st) {
   // Osedda meningar, lätt först. Svaret skickas aldrig separat, bara som ett av alternativen.
-  const items = cloze.filter((c) => !st.cards.has(c.clozeId) && visible(c, st) && bandOf(c.frequencyRank) >= 0)
+  const items = cloze.filter((c) => !c.grammarTag && !st.cards.has(c.clozeId) && visible(c, st) && bandOf(c.frequencyRank) >= 0)   // grammatikluckor ingår aldrig i placeringstestet, som på servern
     .sort((a, b) => a.frequencyRank - b.frequencyRank).slice(0, 20)
     .map((c) => ({ clozeId: c.clozeId, before: c.before, after: c.after, translation: c.translation, options: shuffle([c.answer, ...c.distractors]), band: bandOf(c.frequencyRank) }));
   st.placementServed = new Set(items.map((i) => i.clozeId));
@@ -684,6 +751,17 @@ const server = http.createServer(async (req, res) => {
     u.state.game = { ...u.state.game, ...rest, ...(shields ? { shields: { ...u.state.game.shields, ...shields } } : {}) };
     return send(200, u.state.game);
   }
+  if (path === '/__mock/grammar' && req.method === 'POST') {
+    // Lägger rader i svarsloggen för ett konto så att svagpunkter kan testas utan tio rundor: { email, tag, answers, correct, daysAgo }.
+    const b = await readBody(req);
+    const u = [...users.values()].find((x) => x.email === String(b?.email ?? '').toLowerCase());
+    const target = cloze.find((c) => c.grammarTag === b?.tag);
+    if (!u || !target) return send(404, { error: 'Okänt konto eller spår.' });
+    for (let i = 0; i < b.answers; i++) {
+      u.state.reviewLog.push({ clozeId: target.clozeId, mode: 'choice', rating: i < b.correct ? 3 : 1, verdict: i < b.correct ? 'correct' : 'wrong', answer: null, elapsedMs: 3000, hintUsed: false, wasNew: false, reviewedAt: iso(new Date(Date.now() - (b.daysAgo ?? 0) * 864e5)) });
+    }
+    return send(200, { logged: b.answers });
+  }
   if (path === '/__mock/advance' && req.method === 'POST') {
     const b = await readBody(req);
     clock.offset += Number(b?.ms ?? 0);
@@ -790,7 +868,7 @@ const server = http.createServer(async (req, res) => {
     { name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' },
     { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare.' },
     { name: 'Wiktionary via doozan/spanish_data', url: 'https://github.com/doozan/spanish_data', license: 'CC BY-SA 3.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/', description: 'Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare.' },
-  ] });
+  ], version: { buildTimeUtc: MOCK_BUILD_TIME, environment: 'Development' } });
 
   // ----- allt annat kräver bearer -----
   const user = authed(req);
@@ -884,6 +962,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
+  if (req.method === 'GET' && p === '/stats/grammar') return send(200, weakPoints(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
 
   if (req.method === 'PUT' && p === '/settings') {

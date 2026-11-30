@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace Cloze.Data.Migrations
 {
     [DbContext(typeof(ClozeDb))]
-    [Migration("20261130141909_WordGlossesAndCoverage")]
-    partial class WordGlossesAndCoverage
+    [Migration("20261130135551_GrammarTracks")]
+    partial class GrammarTracks
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -166,6 +166,14 @@ namespace Cloze.Data.Migrations
                     b.Property<string>("Distractors")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("GrammarTag")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("Morph")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<int>("Rank")
                         .HasColumnType("integer");
@@ -352,29 +360,6 @@ namespace Cloze.Data.Migrations
                     b.HasKey("CourseId", "Form");
 
                     b.ToTable("KnownForms");
-                });
-
-            modelBuilder.Entity("Cloze.Data.LemmaFrequency", b =>
-                {
-                    b.Property<int>("CourseId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Lemma")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<long>("Count")
-                        .HasColumnType("bigint");
-
-                    b.Property<int>("Rank")
-                        .HasColumnType("integer");
-
-                    b.HasKey("CourseId", "Lemma");
-
-                    b.HasIndex("CourseId", "Rank")
-                        .IsUnique();
-
-                    b.ToTable("LemmaFrequencies");
                 });
 
             modelBuilder.Entity("Cloze.Data.LlmUsage", b =>
@@ -753,9 +738,6 @@ namespace Cloze.Data.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
-                    b.Property<long>("FrequencyCount")
-                        .HasColumnType("bigint");
-
                     b.Property<int>("FrequencyRank")
                         .HasColumnType("integer");
 
@@ -775,48 +757,6 @@ namespace Cloze.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("Words");
-                });
-
-            modelBuilder.Entity("Cloze.Data.WordGloss", b =>
-                {
-                    b.Property<int>("CourseId")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Form")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<int>("Sense")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Gender")
-                        .HasMaxLength(4)
-                        .HasColumnType("character varying(4)");
-
-                    b.Property<string>("Glosses")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.Property<string>("Lemma")
-                        .IsRequired()
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.Property<string>("PartOfSpeech")
-                        .IsRequired()
-                        .HasMaxLength(20)
-                        .HasColumnType("character varying(20)");
-
-                    b.Property<int?>("Rank")
-                        .HasColumnType("integer");
-
-                    b.Property<string>("Relation")
-                        .HasMaxLength(60)
-                        .HasColumnType("character varying(60)");
-
-                    b.HasKey("CourseId", "Form", "Sense");
-
-                    b.ToTable("WordGlosses");
                 });
 
             modelBuilder.Entity("Cloze.Data.AppSettings", b =>
@@ -930,15 +870,6 @@ namespace Cloze.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("Cloze.Data.LemmaFrequency", b =>
-                {
-                    b.HasOne("Cloze.Data.Course", null)
-                        .WithMany()
-                        .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
             modelBuilder.Entity("Cloze.Data.LlmUsage", b =>
                 {
                     b.HasOne("Cloze.Data.User", null)
@@ -1017,15 +948,6 @@ namespace Cloze.Data.Migrations
                 });
 
             modelBuilder.Entity("Cloze.Data.Word", b =>
-                {
-                    b.HasOne("Cloze.Data.Course", null)
-                        .WithMany()
-                        .HasForeignKey("CourseId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Cloze.Data.WordGloss", b =>
                 {
                     b.HasOne("Cloze.Data.Course", null)
                         .WithMany()

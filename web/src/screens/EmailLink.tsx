@@ -36,7 +36,7 @@ function Outcome({ title, okText, state, loggedInNext }: { title: string; okText
       {state.kind === 'ok' && <div className="notice-ok" role="status">{okText}</div>}
       {state.kind === 'bad' && <div className="notice" role="alert">{state.message}</div>}
       {state.kind !== 'working' && (loggedIn
-        ? <Link className="btn-primary" to={loggedInNext === 'home' ? '/' : '/installningar'}>{loggedInNext === 'home' ? 'Till startsidan' : 'Till inställningar'}</Link>
+        ? <Link className="btn-primary" to={loggedInNext === 'home' ? '/' : '/installningar#konto'}>{loggedInNext === 'home' ? 'Till startsidan' : 'Till inställningar'}</Link>
         : <Link className="btn-primary" to="/logga-in">Logga in</Link>)}
     </PublicPage>
   );

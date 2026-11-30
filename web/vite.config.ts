@@ -5,6 +5,8 @@ import { VitePWA } from 'vite-plugin-pwa';
 const target = process.env.API_TARGET ?? 'http://localhost:5080';
 
 export default defineConfig({
+  // Appens byggdatum (UTC), som visas på Om-sidan: ägaren ser vilken webbversion som körs.
+  define: { __APP_BUILD_TIME__: JSON.stringify(new Date().toISOString()) },
   plugins: [
     react(),
     VitePWA({

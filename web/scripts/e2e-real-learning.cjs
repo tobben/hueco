@@ -10,6 +10,7 @@
 // OBS: kräver en FÄRSK databas för varje körning. Den delade förklaringscachen och inlästa konton bevaras annars mellan körningar,
 // och kontrollen "förklaringen kom ur den delade cachen" förutsätter att ingen förklaring finns sedan tidigare.
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 const http = require('http');
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5082';
@@ -85,7 +86,7 @@ const register = async (email, name) => {
     await p.getByRole('button', { name: 'Logga in', exact: true }).click();
     await p.waitForSelector('text=Starta runda', { timeout: 10000 });
   };
-  const logout = async () => { await p.goto(BASE + '/installningar'); await p.waitForSelector('text=Konto'); await p.getByRole('button', { name: 'Logga ut', exact: true }).click(); await p.waitForURL(/logga-in/); };
+  const logout = async () => { await p.goto(BASE + '/installningar'); await p.waitForSelector('text=Konto'); await openSections(p, 'konto'); await p.getByRole('button', { name: 'Logga ut', exact: true }).click(); await p.waitForURL(/logga-in/); };
 
   await login(USER);
 
@@ -120,7 +121,7 @@ const register = async (email, name) => {
   const me1 = (await api('/me', { token: tok })).json.courses[0];
   ok('"Börja på min nivå" sparade startrang och nivå på kursen', me1.startRank === placements[0].suggestedStartRank && me1.cefr === placements[0].cefr);
   // återställ så att resten av flödet har nya kort att öva på
-  await p.goto(BASE + '/installningar'); await p.waitForSelector('[data-testid=start-rank]');
+  await p.goto(BASE + '/installningar'); await openSections(p, 'ovrigt'); await p.waitForSelector('[data-testid=start-rank]');
   if (me1.startRank > 0) { await p.getByRole('button', { name: 'Börja från början' }).click(); await p.waitForTimeout(600); }
   ok('startrang återställd till 0 från Inställningar', (await api('/me', { token: tok })).json.courses[0].startRank === 0);
 
@@ -175,7 +176,7 @@ const register = async (email, name) => {
   await p.waitForSelector('[data-testid=round-toast]'); await p.waitForTimeout(600);
   const hidden = (await api('/cards/hidden', { token: tok })).json;
   ok('dölj: meningen finns i listan över dolda på servern', hidden.length === 1);
-  await p.goto(BASE + '/installningar'); await p.waitForSelector('[data-testid=hidden-list] li');
+  await p.goto(BASE + '/installningar'); await openSections(p, 'ovrigt'); await p.waitForSelector('[data-testid=hidden-list] li');
   await p.getByRole('button', { name: /^Visa igen/ }).click(); await p.waitForTimeout(800);
   ok('"Visa igen" tog bort den ur listan på servern', (await api('/cards/hidden', { token: tok })).json.length === 0);
 
@@ -203,7 +204,7 @@ const register = async (email, name) => {
   // ---- administratören hanterar rapporten ----
   await logout();
   await login(ADMIN);
-  await p.goto(BASE + '/installningar'); await p.waitForSelector('[data-testid=admin-link]');
+  await p.goto(BASE + '/installningar'); await openSections(p, 'ovrigt'); await p.waitForSelector('[data-testid=admin-link]');
   await p.locator('[data-testid=admin-link]').click();
   await p.waitForSelector('[data-testid=admin-report]', { timeout: 8000 });
   const rep = await p.locator('[data-testid=admin-report]').innerText();

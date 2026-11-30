@@ -392,3 +392,39 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .coverage-goals li[data-next='true'] { font-weight: 600; }
 .coverage-how summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
 .coverage-how p { margin: 0 0 10px; }
+/* Om-sidan: versionsraden */
+dl.version { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+dl.version > div { display: flex; gap: 8px; flex-wrap: wrap; }
+dl.version dt { color: var(--muted); min-width: 64px; }
+dl.version dd { margin: 0; }
+
+/* ---------- Inställningar: hopfällbara avsnitt ---------- */
+.set-sec { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.set-h { margin: 0; font-size: 17px; font-weight: 600; }
+.set-btn { width: 100%; min-height: 52px; padding: 0 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 0; border-radius: 16px; background: transparent; color: var(--text); font-size: 17px; font-weight: 600; text-align: left; }
+.set-chev { flex: none; transition: transform .15s; color: var(--muted); }
+.set-btn[aria-expanded='true'] .set-chev { transform: rotate(180deg); }
+.set-btn[aria-expanded='true'] { border-bottom-left-radius: 0; border-bottom-right-radius: 0; }
+.set-body { display: flex; flex-direction: column; gap: 14px; padding: 4px 16px 18px; }
+.set-body[hidden] { display: none; }
+.set-body .sub-section { background: var(--bg); }
+@media (prefers-reduced-motion: reduce) { .set-chev { transition: none; } }
+.set-body .pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 10px; align-items: end; }
+.set-body .pair .field label { min-height: 2.6em; display: flex; align-items: flex-end; }
+.set-body { gap: 12px; }
+.set-body .pair.wide2 { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); }
+.set-body .pair.wide2 .field label { min-height: 0; }
+.set-body .pair select { padding: 0 8px 0 12px; text-overflow: ellipsis; }
+@media (max-width: 340px) { .set-body .pair.wide2 { grid-template-columns: 1fr; } }
+
+/* Grammatikspår (ADR 0011) */
+.coll-section { display: flex; flex-direction: column; gap: 12px; }
+.gram-note { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.gram-form { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.gram-rule { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.gram-rule i { font-style: italic; color: var(--text); }
+.weak-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.weak-list li { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.weak-list li:first-child { border-top: 0; padding-top: 0; }
+.weak-list li > div { display: flex; flex-direction: column; gap: 6px; }
+.sheet-head .icon-btn { flex: none; min-width: 44px; min-height: 44px; }

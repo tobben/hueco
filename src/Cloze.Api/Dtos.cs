@@ -25,7 +25,14 @@ public record CardDto(
     /// Kända ord som ligger inom stavfelsmarginalen från svaret men är andra ord (pero för perro). Bara i lägen där ett ord skrivs.
     /// Klienten behöver dem för att avgöra <c>almost</c> mot <c>wrong</c> som servern, även offline. Aldrig luckans godtagbara alternativ.
     /// </summary>
-    IReadOnlyList<string>? Confusable = null);
+    IReadOnlyList<string>? Confusable = null,
+    /// <summary>
+    /// Grammatikspåret (<c>preteritum</c>, <c>ser-estar</c> …) när luckan tillhör en grammatiksamling, annars null. Klienten visar förklaringen ur
+    /// <paramref name="Morph"/> först på feedbackkortet, aldrig före svar, och rättar accenter strikt (en accent är ofta själva skillnaden: entro/entró).
+    /// </summary>
+    string? GrammarTag = null,
+    /// <summary>Böjningen, t.ex. <c>Mood=Ind|Tense=Past|Person=3|Number=Sing</c> (se Cloze.Morph). Null om luckan inte är en verbform.</summary>
+    string? Morph = null);
 
 public record TodayCountsDto(int DueRemaining, int NewRemaining);
 
@@ -143,7 +150,13 @@ public record TodayStatsDto(int Reviewed, int DueRemaining, int NewRemaining);
 
 public record TomorrowStatsDto(int Due, int New);
 
-public record CollectionDto(string Slug, string Name, int Total, int Seen, int Learned);
+/// <param name="Kind"><c>frequency</c> (topp-N-ord) eller <c>grammar</c> (grammatikspår, slug <c>gram-…</c>).</param>
+/// <param name="Description">Kort förklaring på svenska (bara grammatiksamlingar), t.ex. "Avslutade händelser i det förflutna".</param>
+public record CollectionDto(string Slug, string Name, int Total, int Seen, int Learned, string Kind = "frequency", string? Description = null);
+
+/// <summary>En av användarens grammatikpunkter med träffsäkerhet de senaste 30 dagarna (minst <c>WeakPoints.MinAnswers</c> svar).</summary>
+/// <param name="Collection">Samlingen att träna (<c>gram-preteritum</c>), för "Träna <paramref name="Name"/>".</param>
+public record WeakPointDto(string Tag, string Collection, string Name, int Answers, int Correct, int AccuracyPct);
 
 public record SettingsDto(
     int NewPerDay,
@@ -161,7 +174,10 @@ public record SettingsDto(
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 
-public record AboutDto(IReadOnlyList<AboutSource> Sources);
+/// <summary>Vilken version som körs. <c>BuildTimeUtc</c> är ISO 8601 i UTC (eller null om den saknas), <c>Environment</c> är miljönamnet (Development, Production). Ingenting annat: inga sökvägar, inga nycklar.</summary>
+public record AboutVersion(string? BuildTimeUtc, string Environment);
+
+public record AboutDto(IReadOnlyList<AboutSource> Sources, AboutVersion Version);
 
 public record ErrorDto(string Error, string? Code = null);
 
