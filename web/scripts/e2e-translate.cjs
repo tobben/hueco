@@ -111,6 +111,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     ok(reviews[0].answer.startsWith('¿Yo quiero'), 'hela meningen skickas som svar');
     // Poängformeln: 8 × (nivå ÷ 25), halverat av ledtråden. Mockens minnesmodell ger en annan nivå än riktiga FSRS, så nivån läses ur svaret.
     const pts = (reply, hint) => { const full = 8 * Math.max(1, Math.floor(reply.masteryPct / 25)); return Math.max(1, hint ? Math.floor(full / 2) : full); };
+    for (let i = 0; i < 100 && reviewReplies.length < 1; i++) await sleep(100);   // svarslyssnaren hinner efter gränssnittet på en långsam runner
     ok(reviewReplies[0].verdict === 'correct' && reviewReplies[0].points === pts(reviewReplies[0], true), `servern: correct och halva poängen av ledtråd: ${JSON.stringify(reviewReplies[0])}`);
     ok((await p.locator('.banner .t').innerText()).includes('Rätt!'), 'feedback: Rätt!');
     ok((await p.getByTestId('points-earned').innerText()).includes(String(reviewReplies[0].points)), 'poängen syns');
@@ -132,6 +133,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.keyboard.press('Enter');
     await p.waitForSelector('text=Inte riktigt');
     await p.waitForSelector('[data-testid=translate-diff]');
+    for (let i = 0; i < 100 && reviewReplies.length < 2; i++) await sleep(100);   // svarslyssnaren hinner efter gränssnittet på en långsam runner
     ok(reviewReplies[1].verdict === 'wrong' && reviewReplies[1].points === 0 && reviewReplies[1].rating === 'again', 'servern: wrong, 0 poäng, again');
     ok(await p.getByTestId('points-earned').count() === 0, 'inga poäng visas för fel svar');
     ok(await p.locator('[data-testid=diff-reference] .dw.missing').count() > 0 && await p.locator('[data-testid=diff-given] .dw.extra').count() > 0, 'saknade och extra ord markeras');
@@ -144,6 +146,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.getByRole('textbox').fill(`Esto es ${c2.answer} y es una frase larga con muchas palabras más.`);
     await p.keyboard.press('Enter');
     await p.waitForSelector('[data-testid=points-earned]');
+    for (let i = 0; i < 100 && reviewReplies.length < 3; i++) await sleep(100);   // svarslyssnaren hinner efter gränssnittet på en långsam runner
     ok(reviewReplies[2].verdict === 'correct' && reviewReplies[2].points === pts(reviewReplies[2], false) && reviewReplies[2].points > reviewReplies[0].points / 2, `omförsök efter ångra: correct och hela poängen utan ledtråd: ${JSON.stringify(reviewReplies[2])}`);
 
     // ---- Avbruten runda: ladda om på kort 3, fortsätt i samma läge
