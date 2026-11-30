@@ -2,11 +2,15 @@
 
 Praktisk handbok för att köra Hueco. Allt här är provat där det står, annars markerat. Se även `README.md` (konfiguration) och `docs/adr/`.
 
-## 1. Första uppsättningen (docker compose)
+> **Ska appen nås från en telefon eller av andra? Läs [`docs/DEPLOY.md`](DEPLOY.md).** Den beskriver körning på en egen server med HTTPS (Caddy), dagliga säkerhetskopior,
+> import via SSH-tunnel, uppdatering och rullning tillbaka, steg för steg för VPS och NAS, och vad som är provat respektive inte. Den här filen är kortare och kompletterar den:
+> avsnitt 1–2 gäller **utveckling** med `docker-compose.yml` (port 8080 utan HTTPS), resten gäller båda.
+
+## 1. Första uppsättningen lokalt (docker compose, utan HTTPS)
 
 ```bash
 cp .env.example .env
-# Redigera .env: POSTGRES_PASSWORD (openssl rand -base64 24), HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
+# Redigera .env: POSTGRES_PASSWORD (openssl rand -hex 24), HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
 # (båda hemligheterna är tomma i .env.example med flit: compose startar inte förrän de är ifyllda, och API:t vägrar platshållare)
 # och e-post: EMAIL_PROVIDER måste väljas (smtp + EMAIL_SMTP_HOST m.fl.), compose startar inte med tomt värde
 docker compose up -d --build
@@ -18,16 +22,18 @@ docker compose up -d --build
   (`chmod -R a+rX work/audio`). Annars saknas ljudet utan att något fel visas.
 
 * Databasen migreras automatiskt vid uppstart. API:t och PWA:n svarar på porten `8080`. `GET /healthz` ger `{"status":"ok"}`.
-* **Provat:** API:t, migrationer från tom databas och från äldre schema, PWA:n via API:t, mot riktig Postgres 16.
-  **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server. Det gäller även
-  ändringen till icke-root i `Dockerfile`: den är granskad och `dotnet publish`-utdata är kontrollerat läsbart för alla, men själva bygget och starten som `app` är **inte provkörda**.
-  Prova `docker compose up -d --build` och `docker compose logs api` innan du litar på den.
+* **Provat:** API:t, migrationer från tom databas och från äldre schema, PWA:n via API:t, mot riktig Postgres 16. Compose-filerna är giltig YAML och `docker compose config`
+  godkänner dem (provet hittade och rättade ett YAML-fel i `EMAIL_PROVIDER`-raden som hade hindrat `docker compose up`). API:t som uid 1654 med skrivskyddad programmapp och
+  världsläsbar ljudmapp startar och serverar PWA, `/healthz` och ljud.
+  **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server. Själva bygget och starten som `app` i containern är
+  **inte provkörda**. Prova `docker compose up -d --build` och `docker compose logs api` innan du litar på den. Se `docs/DEPLOY.md`, avsnitt 9.
 * Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se`, starta om, registrera dig med den adressen och **bekräfta e-postadressen** (utan verifiering ingen admin). Rollen räknas ut vid varje anrop: ingen ny inloggning behövs, och en adress du tar bort ur listan förlorar admin vid nästa omstart.
 * **Äldre databas med data från före konton:** sätt `Auth__AdoptLegacyData=true`, starta, registrera ditt konto (du övertar datan) och **ta bort flaggan igen** och starta om. Standard är av, så att en främling inte kan hinna före dig.
 
 ## 2. Innehåll (import)
 
-Importen körs på en dator med nätverk (Tatoeba, spaCy, ev. Anthropic/Azure) och skriver direkt till databasen. Compose publicerar Postgres på `127.0.0.1:5432` för det.
+Importen körs på en dator med nätverk (Tatoeba, spaCy, ev. Anthropic/Azure) och skriver direkt till databasen. Den lokala `docker-compose.yml` publicerar Postgres på `127.0.0.1:5432` för det.
+**På en server** är Postgres inte publicerad: använd SSH-tunneln och tilläggsfilen `deploy/docker-compose.import.yml` (`docs/DEPLOY.md`, avsnitt 4).
 
 ```bash
 dotnet run --project src/Cloze.Importer -- --help          # alla steg
@@ -39,30 +45,35 @@ Demo-innehåll utan nätverk: `seed/demo` (74 egenskrivna meningar). Köra om im
 
 ## 3. Bakom en reverse proxy (TLS)
 
-Lägg Traefik/nginx/Caddy framför och släpp **inte** ut port 8080 direkt. Sätt `HUECO_TRUST_PROXY=true` så att klientens riktiga IP används (annars delar alla
-användare samma hastighetsgräns på inloggning) och `HUECO_PUBLIC_URL=https://din.domän`. API:t skickar HSTS i produktion och en strikt CSP.
+**Färdig uppsättning: `docker-compose.prod.yml` + `deploy/Caddyfile` (Caddy, Let's Encrypt automatiskt), se `docs/DEPLOY.md`.** Den publicerar bara 80/443, sätter `Security__TrustForwardedHeaders=true`
+(säkert eftersom API:t saknar publicerad port) och härleder `Auth__PublicUrl` ur `HUECO_DOMAIN`. `scripts/smoke.sh https://din.domän` kontrollerar certifikat, HSTS och säkerhetsrubriker efteråt.
+
+Egen proxy (Traefik/nginx) i stället: släpp **inte** ut port 8080 direkt. Sätt `HUECO_TRUST_PROXY=true` (dev-compose) så att klientens riktiga IP används (annars delar alla
+användare samma hastighetsgräns på inloggning) och `HUECO_PUBLIC_URL=https://din.domän`. Proxyn måste **skriva över** `X-Forwarded-For` och `-Proto`, inte lägga till (API:t läser sista värdet). API:t skickar HSTS i produktion och en strikt CSP.
 Ligger ljudet på en annan adress: `Security__MediaSources__0=https://cdn…`. Ligger API:t på en annan adress än appen: `Security__ConnectSources__0` och `Cors__Origins__0`.
 
 ## 4. Backup och återställning
 
 ```bash
-./scripts/backup-db.sh                       # docker compose (standard) eller DATABASE_URL med MODE=direct
+./scripts/backup-db.sh                       # docker compose (standard) eller DATABASE_URL / PGHOST… med MODE=direct
 KEEP=30 BACKUP_DIR=/mnt/backup ./scripts/backup-db.sh
 ./scripts/restore-db.sh --verify backups/hueco-….dump        # PROVAR kopian i en tillfällig databas (rör inte din riktiga)
-DATABASE_URL=… ./scripts/restore-db.sh --into backups/hueco-….dump --yes   # ersätter databasen
+docker compose stop api && ./scripts/restore-db.sh --into backups/hueco-….dump --yes && docker compose start api   # ersätter databasen (allt eller inget)
 ```
 
-* **Provat** mot riktig Postgres: rotation, att en återställd kopia har exakt samma antal rader som källan, att en korrupt fil avvisas och att destruktiv återställning kräver `--yes`.
-* Schemalägg (cron): `15 3 * * * cd /sökväg/hueco && ./scripts/backup-db.sh`. **Det schemat är ditt att sätta upp.** Kör `--verify` regelbundet. Kopior innehåller personuppgifter (rättigheter 600): förvara dem krypterat och utanför servern.
-* Det som inte ligger i databasen: ljudfiler (`Audio__Directory` eller din CDN) och `.env`. Ta kopior av dem också.
+* **På en server (`docker-compose.prod.yml`) tas kopior automatiskt:** tjänsten `backup` kör `pg_dump` varje natt 03:15 UTC och sparar de 14 senaste i `./backups`. Inget cron-jobb behövs. Se `docs/DEPLOY.md`, avsnitt 7.
+* **Provat** mot riktig Postgres 16 (3 användare, 20 kort, 20 repetitionsloggar): rotation, att en återställd kopia har exakt samma innehåll som källan (antal rader och md5 över raderna), att en korrupt fil avvisas, att ett avbrutet pg_dump inte lämnar en halvfärdig fil och att destruktiv återställning kräver `--yes`.
+  Docker-läget är provat mot en låtsas-`docker`, inte mot Docker.
+* **Kopior på samma disk räcker inte.** Kopiera dem off-site (rsync/rclone, `docs/DEPLOY.md` avsnitt 7). Kör `--verify` regelbundet. Kopior innehåller personuppgifter (rättigheter 600): förvara dem krypterat och utanför servern.
+* Det som inte ligger i databasen: ljudfiler (`Audio__Directory` eller din CDN), `.env` och Caddys certifikatvolym. Ta kopior av dem också.
 
 ## 5. Uppgradera
 
 ```bash
-git pull && ./scripts/backup-db.sh && docker compose up -d --build
+./scripts/backup-db.sh && git pull && docker compose up -d --build
 ```
 
-Migrationer körs vid uppstart. Går något fel: återställ kopian och starta föregående version. Migrationerna är byggda för att inte tappa data, men `Down` är bara bästa möjliga.
+Migrationer körs vid uppstart. Går något fel: återställ kopian och starta föregående version (steg för steg i `docs/DEPLOY.md`, avsnitt 5). Migrationerna är byggda för att inte tappa data, men `Down` är bara bästa möjliga.
 
 ## 6. Säkerhetsåtgärder
 
@@ -86,7 +97,8 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 
 ## 8. Felsökning
 
-* **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true`) så att alla ser ut att komma från proxyn.
+* **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true` i dev-compose; i `docker-compose.prod.yml` är det alltid på) eller den riktiga klientadressen når inte proxyn, så att alla ser ut att komma från proxyn.
+* **Fler fel (certifikat, 502, mejl, NAS):** se `docs/DEPLOY.md`, avsnitt 8.
 * **Återställningsmejl kommer inte:** SMTP-uppgifterna är fel (eller `EMAIL_ALLOW_LOG_IN_PRODUCTION=true` med `log`: länkarna hamnar då i API-loggen, `docker compose logs api`). Fel vid sändning loggas men visas aldrig för användaren.
 * **`API:t startar inte i produktion`:** `Auth__SigningKey` saknas, är kortare än 32 tecken, är en känd platshållare eller har låg entropi (skapa en med `openssl rand -base64 48`); databaslösenordet är en platshållare (`cloze`, `postgres`, `byt-mig`); `Email__Provider` saknas; eller `Email__Provider` är `log` utan `Email__AllowLogProviderInProduction=true`. Allt med avsikt.
 * **Användare får 429 på svar:** `Security__UserRateLimitPerMinute` är satt för lågt. Svaret har `Retry-After`.
@@ -101,8 +113,9 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 - [ ] E-postleverans provad mot en riktig SMTP-server, `Auth__RequireVerifiedEmail=true`.
 - [ ] `EXPLAIN_GLOBAL_DAILY_LIMIT` satt till ett tak du är beredd att betala för.
 - [ ] `docker compose up -d --build` provat så att containern startar som icke-root och når ljudmappen.
-- [ ] TLS och `HUECO_TRUST_PROXY=true` bakom en proxy du kontrollerar, port 8080 inte exponerad.
-- [ ] Backup schemalagd **och** återställning provad med `--verify`.
+- [ ] TLS bakom Caddy (`docker-compose.prod.yml`), port 8080 och Postgres inte exponerade, och `./scripts/smoke.sh https://din.domän` grönt.
+- [ ] Backup körs (tjänsten `backup` är *healthy*), en kopia ligger **off-site** och återställning är provad med `--verify`.
+- [ ] Du har bestämt hur registreringen ska hanteras: den är öppen för alla som hittar adressen (det finns ännu ingen stängningsinställning).
 - [ ] Licenser granskade: Tatoeba CC BY 2.0 FR (attribution finns i appen), frekvenslistan, ev. TTS-ljud (backlog D9, E7-06).
 - [ ] Integritetspolicy och villkor på plats, juridiskt granskade (E11-06).
 - [ ] CSP provad i riktig webbläsare med din riktiga domän och ljud-CDN (konsolen ska vara tom).

@@ -12,7 +12,7 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 | **Betalning** | Ingen nu. Arkitekturen förbereds för en betalmodell senare (epic 12). |
 | **Språk** | Spanska (es) med engelska (en) som stödspråk. Datamodellen görs språkneutral. |
 | **Status** | MVP byggd med konton, versionerat API och PWA. Provad mot riktig Postgres. Importkedjan är körd på 133 861 riktiga Tatoeba-par (via GitHub-utdraget, 10 000 luckor utan LLM-granskning) och API:et håller under 100 ms (p95) på den datamängden. Ännu inte provad med LLM-granskade luckor eller riktigt ljud (ljud är valfritt). |
-| **Nästa steg** | Sprint 0 är nästan klar (konton, `/api/v1`, plattformsadapter). Kvar: typer från OpenAPI, CI på GitHub, hosting. Sedan riktig data (sprint 1). Se [`docs/BACKLOG.md`](docs/BACKLOG.md). |
+| **Nästa steg** | Sprint 0 är nästan klar (konton, `/api/v1`, plattformsadapter). Kvar: typer från OpenAPI, CI på GitHub, hosting (filer för server med HTTPS finns, se `docs/DEPLOY.md`, men de är inte provkörda med Docker). Sedan riktig data (sprint 1). Se [`docs/BACKLOG.md`](docs/BACKLOG.md). |
 
 ## Dokument
 
@@ -20,6 +20,7 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 |---|---|
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | **Arbetslistan.** Alla Clozemaster-funktioner som epics med acceptanskriterier, prioritet, storlek och status. Börja här. |
 | [`docs/API.md`](docs/API.md) | API-kontraktet (v1) mellan PWA och server: inloggning, konto, kurser och övning. |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | **Köra på en egen server med HTTPS** (Caddy, Docker Compose): VPS och NAS steg för steg, mejl, import, backup och återställning, uppdatering, rökprov. |
 | [`docs/DRIFT.md`](docs/DRIFT.md) | **Drift:** uppsättning, proxy och TLS, backup och återställning (provad), uppgradering, felsökning och checklista innan registrering öppnas. |
 | [`docs/adr/`](docs/adr/) | Arkitekturbeslut: varför .NET, Capacitor, FSRS och mastery, konton och kontrakt-först. |
 | [`docs/openapi.json`](docs/openapi.json) | Maskinläsbar spec, genererad ur servern (`scripts/gen-openapi.sh`). Klientens typer genereras ur den. |
@@ -135,12 +136,21 @@ Vill du bara se gränssnittet utan backend: `cd web && npm run mock`.
 ### Allt i en container
 
 ```bash
-cp .env.example .env     # fyll i POSTGRES_PASSWORD (openssl rand -base64 24) och HUECO_SIGNING_KEY (openssl rand -base64 48)
+cp .env.example .env     # fyll i POSTGRES_PASSWORD (openssl rand -hex 24) och HUECO_SIGNING_KEY (openssl rand -base64 48)
                          # båda är tomma i exemplet med flit: compose startar inte förrän du fyllt i egna värden
 docker compose up -d --build
 ```
 
-Appen svarar då på `http://localhost:8080`.
+Appen svarar då på `http://localhost:8080`. Det här är utvecklingsuppsättningen (ingen HTTPS, så den kan inte sparas på hemskärmen från en telefon).
+
+### Köra på en egen server
+
+Vill du prova appen på telefonen (en PWA kräver HTTPS) eller låta andra använda den: kör den på en egen Linux-server (billig VPS, eller en NAS) med
+`docker-compose.prod.yml`. **Caddy** står framför och skaffar och förnyar certifikatet från Let's Encrypt; bara port 80 och 443 är öppna, API:t och Postgres nås inte utifrån;
+en tjänst tar en säkerhetskopia av databasen varje natt. `scripts/smoke.sh https://din.domän` är ett rökprov efteråt.
+Steg för steg (Ubuntu 24.04 och NAS), import, mejl, administratör, uppdatering, återställning och **vad som är provat och inte** står i [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Kort: `cp .env.example .env`, fyll i `HUECO_DOMAIN`, hemligheterna och e-post, `COMPOSE_FILE=docker-compose.prod.yml`, `docker compose up -d --build`.
+Filerna är **inte provkörda med Docker** (ingen Docker-daemon fanns där de skrevs): räkna med att prova och rätta första gången.
 
 ## Importera
 
