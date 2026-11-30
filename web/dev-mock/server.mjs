@@ -402,6 +402,41 @@ function placementSubmit(b, st) {
   return [200, result];
 }
 
+// ---------- Anki-export (E2-10): samma format och regler som servern, se src/Cloze.Api/Services/AnkiFormat.cs ----------
+const ANKI_LICENSE_URL = 'https://creativecommons.org/licenses/by/2.0/fr/';
+const ANKI_MAX_ROWS = Number(process.env.MOCK_ANKI_MAX_ROWS ?? 20000);
+const ankiEsc = (s, { inCloze = false, keepBr = false } = {}) =>
+  s.normalize('NFC').replace(/\r\n|[\r\n]/g, keepBr ? '<br>' : ' ').replace(/\t/g, ' ').replace(/[\u0000-\u001f\u007f]/g, '')
+    .replace(/[&<>{}:]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '{': '&#123;', '}': '&#125;', ':': inCloze ? '&#58;' : ':' })[ch]);
+const ankiField = (s) => (s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s);
+const ankiTag = (s) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-') || 'okand';
+function ankiRows(state, scope, collection, tags) {
+  let list;
+  if (scope === 'collection') list = cloze.filter((c) => c.collection === collection);
+  else {
+    const have = cloze.filter((c) => state.cards.has(c.clozeId));
+    if (scope === 'learned') list = have.filter((c) => mastery(state.cards.get(c.clozeId)) === 100);
+    else if (scope === 'hard') list = have.filter((c) => state.cards.get(c.clozeId).reps >= 2).sort((a, b) => state.cards.get(b.clozeId).difficulty - state.cards.get(a.clozeId).difficulty).slice(0, 200);
+    else list = have;
+  }
+  list = list.filter((c) => visible(c, state));
+  const withNote = scope !== 'collection';
+  return {
+    count: list.length,
+    lines: () => list.map((c) => {
+      const card = state.cards.get(c.clozeId);
+      const note = withNote ? state.notes.get(c.clozeId)?.text : null;
+      const front = ankiEsc(c.before) + '{{c1::' + ankiEsc(c.answer, { inCloze: true }) + '}}' + ankiEsc(c.after);
+      let back = `<b>${ankiEsc(c.translation)}</b><br>${ankiEsc(c.lemma)} (${ankiEsc(c.partOfSpeech.toLowerCase())})`;
+      if (note) back += '<br>' + ankiEsc(note, { keepBr: true });
+      back += `<br><small>Tatoeba, <a href="${ANKI_LICENSE_URL}">CC BY 2.0 FR</a>, es: ${ankiEsc(c.authorEs)} · en: ${ankiEsc(c.authorEn)} · <a href="https://tatoeba.org/sentences/show/${c.sentenceId}">tatoeba.org/sentences/show/${c.sentenceId}</a></small>`;
+      const cols = [`hueco:${c.clozeId}`, ankiField(front), ankiField(back)];
+      if (tags) cols.push([`hueco::${ankiTag(c.collection)}`, `pos::${ankiTag(c.partOfSpeech)}`, card ? `mastery::${mastery(card)}` : ''].filter(Boolean).join(' '));
+      return cols.join('\t');
+    })
+  };
+}
+
 // ---------- e-post (engångstoken, som servern) ----------
 const clock = { offset: 0 };
 const now = () => Date.now() + clock.offset;
@@ -632,6 +667,22 @@ const server = http.createServer(async (req, res) => {
       placementResults: st.placements
     },
       { 'Content-Disposition': 'attachment; filename="hueco-min-data.json"' });
+  }
+  if (req.method === 'GET' && p === '/me/export/anki') {
+    // Som servern: scope krävs, omfånget kontrolleras innan något skrivs, och gränsen är en export per minut (servern delar den med /me/export).
+    const scope = url.searchParams.get('scope'); const collection = url.searchParams.get('collection');
+    const withTags = url.searchParams.get('tags') === 'true';
+    if (!['learned', 'seen', 'hard', 'collection'].includes(scope ?? '')) return send(400, { error: 'scope måste vara learned, seen, hard eller collection.' });
+    if (scope === 'collection' && !collection) return send(400, { error: 'collection krävs när scope=collection.' });
+    const left = Math.ceil(((st.lastAnkiExport ?? -Infinity) + 60000 - now()) / 1000);
+    if (left > 0) return send(429, { error: `För många anrop. Försök igen om ${left} sekunder.`, code: 'rate_limited' }, { 'Retry-After': String(left) });
+    const rows = ankiRows(st, scope, collection, withTags);
+    if (rows.count === 0) return send(404, { error: 'Inga kort att exportera.', code: 'nothing_to_export' });
+    if (rows.count > ANKI_MAX_ROWS) return send(422, { error: `För många kort för en fil (högst ${ANKI_MAX_ROWS}). Välj ett snävare omfång, till exempel en samling.`, code: 'export_too_large' });
+    st.lastAnkiExport = now();
+    const header = ['#separator:tab', '#html:true', '#guid column:1', '#notetype:Cloze', '#deck:Hueco', ...(withTags ? ['#tags column:4'] : [])];
+    res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Content-Disposition': `attachment; filename="hueco-anki-${today()}.txt"`, 'Access-Control-Allow-Origin': '*', 'Access-Control-Expose-Headers': 'Content-Disposition' });
+    return res.end(header.join('\n') + '\n' + rows.lines().join('\n') + '\n');
   }
   if (req.method === 'DELETE' && p === '/me') {
     const b = await readBody(req);

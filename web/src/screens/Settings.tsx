@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
+import { AnkiExport } from '../components/AnkiExport';
 import { Back, Check, Info } from '../components/Icons';
 import { EmailBanner } from '../components/EmailBanner';
 import { HiddenList } from '../components/HiddenList';
@@ -228,6 +229,8 @@ export function Settings() {
             <button className="btn-text" onClick={() => { setConfirmDelete(false); setPw(''); setAccErr(''); }}>Avbryt</button>
           </div>
         )}
+
+        <AnkiExport />
 
         <h2 className="sec-title" style={{ marginTop: 8 }}>Utseende</h2>
         <div className="field">

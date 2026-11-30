@@ -65,7 +65,7 @@ async function call(method: string, specPath: string, actualPath: string, opts: 
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
   });
   const text = await res.text();
-  const body = text ? JSON.parse(text) : undefined;
+  const body = text ? ((res.headers.get('content-type') ?? '').includes('json') ? JSON.parse(text) : text) : undefined;
   expect(res.status, `${method} ${actualPath}: ${text}`).toBe(opts.expect);
 
   const op = spec.paths[specPath]?.[method.toLowerCase()];
@@ -79,6 +79,7 @@ async function call(method: string, specPath: string, actualPath: string, opts: 
   }
   const json = doc.content?.['application/json']?.schema;
   if (json) expect(validate(json, body, '$'), `${method} ${specPath} → ${res.status}`).toEqual([]);
+  else if (doc.content?.['text/plain']) expect(typeof body, `${method} ${specPath} → ${res.status} ska vara text`).toBe('string');
   else expect(body, `${method} ${specPath} → ${res.status} ska sakna kropp`).toBeUndefined();
   return { status: res.status, body, headers: res.headers };
 }
@@ -300,6 +301,34 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(exp.reviews).toHaveLength(2);   // ett vanligt svar + svaret som inte gick att ångra efter "kan redan" (det ångrade är borta)
     expect((exp as unknown as { reports: unknown[] }).reports).toHaveLength(20);
     expect(exp.cards.length).toBeGreaterThan(0);
+
+    // --- export till Anki (E2-10): textfil, strömmad av servern; fel som vanliga JSON-fel ---
+    await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=allt', { token, expect: 400 });
+    await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=collection', { token, expect: 400 });
+    const nothing = (await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=collection&collection=finns-inte', { token, expect: 404 })).body as { code: string; error: string };
+    expect(nothing).toMatchObject({ code: 'nothing_to_export', error: 'Inga kort att exportera.' });
+    const anki = await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=seen&tags=true', { token, expect: 200 });
+    expect(anki.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+    expect(anki.headers.get('content-disposition')).toMatch(/^attachment; filename="hueco-anki-\d{4}-\d{2}-\d{2}\.txt"$/);
+    const ankiLines = (anki.body as string).split('\n').filter(Boolean);
+    expect(ankiLines.slice(0, 6)).toEqual(['#separator:tab', '#html:true', '#guid column:1', '#notetype:Cloze', '#deck:Hueco', '#tags column:4']);
+    expect(ankiLines.length).toBeGreaterThan(6);
+    for (const row of ankiLines.slice(6)) {
+      expect(row).toMatch(/^hueco:\d+\t.*\{\{c1::[^}]+\}\}.*\t/);
+      expect(row).toContain('Tatoeba, <a href=""https://creativecommons.org/licenses/by/2.0/fr/"">CC BY 2.0 FR</a>');
+      expect(row).toMatch(/hueco::top-\d+000 pos::\w+ mastery::\d+$/);
+    }
+    // Servern delar exportgränsen (1 per minut): ett andra anrop direkt efter är 429 med Retry-After.
+    const limited = await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=seen', { token, expect: 429 });
+    expect(Number(limited.headers.get('retry-after'))).toBeGreaterThan(0);
+    await fetch(`${BASE}/__mock/advance`, { method: 'POST', body: JSON.stringify({ ms: 61000 }) });
+    const coll = await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=collection&collection=top-2000', { token, expect: 200 });
+    expect((coll.body as string)).not.toContain('#tags column');
+    await fetch(`${BASE}/__mock/advance`, { method: 'POST', body: JSON.stringify({ ms: 61000 }) });
+    // "Kan redan" ger stabilitet 60 = inlärd: de korten är med i learned, med nivån 100.
+    const learnedRows = ((await call('GET', '/api/v1/me/export/anki', '/api/v1/me/export/anki?scope=learned&tags=true', { token, expect: 200 })).body as string).split('\n').filter((l) => l && !l.startsWith('#'));
+    expect(learnedRows.length).toBeGreaterThan(0);
+    expect(learnedRows.every((r) => r.endsWith('mastery::100'))).toBe(true);
 
     // --- hälsa ---
     await call('GET', '/healthz', '/healthz', { expect: 200 });

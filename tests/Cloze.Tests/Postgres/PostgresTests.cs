@@ -66,6 +66,7 @@ public sealed class PgApiFactory(string connectionString, Action<IServiceCollect
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = "10000",
             ["Explain:MaxConcurrent"] = "64",
+            ["Security:ExportRateLimitPerMinute"] = "1000",
             ["Auth:RateLimitPerEmail"] = "10000",
             ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
             ["Auth:RefreshReuseGraceSeconds"] = "0",   // strikt stöldupptäckt i dessa tester (marginalen testas separat med styrd klocka)
@@ -141,6 +142,41 @@ public class PostgresTests
         Assert.Equal(0, f.Query(db => db.RefreshTokens.Count(t => t.UserId == aAuth.User.Id)));
         Assert.Equal(20, f.Query(db => db.Clozes.Count()));
         Assert.Equal(HttpStatusCode.Unauthorized, (await a.GetAsync("/api/v1/me")).StatusCode);
+    }
+
+    [SkippableFact]
+    public async Task Anki_export_streams_all_four_scopes_from_real_postgres_and_only_the_callers_cards()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        using var f = new PgApiFactory(pg.ConnectionString);
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 40));
+        var (a, aAuth) = await f.RegisterAsync("a@example.se");
+        var (b, _) = await f.RegisterAsync("b@example.se");
+        foreach (var (http, n) in new[] { (a, 6), (b, 3) })
+        {
+            var cards = J(await http.GetAsync($"/api/v1/session?mode=choice&size={n}")).GetProperty("cards");
+            foreach (var c in cards.EnumerateArray())
+                for (var i = 0; i < 2; i++)
+                    (await http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = c.GetProperty("clozeId").GetInt64(), mode = "choice", answer = i == 0 ? "fel" : c.GetProperty("answer").GetString(), elapsedMs = 3000, clientId = Guid.NewGuid().ToString() })).EnsureSuccessStatusCode();
+        }
+        var hidden = f.Query(db => db.Cards.IgnoreQueryFilters().Where(c => c.UserId == aAuth.User.Id).OrderBy(c => c.ClozeId).Select(c => c.ClozeId).First());
+        (await a.PostAsync($"/api/v1/cards/{hidden}/hide", null)).EnsureSuccessStatusCode();
+
+        static string[] Rows(string body) => body.Split('\n', StringSplitOptions.RemoveEmptyEntries).Where(l => !l.StartsWith('#')).ToArray();
+        var seen = await a.GetAsync("/api/v1/me/export/anki?scope=seen&tags=true");
+        Assert.Equal(HttpStatusCode.OK, seen.StatusCode);
+        Assert.Equal("text/plain; charset=utf-8", seen.Content.Headers.ContentType!.ToString());
+        var rows = Rows(await seen.Content.ReadAsStringAsync());
+        Assert.Equal(5, rows.Length);                                       // 6 sedda, 1 dold
+        Assert.DoesNotContain(rows, r => r.StartsWith($"hueco:{hidden}\t"));
+        Assert.All(rows, r => Assert.Contains("Tatoeba, ", r));
+
+        var coll = await b.GetAsync("/api/v1/me/export/anki?scope=collection&collection=top-1000");
+        Assert.Equal(40, Rows(await coll.Content.ReadAsStringAsync()).Length);   // hela samlingen, ändå bara B:s nivåtaggar
+        var other = Rows(await (await b.GetAsync("/api/v1/me/export/anki?scope=hard")).Content.ReadAsStringAsync());
+        Assert.Equal(3, other.Length);
+        Assert.DoesNotContain(aAuth.User.Id.ToString(), string.Join('\n', other));
     }
 
     [SkippableFact]

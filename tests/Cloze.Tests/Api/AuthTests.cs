@@ -270,6 +270,7 @@ public class AuthTests
     [InlineData("GET", "/api/v1/me")]
     [InlineData("PUT", "/api/v1/me")]
     [InlineData("GET", "/api/v1/me/export")]
+    [InlineData("GET", "/api/v1/me/export/anki?scope=seen")]
     [InlineData("DELETE", "/api/v1/me")]
     [InlineData("POST", "/api/v1/auth/logout-all")]
     public async Task Every_protected_endpoint_requires_a_valid_token(string method, string url)
