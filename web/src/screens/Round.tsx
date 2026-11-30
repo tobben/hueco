@@ -13,6 +13,7 @@ import { getAuth } from '../lib/auth';
 import { clearRound, loadRound, saveRound } from '../lib/roundResume';
 import { useSettings } from '../lib/settings';
 import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
+import { useKeyboardReveal } from '../lib/keyboard';
 import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 
@@ -44,8 +45,8 @@ function TopBar({ n, total }: { n: number; total: number }) {
   return (
     <div className="row" style={{ gap: 12 }}>
       <Link to="/" className="icon-btn plain" aria-label="Avsluta rundan" onClick={() => clearRound(getAuth().user?.id)}><Close /></Link>
-      <div className="bar" style={{ flex: 1 }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(n / total) * 100}%` }} /></div>
-      <div className="muted" style={{ fontSize: 13, minWidth: 36, textAlign: 'right' }}>{n}/{total}</div>
+      <div className="bar" style={{ flex: 1 }} role="progressbar" aria-label={`Kort ${n} av ${total}`} aria-valuetext={`Kort ${n} av ${total}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(n / total) * 100}%` }} /></div>
+      <div className="muted" style={{ fontSize: 13, minWidth: 36, textAlign: 'right' }} aria-hidden="true">{n}/{total}</div>
     </div>
   );
 }
@@ -54,7 +55,7 @@ function TopBar({ n, total }: { n: number; total: number }) {
 function Translation({ card }: { card: Card }) {
   const { showTranslation } = useSettings();
   const [peek, setPeek] = useState(false);
-  if (showTranslation || peek) return <p className="translation">{card.translation}</p>;
+  if (showTranslation || peek) return <p className="translation" lang="en">{card.translation}</p>;
   return <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setPeek(true)}>Visa översättning</button>;
 }
 
@@ -67,14 +68,19 @@ function Pills({ card, mode }: { card: Card; mode: Mode }) {
   );
 }
 
-function Sentence({ card, reveal, minGap }: { card: Card; reveal: boolean; minGap?: number }) {
+/**
+ * Meningen med luckan. Före svaret får facit ALDRIG finnas i DOM:en: luckan är en bild med namnet "lucka" (`role="img"`) och
+ * bredden sätts med CSS, så varken skärmläsare, Läs upp-funktioner eller sidsökning kan avslöja svaret. Efter svaret visas ordet
+ * på riktigt. `focusTarget` gör stycket till ett programmatiskt fokusmål (rundan flyttar fokus hit efter Fortsätt och Ångra).
+ */
+function Sentence({ card, reveal, minGap, focusTarget }: { card: Card; reveal: boolean; minGap?: number; focusTarget?: boolean }) {
   return (
-    <p className="sentence">
+    <p className="sentence" lang="es" {...(focusTarget ? { tabIndex: -1, 'data-focus-target': '' } : {})}>
       {card.before}
       {reveal ? (
         <span style={{ fontWeight: 600, borderBottom: '2px solid var(--accent)' }}>{card.answer}</span>
       ) : (
-        <span className="gap" aria-label="lucka" style={{ minWidth: minGap ?? Math.max(60, card.answer.length * 14) }}>{card.answer}</span>
+        <span className="gap" role="img" aria-label="lucka" lang="sv" style={{ minWidth: minGap ?? Math.max(60, card.answer.length * 14) }}>{'\u00a0'}</span>
       )}
       {card.after}
     </p>
@@ -104,7 +110,7 @@ function ChoiceView({ card, onAnswer, onSwitch }: { card: Card; onAnswer: (a: st
     <>
       <Pills card={card} mode="choice" />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
-        <Sentence card={card} reveal={false} minGap={120} />
+        <Sentence card={card} reveal={false} minGap={120} focusTarget />
         <Translation card={card} />
         {hasAudio(card) && (
           <button className="btn-chip" style={{ alignSelf: 'flex-start', height: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void playCard(card)} aria-pressed={playing}>
@@ -113,7 +119,7 @@ function ChoiceView({ card, onAnswer, onSwitch }: { card: Card; onAnswer: (a: st
         )}
       </div>
       <div className="options">
-        {opts.map((o, i) => <button key={o} className="option" data-key={i + 1} onClick={() => onAnswer(o, false)}>{o}</button>)}
+        {opts.map((o, i) => <button key={o} className="option" lang="es" data-key={i + 1} onClick={() => onAnswer(o, false)}>{o}</button>)}
       </div>
       <div className="row" style={{ justifyContent: 'center', gap: 20, marginTop: 14 }}>
         <button className="btn-text" onClick={onSwitch}>Skriv i stället</button>
@@ -129,7 +135,9 @@ function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null,
   const [val, setVal] = useState('');
   const [hint, setHint] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
   useEffect(() => ref.current?.focus(), []);
+  useKeyboardReveal(ref, submitRef);
   function insert(ch: string) {
     const el = ref.current;
     const s = el?.selectionStart ?? val.length;
@@ -151,9 +159,9 @@ function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null,
           <label htmlFor="answer">Ditt svar</label>
           {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
         </div>
-        <input id="answer" ref={ref} className="text-input active" value={val} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+        <input id="answer" ref={ref} className="text-input active" lang="es" data-focus-target="" enterKeyHint="send" inputMode="text" value={val} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
           onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
-        {hint && <div className="muted" style={{ fontSize: 13 }}>Ledtråd: börjar på <b style={{ color: 'var(--text)' }}>{card.answer[0]}</b>, {card.answer.length} bokstäver</div>}
+        {hint && <div className="muted" style={{ fontSize: 13 }}>Ledtråd: börjar på <b lang="es" style={{ color: 'var(--text)' }}>{card.answer[0]}</b>, {card.answer.length} bokstäver</div>}
       </div>
       <div style={{ flex: 1 }} />
       <div className="accent-keys" role="group" aria-label="Specialtecken">
@@ -161,7 +169,7 @@ function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null,
       </div>
       <div className="row" style={{ gap: 10, marginTop: 14 }}>
         <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa svaret</button>
-        <button className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
       </div>
     </>
   );
@@ -174,6 +182,8 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
   const [playing, setPlaying] = useState(false);
   const [failed, setFailed] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  useKeyboardReveal(ref, submitRef);
   useEffect(() => onPlayingChange(setPlaying), []);
   useEffect(() => {
     void playCard(card, 1).then((ok) => { if (!ok) setFailed(true); });
@@ -193,7 +203,7 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
     <>
       <Pills card={card} mode="listen" />
       <div className="center" style={{ gap: 28 }}>
-        <button className="play-big" aria-label="Spela upp" onClick={replay}><Play /></button>
+        <button className="play-big" aria-label="Spela upp" data-focus-target="" onClick={replay}><Play /></button>
         <div className="wave" aria-hidden="true">
           {wave.map((h, i) => <div key={i} className={playing && i < 13 ? 'on' : ''} style={{ height: h }} />)}
         </div>
@@ -216,12 +226,12 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
       </div>
       <div className="field">
         <label htmlFor="heard">Ordet i luckan</label>
-        <input id="heard" ref={ref} className="text-input" style={{ fontSize: 20 }} placeholder="Skriv det du hörde" value={val} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+        <input id="heard" ref={ref} className="text-input" lang="es" enterKeyHint="send" inputMode="text" style={{ fontSize: 20 }} placeholder="Skriv det du hörde" value={val} autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
           onChange={(e) => setVal(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} />
       </div>
       <div className="row" style={{ gap: 10, marginTop: 14 }}>
         <button className="btn-ghost" onClick={() => setShown(true)} disabled={shown}>Visa texten</button>
-        <button className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
       </div>
     </>
   );
@@ -239,23 +249,23 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
   const given = res.given?.trim() ?? '';
   let tone: 'good' | 'warn' | 'bad' = 'good';
   let title = 'Rätt!';
-  let detail: React.ReactNode = <>Rätt svar: <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+  let detail: React.ReactNode = <>Rätt svar: <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
   switch (res.verdict) {
     case 'accent':
       tone = 'warn'; title = 'Nästan rätt';
-      detail = <>Du skrev <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>. Accenten kan ändra betydelsen.</>;
+      detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>. Accenten kan ändra betydelsen.</>;
       break;
     case 'almost':
       tone = 'warn'; title = 'Nästan rätt';
-      detail = <>Du skrev <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
       break;
     case 'wrong':
       tone = 'bad'; title = 'Inte riktigt';
-      detail = <>Du {res.mode === 'choice' ? 'valde' : 'skrev'} <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      detail = <>Du {res.mode === 'choice' ? 'valde' : 'skrev'} <span className="w" lang="es">{given}</span> – rätt är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
       break;
     case 'shown':
       tone = 'bad'; title = 'Här är svaret';
-      detail = <>Rätt svar är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>. Du får se kortet snart igen.</>;
+      detail = <>Rätt svar är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>. Du får se kortet snart igen.</>;
       break;
   }
   useEffect(() => {
@@ -273,7 +283,7 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
   return (
     <>
       <TopBar n={n} total={total} />
-      <div className={`banner ${tone}`} role="status" style={{ marginTop: 24 }}>
+      <div className={`banner ${tone}`} role="status" tabIndex={-1} data-focus-target="" style={{ marginTop: 24 }}>
         {tone === 'good' ? <Check /> : <Info />}
         <div style={{ flex: 1, minWidth: 0 }}>
           <div className="t">{title}{(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned">{pointsText(res.outcome.points!)}</span>}</div>
@@ -283,7 +293,7 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
         <Sentence card={card} reveal />
-        <p className="translation">{card.translation}</p>
+        <p className="translation" lang="en">{card.translation}</p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: hasAudio(card) ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8, marginTop: 22 }}>
@@ -293,14 +303,14 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       </div>
 
       <div className="word-card" style={{ marginTop: 22 }}>
-        <div><span className="serif" style={{ fontSize: 22, fontWeight: 600 }}>{card.lemma}</span><span className="muted" style={{ fontSize: 13, marginLeft: 8 }}>{posLabel(card.partOfSpeech)}</span></div>
+        <div><span className="serif" lang="es" style={{ fontSize: 22, fontWeight: 600 }}>{card.lemma}</span><span className="muted" style={{ fontSize: 13, marginLeft: 8 }}>{posLabel(card.partOfSpeech)}</span></div>
         <div className="row muted" style={{ gap: 16, fontSize: 13 }}>
           <div>Frekvens <b style={{ color: 'var(--text)' }}>{frequencyLabel(card.frequencyRank)}</b></div>
           <div>Sett <b style={{ color: 'var(--text)' }}>{card.seenCount + 1} {card.seenCount === 0 ? 'gång' : 'gånger'}</b></div>
         </div>
         <MasteryMeter before={res.outcome.masteryBefore} after={res.outcome.masteryAfter} />
         <div className="credit" style={{ paddingTop: 10, borderTop: '1px solid var(--border)' }}>
-          Mening från <a href="https://tatoeba.org" target="_blank" rel="noreferrer">Tatoeba</a> (CC BY 2.0 FR) · es: {card.authorEs || 'okänd'} · en: {card.authorEn || 'okänd'}
+          Mening från <a className="ext-link" href="https://tatoeba.org" target="_blank" rel="noreferrer">Tatoeba</a> (CC BY 2.0 FR) · es: {card.authorEs || 'okänd'} · en: {card.authorEn || 'okänd'}
         </div>
       </div>
 
@@ -311,11 +321,13 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       </div>
 
       <div style={{ flex: 1 }} />
-      <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 13, margin: '16px 0 12px' }}>
+      <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 13, margin: '16px 0 4px' }}>
         <span>Räknas som <span style={{ color: 'var(--text)' }}>{ratingLabel(res.rating)}</span>{canUndo && <button className="btn-text" style={{ marginLeft: 10 }} onClick={onUndo}>Ångra</button>}</span>
         <span>{res.intervalDays ? <>Nästa gång om <span style={{ color: 'var(--text)' }}>{intervalText(res.intervalDays)}</span></> : res.pending ? 'Synkas när nätet är tillbaka' : ''}</span>
       </div>
-      <button className="btn-primary" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
+      <div className="sticky-next">
+        <button className="btn-primary" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
+      </div>
     </>
   );
 }
@@ -344,6 +356,8 @@ export function Round() {
   /** Ett resultat per kort (samma index som `cards`), för sammanfattningen i slutet. */
   const [outcomes, setOutcomes] = useState<ServerOutcome[]>([]);
   const shownAt = useRef(0);
+  /** Satt när fokus ska flyttas efter nästa vyombyte (svar, Fortsätt, Ångra). Se effekten nedan. */
+  const moveFocus = useRef(false);
   const [offlineNote, setOfflineNote] = useState(false);
   /** Kort besked på nästa kort, till exempel att en mening dolts. */
   const [toast, setToast] = useState('');
@@ -399,6 +413,17 @@ export function Round() {
 
   const card = cards[idx];
 
+  // Fokus: när frågan byts mot facit (och tillbaka) försvinner det fokuserade elementet, och fokus faller då till <body>, så
+  // tangentbords- och skärmläsaranvändare tappar sin plats. Efter svar går fokus till svarsbanderollen (role=status, läses upp),
+  // efter Fortsätt och Ångra till frågan (stycket med meningen, svarsfältet eller uppspelningsknappen), och efter sista kortet
+  // till rubriken. Första kortet i en runda flyttas inte (sidan har just öppnats).
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    if (phase !== 'question' && phase !== 'feedback' && phase !== 'done') return;
+    moveFocus.current = false;
+    document.querySelector<HTMLElement>('[data-focus-target]')?.focus();
+  }, [phase, idx]);
+
   async function answer(given: string | null, hint: boolean) {
     if (!card) return;
     const elapsedMs = Date.now() - shownAt.current;
@@ -410,6 +435,7 @@ export function Round() {
     const result: Result = { clientId, mode: cardMode, given, verdict, rating, pending: false, known: false, outcome: { masteryBefore: before } };
     setRes(result);
     setOutcomes((o) => { const n = [...o]; n[at] = result.outcome; return n; });
+    moveFocus.current = true;
     setPhase('feedback');
     if (card.audioUrl) void playCard(card);   // efter svaret spelas bara riktiga ljudfiler automatiskt; talsyntes bara på begäran
     const body = { clozeId: card.clozeId, mode: cardMode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
@@ -452,6 +478,7 @@ export function Round() {
     setRes(null);
     setToast('Svaret ångrades.');
     shownAt.current = Date.now();
+    moveFocus.current = true;
     setPhase('question');
   }
 
@@ -476,6 +503,7 @@ export function Round() {
 
   const next = useCallback(() => {
     stop();
+    moveFocus.current = true;
     if (idx + 1 >= cards.length) { setPhase('done'); return; }
     setIdx(idx + 1); setRes(null); setTypeInstead(false);
     setToast('');
@@ -504,7 +532,7 @@ export function Round() {
     return (
       <div className="screen">
         <div className="center">
-          <h1 className="title" style={{ fontSize: 34 }}>Bra jobbat!</h1>
+          <h1 className="title" style={{ fontSize: 34 }} tabIndex={-1} data-focus-target="">Bra jobbat!</h1>
           <p className="muted">{focus === 'hard' ? 'Extra övning' : null}{focus === 'hard' ? ' · ' : ''}{tally.length} kort i rundan</p>
           <div className="tiles" style={{ width: '100%' }}>
             <div className="tile"><b style={{ color: 'var(--good)' }}>{good}</b><span>rätt</span></div>
@@ -526,7 +554,7 @@ export function Round() {
 
   if (!card) return null;
   return (
-    <div className="screen" key={`${idx}-${phase}`}>
+    <div className={`screen${phase === 'feedback' ? ' fb' : ''}`} key={`${idx}-${phase}`}>
       {phase === 'feedback' && res ? (
         <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
       ) : (
