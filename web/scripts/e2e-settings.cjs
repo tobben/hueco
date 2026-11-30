@@ -54,6 +54,11 @@ let uid = 0;
     if (verify) {
       const mail = (await (await fetch(`http://127.0.0.1:${MOCK}/__mock/mails?to=${encodeURIComponent(email)}`)).json()).filter((m) => m.purpose === 'verify-email').at(-1);
       await fetch(`${api}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: mail.token }) });
+      // Appen cachar `me` (och räknar ut vilka avsnitt som tvingas öppna när skärmen monteras). E-posten bekräftades vid sidan om appen, så
+      // låt appen först hämta `me` på nytt (som den gör på Hem), annars beror standardläget på om cachen hunnit uppdateras (flak 2 av 10).
+      await Promise.all([p.waitForResponse((r) => /\/api\/v1\/me$/.test(r.url()) && r.status() === 200), p.goto(base + '/')]);
+      await p.waitForSelector('text=Starta runda');
+      await new Promise((r) => setTimeout(r, 400));
     }
     return email;
   }
