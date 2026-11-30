@@ -6,6 +6,8 @@
 //   Auth__PublicUrl=http://127.0.0.1:5082 ASPNETCORE_URLS=http://127.0.0.1:5082 Web__Directory=<web/dist> Auth__RateLimitPerMinute=1000
 //   Auth__AdminEmails__0=admin-e2e@example.com Explain__Provider=anthropic Explain__ApiKey=test-key Explain__BaseUrl=http://127.0.0.1:5099
 //   och demo-innehåll inläst (seed/demo). Körning:  node web/scripts/e2e-real-learning.cjs     (kräver playwright)
+// OBS: kräver en FÄRSK databas för varje körning. Den delade förklaringscachen och inlästa konton bevaras annars mellan körningar,
+// och kontrollen "förklaringen kom ur den delade cachen" förutsätter att ingen förklaring finns sedan tidigare.
 const { chromium } = require('playwright');
 const http = require('http');
 
