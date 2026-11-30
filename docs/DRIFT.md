@@ -9,6 +9,13 @@ Praktisk handbok för att köra Hueco. Allt här är provat där det står, anna
 > **hueco.tillim.xyz:** körs från `deploy/tillim/docker-compose.yml` (Postgres, API och dagliga kopior i `~/apps/hueco/backups`).
 > Varje push till `main` bygger imagen och skriver över compose-filen och backup-skripten på servern. Ändra alltså i repot, inte på servern.
 > Konfiguration och hemligheter ligger i `~/apps/hueco/.env` på servern.
+>
+> **Välj registreringsläge i serverns `.env` innan du pushar en version med registreringskontroll (ADR 0008).** I Production är standard
+> `Auth__RegistrationMode=invite`, så **utan val stängs nyregistrering** för alla utom adresserna i `Auth__AdminEmails` (inloggning och befintliga konton
+> påverkas inte; API:t startar som vanligt). Välj uttryckligen: `Auth__RegistrationMode=open` (som tidigare), eller
+> `Auth__RegistrationMode=invite` med `Auth__InviteCodes__0=<minst 12 slumpade tecken>` (`openssl rand -base64 12 | tr '+/' '-_'`), eller `closed`.
+> Ändring av läge eller koder kräver omstart (`docker compose up -d`). Det hemliga demokontot (valfritt, av som standard) slås på med
+> `Demo__Enabled`, `Demo__Email` och `Demo__Password` i samma `.env` (se README, "Demo-konto").
 
 ## 1. Första uppsättningen lokalt (docker compose, utan HTTPS)
 
