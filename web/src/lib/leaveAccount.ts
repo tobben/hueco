@@ -1,5 +1,6 @@
 import { api } from '../api';
 import { setActiveCollection } from './activeCollection';
+import { clearSeen } from './achievementsSeen';
 import { getAuth, signOut } from './auth';
 import { flushQueue, purgeUser, queueSize } from './queue';
 
@@ -8,7 +9,7 @@ import { flushQueue, purgeUser, queueSize } from './queue';
  *
  * Tokens ligger i localStorage, och därutöver sparar appen rundor (kort, svar, anteckningar) i IndexedDB-cachen, en sparad
  * halvfärdig runda (`hueco.round.*`) och vald samling per kurs. Allt det rensas här, så att nästa person på en delad enhet inte
- * ser något av den förra.
+ * ser något av den förra. Det gäller också vilka prestationer som visats (`achievementsSeen`).
  *
  * Undantag, medvetet: **osynkade svar i offline-kön behålls**. De är användarens egna svar som annars skulle gå förlorade. Vi försöker
  * därför skicka dem först (om nätet finns). Går det inte ligger de kvar, märkta med användarens id, och skickas bara när just det
@@ -43,6 +44,7 @@ export async function leaveAccount(everywhere: boolean): Promise<LeaveResult> {
     const courseIds = [0, ...(auth.me?.courses.map((c) => c.id) ?? [])];
     await purgeUser(userId, { keepQueue: true });
     for (const courseId of courseIds) setActiveCollection(null, { userId, courseId });
+    clearSeen(userId, courseIds);   // sedda prestationer är kontots, inte enhetens (E6)
   }
   signOut();
   return { kept };

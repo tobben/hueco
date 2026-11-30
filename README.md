@@ -54,6 +54,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | % mastered per mening | ✔ | ✅ | E5-02 |
 | Poäng | ✔ | ✅ enligt Clozemasters formel | E6-01 |
 | Streak, dagligt mål | ✔ | ✅ streak och dagligt mål i poäng | E6-02 |
+| Streak med förlåtelse (streakskydd), nivåer, prestationer, veckomål | – (egen riktning: spelet ska vara förlåtande) | ✅ härlett ur historiken, inga topplistor. Se `docs/adr/0010-streakskydd.md`. **Mätt i webbläsare mot mocken och backend, ej med riktiga användare** | E6-03, E6-06, E14-02 |
 | Statistik | ✔ (mer i Pro) | 🟡 grundnivå | E6-04 |
 | Explain (AI-förklaring) | ✔ | ✅ valfri (av som standard), delad cache och dagsgräns. **Ej provad mot Anthropics riktiga API** | E4-01 |
 | Anteckningar, dölj och rapportera mening | ✔ (redigering i Pro) | ✅ privata anteckningar, dölj, rapportera + adminvy. Redigera översättning saknas | E4-03 – E4-05, E11-10 |

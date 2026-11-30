@@ -1286,6 +1286,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/achievements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AchievementsDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/change-email": {
         parameters: {
             query?: never;
@@ -2013,6 +2059,24 @@ export interface components {
             name: string;
             url: string;
         };
+        AchievementDto: {
+            description: string;
+            earned: boolean;
+            earnedOn: string | null;
+            id: string;
+            name: string;
+            /** Format: int32 */
+            progress: number;
+            /** Format: int32 */
+            target: number;
+        };
+        AchievementsDto: {
+            /** Format: int32 */
+            earned: number;
+            items: components["schemas"]["AchievementDto"][];
+            /** Format: int32 */
+            total: number;
+        };
         AdminReportDto: {
             answer: string;
             /** Format: int64 */
@@ -2234,6 +2298,24 @@ export interface components {
             /** Format: date-time */
             nextDueAt: string;
         };
+        LevelDto: {
+            /** Format: int32 */
+            intoLevel: number;
+            /** Format: int32 */
+            level: number;
+            name: string;
+            /** Format: int32 */
+            nextLevel: number;
+            /** Format: int32 */
+            nextLevelAt: number;
+            nextName: string;
+            /** Format: int32 */
+            pct: number;
+            /** Format: int32 */
+            points: number;
+            /** Format: int32 */
+            pointsToNext: number;
+        };
         LoginRequest: {
             email: string | null;
             password: string | null;
@@ -2384,6 +2466,17 @@ export interface components {
             /** Format: double */
             targetRetention: number;
             timeZone: string;
+            /** Format: int32 */
+            weeklyDays: number;
+        };
+        ShieldsDto: {
+            /** Format: int32 */
+            count: number;
+            /** Format: int32 */
+            daysToNext: number;
+            /** Format: int32 */
+            max: number;
+            savedDays: string[];
         };
         StartRankRequest: {
             /** Format: int32 */
@@ -2396,11 +2489,13 @@ export interface components {
             learnedLemmas: number;
             /** Format: int32 */
             learnedThisWeek: number;
+            level: components["schemas"]["LevelDto"];
             perDay: components["schemas"]["DayCountDto"][];
             perWeek: components["schemas"]["WeekDto"][];
             points: components["schemas"]["PointsDto"];
             /** Format: int32 */
             retentionPct: number | null;
+            shields: components["schemas"]["ShieldsDto"];
             /** Format: int32 */
             streak: number;
             /** Format: int32 */

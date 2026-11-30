@@ -5,6 +5,7 @@ import { cleanInviteCode, parseMode, registerErrorMessage, type RegistrationMode
 import type { components } from './api/schema';
 import type {
   About,
+  Achievements,
   AuthResponse,
   CollectionInfo,
   AdminReport,
@@ -310,6 +311,8 @@ export const api = {
   known: (clozeId: number) => req<KnownResponse>(`${V1}/cards/${clozeId}/known`, { method: 'POST' }),
   /** `progress: true` ger också veckoserierna (`perWeek`); utan den är listan tom och anropet billigare. */
   stats: (progress = false) => req<Stats>(`${V1}/stats${progress ? `${course(true) || '?'}${course(true) ? '&' : ''}progress=true` : course(true)}`),
+  /** Prestationer (E6), härledda ur historiken. Per kurs, som statistiken. */
+  achievements: () => req<Achievements>(`${V1}/me/achievements${course(true)}`),
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),

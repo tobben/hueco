@@ -321,10 +321,15 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   "hardest": [ "por / para", "quedarse" ],
   "points": { "today": 120, "week": 640, "total": 5210 },
   "goal": { "target": 100, "points": 120, "reached": true },
-  "perWeek": [ { "weekStart": "2026-11-23", "learnedLemmas": 1248, "points": 640 } ]
+  "perWeek": [ { "weekStart": "2026-11-23", "learnedLemmas": 1248, "points": 640 } ],
+  "shields": { "count": 1, "max": 2, "daysToNext": 2, "savedDays": [ "2026-11-28" ] },
+  "level": { "level": 14, "name": "Samtalspartner", "points": 5000, "intoLevel": 315, "pointsToNext": 240, "nextLevel": 15, "nextName": "Samtalspartner", "nextLevelAt": 5240, "pct": 56 }
 }
 ```
 
+* `streak` = spelade dagar i den pågående streaken, **med streakskydd** (se nedan). `shields` = sparade skydd (`count`, högst `max` = 2), spelade dagar kvar
+  till nästa skydd (`daysToNext`, 1–7) och vilka av de senaste 30 dagarna (`savedDays`, lokala datum) där ett skydd räddade streaken. `level` = nivå härledd
+  ur `points.total` (se "Streakskydd, nivåer och prestationer"); `pct` är 0–99 av vägen till nästa nivå.
 * `perDay` har exakt 30 poster, äldst först, sista är idag (0 för dagar utan repetitioner).
 * `retentionPct` är `null` tills det finns minst en repetition av ett redan sett kort de senaste 30 dagarna
   (andel som inte blev Again). Visa då "–".
@@ -342,6 +347,38 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   inget svar följt, till kortets senaste repetition: en uppskattning. Loggrader från före `BeforeJson` fanns kan inte spelas upp och byter
   tillstånd först vid kortets senaste repetition. Ångrade svar finns inte i historiken och påverkar alltså inte veckorna.
 
+## Streakskydd, nivåer och prestationer (E6)
+
+Allt härleds ur befintlig historik; ingen ny tabell. Beslut och motivering i `docs/adr/0010-streakskydd.md`.
+
+**Streak med förlåtelse** (`Cloze.Core/Game/Streaks.cs`, en ren funktion av speldagarna och dagens datum, alla datum lokala i användarens tidszon, `DayWindow`):
+man går igenom speldagarna i ordning. En spelad dag lägger 1 till streaken; vid var 7:e spelad dag i streaken tjänas ett skydd (högst 2 sparade).
+En missad dag förbrukar ett skydd och streaken fortsätter, men dagen räknas inte som spelad. Av flera missade dagar i rad går ett skydd per dag; räcker de inte
+bryts streaken, skydden är slut och nästa spelade dag startar en ny streak på 1. Dagens datum är aldrig missat förrän dagen är slut. Speldagar hämtas färdiggrupperade
+från databasen (en rad per dag, `PlayDays`), högst 400 dagar bakåt (`StatsService.StreakHorizonDays`): en längre streak räknas om från horisonten.
+
+**Nivå** (`Cloze.Core/Game/Levels.cs`): nivå n nås vid `5 · avrunda(20 · (n−1)^1,5)` poäng (≈ 100·(n−1)^1,5, avrundat till 5). Nivå 1 = 0, 2 = 100, 3 = 285, 4 = 520, 5 = 800,
+6 = 1 120, 7 = 1 470, 8 = 1 850, 9 = 2 265, 10 = 2 700, 15 = 5 240, 20 = 8 280, 35 = 19 825, 50 = 34 300. Namn: 1–4 Nybörjare, 5–9 Resenär, 10–19 Samtalspartner, 20–34 Berättare, 35+ Mästare.
+Poängen är kursens livstidspoäng (`points.total`). Klienten har samma formel och testar mot samma vektorer (`tests/shared/levels.json`).
+
+### GET /api/v1/me/achievements
+`?course=<id>`. `{ "items": [ { "id": "streak-7", "name": "En hel vecka", "description": "…", "earned": true, "earnedOn": "2026-11-25", "progress": 7, "target": 7 } ], "earned": 6, "total": 15 }`.
+`earnedOn` är lokalt datum eller `null` (uppnådd men inte härledbart). `progress` av `target` gäller låsta (för engångsprestationer 0 eller 1). De femton:
+
+| id | Villkor | Datum |
+|---|---|---|
+| `first-correct` | första svaret med poäng (rätt eller saknad accent) | ja |
+| `words-10`, `-50`, `-100`, `-500` | så många inlärda ord (lemman, stabilitet ≥ 60 dagar) just nu | nej |
+| `streak-3`, `-7`, `-30`, `-100` | längsta streak (med skydd) minst så många dagar, inom 400 dagar | ja |
+| `first-translate`, `first-dictate` | första svaret i läget (rätt eller fel) | ja |
+| `perfect-run` | tio rätta svar i följd (rundor sparas inte, så det är närmaste härledning av "perfekt runda") | ja |
+| `thousand-day` | 1 000 poäng en lokal dag | ja |
+| `comeback` | spelade igen efter minst 7 hela dagar utan spel | ja |
+| `shield-used` | ett skydd räddade en streak | ja |
+
+Ord som glöms bort kan ta tillbaka en ordtröskel; klienten firar bara det som är nytt för enheten (se README), så en förlorad tröskel visas inte som ny när den återvinns.
+Kostnad: en gruppering per dag, en `MIN` per läge, en räkning av inlärda ord och, när det finns minst tio rätta svar, en läsning av rätt/fel-flaggor i tidsordning. Endpointen anropas från Statistik och efter en runda, inte från Hem.
+
 ## GET /api/v1/collections
 
 ```json
@@ -355,11 +392,11 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 ```json
 { "newPerDay": 20, "maxReviewsPerDay": 200, "targetRetention": 0.9,
   "preferredVoice": "es-ES-ElviraNeural", "timeZone": "Europe/Stockholm",
-  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100 }
+  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100, "weeklyDays": 4 }
 ```
 
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
-`dailyGoalPoints` 0–10 000 (0 = inget mål, standard 100). Utelämnas de vid `PUT` blir de 10, 50 respektive 100.
+`dailyGoalPoints` 0–10 000 (0 = inget mål, standard 100). `weeklyDays` 1–7 (veckomål, standard 4). Utelämnas de vid `PUT` blir de 10, 50, 100 respektive 4.
 
 ## Egna anteckningar, dölj och rapportera mening
 

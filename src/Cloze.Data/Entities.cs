@@ -148,6 +148,8 @@ public class AppSettings
     public int MaxReviewsPerRound { get; set; } = 50;
     /// <summary>Dagligt mål i poäng. 0 = inget mål.</summary>
     public int DailyGoalPoints { get; set; } = 100;
+    /// <summary>Veckomål: så många spelade dagar per vecka (1–7).</summary>
+    public int WeeklyDays { get; set; } = 4;
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";

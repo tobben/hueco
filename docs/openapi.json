@@ -34,6 +34,56 @@
         },
         "type": "object"
       },
+      "AchievementDto": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "earned": {
+            "type": "boolean"
+          },
+          "earnedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "progress": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "target": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AchievementsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "earned": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AchievementDto"
+            },
+            "type": "array"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AdminReportDto": {
         "additionalProperties": false,
         "properties": {
@@ -652,6 +702,46 @@
         },
         "type": "object"
       },
+      "LevelDto": {
+        "additionalProperties": false,
+        "properties": {
+          "intoLevel": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "level": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "nextLevel": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextLevelAt": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nextName": {
+            "type": "string"
+          },
+          "pct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pointsToNext": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "LoginRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1073,6 +1163,34 @@
           },
           "timeZone": {
             "type": "string"
+          },
+          "weeklyDays": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ShieldsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "daysToNext": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "max": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "savedDays": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1107,6 +1225,9 @@
             "format": "int32",
             "type": "integer"
           },
+          "level": {
+            "$ref": "#/components/schemas/LevelDto"
+          },
           "perDay": {
             "items": {
               "$ref": "#/components/schemas/DayCountDto"
@@ -1126,6 +1247,9 @@
             "format": "int32",
             "nullable": true,
             "type": "integer"
+          },
+          "shields": {
+            "$ref": "#/components/schemas/ShieldsDto"
           },
           "streak": {
             "format": "int32",
@@ -2265,6 +2389,45 @@
         },
         "tags": [
           "Konto"
+        ]
+      }
+    },
+    "/api/v1/me/achievements": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AchievementsDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Statistik"
         ]
       }
     },

@@ -304,6 +304,7 @@ export function Settings() {
               <input id="goal" type="number" inputMode="numeric" min={0} max={10000} value={srv.dailyGoalPoints} onChange={(e) => setSrv({ ...srv, dailyGoalPoints: Math.max(0, Math.min(10000, num(e.target.value, 0))) })} aria-describedby="goal-h" />
               <span className="hint" id="goal-h">0 = inget dagligt mål. Målet visas som ett framsteg på startsidan.</span>
             </div>
+            <NumberStepper label="Veckomål (dagar per vecka)" value={srv.weeklyDays} min={1} max={7} onChange={(v) => setSrv({ ...srv, weeklyDays: v })} hint="Så många dagar vill du öva varje vecka. Visas som sju prickar på startsidan; en missad dag är ingen förlust." />
             <button className="btn-primary" onClick={save}>Spara</button>
             {msg && <div className="toast" role="status">{msg}</div>}
           </>

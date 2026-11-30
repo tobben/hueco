@@ -31,7 +31,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<AppSettings> Settings => Set<AppSettings>();
 
     // Läses av query-filtren och räknas om per fråga (EF behandlar det som en parameter).
-    private Guid CurrentUserId => currentUser?.UserId ?? Guid.Empty;
+    public Guid CurrentUserId => currentUser?.UserId ?? Guid.Empty;
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -199,6 +199,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
         {
             e.HasKey(x => x.UserId);
             e.Property(x => x.UserId).ValueGeneratedNever();
+            e.Property(x => x.WeeklyDays).HasDefaultValue(4);   // befintliga rader får veckomålet 4
             e.HasOne<User>().WithOne().HasForeignKey<AppSettings>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });

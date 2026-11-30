@@ -1,0 +1,262 @@
+{
+ "thresholds": [
+  {
+   "level": 1,
+   "points": 0
+  },
+  {
+   "level": 2,
+   "points": 100
+  },
+  {
+   "level": 3,
+   "points": 285
+  },
+  {
+   "level": 4,
+   "points": 520
+  },
+  {
+   "level": 5,
+   "points": 800
+  },
+  {
+   "level": 6,
+   "points": 1120
+  },
+  {
+   "level": 7,
+   "points": 1470
+  },
+  {
+   "level": 8,
+   "points": 1850
+  },
+  {
+   "level": 9,
+   "points": 2265
+  },
+  {
+   "level": 10,
+   "points": 2700
+  },
+  {
+   "level": 11,
+   "points": 3160
+  },
+  {
+   "level": 12,
+   "points": 3650
+  },
+  {
+   "level": 19,
+   "points": 7635
+  },
+  {
+   "level": 20,
+   "points": 8280
+  },
+  {
+   "level": 21,
+   "points": 8945
+  },
+  {
+   "level": 34,
+   "points": 18955
+  },
+  {
+   "level": 35,
+   "points": 19825
+  },
+  {
+   "level": 36,
+   "points": 20705
+  },
+  {
+   "level": 50,
+   "points": 34300
+  },
+  {
+   "level": 100,
+   "points": 98505
+  }
+ ],
+ "cases": [
+  {
+   "points": 0,
+   "level": 1,
+   "name": "Nybörjare",
+   "intoLevel": 0,
+   "pointsToNext": 100,
+   "pct": 0
+  },
+  {
+   "points": 1,
+   "level": 1,
+   "name": "Nybörjare",
+   "intoLevel": 1,
+   "pointsToNext": 99,
+   "pct": 1
+  },
+  {
+   "points": 99,
+   "level": 1,
+   "name": "Nybörjare",
+   "intoLevel": 99,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 100,
+   "level": 2,
+   "name": "Nybörjare",
+   "intoLevel": 0,
+   "pointsToNext": 185,
+   "pct": 0
+  },
+  {
+   "points": 101,
+   "level": 2,
+   "name": "Nybörjare",
+   "intoLevel": 1,
+   "pointsToNext": 184,
+   "pct": 0
+  },
+  {
+   "points": 284,
+   "level": 2,
+   "name": "Nybörjare",
+   "intoLevel": 184,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 285,
+   "level": 3,
+   "name": "Nybörjare",
+   "intoLevel": 0,
+   "pointsToNext": 235,
+   "pct": 0
+  },
+  {
+   "points": 286,
+   "level": 3,
+   "name": "Nybörjare",
+   "intoLevel": 1,
+   "pointsToNext": 234,
+   "pct": 0
+  },
+  {
+   "points": 519,
+   "level": 3,
+   "name": "Nybörjare",
+   "intoLevel": 234,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 520,
+   "level": 4,
+   "name": "Nybörjare",
+   "intoLevel": 0,
+   "pointsToNext": 280,
+   "pct": 0
+  },
+  {
+   "points": 799,
+   "level": 4,
+   "name": "Nybörjare",
+   "intoLevel": 279,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 800,
+   "level": 5,
+   "name": "Resenär",
+   "intoLevel": 0,
+   "pointsToNext": 320,
+   "pct": 0
+  },
+  {
+   "points": 801,
+   "level": 5,
+   "name": "Resenär",
+   "intoLevel": 1,
+   "pointsToNext": 319,
+   "pct": 0
+  },
+  {
+   "points": 1119,
+   "level": 5,
+   "name": "Resenär",
+   "intoLevel": 319,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 1120,
+   "level": 6,
+   "name": "Resenär",
+   "intoLevel": 0,
+   "pointsToNext": 350,
+   "pct": 0
+  },
+  {
+   "points": 2699,
+   "level": 9,
+   "name": "Resenär",
+   "intoLevel": 434,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 2700,
+   "level": 10,
+   "name": "Samtalspartner",
+   "intoLevel": 0,
+   "pointsToNext": 460,
+   "pct": 0
+  },
+  {
+   "points": 8279,
+   "level": 19,
+   "name": "Samtalspartner",
+   "intoLevel": 644,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 8280,
+   "level": 20,
+   "name": "Berättare",
+   "intoLevel": 0,
+   "pointsToNext": 665,
+   "pct": 0
+  },
+  {
+   "points": 34299,
+   "level": 49,
+   "name": "Mästare",
+   "intoLevel": 1044,
+   "pointsToNext": 1,
+   "pct": 99
+  },
+  {
+   "points": 34300,
+   "level": 50,
+   "name": "Mästare",
+   "intoLevel": 0,
+   "pointsToNext": 1055,
+   "pct": 0
+  },
+  {
+   "points": 500000,
+   "level": 293,
+   "name": "Mästare",
+   "intoLevel": 1030,
+   "pointsToNext": 1535,
+   "pct": 40
+  }
+ ]
+}

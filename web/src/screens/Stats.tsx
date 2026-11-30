@@ -3,12 +3,31 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { LoadError } from '../components/LoadError';
-import { Calendar } from '../components/Icons';
+import { Calendar, Lock, Medal, Shield } from '../components/Icons';
+import { WeekDots } from '../components/WeekDots';
 import { ProgressCharts } from '../components/ProgressCharts';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
-import type { PlacementResult, Stats as S } from '../lib/types';
+import { levelLabel, shieldNotice, shieldsHelp, toNextText, weekDays, weekProgress } from '../lib/game';
+import type { Achievement, Achievements, PlacementResult, Stats as S } from '../lib/types';
+
+const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
+
+/** En prestation: ikon (uppnådd eller låst), namn, förklaring och status som text, så att ingenting bärs av färg eller ikon ensam. */
+function AchievementItem({ a }: { a: Achievement }) {
+  const status = a.earned ? (a.earnedOn ? `Uppnådd ${dateText(a.earnedOn)}` : 'Uppnådd') : a.progress > 0 && a.target > 1 ? `Låst · ${a.progress} av ${a.target}` : 'Låst';
+  return (
+    <li className={`ach${a.earned ? '' : ' locked'}`} data-testid={`ach-${a.id}`} data-earned={a.earned}>
+      <span className="ico">{a.earned ? <Medal /> : <Lock />}</span>
+      <div>
+        <h3>{a.name}</h3>
+        <p className="ach-d">{a.description}</p>
+        <p className="ach-s">{status}</p>
+      </div>
+    </li>
+  );
+}
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
 
@@ -17,11 +36,15 @@ export function Stats() {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [history, setHistory] = useState<PlacementResult[]>([]);
+  const [ach, setAch] = useState<Achievements | null>(null);
+  const [weeklyDays, setWeeklyDays] = useState(4);
   const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
     setError(false);
     api.stats(true).then(setS).catch(() => setError(true));
     api.placementResults().then(setHistory).catch(() => setHistory([]));
+    api.achievements().then(setAch).catch(() => setAch(null));
+    api.settings().then((r) => setWeeklyDays(r.weeklyDays)).catch(() => undefined);
   }, [courseId, attempt]);
 
   const days = s?.perDay ?? [];
@@ -39,6 +62,24 @@ export function Stats() {
             <div className="tile"><b style={{ color: 'var(--accent-ink)' }}>{s.streak}</b><span>dagar i rad</span></div>
             <div className="tile"><b>{thousands(s.learnedLemmas)}</b><span>inlärda ord</span></div>
             <div className="tile"><b>{s.retentionPct == null ? "–" : `${s.retentionPct} %`}</b><span>minns (mål {s.targetRetentionPct})</span></div>
+          </div>
+
+          <div className="card level-card" data-testid="level-card">
+            <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
+              <h2 className="sec-title" id="level-label">{levelLabel(s.level)}</h2>
+              <div className="muted" style={{ fontSize: 13 }}>{thousands(s.level.points)} poäng</div>
+            </div>
+            <div className="bar" role="progressbar" aria-labelledby="level-label" aria-valuetext={`${toNextText(s.level)}`} aria-valuenow={s.level.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${s.level.pct}%` }} /></div>
+            <div className="muted" style={{ fontSize: 13 }} data-testid="level-next">{toNextText(s.level)} ({s.level.nextName})</div>
+          </div>
+
+          <div className="card level-card" data-testid="streak-card">
+            <h2 className="sec-title">Streak och veckomål</h2>
+            <div style={{ fontSize: 15 }}><b>{s.streak} {s.streak === 1 ? 'dag' : 'dagar'}</b> i rad · <span data-testid="stats-shields">Streakskydd: <b>{s.shields.count}</b> av {s.shields.max}</span></div>
+            {shieldNotice(s) && <p className="shield-note" style={{ margin: 0 }}><Shield />{shieldNotice(s)}</p>}
+            <div className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>{shieldsHelp(s.shields)}</div>
+            <WeekDots days={weekDays(s.perDay, s.shields.savedDays)} labels />
+            <div style={{ fontSize: 14 }} data-testid="stats-week">{weekProgress(weekDays(s.perDay, s.shields.savedDays), weeklyDays).text}</div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -91,6 +132,16 @@ export function Stats() {
                   </li>
                 ))}
               </ul>
+            </div>
+          )}
+
+          {ach && (
+            <div className="card" style={{ padding: 16, gap: 8, borderRadius: 16 }} data-testid="achievements">
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <h2 className="sec-title">Prestationer</h2>
+                <div className="muted" style={{ fontSize: 13 }} data-testid="ach-count">{ach.earned} av {ach.total}</div>
+              </div>
+              <ul className="ach-list">{ach.items.map((a) => <AchievementItem key={a.id} a={a} />)}</ul>
             </div>
           )}
 

@@ -310,3 +310,49 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .admin-comments { margin: 0; padding-left: 18px; font-size: 14px; color: var(--muted); }
 .admin-actions { display: flex; flex-direction: column; gap: 8px; }
 @media (min-width: 480px) { .admin-actions { flex-direction: row; flex-wrap: wrap; } }
+
+/* spelkänsla (E6): streakskydd, nivå, vecka, prestationer, rundans belöning */
+.shield-line { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.shield-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 14px; line-height: 1.4; color: var(--muted); }
+.shield-note svg { flex: none; margin-top: 3px; }
+.bar.thin { height: 6px; }
+.game-strip { display: flex; flex-direction: column; gap: 6px; justify-content: center; min-height: 44px; padding: 10px 0 0; border-top: 1px solid var(--divider); color: var(--text); text-decoration: none; }
+.gs-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.gs-bar, .gs-week { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.gs-bar .bar { flex: 1 1 60px; }
+.gs-sub { font-size: 12px; color: var(--muted); line-height: 1.3; }
+.weekdots { display: inline-flex; gap: 5px; align-items: flex-start; }
+.weekdots .wd { display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.weekdots .dot { box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ctl-border); background: transparent; }
+.weekdots .wd[data-state='played'] .dot { background: var(--accent-ink); border-color: var(--accent-ink); }
+.weekdots .wd[data-state='saved'] .dot { border: 2px dashed var(--accent-ink); }
+.weekdots .wd[data-state='future'] .dot { border: 1px dotted var(--ctl-border); }
+.weekdots .wd[data-today] .dot { border-width: 3px; border-color: var(--text); }
+.weekdots .wd[data-today][data-state='played'] .dot { box-shadow: inset 0 0 0 2px var(--surface); border-color: var(--text); }
+.weekdots.labelled { gap: 10px; }
+.weekdots.labelled .dot { width: 18px; height: 18px; }
+.weekdots .lab { font-size: 12px; color: var(--muted); }
+.level-card { gap: 10px; padding: 16px; border-radius: 16px; }
+.ach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ach { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--divider); }
+.ach:first-child { border-top: 0; }
+.ach .ico { color: var(--accent-ink); padding-top: 2px; }
+.ach.locked .ico { color: var(--muted); }
+.ach h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.ach .ach-d { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.ach .ach-s { margin: 4px 0 0; font-size: 13px; font-weight: 600; color: var(--text); }
+.ach.locked h3 { font-weight: 500; }
+/* rundans belöning: lugn, ingen konfetti. Baren fylls med en kort övergång som inte körs vid reducerad rörelse. */
+.reward { width: 100%; display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.reward .r-block { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.reward .r-line { margin: 0; font-size: 14px; line-height: 1.45; }
+.reward .r-big { font-size: 18px; font-weight: 600; }
+.reward .bar > div { transition: none; }
+@media (prefers-reduced-motion: no-preference) { .reward .bar > div { transition: width .9s ease-out .25s; } }
+.reward .r-ach { border-color: var(--accent); background: var(--accent-soft); flex-direction: row; gap: 12px; align-items: flex-start; }
+.reward .r-ach .ico { color: var(--accent-ink); flex: none; padding-top: 2px; }
+.reward .r-ach h3 { margin: 0; font-size: 15px; }
+.done-actions { display: flex; gap: 10px; }
+.done-actions .btn-primary { flex: 1.4 1 0; width: auto; }
+.done-actions .btn-ghost { flex: 1 1 0; padding: 0 10px; color: var(--text); }
+.reward .r-ach p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }

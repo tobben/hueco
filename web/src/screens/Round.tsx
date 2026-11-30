@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api';
 import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
+import { RoundRewardView, seedAchievementBaseline, useRoundReward } from '../components/RoundReward';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
@@ -612,6 +613,10 @@ export function Round() {
   }, [mode, collection, focus, speech]);
 
   useEffect(() => { void load(); }, [load]);
+  // Prestationer (E6): ange vad som redan var uppnått före rundan, så att bara det rundan ger firas i sammanfattningen.
+  useEffect(() => { seedAchievementBaseline(); }, []);
+  const roundSum = summarizeRound(outcomes);
+  const reward = useRoundReward(phase === 'done', roundSum.unconfirmed);
 
   // Spara rundan så att den kan återupptas. Efter ett svar är nästa kort det som visas härnäst.
   useEffect(() => {
@@ -750,7 +755,7 @@ export function Round() {
     const good = tally.filter((r) => r === 'good' || r === 'easy').length;
     const hard = tally.filter((r) => r === 'hard').length;
     const again = tally.filter((r) => r === 'again').length;
-    const sum = summarizeRound(outcomes);
+    const sum = roundSum;
     return (
       <div className="screen">
         <div className="center">
@@ -766,10 +771,13 @@ export function Round() {
             <div className="tile"><b>{sum.levelUps}</b><span>{sum.levelUps === 1 ? 'kort steg i nivå' : 'kort steg i nivå'}</span></div>
           </div>
           {sum.unconfirmed > 0 && <p className="muted" style={{ fontSize: 13 }}>{sum.unconfirmed} svar väntar på synk. Poäng och nivå visas när de är skickade.</p>}
+          {reward.ready && <RoundRewardView sum={sum} total={tally.length} missed={again} data={reward.data} />}
           <SyncBadge />
         </div>
-        <button className="btn-primary" onClick={() => void load()}>{focus === 'hard' ? 'Mer extra övning' : 'En runda till'}</button>
-        <Link to="/" className="btn-ghost" style={{ marginTop: 10, width: '100%' }} onClick={() => nav('/')}>Till startsidan</Link>
+        <div className="sticky-next done-actions">
+          <button className="btn-primary" onClick={() => void load()}>{focus === 'hard' ? 'Mer extra övning' : 'En runda till'}</button>
+          <Link to="/" className="btn-ghost" onClick={() => nav('/')}>Till startsidan</Link>
+        </div>
       </div>
     );
   }

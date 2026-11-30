@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
-import { Arrow, Flame, Gear } from '../components/Icons';
+import { Arrow, Flame, Gear, Shield } from '../components/Icons';
+import { GameStrip } from '../components/GameStrip';
 import { SyncBadge } from '../components/SyncBadge';
 import { EmailBanner } from '../components/EmailBanner';
 import { InstallHint } from '../components/InstallHint';
@@ -14,6 +15,7 @@ import { dayPart, greeting, milestone, thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cacheSet, sessionCacheKey } from '../lib/queue';
 import { cefrLabel, estimateText, goalText } from '../lib/learning';
+import { shieldNotice, shieldsText } from '../lib/game';
 import { updateSettings, useSettings } from '../lib/settings';
 import { canSpeak } from '../lib/audio';
 import type { CollectionInfo, Mode, Stats } from '../lib/types';
@@ -65,6 +67,7 @@ export function Home() {
   const [cols, setCols] = useState<CollectionInfo[]>([]);
   const [error, setError] = useState(false);
   const [roundSize, setRoundSize] = useState<number | null>(null);
+  const [weeklyDays, setWeeklyDays] = useState(4);
   const active = useActiveCollection();
 
   const [attempt, setAttempt] = useState(0);
@@ -72,7 +75,7 @@ export function Home() {
     setError(false);
     api.stats().then(setStats).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
-    api.settings().then((r) => setRoundSize(r.roundSize)).catch(() => undefined);
+    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays); }).catch(() => undefined);
   }, [courseId, attempt]);
 
   // En vald samling som inte finns längre nollställs, så att man inte fastnar på en tom runda.
@@ -134,10 +137,13 @@ export function Home() {
             )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-            {stats && <div className="streak"><Flame />{stats.streak} {stats.streak === 1 ? 'dag' : 'dagar'}</div>}
+            {stats && <div className="streak" data-testid="streak"><Flame />{stats.streak} {stats.streak === 1 ? 'dag' : 'dagar'}</div>}
+            {stats && (stats.streak > 0 || stats.shields.count > 0) && <div className="shield-line" data-testid="shields"><Shield />{shieldsText(stats.shields)}</div>}
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
           </div>
         </div>
+        {stats && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
+        {stats && (stats.points.total > 0 || stats.streak > 0) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
         <div className={SEG_CLASS[modes.length] ?? 'seg'} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>

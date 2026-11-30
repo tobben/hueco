@@ -19,3 +19,6 @@ export const Replay = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 16)} str
 export const Calendar = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></svg>);
 export const Info = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)} strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" /></svg>);
 export const Check = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)} strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M8 12.5l3 3 5-6" /></svg>);
+export const Shield = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 14)} strokeWidth={2}><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg>);
+export const Medal = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 20)} strokeWidth={2}><circle cx="12" cy="14" r="5.5" /><path d="M8.5 3.5L12 9l3.5-5.5M12 11.5v5" /></svg>);
+export const Lock = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 20)} strokeWidth={2}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>);

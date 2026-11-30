@@ -1,4 +1,5 @@
 using Cloze.Core.Fsrs;
+using Cloze.Core.Game;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,8 +10,8 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
     /// <summary>Ett lemma räknas som inlärt när något av dess kort är 100 % mastered (se <see cref="Mastery"/>).</summary>
     public const double LearnedStabilityDays = Mastery.LearnedStabilityDays;
 
-    /// <summary>Hur långa bitar av historiken som hämtas när en streak fortsätter bakom de senaste 30 dagarna (högst fem frågor på 400 dagar).</summary>
-    private const int OlderChunkDays = 90;
+    /// <summary>Hur långt bak streaken räknas. Äldre dagar läses inte; en streak längre än så börjar alltså räknas om härifrån.</summary>
+    public const int StreakHorizonDays = 400;
 
     /// <param name="includeProgress">
     /// Räkna ut veckoserierna (<see cref="StatsDto.PerWeek"/>). De kostar en läsning av de senaste 12 veckornas loggrader, så Hem, som bara
@@ -22,45 +23,21 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         var now = clock.GetUtcNow().UtcDateTime;
         var window = DayWindow.For(settings.TimeZone, now);
 
-        // --- repetitioner per dag (30 dagar) och streak ---
-        // Bara de senaste 30 dagarnas tidsstämplar hämtas. Äldre perioder hämtas i bitar om OlderChunkDays och bara så länge streaken
-        // fortsätter bakåt, så en tung användare med år av historik inte kostar mer än en med några veckor.
+        // --- repetitioner per dag (30 dagar) och streak med streakskydd ---
+        // Speldagarna (högst ~400) hämtas färdiggrupperade från databasen, inte som loggrader (se PlayDays). Både dagsdiagrammet och streaken räknas ur dem.
         var firstDay = window.Today.AddDays(-29);
-        var horizonDay = window.Today.AddDays(-400);
-        var byDay = new Dictionary<DateOnly, int>();
-        async Task LoadDaysAsync(DateOnly from, DateOnly? before)
-        {
-            var fromUtc = window.StartOfDayUtc(from);
-            var query = db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= fromUtc);
-            if (before is { } b) { var beforeUtc = window.StartOfDayUtc(b); query = query.Where(l => l.ReviewedAt < beforeUtc); }
-            foreach (var g in (await query.Select(l => l.ReviewedAt).ToListAsync(ct)).GroupBy(window.ToLocalDate))
-                byDay[g.Key] = g.Count();
-        }
-
-        var oldestLoaded = firstDay;
-        await LoadDaysAsync(oldestLoaded, null);
+        var horizonDay = window.Today.AddDays(-StreakHorizonDays);
+        var days = await PlayDays.LoadAsync(db, courseId, window, window.StartOfDayUtc(horizonDay), ct);
+        var byDay = days.ToDictionary(d => d.Date, d => d.Count);
 
         var perDay = Enumerable.Range(0, 30)
             .Select(i => firstDay.AddDays(i))
             .Select(d => new DayCountDto(d.ToString("yyyy-MM-dd"), byDay.GetValueOrDefault(d)))
             .ToList();
 
-        // Har du inte spelat ännu idag bryts streaken först när dagen är slut.
-        var cursor = byDay.ContainsKey(window.Today) ? window.Today : window.Today.AddDays(-1);
-        var streak = 0;
-        while (true)
-        {
-            if (cursor < oldestLoaded)
-            {
-                if (oldestLoaded <= horizonDay) break;
-                var next = oldestLoaded.AddDays(-OlderChunkDays);
-                await LoadDaysAsync(next, oldestLoaded);
-                oldestLoaded = next;
-            }
-            if (!byDay.ContainsKey(cursor)) break;
-            streak++;
-            cursor = cursor.AddDays(-1);
-        }
+        var streak = Streaks.Compute(days.Select(d => d.Date), window.Today);
+        var shields = new ShieldsDto(streak.Shields, Streaks.MaxShields, streak.DaysToNextShield,
+            streak.ProtectedDays.Where(d => d >= firstDay).Select(d => d.ToString("yyyy-MM-dd")).ToList());
 
         // --- inlärda lemman ---
         // Alla inlärda kort hämtas en gång: de ger både dagens total och, för kort som inte rörts de senaste 12 veckorna, veckodiagrammets utgångsläge.
@@ -119,7 +96,7 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             : [];
 
         return new StatsDto(
-            streak,
+            streak.Streak,
             learned,
             learnedThisWeek,
             retention,
@@ -130,7 +107,9 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             hardest.Distinct().Take(4).ToList(),
             new PointsDto(pointsToday, pointsWeek, pointsTotal),
             new GoalDto(settings.DailyGoalPoints, pointsToday, settings.DailyGoalPoints > 0 && pointsToday >= settings.DailyGoalPoints),
-            perWeek);
+            perWeek,
+            shields,
+            LevelDto.From(Levels.For(pointsTotal)));
     }
 
     /// <summary>Antal veckor i framstegsdiagrammet: den pågående veckan och de elva före.</summary>

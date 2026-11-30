@@ -45,6 +45,13 @@ public static class Endpoints
 
         MapMe(api.MapGroup("/me").WithTags("Konto"));
 
+        // Prestationer (E6): härledda ur historiken, ingen lagrad status. Per kurs, som statistiken.
+        api.MapGet("/me/achievements", async (int? course, AchievementService achievements, CourseContext courses, CancellationToken ct) =>
+                await courses.ResolveAsync(course, ct) is { } courseId
+                    ? Results.Ok(await achievements.GetAsync(courseId, ct))
+                    : NoCourse())
+            .WithTags("Statistik").Produces<AchievementsDto>().Produces<ErrorDto>(404);
+
         api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, int? course, bool? tts,
                 SessionService sessions, CourseContext courses, CancellationToken ct) =>
             {
@@ -206,6 +213,7 @@ public static class Endpoints
                 s.RoundSize = dto.RoundSize;
                 s.MaxReviewsPerRound = dto.MaxReviewsPerRound;
                 s.DailyGoalPoints = dto.DailyGoalPoints;
+                s.WeeklyDays = dto.WeeklyDays;
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);

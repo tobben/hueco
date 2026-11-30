@@ -133,6 +133,17 @@ describe('mock-servern följer docs/openapi.json', () => {
     // Utan progress=true är listan tom (Hem betalar inte för veckoserierna).
     expect(((await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 })).body as { perWeek: unknown[] }).perWeek).toEqual([]);
     await call('GET', '/api/v1/stats', '/api/v1/stats?course=999', { token, expect: 404 });
+    // Spelkänsla (E6): löften som schemat inte uttrycker. Nivån följer livstidspoängen, skydden är 0–max och prestationerna är de femton.
+    const game = st as unknown as { points: { total: number }; level: { level: number; points: number; pointsToNext: number; nextLevelAt: number }; shields: { count: number; max: number } };
+    expect(game.level.points).toBe(game.points.total);
+    expect(game.level.pointsToNext).toBe(game.level.nextLevelAt - game.points.total);
+    expect(game.shields.count).toBeLessThanOrEqual(game.shields.max);
+    const ach = (await call('GET', '/api/v1/me/achievements', `/api/v1/me/achievements?${course}`, { token, expect: 200 })).body as { items: { id: string; earned: boolean }[]; earned: number; total: number };
+    expect(ach.total).toBe(15);
+    expect(new Set(ach.items.map((i) => i.id)).size).toBe(15);
+    expect(ach.earned).toBe(ach.items.filter((i) => i.earned).length);
+    await call('GET', '/api/v1/me/achievements', '/api/v1/me/achievements?course=999', { token, expect: 404 });
+    await call('GET', '/api/v1/me/achievements', '/api/v1/me/achievements', { expect: 401 });
     const choice = (await call('GET', '/api/v1/session', `/api/v1/session?mode=choice&size=10&${course}`, { token, expect: 200 })).body as { cards: { clozeId: number; options: string[] | null; answer: string; isNew: boolean; masteryPct: number }[] };
     expect(choice.cards[0].options).toContain(choice.cards[0].answer);
     const typed = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&size=3', { token, expect: 200 })).body as { cards: { options: string[] | null }[] };
@@ -209,7 +220,9 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 4 }, expect: 400 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 51 }, expect: 400 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, maxReviewsPerRound: 51 }, expect: 400 });
-    expect(settings).toMatchObject({ roundSize: 10, maxReviewsPerRound: 50 });
+    expect(settings).toMatchObject({ roundSize: 10, maxReviewsPerRound: 50, weeklyDays: 4 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, weeklyDays: 0 }, expect: 400 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, weeklyDays: 8 }, expect: 400 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 7, maxReviewsPerRound: 0 }, expect: 200 });
     // Rundstorleken styr sessionen när size utelämnas, och 0 förfallna per runda ger bara nya kort.
     const small = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type', { token, expect: 200 })).body as { cards: { isNew: boolean }[] };

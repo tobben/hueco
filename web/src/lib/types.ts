@@ -40,6 +40,10 @@ export type Explanation = Schemas['ExplanationDto'];
 export type HiddenCloze = Schemas['HiddenClozeDto'];
 export type AdminReport = Schemas['AdminReportDto'];
 export type Goal = Schemas['GoalDto'];
+export type Level = Schemas['LevelDto'];
+export type Shields = Schemas['ShieldsDto'];
+export type Achievement = Schemas['AchievementDto'];
+export type Achievements = Schemas['AchievementsDto'];
 
 /** Orsaker som servern accepterar för en rapport. */
 export type ReportReason = 'bad-sentence' | 'wrong-translation' | 'wrong-audio' | 'other';

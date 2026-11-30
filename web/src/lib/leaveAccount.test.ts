@@ -10,6 +10,7 @@ const { clearAuth, getAuth, setMe, setTokens } = await import('./auth');
 const { keptNotice, leaveAccount } = await import('./leaveAccount');
 const { cacheGet, cacheSet, enqueue, purgeUser, queueSize, sessionCacheKey } = await import('./queue');
 const { loadRound, saveRound } = await import('./roundResume');
+const { getSeen, setSeen } = await import('./achievementsSeen');
 
 const tokens = (id: string) => ({
   accessToken: `access-${id}`,
@@ -74,6 +75,20 @@ describe('utloggning rensar användarens data på enheten (L3)', () => {
     // en annan användares data på samma enhet rörs inte
     expect(await cacheGet(sessionCacheKey('type', 'u2', 1))).toBeDefined();
     expect(kv.get('hueco.round.u2')).not.toBeNull();
+  });
+
+  it('rensar sedda prestationer (E6) för användaren och alla hens kurser, men inte en annan användares', async () => {
+    server();
+    setSeen('u2', 1, ['first-correct']);
+    await signInWithLocalData('u1');
+    setSeen('u1', 1, ['first-correct', 'streak-3']);
+    setSeen('u1', 0, ['x']);
+
+    await leaveAccount(false);
+
+    expect(getSeen('u1', 1)).toBeNull();
+    expect(getSeen('u1', 0)).toBeNull();
+    expect(getSeen('u2', 1)).toEqual(new Set(['first-correct']));
   });
 
   it('skickar osynkade svar först när nätet finns, så inget blir kvar', async () => {

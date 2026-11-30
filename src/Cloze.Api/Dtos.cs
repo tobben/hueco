@@ -61,7 +61,25 @@ public record StatsDto(
     PointsDto Points,
     GoalDto Goal,
     /// <summary>Tolv veckor, äldst först, bara med <c>?progress=true</c>; annars tom lista.</summary>
-    IReadOnlyList<WeekDto> PerWeek);
+    IReadOnlyList<WeekDto> PerWeek,
+    /// <summary>Streakskydd (E6): sparade skydd och vilka av de senaste 30 dagarna som ett skydd räddade.</summary>
+    ShieldsDto Shields,
+    /// <summary>Nivå härledd ur livstidspoängen.</summary>
+    LevelDto Level);
+
+/// <summary>Streakskydd: <paramref name="Count"/> sparade (högst <paramref name="Max"/>), <paramref name="DaysToNext"/> spelade dagar till nästa, <paramref name="SavedDays"/> lokala datum (de senaste 30 dagarna) då ett skydd räddade streaken.</summary>
+public record ShieldsDto(int Count, int Max, int DaysToNext, IReadOnlyList<string> SavedDays);
+
+/// <summary>Nivå och framsteg till nästa. <paramref name="Pct"/> är 0–99 av vägen till nästa nivå.</summary>
+public record LevelDto(int Level, string Name, int Points, int IntoLevel, int PointsToNext, int NextLevel, string NextName, int NextLevelAt, int Pct)
+{
+    public static LevelDto From(Cloze.Core.Game.LevelInfo i) => new(i.Level, i.Name, i.Points, i.IntoLevel, i.PointsToNext, i.NextLevel, i.NextName, i.NextLevelAt, i.Pct);
+}
+
+/// <summary>En prestation. <paramref name="EarnedOn"/> är lokalt datum när det går att härleda (annars null även om den är uppnådd). <paramref name="Progress"/> av <paramref name="Target"/> för de låsta.</summary>
+public record AchievementDto(string Id, string Name, string Description, bool Earned, string? EarnedOn, int Progress, int Target);
+
+public record AchievementsDto(IReadOnlyList<AchievementDto> Items, int Earned, int Total);
 
 /// <summary>En vecka i framstegsdiagrammet. <paramref name="WeekStart"/> är måndagen (lokalt datum). <paramref name="LearnedLemmas"/> gäller veckans slut.</summary>
 public record WeekDto(string WeekStart, int LearnedLemmas, int Points);
@@ -84,7 +102,9 @@ public record SettingsDto(
     string TimeZone,
     int RoundSize = 10,
     int MaxReviewsPerRound = 50,
-    int DailyGoalPoints = 100);
+    int DailyGoalPoints = 100,
+    /// <summary>Veckomål: så många dagar per vecka (1–7).</summary>
+    int WeeklyDays = 4);
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 

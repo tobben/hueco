@@ -6,8 +6,8 @@ using Xunit;
 namespace Cloze.Tests.Api;
 
 /// <summary>
-/// Streaken hämtas i bitar, 30 dagar först och sedan 90 (E11-11). Dessa tester täcker gränserna mellan bitarna, så att en lång streak räknas rätt
-/// och en lucka alltid bryter den, oavsett var i bitarna luckan ligger.
+/// Speldagarna hämtas färdiggrupperade (E11-11). Dessa tester täcker långa streaks och luckor på olika avstånd: en enstaka lucka räddas av ett
+/// streakskydd, tre i rad bryter alltid, oavsett var luckan ligger.
 /// </summary>
 public class StatsScalingTests
 {
@@ -61,15 +61,31 @@ public class StatsScalingTests
     [InlineData(29)]    // luckan precis vid slutet av första biten
     [InlineData(30)]    // luckan precis vid början av andra
     [InlineData(59)]
-    [InlineData(119)]   // luckan precis före gränsen mellan andra och tredje biten
-    [InlineData(120)]   // och precis på den
+    [InlineData(119)]
+    [InlineData(120)]
     [InlineData(150)]
-    public async Task A_gap_always_ends_the_streak_wherever_it_falls(int gapDaysAgo)
+    public async Task One_missed_day_is_saved_by_a_shield_wherever_it_falls_but_is_not_counted(int gapDaysAgo)
     {
         var (f, u) = await Setup();
         using var _ = f;
         LogDays(f, u.Id, Enumerable.Range(0, 200).Where(d => d != gapDaysAgo));
-        Assert.Equal(gapDaysAgo, Stats(u.Http).GetProperty("streak").GetInt32());   // dagarna 0..gap-1
+        Assert.Equal(199, Stats(u.Http).GetProperty("streak").GetInt32());          // alla spelade dagar utom luckan
+    }
+
+    [Theory]
+    [InlineData(29)]
+    [InlineData(120)]
+    public async Task Two_adjacent_missed_days_are_saved_by_two_shields_and_three_break_the_streak(int gapDaysAgo)
+    {
+        var (f, u) = await Setup();
+        using var _ = f;
+        LogDays(f, u.Id, Enumerable.Range(0, 200).Where(d => d != gapDaysAgo && d != gapDaysAgo + 1));
+        Assert.Equal(198, Stats(u.Http).GetProperty("streak").GetInt32());
+
+        var (f2, u2) = await Setup();
+        using var _2 = f2;
+        LogDays(f2, u2.Id, Enumerable.Range(0, 200).Where(d => d < gapDaysAgo || d > gapDaysAgo + 2));
+        Assert.Equal(gapDaysAgo, Stats(u2.Http).GetProperty("streak").GetInt32());  // dagarna 0..gap-1, skydden räckte inte
     }
 
     [Fact]

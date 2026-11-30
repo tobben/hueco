@@ -511,7 +511,7 @@ let uid = 0;
     await p.waitForSelector('.bars');
     await p.waitForTimeout(300);
     ok(await p.getByRole('heading', { level: 2, name: 'Framsteg', exact: true }).count() === 1, `Statistik ${theme}: "Framsteg" är en h2`);
-    ok(await p.getByRole('heading', { level: 3 }).count() === 2, 'Statistik: diagramrubrikerna är h3 under Framsteg');
+    ok(await p.getByTestId('progress').getByRole('heading', { level: 3 }).count() === 2, 'Statistik: diagramrubrikerna är h3 under Framsteg');
     ok(await p.getByTestId('chart-learned').getAttribute('role') === 'img' && /./.test(await p.getByTestId('chart-learned').getAttribute('aria-label') ?? '') && /./.test(await p.getByTestId('chart-points').getAttribute('aria-label') ?? ''), 'Statistik: diagrammen har textalternativ (role=img + aria-label)');
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Statistik 320 px ${theme}: ingen horisontell scroll`);
     const gc = await p.evaluate(() => {

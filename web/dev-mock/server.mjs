@@ -71,7 +71,9 @@ function newState() {
   for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
-    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100 },
+    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, weeklyDays: 4 },
+    // Spelkänsla (E6). Styrs av tester via POST /__mock/game: streak, skydd, poäng före, vilka dagar som spelats (dagar sedan idag).
+    game: { streak: 12, shields: { count: 1, max: 2, daysToNext: 2, savedDays: [] }, pointsBase: 5000, learned: 1248, playedDaysAgo: null, comeback: false, shieldUsed: false },
     reviewsToday: [],
     reviewLog: [],
     pointsLog: [],            // { at: ms, points } (finns inte i exporten)
@@ -316,7 +318,7 @@ function pointsStats(state) {
   const sum = (from) => state.pointsLog.filter((p) => p.at >= from).reduce((a, p) => a + p.points, 0);
   const today = sum(sod.getTime());
   // Veckan och totalen innehåller en påhittad historik så att demon inte börjar på noll.
-  return { today, week: sum(Date.now() - 7 * 864e5) + 300, total: sum(0) + 5000 };
+  return { today, week: sum(Date.now() - 7 * 864e5) + 300, total: sum(0) + state.game.pointsBase };
 }
 
 function goalOf(state) {
@@ -343,21 +345,57 @@ function perWeek(state, learnedNow) {
   });
 }
 
+// ----- spelkänsla (E6): samma kurva och prestationer som servern (src/Cloze.Core/Game) -----
+function levelThreshold(level) { if (level <= 1) return 0; const n = level - 1; return 5 * Math.round(20 * (n * Math.sqrt(n))); }
+function levelName(level) { return level < 5 ? 'Nybörjare' : level < 10 ? 'Resenär' : level < 20 ? 'Samtalspartner' : level < 35 ? 'Berättare' : 'Mästare'; }
+function levelOf(points) {
+  let level = 1; while (levelThreshold(level + 1) <= points) level++;
+  const start = levelThreshold(level), next = levelThreshold(level + 1);
+  return { level, name: levelName(level), points, intoLevel: points - start, pointsToNext: next - points, nextLevel: level + 1, nextName: levelName(level + 1), nextLevelAt: next, pct: Math.floor(100 * (points - start) / (next - start)) };
+}
+const isoDay = (msAgo = 0) => new Date(Date.now() - msAgo).toISOString().slice(0, 10);
+
+function achievements(state) {
+  const g = state.game, log = state.reviewLog;
+  const ok = (l) => l.verdict === 'correct' || l.verdict === 'accent';
+  let run = 0, perfect = false;
+  for (const l of log) { run = ok(l) ? run + 1 : 0; if (run >= 10) perfect = true; }
+  const today = isoDay();
+  const once = (id, name, description, done) => ({ id, name, description, earned: !!done, earnedOn: done ? today : null, progress: done ? 1 : 0, target: 1 });
+  const words = (id, name, target) => ({ id, name, description: `Lär dig ${target} ord så stadigt att du väntas minnas dem i ungefär två månader.`, earned: g.learned >= target, earnedOn: null, progress: Math.min(g.learned, target), target });
+  const streak = (id, name, target) => ({ id, name, description: `Spela ${target} dagar i rad (streakskyddade dagar bryter inte).`, earned: g.streak >= target, earnedOn: g.streak >= target ? isoDay((g.streak - target) * 864e5) : null, progress: Math.min(g.streak, target), target });
+  const items = [
+    once('first-correct', 'Första steget', 'Svara rätt på din första mening.', log.some(ok)),
+    words('words-10', 'Ordsamlare', 10), words('words-50', 'Ordkännare', 50), words('words-100', 'Hundra ord', 100), words('words-500', 'Ordmästare', 500),
+    streak('streak-3', 'Tre i rad', 3), streak('streak-7', 'En hel vecka', 7), streak('streak-30', 'En hel månad', 30), streak('streak-100', 'Hundra dagar', 100),
+    once('first-translate', 'Översättaren', 'Översätt din första mening från svenska till spanska.', log.some((l) => l.mode === 'translate')),
+    once('first-dictate', 'Gott öra', 'Gör din första diktamen.', log.some((l) => l.mode === 'dictate')),
+    once('perfect-run', 'Felfri tia', 'Svara rätt på 10 meningar i följd.', perfect),
+    once('thousand-day', 'Tusenpoängsdagen', 'Samla 1 000 poäng på en dag.', pointsStats(state).today >= 1000),
+    once('comeback', 'Välkommen tillbaka', 'Spela igen efter minst 7 dagars uppehåll.', g.comeback),
+    once('shield-used', 'Räddad av skyddet', 'Låt ett streakskydd rädda din streak efter en missad dag.', g.shieldUsed || g.shields.savedDays.length > 0)
+  ];
+  return { items, earned: items.filter((i) => i.earned).length, total: items.length };
+}
+
 function stats(state, withProgress = false) {
   const { cards, reviewsToday, settings } = state;
   const perDay = [];
   for (let i = 29; i >= 0; i--) {
     const d = new Date(Date.now() - i * 864e5);
-    perDay.push({ date: d.toISOString().slice(0, 10), count: i === 0 ? reviewsToday.length : HIST[29 - i] ?? 0 });
+    const played = state.game.playedDaysAgo;
+    perDay.push({ date: d.toISOString().slice(0, 10), count: i === 0 ? reviewsToday.length : played ? (played.includes(i) ? 5 : 0) : HIST[29 - i] ?? 0 });
   }
   const tomorrowDue = [...cards.values()].filter((c) => c.due.getTime() <= Date.now() + 864e5).length;
   return {
-    streak: 12, learnedLemmas: 1248 + cards.size, learnedThisWeek: 18, retentionPct: process.env.MOCK_NO_RETENTION ? null : 91, targetRetentionPct: Math.round(settings.targetRetention * 100),
+    streak: state.game.streak, learnedLemmas: state.game.learned + cards.size, learnedThisWeek: 18, retentionPct: process.env.MOCK_NO_RETENTION ? null : 91, targetRetentionPct: Math.round(settings.targetRetention * 100),
     perDay, today: { reviewed: reviewsToday.length, ...remaining(state) }, tomorrow: { due: 41 + tomorrowDue, new: settings.newPerDay },
     hardest: ['por / para', 'quedarse', 'aunque', 'soler'],
     points: pointsStats(state),
     goal: goalOf(state),
-    perWeek: withProgress ? perWeek(state, 1248 + cards.size) : []
+    perWeek: withProgress ? perWeek(state, state.game.learned + cards.size) : [],
+    shields: state.game.shields,
+    level: levelOf(pointsStats(state).total)
   };
 }
 
@@ -565,6 +603,15 @@ const server = http.createServer(async (req, res) => {
     if (Number.isInteger(b?.dailyLimit)) explainCtl.dailyLimit = b.dailyLimit;
     return send(200, explainCtl);
   }
+  if (path === '/__mock/game' && req.method === 'POST') {
+    // Sätter spelkänslans tillstånd för ett konto: { email, streak, shields: {count, daysToNext, savedDays}, pointsBase, learned, playedDaysAgo: [..], comeback, shieldUsed }.
+    const b = await readBody(req);
+    const u = [...users.values()].find((x) => x.email === String(b?.email ?? '').toLowerCase());
+    if (!u) return send(404, { error: 'Okänt konto.' });
+    const { email: _e, shields, ...rest } = b;
+    u.state.game = { ...u.state.game, ...rest, ...(shields ? { shields: { ...u.state.game.shields, ...shields } } : {}) };
+    return send(200, u.state.game);
+  }
   if (path === '/__mock/advance' && req.method === 'POST') {
     const b = await readBody(req);
     clock.offset += Number(b?.ms ?? 0);
@@ -751,6 +798,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && p === '/session') { const [code, out] = session(url, st); return send(code, out); }
   if (req.method === 'GET' && p === '/stats') return send(200, stats(st, url.searchParams.get('progress') === 'true'));
+  if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
 
@@ -763,7 +811,9 @@ const server = http.createServer(async (req, res) => {
     if (!Number.isInteger(maxReviewsPerRound) || maxReviewsPerRound < 0 || maxReviewsPerRound > 50) return send(400, { error: 'maxReviewsPerRound måste vara 0–50.' });
     const dailyGoalPoints = b.dailyGoalPoints ?? 100;   // utelämnat blir 100, som servern
     if (!Number.isInteger(dailyGoalPoints) || dailyGoalPoints < 0 || dailyGoalPoints > 10000) return send(400, { error: 'dailyGoalPoints måste vara 0–10 000.' });
-    st.settings = { ...st.settings, ...b, roundSize, maxReviewsPerRound, dailyGoalPoints }; return send(200, st.settings);
+    const weeklyDays = b.weeklyDays ?? 4;   // utelämnat blir 4, som servern
+    if (!Number.isInteger(weeklyDays) || weeklyDays < 1 || weeklyDays > 7) return send(400, { error: 'weeklyDays måste vara 1–7.' });
+    st.settings = { ...st.settings, ...b, roundSize, maxReviewsPerRound, dailyGoalPoints, weeklyDays }; return send(200, st.settings);
   }
   if (req.method === 'POST' && p === '/reviews') {
     const b = await readBody(req); if (!b) return send(400, { error: 'Ogiltig JSON.' });
