@@ -43,6 +43,10 @@ Ordtrösklarna (`words-*`) har inget härledbart datum (kort byter tillstånd ut
 ### Hem på smala eller låga skärmar
 Under 360 px bredd eller 600 px höjd flyttas nivå, vecka och streakskydd till ett eget block under kortet, så att "Starta runda" ligger kvar där den låg före (mätt 488 px på 320×568, navigeringen börjar vid ca 500). På större skärmar ligger en kompakt rad i kortet.
 
+### Samspel med förlåtande rättning (ADR 0009)
+Spelkänslan bygger på loggrader och poäng. Ett svar med stavfel (`almost`) ger 0 poäng men är en loggrad, alltså en **spelad dag** för streak, veckoprickar och dagsdiagram. Prestationer och nivå bygger på poäng:
+ett svar med poäng räknas som rätt (`first-correct`, `perfect-run`, poäng i nivån, 1 000 poäng/dag), så ett stavfel räknas inte som rätt och bryter en följd av tio. Saknad accent ger poäng i båda accentlägena (strikt ändrar bara betyget till Hard), så den räknas som rätt. Testat i `GameGradingInteractionTests`.
+
 ### Integritet
 Inga topplistor och inga jämförelser. Allt räknas per användare med ordinarie query-filter (`UserId`) och lämnar aldrig kontot.
 

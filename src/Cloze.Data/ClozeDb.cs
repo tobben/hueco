@@ -20,6 +20,8 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<Sentence> Sentences => Set<Sentence>();
     public DbSet<Word> Words => Set<Word>();
     public DbSet<Cloze> Clozes => Set<Cloze>();
+    public DbSet<ClozeAlternative> ClozeAlternatives => Set<ClozeAlternative>();
+    public DbSet<KnownForm> KnownForms => Set<KnownForm>();
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
     public DbSet<PlacementResult> PlacementResults => Set<PlacementResult>();
@@ -125,6 +127,21 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
                 .Metadata.SetValueComparer(comparer);
         });
 
+        b.Entity<ClozeAlternative>(e =>
+        {
+            e.HasKey(x => new { x.ClozeId, x.Form });
+            e.HasOne<Cloze>().WithMany().HasForeignKey(x => x.ClozeId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Form).HasMaxLength(60);
+            e.Property(x => x.Source).HasMaxLength(10);
+        });
+
+        b.Entity<KnownForm>(e =>
+        {
+            e.HasKey(x => new { x.CourseId, x.Form });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+            e.Property(x => x.Form).HasMaxLength(60);
+        });
+
         b.Entity<Card>(e =>
         {
             e.HasKey(x => new { x.UserId, x.ClozeId });
@@ -169,6 +186,8 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasIndex(x => new { x.UserId, x.CreatedAt });
             e.Property(x => x.Reason).HasMaxLength(30);
             e.Property(x => x.Comment).HasMaxLength(300);
+            // En rapport per användare, lucka och svar (skydd mot att fylla adminlistan med samma önskemål).
+            e.HasIndex(x => new { x.UserId, x.ClozeId, x.Comment }).IsUnique().HasFilter("\"Reason\" = 'alternative-answer'");
         });
 
         b.Entity<Explanation>(e =>
@@ -201,6 +220,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.Property(x => x.UserId).ValueGeneratedNever();
             e.Property(x => x.WeeklyDays).HasDefaultValue(4);   // befintliga rader får veckomålet 4
             e.HasOne<User>().WithOne().HasForeignKey<AppSettings>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.Property(x => x.Accents).HasMaxLength(10).HasDefaultValue("forgiving");
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
     }

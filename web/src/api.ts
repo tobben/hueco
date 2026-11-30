@@ -344,6 +344,10 @@ export const api = {
   // --- administration (roll admin) ---
   adminReports: (resolved: boolean) => req<AdminReport[]>(`${V1}/admin/reports?resolved=${resolved}`),
   adminResolve: (clozeId: number) => req<void>(`${V1}/admin/reports/${clozeId}/resolve`, { method: 'POST' }),
+  adminAddAlternative: (clozeId: number, answer: string) =>
+    req<void>(`${V1}/admin/clozes/${clozeId}/alternatives`, { method: 'POST', body: JSON.stringify({ answer } satisfies Schemas['AddAlternativeRequest']) }),
+  adminRemoveAlternative: (clozeId: number, form: string) =>
+    req<void>(`${V1}/admin/clozes/${clozeId}/alternatives/${encodeURIComponent(form)}`, { method: 'DELETE' }),
   adminSetDisabled: (clozeId: number, disabled: boolean) =>
     req<void>(`${V1}/admin/clozes/${clozeId}/disabled`, { method: 'PUT', body: JSON.stringify({ disabled } satisfies Schemas['SetDisabledRequest']) })
 };

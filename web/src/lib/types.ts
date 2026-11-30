@@ -11,7 +11,7 @@ import type { components } from '../api/schema';
 type Schemas = components['schemas'];
 
 export type Mode = 'choice' | 'type' | 'listen' | 'translate' | 'dictate';
-export type Verdict = 'correct' | 'accent' | 'almost' | 'wrong' | 'shown';
+export type Verdict = 'correct' | 'accent' | 'alternative' | 'almost' | 'wrong' | 'shown';
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 
 export type Card = Omit<Schemas['CardDto'], 'mode'> & { mode: Mode };
@@ -46,5 +46,5 @@ export type Achievement = Schemas['AchievementDto'];
 export type Achievements = Schemas['AchievementsDto'];
 
 /** Orsaker som servern accepterar för en rapport. */
-export type ReportReason = 'bad-sentence' | 'wrong-translation' | 'wrong-audio' | 'other';
+export type ReportReason = 'bad-sentence' | 'wrong-translation' | 'wrong-audio' | 'other' | 'alternative-answer';
 export type ExplainLanguage = 'sv' | 'en';

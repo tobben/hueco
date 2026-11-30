@@ -44,7 +44,7 @@ export function Stats() {
     api.stats(true).then(setS).catch(() => setError(true));
     api.placementResults().then(setHistory).catch(() => setHistory([]));
     api.achievements().then(setAch).catch(() => setAch(null));
-    api.settings().then((r) => setWeeklyDays(r.weeklyDays)).catch(() => undefined);
+    api.settings().then((r) => setWeeklyDays(r.weeklyDays ?? 4)).catch(() => undefined);
   }, [courseId, attempt]);
 
   const days = s?.perDay ?? [];

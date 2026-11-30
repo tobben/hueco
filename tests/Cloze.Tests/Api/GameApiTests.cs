@@ -218,6 +218,10 @@ public class GameApiTests
         var body = (int days) => new { newPerDay = 20, maxReviewsPerDay = 200, targetRetention = 0.9, preferredVoice = "es-ES-ElviraNeural", timeZone = "Europe/Stockholm", weeklyDays = days };
         Assert.Equal(7, J(await u.Http.PutAsJsonAsync("/api/v1/settings", body(7))).GetProperty("weeklyDays").GetInt32());
         Assert.Equal(7, J(await u.Http.GetAsync("/api/v1/settings")).GetProperty("weeklyDays").GetInt32());
+        // En äldre klient som PUT:ar utan weeklyDays (och utan accents) återställer inget av dem.
+        var old = J(await u.Http.PutAsJsonAsync("/api/v1/settings", new { newPerDay = 25, maxReviewsPerDay = 200, targetRetention = 0.9, preferredVoice = "es-ES-ElviraNeural", timeZone = "Europe/Stockholm" }));
+        Assert.Equal(7, old.GetProperty("weeklyDays").GetInt32());
+        Assert.Equal(25, old.GetProperty("newPerDay").GetInt32());
         Assert.Equal(HttpStatusCode.BadRequest, (await u.Http.PutAsJsonAsync("/api/v1/settings", body(0))).StatusCode);
         Assert.Equal(HttpStatusCode.BadRequest, (await u.Http.PutAsJsonAsync("/api/v1/settings", body(8))).StatusCode);
         Assert.Equal(1, J(await u.Http.PutAsJsonAsync("/api/v1/settings", body(1))).GetProperty("weeklyDays").GetInt32());

@@ -74,4 +74,4 @@ export const REPORT_REASONS: { id: 'bad-sentence' | 'wrong-translation' | 'wrong
   { id: 'wrong-audio', label: 'Fel eller dåligt uttal' },
   { id: 'other', label: 'Något annat' }
 ];
-export const reasonLabel = (id: string) => REPORT_REASONS.find((r) => r.id === id)?.label ?? id;
+export const reasonLabel = (id: string) => (id === 'alternative-answer' ? 'Mitt svar borde godkännas' : REPORT_REASONS.find((r) => r.id === id)?.label ?? id);

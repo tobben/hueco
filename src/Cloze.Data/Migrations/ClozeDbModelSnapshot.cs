@@ -27,6 +27,13 @@ namespace Cloze.Data.Migrations
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Accents")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasDefaultValue("forgiving");
+
                     b.Property<int>("DailyGoalPoints")
                         .HasColumnType("integer");
 
@@ -181,6 +188,28 @@ namespace Cloze.Data.Migrations
                     b.ToTable("Clozes");
                 });
 
+            modelBuilder.Entity("Cloze.Data.ClozeAlternative", b =>
+                {
+                    b.Property<long>("ClozeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("ClozeId", "Form");
+
+                    b.ToTable("ClozeAlternatives");
+                });
+
             modelBuilder.Entity("Cloze.Data.Course", b =>
                 {
                     b.Property<int>("Id")
@@ -306,6 +335,20 @@ namespace Cloze.Data.Migrations
                     b.HasIndex("ClozeId");
 
                     b.ToTable("HiddenClozes");
+                });
+
+            modelBuilder.Entity("Cloze.Data.KnownForm", b =>
+                {
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Form")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.HasKey("CourseId", "Form");
+
+                    b.ToTable("KnownForms");
                 });
 
             modelBuilder.Entity("Cloze.Data.LlmUsage", b =>
@@ -576,6 +619,10 @@ namespace Cloze.Data.Migrations
 
                     b.HasIndex("UserId", "CreatedAt");
 
+                    b.HasIndex("UserId", "ClozeId", "Comment")
+                        .IsUnique()
+                        .HasFilter("\"Reason\" = 'alternative-answer'");
+
                     b.ToTable("SentenceReports");
                 });
 
@@ -761,6 +808,15 @@ namespace Cloze.Data.Migrations
                     b.Navigation("Word");
                 });
 
+            modelBuilder.Entity("Cloze.Data.ClozeAlternative", b =>
+                {
+                    b.HasOne("Cloze.Data.Cloze", null)
+                        .WithMany()
+                        .HasForeignKey("ClozeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Cloze.Data.EmailToken", b =>
                 {
                     b.HasOne("Cloze.Data.User", null)
@@ -790,6 +846,15 @@ namespace Cloze.Data.Migrations
                     b.HasOne("Cloze.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.KnownForm", b =>
+                {
+                    b.HasOne("Cloze.Data.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

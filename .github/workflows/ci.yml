@@ -11,6 +11,8 @@ permissions:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    # Ett hängande test ska inte blockera CI i timmar (en körning hängde i >20 min). Tidsgränsen och blame-hang nedan stoppar det och namnger testet.
+    timeout-minutes: 25
     services:
       postgres:
         image: postgres:16
@@ -30,7 +32,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: dotnet build Hueco.sln -c Release -warnaserror
-      - run: dotnet test Hueco.sln -c Release --no-build
+      - run: dotnet test Hueco.sln -c Release --no-build --blame-hang-timeout 5m --blame-hang-dump-type none
       - name: OpenAPI-specen är aktuell
         run: |
           ./scripts/gen-openapi.sh
@@ -57,6 +59,7 @@ jobs:
 
   web:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: web

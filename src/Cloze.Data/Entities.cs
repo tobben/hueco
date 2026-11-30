@@ -53,6 +53,34 @@ public class Cloze
     public bool Disabled { get; set; }
 }
 
+/// <summary>
+/// Ett annat ord än <see cref="Cloze.Answer"/> som också passar i luckan (tengo/necesito). Servern godtar det som verdict <c>alternative</c>.
+/// Visas aldrig för klienten före svar och är aldrig en distraktor för samma lucka.
+/// Egen tabell (inte en kolumn på Cloze) så att importen kan ersätta sina egna rader (<see cref="ImportSource"/>) vid varje körning
+/// utan att röra de en administratör godkänt (<see cref="AdminSource"/>), och så att en rad kan bära sitt ursprung.
+/// </summary>
+public class ClozeAlternative
+{
+    public const string ImportSource = "import";
+    public const string AdminSource = "admin";
+
+    public long ClozeId { get; set; }
+    /// <summary>Normaliserad (NFC, gemener, med accenter), samma normalisering som rättningen.</summary>
+    public string Form { get; set; } = "";
+    public string Source { get; set; } = ImportSource;
+    public DateTime CreatedAt { get; set; }
+}
+
+/// <summary>
+/// En känd spansk ordform i en kurs (gemener, NFC, med accenter), byggd av importen ur korpusen. Underlag för <c>IWordList</c>:
+/// ett svar som liknar målordet men själv är en känd form är ett annat ord och inte ett stavfel.
+/// </summary>
+public class KnownForm
+{
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
+    public string Form { get; set; } = "";
+}
+
 /// <summary>FSRS-tillståndet för en cloze. Skapas första gången du ser den.</summary>
 public class Card
 {
@@ -153,6 +181,8 @@ public class AppSettings
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";
+    /// <summary>Accentläge: <c>forgiving</c> (standard) eller <c>strict</c>. Se <c>AccentMode</c>.</summary>
+    public string Accents { get; set; } = "forgiving";
 }
 
 /// <summary>Ett målspråk med ett stödspråk. Idag finns bara spanska från engelska.</summary>
@@ -308,7 +338,9 @@ public class SentenceReport
     public const string WrongTranslation = "wrong-translation";
     public const string WrongAudio = "wrong-audio";
     public const string Other = "other";
-    public static readonly string[] Reasons = [BadSentence, WrongTranslation, WrongAudio, Other];
+    /// <summary>"Mitt svar borde ha godkänts": <see cref="Comment"/> är svaret (normaliserat). Döljer inte meningen för den som rapporterar.</summary>
+    public const string AlternativeAnswer = "alternative-answer";
+    public static readonly string[] Reasons = [BadSentence, WrongTranslation, WrongAudio, Other, AlternativeAnswer];
 
     public long Id { get; set; }
     public Guid UserId { get; set; }

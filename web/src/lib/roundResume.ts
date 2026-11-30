@@ -24,6 +24,8 @@ export interface SavedRound extends RoundKey {
   idx: number;
   tally: Rating[];
   outcomes: ServerOutcome[];
+  /** Accentläget när rundan hämtades (saknas i rundor sparade före E15: då förlåtande). */
+  accents?: 'forgiving' | 'strict';
   savedAt: number;
   /**
    * Prestationer som var uppnådda när rundan började (E6). Sparas med rundan så att en återupptagen runda jämför mot samma baslinje

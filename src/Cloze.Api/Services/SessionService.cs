@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class SessionService(ClozeDb db, SettingsService settingsService, ICurrentUser currentUser, TimeProvider clock)
+public class SessionService(ClozeDb db, SettingsService settingsService, WordLists wordLists, ICurrentUser currentUser, TimeProvider clock)
 {
     public const int MaxRoundSize = 50;
 
@@ -66,7 +66,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
         var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, startRank, ct);
 
         if (hardOnly)
-            return new SessionDto((await HardCardsAsync(mode, collection, courseId, size, needAudio, ct)).Select(r => ToDto(r, mode)).ToList(), counts);
+            return new SessionDto(await ToDtosAsync(await HardCardsAsync(mode, collection, courseId, size, needAudio, ct), mode, courseId, ct), counts, settings.Accents);
 
         // Förfallna kort först, de mest försenade först.
         // Högst så många repetitioner per runda som användaren ställt in (0 = bara nya meningar).
@@ -98,8 +98,8 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
             }
         }
 
-        var cards = due.Concat(fresh).Select(r => ToDto(r, mode)).ToList();
-        return new SessionDto(cards, counts);
+        var cards = await ToDtosAsync(due.Concat(fresh).ToList(), mode, courseId, ct);
+        return new SessionDto(cards, counts, settings.Accents);
     }
 
     private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
@@ -120,7 +120,28 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
 
     private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew, CardState State, double Stability, string? Note);
 
-    private static CardDto ToDto(Row r, PlayMode mode)
+    /// <summary>
+    /// Korten, med de "lookalikes" klienten behöver för att rätta ett skrivet ord som servern (se <see cref="WordLists.ConfusablesAsync"/>).
+    /// Godtagbara alternativ skickas <b>aldrig</b> hit: de skulle avslöja facit för andra ord, och en lookalike som också är ett alternativ tas bort.
+    /// </summary>
+    private async Task<List<CardDto>> ToDtosAsync(IReadOnlyList<Row> rows, PlayMode mode, int courseId, CancellationToken ct)
+    {
+        var dtos = new List<CardDto>(rows.Count);
+        var types = mode != PlayMode.Dictate;   // även Flerval: man kan byta till Skriv på kortet (E1-04)
+        var ids = rows.Select(r => r.Cloze.Id).ToList();
+        var alts = (await db.ClozeAlternatives.AsNoTracking().Where(a => ids.Contains(a.ClozeId)).Select(a => new { a.ClozeId, a.Form }).ToListAsync(ct))
+            .ToLookup(a => a.ClozeId, a => a.Form);
+        foreach (var r in rows)
+        {
+            IReadOnlyList<string>? confusable = null;
+            var own = alts![r.Cloze.Id].ToHashSet(StringComparer.Ordinal);
+            if (types) confusable = (await wordLists.ConfusablesAsync(courseId, r.Cloze.Answer, ct)).Where(w => !own.Contains(w)).ToList();
+            dtos.Add(ToDto(r, mode, confusable, own));
+        }
+        return dtos;
+    }
+
+    private static CardDto ToDto(Row r, PlayMode mode, IReadOnlyList<string>? confusable, IReadOnlySet<string> alternatives)
     {
         var text = r.Sentence.Text;
         var start = Math.Clamp(r.Cloze.CharStart, 0, text.Length);
@@ -131,6 +152,8 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
         {
             options = r.Cloze.Distractors
                 .Where(d => !string.Equals(d, r.Cloze.Answer, StringComparison.OrdinalIgnoreCase))
+                // Ett godtaget alternativ är aldrig ett felaktigt val (import och adminverktyget håller redan isär dem; här är ett sista skydd).
+                .Where(d => !alternatives.Contains(AnswerChecker.Normalize(d)))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .Take(3)
                 .Append(r.Cloze.Answer)
@@ -158,6 +181,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
             r.Sentence.AuthorEs,
             r.Sentence.AuthorEn,
             Mastery.Percent(r.State, r.Stability),
-            r.Note);
+            r.Note,
+            confusable);
     }
 }

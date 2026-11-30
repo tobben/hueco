@@ -13,6 +13,7 @@
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { confusableFor, grade, gradeDictation, norm, rate, wordsOf, strip } from './grading.mjs';
 
 const PORT = Number(process.env.PORT ?? 5080);
 const ACCESS_TTL_MS = Number(process.env.MOCK_ACCESS_TTL_MS ?? 3600e3);
@@ -61,6 +62,18 @@ const cloze = DATA.map((d, i) => ({
   lemma: d[4], partOfSpeech: d[5], frequencyRank: d[6], distractors: d[7], collection: d[8],
   authorEs: 'mock_user', authorEn: 'mock_user_en'
 }));
+/**
+ * Kända ord (IWordList på servern): alla ord i meningarna, svaren och distraktorerna, plus några som finns för att visa skillnaden mellan
+ * ett stavfel och ett annat riktigt ord (pero/perro, sala/sale).
+ */
+const KNOWN = new Set([
+  ...cloze.flatMap((c) => wordsOf(c.before + c.answer + c.after)),
+  ...cloze.flatMap((c) => c.distractors),
+  'pero', 'perro', 'casa', 'caza', 'tengo', 'necesito', 'sala', 'salen', 'cocinar', 'billetes', 'esta', 'está', 'si', 'sí'
+].map((w) => norm(w)));
+/** Godtagbara alternativ per lucka (ClozeAlternatives på servern): 'No quiero comer más' / 'No deseo comer más'; 'El tren sale' / 'El tren parte'. */
+const alternatives = new Map([[4, new Set(['deseo'])], [13, new Set(['parte'])]]);
+const alternativesOf = (clozeId) => [...(alternatives.get(clozeId) ?? [])];
 const HIST = [42,55,0,61,48,70,66,52,0,58,74,80,63,71,45,50,68,0,82,60,73,88,79,59,64,85,90,72,81];
 
 /** Spelarens tillstånd. Varje konto får ett eget. */
@@ -71,7 +84,7 @@ function newState() {
   for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
-    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, weeklyDays: 4 },
+    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, accents: 'forgiving', weeklyDays: 4 },
     // Spelkänsla (E6). Styrs av tester via POST /__mock/game: streak, skydd, poäng före, vilka dagar som spelats (dagar sedan idag).
     game: { streak: 12, shields: { count: 1, max: 2, daysToNext: 2, savedDays: [] }, pointsBase: 5000, learned: 1248, today: null, playedDaysAgo: null, comeback: false, shieldUsed: false },
     reviewsToday: [],
@@ -109,7 +122,7 @@ function mastery(c) {
 }
 /** Poäng som i docs/API.md: (4 flerval, 8 skriv/lyssna) × (nivå efter ÷ 25). Ledtråd och för tidig repetition halverar. */
 function pointsFor(verdict, mode, masteryAfter, hint, early) {
-  if (verdict !== 'correct' && verdict !== 'accent') return 0;
+  if (verdict !== 'correct' && verdict !== 'accent' && verdict !== 'alternative') return 0;
   let p = (mode === 'choice' ? 4 : 8) * Math.max(1, Math.floor(masteryAfter / 25));
   if (hint) p = Math.floor(p / 2);
   if (early) p = Math.floor(p / 2);
@@ -125,7 +138,7 @@ const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowe
 const REGISTRATION = process.env.MOCK_REGISTRATION ?? 'open';
 if (!['open', 'invite', 'closed'].includes(REGISTRATION)) throw new Error(`MOCK_REGISTRATION måste vara open, invite eller closed (fick ${REGISTRATION})`);
 const INVITE_CODE = process.env.MOCK_INVITE_CODE ?? 'mock-inbjudan-2026';
-const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other'];
+const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other', 'alternative-answer'];
 const visible = (c, state) => !disabledClozes.has(c.clozeId) && !state.hidden.has(c.clozeId);
 const explainLeft = (state) => {
   const sod = new Date(); sod.setHours(0, 0, 0, 0);
@@ -141,10 +154,12 @@ function toCard(c, mode, isNew, state) {
   return {
     clozeId: c.clozeId, sentenceId: c.sentenceId, mode, collection: c.collection, isNew,
     before: c.before, answer: c.answer, after: c.after, translation: c.translation,
-    options: mode === 'choice' ? shuffle([c.answer, ...c.distractors]) : null,
+    options: mode === 'choice' ? shuffle([c.answer, ...c.distractors.filter((d) => !alternativesOf(c.clozeId).includes(norm(d)))]) : null,
     audioUrl: NO_AUDIO ? null : `/audio/${c.sentenceId}.wav`, voice: settings.preferredVoice,
     lemma: c.lemma, partOfSpeech: c.partOfSpeech, frequencyRank: c.frequencyRank,
-    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: state.notes.get(c.clozeId)?.text ?? null
+    seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: state.notes.get(c.clozeId)?.text ?? null,
+    // Lookalikes (aldrig alternativen): bara i lägen där ett ord skrivs, och Flerval (man kan byta till Skriv).
+    confusable: mode === 'dictate' ? null : confusableFor(c.answer, KNOWN).filter((w) => !alternativesOf(c.clozeId).includes(w))
   };
 }
 
@@ -156,106 +171,26 @@ function session(url, state) {
   const focus = url.searchParams.get('focus');
   if (!['choice', 'type', 'listen', 'translate', 'dictate'].includes(mode)) return [400, { error: 'mode måste vara choice, type, listen, translate eller dictate.' }];
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
-  if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 } }];
+  if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 }, accents: state.settings.accents }];
   const pool = cloze.filter((c) => (!col || c.collection === col) && visible(c, state));
   const now = Date.now();
   if (focus === 'hard') {
     const hard = pool.filter((c) => (cards.get(c.clozeId)?.seen ?? 0) >= 2)
       .sort((a, b) => (cards.get(b.clozeId).difficulty ?? 0) - (cards.get(a.clozeId).difficulty ?? 0) || (cards.get(b.clozeId).lapses ?? 0) - (cards.get(a.clozeId).lapses ?? 0))
       .slice(0, size).map((c) => toCard(c, mode, false, state));
-    return [200, { cards: hard, today: remaining(state) }];
+    return [200, { cards: hard, today: remaining(state), accents: state.settings.accents }];
   }
   const due = pool.filter((c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now)
     .sort((a, b) => cards.get(a.clozeId).due - cards.get(b.clozeId).due).map((c) => toCard(c, mode, false, state));
   const fresh = pool.filter((c) => !cards.has(c.clozeId) && (state.startRank === 0 || c.frequencyRank >= state.startRank)).sort((a, b) => a.frequencyRank - b.frequencyRank).map((c) => toCard(c, mode, true, state));
   // Högst maxReviewsPerRound förfallna kort (0 = bara nya), resten fylls med nya.
   const dueTake = due.slice(0, Math.min(size, state.settings.maxReviewsPerRound));
-  return [200, { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state) }];
+  return [200, { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state), accents: state.settings.accents }];
 }
 
-// --- rättning (samma regler som docs/API.md)
-const norm = (s) => s.normalize('NFC').trim().toLowerCase();
-const strip = (s) => s.normalize('NFD').replace(/[́̈]/g, '').normalize('NFC');
-function lev(a, b) { const p = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let prev = p[0]; p[0] = i; for (let j = 1; j <= b.length; j++) { const t = p[j]; p[j] = Math.min(p[j] + 1, p[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; } } return p[b.length]; }
-/** Ord som på servern: bokstäver och siffror, med enstaka bindestreck/apostrof inuti. Skiljetecken räknas inte. */
-const wordsOf = (t) => (t && t.trim() ? t.normalize('NFC').match(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu) ?? [] : []);
-function gradeWord(a0, c0) {
-  const a = norm(a0), c = norm(c0);
-  if (a === c) return 'correct';
-  if (strip(a) === strip(c)) return 'accent';
-  return strip(c).length >= 4 && lev(strip(a), strip(c)) === 1 ? 'almost' : 'wrong';
-}
-/** Översätt (E14-06): bara målordet som helt ord i meningen avgör. */
-const MIN_WORDS_DIVISOR = 2;   // som AnswerChecker.MinWordsDivisor på servern
-const distinctCount = (t) => new Set(wordsOf(t).map((w) => strip(norm(w)))).size;
-const minWords = (ref) => { const n = distinctCount(ref); return Math.min(n, Math.ceil(n / MIN_WORDS_DIVISOR)); };
-function gradeTranslation(answer, correct, reference) {
-  const v = gradeTarget(answer, correct);
-  // Bara målordet räcker inte: det ska vara en mening. För kort svar blir det högst almost.
-  return (v === 'correct' || v === 'accent') && reference != null && distinctCount(answer) < minWords(reference) ? 'almost' : v;
-}
-function gradeTarget(answer, correct) {
-  if (answer == null || answer.trim() === '') return 'shown';
-  const t = wordsOf(correct), w = wordsOf(answer);
-  if (t.length === 0 || w.length < t.length) return 'wrong';
-  const order = ['correct', 'accent', 'almost', 'wrong'];
-  let best = 'wrong';
-  for (let i = 0; i + t.length <= w.length; i++) {
-    const v = gradeWord(w.slice(i, i + t.length).join(' '), t.join(' '));
-    if (order.indexOf(v) < order.indexOf(best)) best = v;
-    if (best === 'correct') break;
-  }
-  return best;
-}
-/**
- * Diktamen (E14-05): hela meningen ordvis mot referensen, som AnswerChecker.CheckDictation på servern. Orden paras ihop med längsta gemensamma
- * delföljd (accent- och skiftlägesokänsligt). correct = alla exakta och inga extra; accent = alla rätta, minst en med fel accent;
- * almost = minst 80 % av det större antalet ord; annars wrong; tomt = shown. Returnerar också målordets utfall (för betyget).
- */
-function gradeDictation(answer, reference, targetStart, targetLength) {
-  const r = wordsOf(reference), g = wordsOf(answer);
-  const n = r.length, m = g.length;
-  if (answer == null || answer.trim() === '') return { verdict: 'shown', refWords: n, target: null };
-  const key = (w) => strip(w.toLowerCase());
-  const gk = g.map(key), rk = r.map(key);
-  const lcs = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) lcs[i][j] = gk[i] === rk[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
-  const match = new Array(n).fill('missed');
-  for (let i = 0, j = 0; i < m && j < n;) {
-    if (gk[i] === rk[j]) { match[j] = g[i].toLowerCase() === r[j].toLowerCase() ? 'exact' : 'accent'; i++; j++; }
-    else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
-    else j++;
-  }
-  const right = lcs[0][0], exact = match.filter((x) => x === 'exact').length;
-  const verdict = n === 0 ? 'wrong' : m === n && exact === n ? 'correct' : m === n && right === n ? 'accent' : right * 5 >= Math.max(n, m) * 4 ? 'almost' : 'wrong';
-  // Målordets utfall: sämsta utfallet bland referensorden som överlappar målets tecken.
-  let target = null;
-  const order = ['exact', 'accent', 'missed'];
-  let j = 0;
-  for (const mt of reference.normalize('NFC').matchAll(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu)) {
-    if (targetLength > 0 && mt.index + mt[0].length > targetStart && mt.index < targetStart + targetLength && (target === null || order.indexOf(match[j]) > order.indexOf(target))) target = match[j];
-    j++;
-  }
-  return { verdict, refWords: n, target };
-}
-function grade(answer, correct, mode, reference) {
-  if (mode === 'translate') return gradeTranslation(answer, correct, reference);
-  if (answer == null || answer.trim() === '') return 'shown';
-  const a = norm(answer), c = norm(correct);
-  if (a === c) return 'correct';
-  if (strip(a) === strip(c)) return 'accent';
-  return lev(strip(a), strip(c)) <= 1 ? 'almost' : 'wrong';
-}
-/** Översätt skalar tiden med antalet ord som skrevs: easy < 4 s + 1,5 s per extra ord, svårt > 15 s + 4 s per extra ord. */
-function rate(v, mode, ms, hint, words = 1) {
-  if (v === 'wrong' || v === 'shown') return 'again';
-  if (v === 'accent' || v === 'almost') return 'hard';
-  const scales = mode === 'translate' || mode === 'dictate';
-  const extra = scales ? Math.max(0, words - 1) : 0;
-  const slow = 15000 + (scales ? 4000 : 0) * extra, fast = 4000 + (scales ? 1500 : 0) * extra;
-  if (hint || ms > slow) return 'hard';
-  return mode !== 'choice' && ms < fast ? 'easy' : 'good';
-}
+// --- rättning: samma regler som servern, se dev-mock/grading.mjs (som tests/shared/grading-cases.json körs mot)
+const gradeCtx = (st, c) => ({ accents: st.settings.accents ?? 'forgiving', known: KNOWN, alternatives: alternativesOf(c.clozeId) });
+
 const DAYS = { again: 1, hard: 2, good: 4, easy: 9 };
 const RATING_NUM = { again: 1, hard: 2, good: 3, easy: 4 };
 const EARLY_MS = 12 * 3600e3;
@@ -269,16 +204,19 @@ function review(body, state) {
   // Samma clientId igen: samma svar, ingen ny skrivning (idempotens per användare, som servern).
   if (body.clientId && seenClientIds.has(body.clientId)) return [200, seenClientIds.get(body.clientId)];
 
-  let verdict, rating;
+  let verdict, rating, alternative = null;
+  const accents = state.settings.accents ?? 'forgiving';
   if (body.mode === 'dictate') {
-    // Diktamen: meningen rättas ordvis, betyget gäller målordet. Fel målord ger aldrig bättre än hard.
-    const d = gradeDictation(body.answer, c.before + c.answer + c.after, c.before.length, c.answer.length);
+    // Diktamen: meningen rättas ordvis, betyget gäller målordet. Fel målord ger aldrig bättre än hard. Bara accentläget påverkar.
+    const d = gradeDictation(body.answer, c.before + c.answer + c.after, c.before.length, c.answer.length, accents);
     verdict = d.verdict;
-    rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, d.refWords));
+    rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, d.refWords), d.lenient);
     if (d.target === 'missed' && (rating === 'good' || rating === 'easy')) rating = 'hard';
   } else {
-    verdict = grade(body.answer, c.answer, body.mode, c.before + c.answer + c.after);
-    rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, wordsOf(body.answer).length));
+    // Flerval släpper bara igenom exakt träff: inga alternativ, ingen ordlista.
+    const g = grade(body.answer, c.answer, body.mode, c.before + c.answer + c.after, body.mode === 'choice' ? { accents } : gradeCtx(state, c));
+    verdict = g.verdict; alternative = g.alternative;
+    rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, wordsOf(body.answer).length), g.lenient);
   }
   const prev = cards.get(c.clozeId);
   const wasNew = !prev;
@@ -308,7 +246,7 @@ function review(body, state) {
   cards.set(c.clozeId, next);
   if (body.clientId) state.undo.set(body.clientId, { clozeId: c.clozeId, prev, wasNew, next, today: todayEntry, log: logEntry, points: pointsEntry, at: Date.now() });
 
-  const out = { verdict, rating, correctAnswer: c.answer, nextDueAt: iso(due), intervalDays: days, masteryPct: masteryAfter, points };
+  const out = { verdict, rating, correctAnswer: c.answer, nextDueAt: iso(due), intervalDays: days, masteryPct: masteryAfter, points, alternative };
   if (body.clientId) seenClientIds.set(body.clientId, out);
   return [200, out];
 }
@@ -811,9 +749,10 @@ const server = http.createServer(async (req, res) => {
     if (!Number.isInteger(maxReviewsPerRound) || maxReviewsPerRound < 0 || maxReviewsPerRound > 50) return send(400, { error: 'maxReviewsPerRound måste vara 0–50.' });
     const dailyGoalPoints = b.dailyGoalPoints ?? 100;   // utelämnat blir 100, som servern
     if (!Number.isInteger(dailyGoalPoints) || dailyGoalPoints < 0 || dailyGoalPoints > 10000) return send(400, { error: 'dailyGoalPoints måste vara 0–10 000.' });
-    const weeklyDays = b.weeklyDays ?? 4;   // utelämnat blir 4, som servern
+    const weeklyDays = b.weeklyDays ?? st.settings.weeklyDays;   // utelämnat lämnar värdet oförändrat, som servern
     if (!Number.isInteger(weeklyDays) || weeklyDays < 1 || weeklyDays > 7) return send(400, { error: 'weeklyDays måste vara 1–7.' });
-    st.settings = { ...st.settings, ...b, roundSize, maxReviewsPerRound, dailyGoalPoints, weeklyDays }; return send(200, st.settings);
+    if (b.accents != null && !['forgiving', 'strict'].includes(b.accents)) return send(400, { error: 'accents måste vara forgiving eller strict.' });
+    st.settings = { ...st.settings, ...b, accents: b.accents ?? st.settings.accents, roundSize, maxReviewsPerRound, dailyGoalPoints, weeklyDays }; return send(200, st.settings);
   }
   if (req.method === 'POST' && p === '/reviews') {
     const b = await readBody(req); if (!b) return send(400, { error: 'Ogiltig JSON.' });
@@ -883,6 +822,18 @@ const server = http.createServer(async (req, res) => {
       if (comment.length > 300) return send(400, { error: 'Kommentaren får vara högst 300 tecken.' });
       const sod = Date.now() - 864e5;
       if (st.reports.filter((r) => Date.parse(r.createdAt) >= sod).length >= 20) return send(429, { error: 'För många rapporter idag.', code: 'limit_reached' });
+      if (b.reason === 'alternative-answer') {
+        // "Mitt svar borde ha godkänts": kommentaren är svaret, ett enda ord, inte målordet. Döljer inte meningen. En rapport per användare, lucka och svar.
+        const target = cloze.find((c) => c.clozeId === id).answer;
+        const ws = wordsOf(comment);
+        if (!comment) return send(400, { error: 'Svaret saknas.' });
+        if (ws.length !== 1) return send(400, { error: 'Ett alternativ ska vara ett enda ord.' });
+        const form = norm(ws[0]);
+        if (strip(form) === strip(norm(target))) return send(400, { error: 'Det är redan målordet (eller målordet med fel accent).' });
+        if (alternativesOf(id).includes(form) || st.reports.some((r) => r.clozeId === id && r.reason === b.reason && r.comment === form)) return send(204);
+        st.reports.push({ clozeId: id, reason: b.reason, comment: form, createdAt: iso(new Date()), resolved: false });
+        return send(204);
+      }
       st.reports.push({ clozeId: id, reason: b.reason, comment: comment || null, createdAt: iso(new Date()), resolved: false });
       if (!st.hidden.has(id)) st.hidden.set(id, iso(new Date()));
       return send(204);
@@ -908,7 +859,10 @@ const server = http.createServer(async (req, res) => {
         const reasons = {}; for (const r of rs) reasons[r.reason] = (reasons[r.reason] ?? 0) + 1;
         return {
           clozeId, sentenceWithGap: `${c.before}____${c.after}`, answer: c.answer, translation: c.translation, disabled: disabledClozes.has(clozeId),
-          reports: rs.length, reasons, comments: rs.map((r) => r.comment).filter(Boolean).slice(0, 3), latestAt: rs.map((r) => r.createdAt).sort().at(-1)
+          reports: rs.length, reasons, comments: rs.filter((r) => r.reason !== 'alternative-answer').map((r) => r.comment).filter(Boolean).slice(0, 3), latestAt: rs.map((r) => r.createdAt).sort().at(-1),
+          suggestions: [...rs.filter((r) => r.reason === 'alternative-answer' && r.comment).reduce((m, r) => m.set(r.comment, (m.get(r.comment) ?? 0) + 1), new Map())]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 10).map(([answer, reports]) => ({ answer, reports })),
+          alternatives: alternativesOf(clozeId).sort()
         };
       });
       return send(200, out.sort((a, b) => b.reports - a.reports));
@@ -916,6 +870,26 @@ const server = http.createServer(async (req, res) => {
     const ar = /^\/admin\/reports\/(\d+)\/resolve$/.exec(p);
     if (req.method === 'POST' && ar) {
       for (const u of users.values()) for (const r of u.state.reports) if (r.clozeId === Number(ar[1])) r.resolved = true;
+      return send(204);
+    }
+    const aa = /^\/admin\/clozes\/(\d+)\/alternatives(?:\/([^/]+))?$/.exec(p);
+    if (aa && (req.method === 'POST' || req.method === 'DELETE')) {
+      const id = Number(aa[1]);
+      const c = cloze.find((x) => x.clozeId === id);
+      if (!c) return send(404, { error: 'Meningen finns inte.' });
+      if (req.method === 'DELETE') {
+        const form = norm(decodeURIComponent(aa[2] ?? ''));
+        return alternatives.get(id)?.delete(form) ? send(204) : send(404, { error: 'Alternativet finns inte.' });
+      }
+      const b = await readBody(req);
+      const ws = wordsOf(String(b?.answer ?? ''));
+      if (ws.length !== 1) return send(400, { error: ws.length === 0 ? 'Svaret saknas.' : 'Ett alternativ ska vara ett enda ord.' });
+      const form = norm(ws[0]);
+      if (strip(form) === strip(norm(c.answer))) return send(400, { error: 'Det är redan målordet (eller målordet med fel accent).' });
+      if (!alternatives.has(id)) alternatives.set(id, new Set());
+      alternatives.get(id).add(form);
+      c.distractors = c.distractors.filter((d) => norm(d) !== form);   // ett alternativ är aldrig en distraktor
+      for (const u of users.values()) for (const r of u.state.reports) if (r.clozeId === id && r.reason === 'alternative-answer' && r.comment === form) r.resolved = true;
       return send(204);
     }
     const ad = /^\/admin\/clozes\/(\d+)\/disabled$/.exec(p);

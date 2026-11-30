@@ -1,4 +1,4 @@
-import { deriveRating, wordSpans } from './grading';
+import { deriveRating, isMeaningPair, wordSpans, type AccentMode } from './grading';
 import { diffTranslation, type DiffToken } from './translateDiff';
 import type { Rating, Verdict } from './types';
 
@@ -15,6 +15,10 @@ export interface DictationGrade {
   matches: WordMatch[];
   /** Målordets (luckans) utfall: sämsta utfallet bland dess ord. Null om målet inte hittas i meningen. */
   target: WordMatch | null;
+  /** Minst ett ord med bara fel accent är ett betydelsepar (esta/está): förlåts aldrig. */
+  accentChangesMeaning: boolean;
+  /** Verdict `accent` där accenten förlåts (förlåtande läge, ingen betydelseskillnad): räknas som rätt, betyg Good, aldrig Easy. */
+  lenient: boolean;
   /** Dina ord och exemplets ord för jämförelsen (samma ordvisa diff som i Översätt, med accentmarkering). */
   given: DiffToken[];
   reference: DiffToken[];
@@ -34,14 +38,14 @@ const worse = (a: WordMatch, b: WordMatch | null): WordMatch => (b === null || S
  *  - almost: minst 80 % rätta, räknat mot det större av referensens och ditt antal ord. wrong: annars. shown: tom text.
  * `targetStart`/`targetLength` är målordets tecken i referensen (kortets `before.length` och `answer.length`).
  */
-export function gradeDictation(given: string | null | undefined, reference: string, targetStart = 0, targetLength = 0): DictationGrade {
+export function gradeDictation(given: string | null | undefined, reference: string, targetStart = 0, targetLength = 0, accents: AccentMode = 'forgiving'): DictationGrade {
   const d = diffTranslation(given, reference);
   const n = d.reference.length;
   const m = d.given.length;
   const matches: WordMatch[] = d.reference.map((t) => (t.status === 'missing' ? 'missed' : t.accent ? 'accent' : 'exact'));
 
   if (given == null || given.trim() === '') {
-    return { verdict: 'shown', refWords: n, givenWords: 0, matches: matches.map(() => 'missed'), target: null, given: [], reference: d.reference };
+    return { verdict: 'shown', refWords: n, givenWords: 0, matches: matches.map(() => 'missed'), target: null, accentChangesMeaning: false, lenient: false, given: [], reference: d.reference };
   }
 
   let target: WordMatch | null = null;
@@ -58,7 +62,10 @@ export function gradeDictation(given: string | null | undefined, reference: stri
   else if (m === n && right === n) verdict = 'accent';
   else if (right * ALMOST_DENOMINATOR >= Math.max(n, m) * ALMOST_NUMERATOR) verdict = 'almost';
   else verdict = 'wrong';
-  return { verdict, refWords: n, givenWords: m, matches, target, given: d.given, reference: d.reference };
+  const spans = wordSpans(reference);
+  const accentChangesMeaning = matches.some((x, j) => x === 'accent' && spans[j] !== undefined && isMeaningPair(spans[j].text));
+  const lenient = verdict === 'accent' && !accentChangesMeaning && accents === 'forgiving';
+  return { verdict, refWords: n, givenWords: m, matches, target, accentChangesMeaning, lenient, given: d.given, reference: d.reference };
 }
 
 /**
@@ -66,7 +73,7 @@ export function gradeDictation(given: string | null | undefined, reference: stri
  * i övriga lägen, och är målordet självt fel blir det aldrig bättre än `hard`.
  */
 export function deriveDictationRating(g: DictationGrade, elapsedMs: number, hintUsed: boolean): Rating {
-  const r = deriveRating(g.verdict, 'dictate', elapsedMs, hintUsed, Math.max(1, g.refWords));
+  const r = deriveRating(g.verdict, 'dictate', elapsedMs, hintUsed, Math.max(1, g.refWords), g.lenient);
   return g.target === 'missed' && (r === 'good' || r === 'easy') ? 'hard' : r;
 }
 

@@ -92,7 +92,7 @@ export function Home() {
     setError(false);
     api.stats().then(setStats).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
-    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays); }).catch(() => undefined);
+    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); }).catch(() => undefined);
   }, [courseId, attempt]);
 
   // En vald samling som inte finns längre nollställs, så att man inte fastnar på en tom runda.

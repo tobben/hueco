@@ -27,17 +27,26 @@ public static class ClozeStep
     public static List<ClozeRecord> Select(
         IReadOnlyList<SentenceTokens> sentences,
         IReadOnlyDictionary<string, int> lemmaRanks,
-        DistractorFilter? distractorFilter = null)
+        DistractorFilter? distractorFilter = null,
+        AlternativeFinder? alternativeFinder = null)
     {
         // Pool per (ordklass, morfologi) och per ordklass, sorterad på rang, så att distraktorer kan väljas
         // med samma böjning och närliggande frekvens.
         var byMorph = new Dictionary<(string Pos, string Morph), List<PoolEntry>>();
         var byPos = new Dictionary<string, List<PoolEntry>>();
         var seenForms = new HashSet<(string, string, string)>();
+        // Alla ordformer med de (ordklass, böjning) de förekommit med, för att kunna kontrollera att ett alternativ har samma som svaret.
+        var morphsOfForm = new Dictionary<string, HashSet<(string Pos, string Morph)>>(StringComparer.Ordinal);
 
         foreach (var s in sentences)
             foreach (var t in s.Tokens)
             {
+                if (t.IsAlpha && string.IsNullOrEmpty(t.Ent))
+                {
+                    var key = t.Text.ToLowerInvariant();
+                    if (!morphsOfForm.TryGetValue(key, out var set)) morphsOfForm[key] = set = [];
+                    set.Add((t.Pos, t.Morph));
+                }
                 if (!IsCandidateToken(t, lemmaRanks, out var rank)) continue;
                 var form = t.Text.ToLowerInvariant();
                 if (!seenForms.Add((t.Pos, t.Morph, form))) continue;
@@ -65,9 +74,11 @@ public static class ClozeStep
             if (best < 0) continue;
 
             var token = s.Tokens[best];
+            // Ord som korpusen visar fungerar i luckan med samma betydelse är aldrig distraktorer, vilken ordklass och böjning de än har.
+            var siblings = alternativeFinder?.Find(s.Id, token.Start) ?? [];
             var rejectedBefore = distractorFilter?.Stats.Rejected ?? 0;
             var distractors = PickDistractors(token, bestRank, byMorph, byPos,
-                distractorFilter is null ? null : d => distractorFilter.Rejects(s.Id, token.Start, d));
+                d => siblings.Contains(d) || (distractorFilter?.Rejects(s.Id, token.Start, d) ?? false));
             if (distractorFilter is not null && distractorFilter.Stats.Rejected > rejectedBefore)
             {
                 distractorFilter.Stats.ClozesWithRejection++;
@@ -75,13 +86,37 @@ public static class ClozeStep
             }
             if (distractors.Count < 3) continue;
 
+            var alternatives = AcceptableAlternatives(token, siblings, distractors, morphsOfForm);
+
             result.Add(new ClozeRecord(
                 s.Id, token.Lemma, token.Text.ToLowerInvariant(), token.Pos, best,
                 token.Start, token.End - token.Start, token.Text,
                 distractors.Select(d => MatchCase(d, token.Text)).ToList(),
-                bestRank, CollectionFor(bestRank)));
+                bestRank, CollectionFor(bestRank), alternatives));
         }
         return result;
+    }
+
+    /// <summary>Högst så här många alternativ per lucka. Fler vore mest brus, och varje alternativ är en dörr för fel svar att slinka igenom.</summary>
+    public const int MaxAlternatives = 5;
+
+    /// <summary>
+    /// Alternativen för en lucka: de syskonord (<see cref="AlternativeFinder"/>) som har <b>samma ordklass och böjning</b> som svaret
+    /// (annars är det ett annat tempus, person eller kön, alltså ett fel svar även om meningen finns). Svaret, ord som bara skiljer sig
+    /// från svaret på accent (verdict <c>accent</c>) och distraktorerna räknas bort; det senare är en säkerhetsspärr, eftersom syskonord
+    /// redan hålls utanför distraktorerna.
+    /// </summary>
+    private static List<string> AcceptableAlternatives(
+        TokenRecord answer, IReadOnlyList<string> siblings, IReadOnlyList<string> distractors,
+        IReadOnlyDictionary<string, HashSet<(string Pos, string Morph)>> morphsOfForm)
+    {
+        var form = answer.Text.ToLowerInvariant();
+        var plain = Cloze.Core.Grading.AnswerChecker.StripAccents(form);
+        var taken = distractors.Select(d => d.ToLowerInvariant()).ToHashSet();
+        return siblings
+            .Where(w => w != form && !taken.Contains(w) && Cloze.Core.Grading.AnswerChecker.StripAccents(w) != plain
+                        && morphsOfForm.TryGetValue(w, out var morphs) && morphs.Contains((answer.Pos, answer.Morph)))
+            .OrderBy(w => w, StringComparer.Ordinal).Take(MaxAlternatives).ToList();
     }
 
     /// <summary>Inget egennamn, ingen siffra, bara riktiga innehållsord inom topp 20 000.</summary>
@@ -168,7 +203,8 @@ public static class ClozeStep
         var pairList = Jsonl.Read<PairRecord>(work.Pairs).ToList();
 
         DistractorFilter? filter = check is { Mode: not DistractorCheckMode.Off } ? new DistractorFilter(pairList, check) : null;
-        var all = Select(sentences, ranks, filter);
+        var finder = new AlternativeFinder(pairList);
+        var all = Select(sentences, ranks, filter, finder);
         Jsonl.Write(work.ClozesAll, all);
         if (filter is not null)
             Console.WriteLine($"Distraktorkontroll ({check!.Mode}, minst {check.MinCount} förekomst i korpusen): {filter.Stats}");

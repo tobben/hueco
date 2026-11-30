@@ -20,11 +20,17 @@ public record CardDto(
     string AuthorEs,
     string AuthorEn,
     int MasteryPct,
-    string? Note);
+    string? Note,
+    /// <summary>
+    /// Kända ord som ligger inom stavfelsmarginalen från svaret men är andra ord (pero för perro). Bara i lägen där ett ord skrivs.
+    /// Klienten behöver dem för att avgöra <c>almost</c> mot <c>wrong</c> som servern, även offline. Aldrig luckans godtagbara alternativ.
+    /// </summary>
+    IReadOnlyList<string>? Confusable = null);
 
 public record TodayCountsDto(int DueRemaining, int NewRemaining);
 
-public record SessionDto(IReadOnlyList<CardDto> Cards, TodayCountsDto Today);
+/// <param name="Accents">Användarens accentläge (<c>forgiving</c> eller <c>strict</c>), så att klienten rättar offline som servern.</param>
+public record SessionDto(IReadOnlyList<CardDto> Cards, TodayCountsDto Today, string Accents = "forgiving");
 
 public record ReviewRequest(
     long ClozeId,
@@ -42,7 +48,9 @@ public record ReviewResponse(
     DateTime NextDueAt,
     int IntervalDays,
     int MasteryPct,
-    int Points);
+    int Points,
+    /// <summary>Vid verdict <c>alternative</c>: ordet som godtogs (normaliserat), så att feedbacken kan säga "Ett annat ord som också passar: X".</summary>
+    string? Alternative = null);
 
 public record KnownResponse(DateTime NextDueAt, int IntervalDays, int MasteryPct);
 
@@ -103,8 +111,10 @@ public record SettingsDto(
     int RoundSize = 10,
     int MaxReviewsPerRound = 50,
     int DailyGoalPoints = 100,
-    /// <summary>Veckomål: så många dagar per vecka (1–7).</summary>
-    int WeeklyDays = 4);
+    /// <summary><c>forgiving</c> (standard) eller <c>strict</c>: om en saknad accent räknas som rätt. Se docs/API.md. Utelämnad i PUT = oförändrad.</summary>
+    string? Accents = null,
+    /// <summary>Veckomål: så många dagar per vecka (1–7, standard 4). Utelämnad i PUT = oförändrad.</summary>
+    int? WeeklyDays = null);
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 
@@ -206,5 +216,11 @@ public record AdminReportDto(
     int Reports,
     IReadOnlyDictionary<string, int> Reasons,
     IReadOnlyList<string> Comments,
-    DateTime LatestAt);
+    DateTime LatestAt,
+    /// <summary>Svar användare tycker borde godkännas ("Mitt svar borde ha godkänts"), med antal rapporter. Bara de som inte hanterats.</summary>
+    IReadOnlyList<AlternativeSuggestionDto> Suggestions,
+    /// <summary>Alternativ som redan godtas för luckan (importerade och godkända).</summary>
+    IReadOnlyList<string> Alternatives);
+public record AlternativeSuggestionDto(string Answer, int Reports);
+public record AddAlternativeRequest(string? Answer);
 public record SetDisabledRequest(bool Disabled);
