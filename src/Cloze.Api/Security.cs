@@ -69,7 +69,8 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, Microsoft.Ex
     public static string Csp(SecurityOptions o)
     {
         var connect = string.Join(' ', new[] { "'self'" }.Concat(o.ConnectSources));
-        var media = string.Join(' ', new[] { "'self'" }.Concat(o.MediaSources));
+        // data: behövs för den tysta ljudfilen som låser upp ljud på iOS vid första trycket (web/src/platform/audioGate.ts). Medier kan inte köra kod.
+        var media = string.Join(' ', new[] { "'self'", "data:" }.Concat(o.MediaSources));
         return string.Join("; ",
             "default-src 'self'",
             "script-src 'self'",

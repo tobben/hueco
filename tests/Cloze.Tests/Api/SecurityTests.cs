@@ -46,7 +46,7 @@ public class SecurityTests
             Assert.DoesNotContain("'unsafe-eval'", csp);
             Assert.Contains("object-src 'none'", csp);
             Assert.Contains("frame-ancestors 'none'", csp);
-            Assert.Contains("media-src 'self' https://cdn.example.test", csp);   // ljud-CDN går att tillåta uttryckligen
+            Assert.Contains("media-src 'self' data: https://cdn.example.test", csp);   // data: för iOS-upplåsningens tysta WAV   // ljud-CDN går att tillåta uttryckligen
 
             // Ett okänt klientläge faller tillbaka på index.html (SPA) och får samma policy.
             var spa = await http.GetAsync("/statistik");
