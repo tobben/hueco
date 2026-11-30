@@ -20,5 +20,5 @@ Produktmålet ändrades från en användare till en seriös app för flera. Det 
 
 ## Konsekvenser
 * Alla tester av användardata måste använda `IgnoreQueryFilters()` när de läser databasen direkt. Importern har ingen användare och kringgår filtret medvetet.
-* Roll (`admin`) ligger i access-token och gäller först efter förnyelse.
+* ~~Roll (`admin`) ligger i access-token och gäller först efter förnyelse.~~ Ersatt av [0005](0005-sessioner-och-nycklar.md): rollen räknas ut vid varje anrop och kräver verifierad e-post.
 * **Registreringen ska inte öppnas för andra** förrän e-postleverans är provad mot en riktig SMTP-server och `Auth:RequireVerifiedEmail` är på.

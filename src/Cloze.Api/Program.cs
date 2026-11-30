@@ -21,19 +21,23 @@ builder.WebHost.ConfigureKestrel(o => o.Limits.MaxRequestBodySize = 256 * 1024);
 // ---- konfiguration ----
 builder.Services.Configure<AuthOptions>(builder.Configuration.GetSection(AuthOptions.Section));
 var auth = builder.Configuration.GetSection(AuthOptions.Section).Get<AuthOptions>() ?? new AuthOptions();
+var isDevelopment = builder.Environment.IsDevelopment();
 if (string.IsNullOrWhiteSpace(auth.SigningKey))
 {
-    if (builder.Environment.IsProduction())
-        throw new InvalidOperationException("Auth:SigningKey saknas. Sätt en slumpad nyckel på minst 32 tecken.");
+    if (!isDevelopment)
+        throw new InvalidOperationException("Auth:SigningKey saknas. Sätt en slumpad nyckel på minst 32 tecken. " + SecretPolicy.HowToGenerate);
     // Utveckling: tillfällig nyckel. Inloggningar gäller bara tills API:t startas om.
     auth.SigningKey = Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(48));
     builder.Services.PostConfigure<AuthOptions>(o => o.SigningKey = auth.SigningKey);
     Console.WriteLine("VARNING: Auth:SigningKey saknas, använder en tillfällig nyckel (utveckling).");
 }
-else if (auth.SigningKey.Length < 32)
+else if (SecretPolicy.CheckSigningKey(auth.SigningKey, isDevelopment) is { } keyError)
 {
-    throw new InvalidOperationException("Auth:SigningKey måste vara minst 32 tecken.");
+    // Utanför Development vägras också kända platshållare och nycklar med låg entropi: en nyckel som står i en exempelfil är publik.
+    throw new InvalidOperationException(keyError);
 }
+if (SecretPolicy.CheckDatabasePassword(builder.Configuration.GetConnectionString("Cloze"), isDevelopment) is { } dbError)
+    throw new InvalidOperationException(dbError);
 
 // ---- tjänster ----
 builder.Services.AddHttpContextAccessor();
@@ -42,6 +46,9 @@ builder.Services.AddDbContext<ClozeDb>(o =>
     o.UseNpgsql(builder.Configuration.GetConnectionString("Cloze")
                 ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze"));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<BackgroundJobs>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundJobs>());
+builder.Services.AddSingleton<EmailThrottle>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.Configure<SecurityOptions>(builder.Configuration.GetSection(SecurityOptions.Section));
 builder.Services.AddScoped<AuthService>();
@@ -76,22 +83,41 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
     o.MapInboundClaims = false; // behåll "sub" och "role" som de står i token
     o.Events = new JwtBearerEvents
     {
-        // En token är bara giltig så länge användaren finns kvar (raderat konto ger direkt 401, inte först efter en timme).
+        // En token gäller bara så länge användaren finns kvar (raderat konto ger direkt 401), och bara om den utfärdades efter
+        // användarens SessionsValidFrom (logout-all, lösenordsbyte och återställning slår igenom direkt, inte först när token går ut).
+        // Rollen läses härifrån, inte ur token: den räknas ut ur databasen och AdminEmails vid varje anrop.
         OnTokenValidated = async ctx =>
         {
             var sub = ctx.Principal?.FindFirst("sub")?.Value;
             var db = ctx.HttpContext.RequestServices.GetRequiredService<ClozeDb>();
-            if (!Guid.TryParse(sub, out var id))
+            if (!Guid.TryParse(sub, out var id) || ctx.Principal?.Identity is not System.Security.Claims.ClaimsIdentity identity)
             {
                 ctx.Fail("Ogiltig token.");
                 return;
             }
-            var user = await db.Users.Where(u => u.Id == id).Select(u => new { u.EmailVerifiedAt }).FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
+            var user = await db.Users.Where(u => u.Id == id).Select(u => new { u.Email, u.EmailVerifiedAt, u.SessionsValidFrom })
+                .FirstOrDefaultAsync(ctx.HttpContext.RequestAborted);
             if (user is null)
             {
                 ctx.Fail("Användaren finns inte.");
                 return;
             }
+
+            // iat har sekundupplösning. Jämförelsen sker på hela sekunder (golvat), så en token som utfärdas samma sekund EFTER en
+            // återkallelse (till exempel sessionen som lösenordsbytet ger) inte avvisas. Priset: en token som utfärdades tidigare under
+            // samma sekund som återkallelsen överlever den sekunden. Tokens utan giltig iat (äldre versioner) avvisas; klienten förnyar.
+            var validFrom = new DateTimeOffset(DateTime.SpecifyKind(user.SessionsValidFrom, DateTimeKind.Utc)).ToUnixTimeSeconds();
+            if (!long.TryParse(ctx.Principal.FindFirst("iat")?.Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var issuedAt)
+                || issuedAt < validFrom)
+            {
+                ctx.Fail("Sessionen har avslutats.");
+                return;
+            }
+
+            // Åsidosätt alla roll-claims i token (äldre tokens kan ha role=admin) med den aktuella rollen.
+            foreach (var old in identity.FindAll("role").ToList()) identity.RemoveClaim(old);
+            var opts = ctx.HttpContext.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value;
+            identity.AddClaim(new System.Security.Claims.Claim("role", RoleResolver.For(user.Email, user.EmailVerifiedAt, opts)));
             ctx.HttpContext.Items[EmailVerificationGate.VerifiedItem] = user.EmailVerifiedAt is not null;
         },
         OnChallenge = async ctx =>
@@ -133,11 +159,25 @@ builder.Services.AddAuthorization(o => o.AddPolicy("admin", p => p.RequireAuthen
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.OnRejected = (ctx, _) =>
+    {
+        if (ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+            ctx.HttpContext.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return ValueTask.CompletedTask;
+    };
+    // IP-gräns för /auth/* (utom /refresh) och känsliga kontoåtgärder. IPv6 räknas per /64. Per-adress-gränsen ligger i EmailThrottle.
     o.AddPolicy("auth", ctx =>
     {
         var limit = ctx.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value.RateLimitPerMinute;
         return RateLimitPartition.GetFixedWindowLimiter(
-            ctx.Connection.RemoteIpAddress?.ToString() ?? IPAddress.None.ToString(),
+            RateLimitKeys.Ip(ctx.Connection.RemoteIpAddress),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
+    });
+    o.AddPolicy("refresh", ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value.RefreshRateLimitPerMinute;
+        return RateLimitPartition.GetFixedWindowLimiter(
+            RateLimitKeys.Ip(ctx.Connection.RemoteIpAddress),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
     });
 });

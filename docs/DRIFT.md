@@ -6,7 +6,8 @@ Praktisk handbok för att köra Hueco. Allt här är provat där det står, anna
 
 ```bash
 cp .env.example .env
-# Redigera .env: POSTGRES_PASSWORD, HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
+# Redigera .env: POSTGRES_PASSWORD (openssl rand -base64 24), HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
+# (båda hemligheterna är tomma i .env.example med flit: compose startar inte förrän de är ifyllda, och API:t vägrar platshållare)
 # och e-post (EMAIL_PROVIDER=smtp + EMAIL_SMTP_HOST m.fl.)
 docker compose up -d --build
 ```
@@ -14,7 +15,8 @@ docker compose up -d --build
 * Databasen migreras automatiskt vid uppstart. API:t och PWA:n svarar på porten `8080`. `GET /healthz` ger `{"status":"ok"}`.
 * **Provat:** API:t, migrationer från tom databas och från äldre schema, PWA:n via API:t, mot riktig Postgres 16.
   **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server.
-* Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se` och registrera dig med den adressen. Rollen ligger i inloggningen, så logga ut och in igen om du ändrar den.
+* Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se`, starta om, registrera dig med den adressen och **bekräfta e-postadressen** (utan verifiering ingen admin). Rollen räknas ut vid varje anrop: ingen ny inloggning behövs, och en adress du tar bort ur listan förlorar admin vid nästa omstart.
+* **Äldre databas med data från före konton:** sätt `Auth__AdoptLegacyData=true`, starta, registrera ditt konto (du övertar datan) och **ta bort flaggan igen** och starta om. Standard är av, så att en främling inte kan hinna före dig.
 
 ## 2. Innehåll (import)
 
@@ -60,7 +62,7 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 | Situation | Gör så |
 |---|---|
 | Byta signeringsnyckel | Sätt ny `HUECO_SIGNING_KEY` och starta om. **Alla loggas ut.** |
-| Misstänkt läcka av en användares konto | `update "RefreshTokens" set "RevokedAt" = now() where "UserId" = '…' and "RevokedAt" is null;` (användaren loggas ut inom en timme, access-token gäller så länge) |
+| Misstänkt läcka av en användares konto | `update "RefreshTokens" set "RevokedAt" = now() where "UserId" = '…' and "RevokedAt" is null; update "Users" set "SessionsValidFrom" = now() where "Id" = '…';` (loggar ut direkt, även access-token; användaren kan också göra *Logga ut överallt* i appen) |
 | Misstänkt läcka av systemet | Byt signeringsnyckel, återkalla alla refresh-tokens, byt databaslösenord och SMTP-/API-nycklar |
 | Någon ber om sin data / radering | Användaren gör det själv i appen (Inställningar → Konto). Export och radering är fullständiga och testade |
 | Dålig mening rapporterad | `/admin/rapporter` (roll admin): stäng av meningen för alla |
@@ -69,7 +71,9 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true`) så att alla ser ut att komma från proxyn.
 * **Återställningsmejl kommer inte:** `EMAIL_PROVIDER` står kvar på `log` (länkarna hamnar i API-loggen, `docker compose logs api`), eller SMTP-uppgifterna är fel. Fel vid sändning loggas men visas aldrig för användaren.
-* **`API:t startar inte i produktion`:** `Auth__SigningKey` (minst 32 tecken) eller `Email__Provider` saknas, med avsikt.
+* **`API:t startar inte i produktion`:** `Auth__SigningKey` saknas, är kortare än 32 tecken, är en känd platshållare eller har låg entropi (skapa en med `openssl rand -base64 48`); databaslösenordet är en platshållare (`cloze`, `postgres`, `byt-mig`); eller `Email__Provider` saknas. Allt med avsikt.
+* **Inloggning ger 429 för en enskild adress:** högst 10 försök per adress och 15 minuter (`Retry-After` anger hur länge). Gränsen ligger i minnet och nollställs vid omstart.
+* **Alla fick 401 direkt efter uppgraderingen till 0005:** äldre access-tokens saknar `iat` och avvisas en gång; appen förnyar med sin refresh-token och användaren märker inget.
 * **Alla loggas ut efter omstart:** signeringsnyckeln är inte satt, och en tillfällig används (bara tillåtet i utveckling).
 * **Tomt i appen:** databasen har inget innehåll ännu, kör importen (avsnitt 2).
 

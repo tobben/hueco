@@ -121,7 +121,7 @@ dotnet run --project src/Cloze.Api
 cd web && npm ci && npm run dev
 ```
 
-Öppna appen och **skapa ett konto**. Det första kontot på en databas övertar data från tiden före konton (se *Konton* nedan). Databasen har inget innehåll förrän du importerat:
+Öppna appen och **skapa ett konto**. Har du data från tiden före konton att behålla, se *Övertagande av gammal data* under *Konton och säkerhet* nedan (avstängt som standard). Databasen har inget innehåll förrän du importerat:
 
 ```bash
 # Demo-innehåll (74 meningar, ingen spaCy eller nätverk behövs)
@@ -134,7 +134,8 @@ Vill du bara se gränssnittet utan backend: `cd web && npm run mock`.
 ### Allt i en container
 
 ```bash
-cp .env.example .env     # sätt databaslösenord och HUECO_SIGNING_KEY (openssl rand -base64 48)
+cp .env.example .env     # fyll i POSTGRES_PASSWORD (openssl rand -base64 24) och HUECO_SIGNING_KEY (openssl rand -base64 48)
+                         # båda är tomma i exemplet med flit: compose startar inte förrän du fyllt i egna värden
 docker compose up -d --build
 ```
 
@@ -192,11 +193,14 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | Variabel | Standard | Betydelse |
 |---|---|---|
 | `ConnectionStrings__Cloze` | lokal Postgres | Databasen |
-| `Auth__SigningKey` | tillfällig i utveckling | Signerar inloggningar. Minst 32 tecken. **Krävs i produktion.** |
+| `Auth__SigningKey` | tillfällig i utveckling | Signerar inloggningar. Minst 32 tecken, slumpad (`openssl rand -base64 48`). **Krävs utanför Development.** Kända platshållare (`byt-mig…`, `change-me…`, `secret…`) och nycklar med låg entropi vägras. |
 | `Auth__PublicUrl` | `http://localhost:5080` | Appens publika adress (länkar i mejl) |
 | `Auth__RequireVerifiedEmail` | `false` | Kräv bekräftad e-post. **Slå på innan registrering öppnas för andra.** |
-| `Auth__RateLimitPerMinute` | `10` | Inloggningsförsök per minut och IP |
-| `Auth__AdoptLegacyData` | `true` | Första kontot övertar data från före konton |
+| `Auth__RateLimitPerMinute` | `10` | Anrop mot `/auth/*` (utom förnyelse) per minut och IP. IPv6 räknas per /64. |
+| `Auth__RefreshRateLimitPerMinute` | `60` | Förnyelser (`/auth/refresh`) per minut och IP, egen budget |
+| `Auth__RateLimitPerEmail` | `10` | Försök mot `/login` respektive `/forgot-password` per e-postadress och 15 min (`Auth__RateLimitEmailWindowMinutes`), oavsett IP. Svar 429 med `Retry-After`. |
+| `Auth__AdminEmails__0` | tomt | Adresser som är admin. Kräver **verifierad** e-post, räknas ut vid varje anrop (kräver omstart vid ändring) |
+| `Auth__AdoptLegacyData` | `false` | **Engångsåtgärd vid uppgradering:** första kontot övertar data från före konton. Se nedan. |
 | `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion** (`log` skriver länkar i loggen). |
 | `Email__SmtpHost/Port/User/Password`, `Email__From` | | SMTP |
 | `Security__TrustForwardedHeaders` | `false` | Använd klient-IP från `X-Forwarded-For`. Bara bakom en proxy du kontrollerar. |
@@ -215,8 +219,25 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
   glömd `Where` kan inte läcka någon annans data. Det testas för varje endpoint.
 * **Verifierat end-to-end:** riktig Chromium mot det riktiga API:t och Postgres: registrera, spela, statistik, radera med fel och rätt lösenord, utan konsolfel eller serverfel.
 * **Din data:** `GET /me/export` hämtar allt, `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
-* **Övertagande av gammal data:** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
-  **Den första som registrerar sig övertar den** (atomärt, bara en kan lyckas). Slå av med `Auth:AdoptLegacyData=false` om du inte vill det.
+* **Övertagande av gammal data (engångsåtgärd):** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
+  Den som registrerar sig först kan ta över den (atomärt, bara en kan lyckas), men det är **avstängt som standard**: annars hinner en främling före ägaren.
+  Vid uppgradering av en databas med egen data: sätt `Auth__AdoptLegacyData=true`, starta, registrera DITT konto, och **stäng av flaggan igen** (ta bort den och starta om).
+  Ny databas eller ingen gammal data: rör inte flaggan.
+* **Signeringsnyckel och hemligheter:** utanför Development vägrar API:t att starta med en platshållarnyckel (`byt-mig…`, `change-me…`, `test-signing-key…`, `secret…`) eller en
+  nyckel med låg entropi, och med ett databaslösenord som är en platshållare eller standardvärde (`cloze`, `postgres`, `byt-mig…`). `.env.example` har tomma värden med flit så att
+  `docker compose` stoppar tills du fyllt i egna. Den som känner nyckeln kan signera en admin-token.
+* **Sessioner:** access-token (60 min) bär bara användaren och utfärdandetid (`iat`). Varje anrop kontrollerar mot databasen att kontot finns och att token utfärdades efter kontots
+  `SessionsValidFrom`. Det sätts vid *Logga ut överallt*, lösenordsbyte och lösenordsåterställning, så att en stulen access-token slutar gälla direkt (inte först efter en timme).
+  En vanlig *Logga ut* återkallar bara den enhetens refresh-token. `iat` har sekundupplösning: en token som utfärdats tidigare under samma sekund som återkallelsen överlever den sekunden.
+* **Roller:** `admin` kräver att adressen står i `Auth__AdminEmails` **och är verifierad**. Rollen står inte i token utan räknas ut vid varje anrop: borttagen adress förlorar admin vid
+  nästa omstart, och en nyss verifierad får admin utan ny inloggning.
+* **Hastighetsgränser:** per IP (IPv6 per /64) mot `/auth/*`, per normaliserad e-postadress mot `/login` och `/forgot-password` (10 per 15 min, 429 med `Retry-After`), och en egen, högre
+  budget för `/auth/refresh`. Per-adress-gränsen ligger i minnet (en instans); den kan användas för att tillfälligt blockera inloggning för en känd adress (avvägning, se ADR 0005).
+* **Mejl i bakgrunden:** verifierings- och återställningsmejl köas (begränsad kö) och skickas av en bakgrundstjänst, så att svarstiden på `forgot-password` inte avslöjar om kontot finns.
+  Kön är i minnet: mejl som väntar när processen stoppas går förlorade (användaren kan begära ett nytt). Fel loggas utan adress och länk.
+* **Utloggning (klient):** *Logga ut* och *Logga ut överallt* rensar cachade rundor, sparad halvfärdig runda och vald samling på enheten. **Osynkade svar i offline-kön behålls** (de är användarens
+  och får inte gå förlorade): appen skickar dem först om nätet finns, annars ligger de kvar och skickas när samma konto loggar in igen (och aldrig under ett annat konto). Appen säger hur många som väntar.
+  Utseende och API-adress är enhetens inställningar och rensas inte. En session som går ut av sig själv (refresh nekas) rensar inte cachen.
 * **E-post:** verifiering, glömt lösenord, byte av lösenord och e-post. Engångslänkar lagras som hash, bara den senaste gäller, samma mejl skickas
   högst en gång per minut och `forgot-password` svarar alltid likadant (inget går att lista). Återställning loggar ut alla enheter.
   **Innan du öppnar registreringen:** sätt `Email__Provider=smtp` och `Auth__RequireVerifiedEmail=true` (mejlflödet är aldrig provat mot en riktig SMTP-server).

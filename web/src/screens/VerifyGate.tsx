@@ -2,8 +2,9 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { PublicPage } from '../components/PublicPage';
-import { getAuth, signOut, useAuth } from '../lib/auth';
+import { getAuth, useAuth } from '../lib/auth';
 import { clearEmailBlock } from '../lib/gate';
+import { keptNotice, leaveAccount } from '../lib/leaveAccount';
 import { loadMe } from '../lib/session';
 
 /**
@@ -41,10 +42,9 @@ export function VerifyGate() {
   }
 
   async function logout() {
-    await api.logout(getAuth().refreshToken);
+    const { kept } = await leaveAccount(false);
     clearEmailBlock();
-    signOut();
-    nav('/logga-in', { replace: true, state: { from: '/' } });
+    nav('/logga-in', { replace: true, state: { from: '/', notice: keptNotice(kept) } });
   }
 
   return (

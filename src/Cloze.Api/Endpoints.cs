@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Cloze.Api.Auth;
 using Cloze.Api.Services;
 using Cloze.Core.Fsrs;
@@ -223,23 +224,32 @@ public static class Endpoints
                 return Results.Json(ok.Response, statusCode: StatusCodes.Status201Created);
             }).Produces<AuthResponse>(201).Produces<ErrorDto>(400).Produces<ErrorDto>(409);
 
-        g.MapPost("/login", async (LoginRequest r, AuthService auth, CancellationToken ct) =>
-                Map(await auth.LoginAsync(r.Email, r.Password, ct)))
-            .Produces<AuthResponse>().Produces<ErrorDto>(401);
+        // Utöver IP-gränsen: högst RateLimitPerEmail försök per adress och 15 minuter, oavsett varifrån de kommer.
+        g.MapPost("/login", async (LoginRequest r, HttpContext http, AuthService auth, EmailThrottle throttle, CancellationToken ct) =>
+            {
+                if (!throttle.TryAcquire("login", r.Email, out var retry)) return TooManyAttempts(http, retry);
+                return Map(await auth.LoginAsync(r.Email, r.Password, ct));
+            })
+            .Produces<AuthResponse>().Produces<ErrorDto>(401).Produces<ErrorDto>(429);
 
+        // Egen, högre gräns: appen förnyar i bakgrunden och ska inte dela budget med (eller strypas av) inloggningsförsök.
         g.MapPost("/refresh", async (RefreshRequest r, AuthService auth, CancellationToken ct) =>
                 Map(await auth.RefreshAsync(r.RefreshToken, ct)))
+            .RequireRateLimiting("refresh")
             .Produces<AuthResponse>().Produces<ErrorDto>(401);
 
         g.MapPost("/verify-email", async (VerifyEmailRequest r, AccountService accounts, CancellationToken ct) =>
             Acc(await accounts.VerifyEmailAsync(r.Token, ct))).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400);
 
-        // Svarar alltid 204, oavsett om adressen finns, så att man inte kan lista konton.
-        g.MapPost("/forgot-password", async (ForgotPasswordRequest r, AccountService accounts, CancellationToken ct) =>
+        // Svarar alltid 204 direkt, oavsett om adressen finns, så att varken svaret eller svarstiden avslöjar något. Allt arbete
+        // (uppslag, token, mejl) sker i bakgrunden.
+        g.MapPost("/forgot-password", (ForgotPasswordRequest r, HttpContext http, EmailThrottle throttle, BackgroundJobs jobs) =>
         {
-            await accounts.ForgotPasswordAsync(r.Email, ct);
+            if (!throttle.TryAcquire("forgot-password", r.Email, out var retry)) return TooManyAttempts(http, retry);
+            var email = r.Email;
+            jobs.TryEnqueue("glömt lösenord", (sp, ct) => sp.GetRequiredService<AccountService>().ForgotPasswordAsync(email, ct));
             return Results.NoContent();
-        }).Produces(StatusCodes.Status204NoContent);
+        }).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(429);
 
         g.MapPost("/reset-password", async (ResetPasswordRequest r, AccountService accounts, CancellationToken ct) =>
             Acc(await accounts.ResetPasswordAsync(r.Token, r.NewPassword, ct))).Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400);
@@ -254,6 +264,12 @@ public static class Endpoints
             }).Produces(StatusCodes.Status204NoContent);
     }
 
+    private static IResult TooManyAttempts(HttpContext http, TimeSpan retryAfter)
+    {
+        http.Response.Headers.RetryAfter = Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Results.Json(new ErrorDto("För många försök. Vänta en stund och försök igen."), statusCode: StatusCodes.Status429TooManyRequests);
+    }
+
     private static IResult Acc(AccountOutcome o) => o switch
     {
         AccountOutcome.Ok => Results.NoContent(),
@@ -264,7 +280,7 @@ public static class Endpoints
         _ => Results.StatusCode(StatusCodes.Status500InternalServerError),
     };
 
-    private static async Task<MeDto> BuildMe(ClozeDb db, Guid userId, CancellationToken ct)
+    private static async Task<MeDto> BuildMe(ClozeDb db, AuthOptions auth, Guid userId, CancellationToken ct)
     {
         var user = await db.Users.AsNoTracking().FirstAsync(u => u.Id == userId, ct);
         var rows = await db.UserCourses.AsNoTracking().Where(uc => uc.UserId == userId)
@@ -278,15 +294,15 @@ public static class Endpoints
             ? new CourseInfoDto(r.Id, r.Name, r.TargetLanguage, r.SupportLanguage, r.StartRank, p.Vocabulary, p.Cefr, DateTime.SpecifyKind(p.TakenAt, DateTimeKind.Utc))
             : new CourseInfoDto(r.Id, r.Name, r.TargetLanguage, r.SupportLanguage, r.StartRank)).ToList();
         var active = user.ActiveCourseId is { } a && courses.Any(c => c.Id == a) ? a : courses.FirstOrDefault()?.Id;
-        return new MeDto(user.Id, user.Email, user.DisplayName, user.Role, courses, active, user.EmailVerifiedAt is not null);
+        return new MeDto(user.Id, user.Email, user.DisplayName, RoleResolver.For(user, auth), courses, active, user.EmailVerifiedAt is not null);
     }
 
     private static void MapMe(RouteGroupBuilder g)
     {
-        g.MapGet("", async (ICurrentUser user, ClozeDb db, CancellationToken ct) =>
-            Results.Ok(await BuildMe(db, user.Required(), ct))).Produces<MeDto>();
+        g.MapGet("", async (ICurrentUser user, ClozeDb db, IOptions<AuthOptions> auth, CancellationToken ct) =>
+            Results.Ok(await BuildMe(db, auth.Value, user.Required(), ct))).Produces<MeDto>();
 
-        g.MapPut("", async (UpdateMeRequest r, ICurrentUser user, ClozeDb db, CancellationToken ct) =>
+        g.MapPut("", async (UpdateMeRequest r, ICurrentUser user, ClozeDb db, IOptions<AuthOptions> auth, CancellationToken ct) =>
         {
             var name = (r.DisplayName ?? "").Trim();
             if (name.Length > 80) return Results.BadRequest(new ErrorDto("Namnet är för långt."));
@@ -294,7 +310,7 @@ public static class Endpoints
             var u = await db.Users.FirstAsync(x => x.Id == id, ct);
             u.DisplayName = name;
             await db.SaveChangesAsync(ct);
-            return Results.Ok(await BuildMe(db, id, ct));
+            return Results.Ok(await BuildMe(db, auth.Value, id, ct));
         }).Produces<MeDto>().Produces<ErrorDto>(400);
 
         // Känsliga åtgärder som kräver det nuvarande lösenordet har samma hastighetsgräns som inloggning: en stulen access-token
@@ -309,7 +325,7 @@ public static class Endpoints
             Acc(await accounts.ChangeEmailAsync(user.Required(), r.NewEmail, r.Password, ct)))
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409).RequireRateLimiting("auth");
 
-        g.MapGet("/export", async (ICurrentUser user, ClozeDb db, SettingsService settings, PlacementService placementSvc, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/export", async (ICurrentUser user, ClozeDb db, IOptions<AuthOptions> authOptions, SettingsService settings, PlacementService placementSvc, TimeProvider clock, CancellationToken ct) =>
         {
             var id = user.Required();
             var u = await db.Users.AsNoTracking().FirstAsync(x => x.Id == id, ct);
@@ -325,7 +341,7 @@ public static class Endpoints
                 .Select(r => new ExportReportDto(r.ClozeId, r.Reason, r.Comment, r.CreatedAt, r.Resolved)).ToListAsync(ct);
             var placements = await placementSvc.ListAllAsync(ct);
             var usage = await db.LlmUsages.AsNoTracking().OrderBy(x => x.At).Select(x => new ExportUsageDto(x.Kind, x.At, x.InputTokens, x.OutputTokens)).ToListAsync(ct);
-            var export = new ExportDto(clock.GetUtcNow().UtcDateTime, new UserDto(u.Id, u.Email, u.DisplayName, u.Role),
+            var export = new ExportDto(clock.GetUtcNow().UtcDateTime, new UserDto(u.Id, u.Email, u.DisplayName, RoleResolver.For(u, authOptions.Value)),
                 SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage);
             return Results.File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }),
                 "application/json", "hueco-data.json");
