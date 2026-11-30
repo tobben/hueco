@@ -92,7 +92,9 @@ public static class FilterStep
             ? Jsonl.Read<QualityRecord>(work.Quality).ToDictionary(q => q.SentenceId)
             : [];
 
+        // En mening kan ha flera luckor (en per grammatiksamling, ADR 0011); betyget gäller meningen, så den bedöms en gång.
         var todo = Jsonl.Read<ClozeRecord>(work.Clozes)
+            .GroupBy(c => c.SentenceId).Select(g => g.First())
             .Where(c => pairs.ContainsKey(c.SentenceId) && !existing.ContainsKey(c.SentenceId))
             .Take(limit ?? int.MaxValue)
             .Select(c => new ScoreItem(c.SentenceId, pairs[c.SentenceId].Text, GapText(pairs[c.SentenceId], c),

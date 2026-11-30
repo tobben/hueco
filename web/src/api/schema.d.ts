@@ -2126,6 +2126,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/grammar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WeakPointDto"][];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -2244,11 +2290,13 @@ export interface components {
             confusable: string[] | null;
             /** Format: int32 */
             frequencyRank: number;
+            grammarTag: string | null;
             isNew: boolean;
             lemma: string;
             /** Format: int32 */
             masteryPct: number;
             mode: string;
+            morph: string | null;
             note: string | null;
             options: string[] | null;
             partOfSpeech: string;
@@ -2271,6 +2319,8 @@ export interface components {
             newPassword: string | null;
         };
         CollectionDto: {
+            description: string | null;
+            kind: string;
             /** Format: int32 */
             learned: number;
             name: string;
@@ -2670,6 +2720,17 @@ export interface components {
         };
         VerifyEmailRequest: {
             token: string | null;
+        };
+        WeakPointDto: {
+            /** Format: int32 */
+            accuracyPct: number;
+            /** Format: int32 */
+            answers: number;
+            collection: string;
+            /** Format: int32 */
+            correct: number;
+            name: string;
+            tag: string;
         };
         WeekDto: {
             /** Format: int32 */

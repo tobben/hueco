@@ -114,6 +114,8 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasOne(x => x.Word).WithMany().HasForeignKey(x => x.WordId);
             e.HasIndex(x => new { x.Collection, x.Rank });
             e.HasIndex(x => new { x.SentenceId, x.Collection }).IsUnique();
+            e.Property(x => x.GrammarTag).HasMaxLength(30);
+            e.Property(x => x.Morph).HasMaxLength(100);
 
             // Portabel (Postgres och Sqlite i testerna): distraktorerna lagras som JSON-text.
             var comparer = new ValueComparer<List<string>>(

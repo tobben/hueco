@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { LoadError } from '../components/LoadError';
@@ -9,8 +9,11 @@ import { ProgressCharts } from '../components/ProgressCharts';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
+import { roundQuery, setActiveCollection } from '../lib/activeCollection';
+import { accuracyText, splitName } from '../lib/grammar';
+import { useSettings } from '../lib/settings';
 import { levelLabel, shieldNotice, shieldsHelp, toNextText, weekDays, weekProgress } from '../lib/game';
-import type { Achievement, Achievements, PlacementResult, Stats as S } from '../lib/types';
+import type { Achievement, Achievements, PlacementResult, Stats as S, WeakPoint } from '../lib/types';
 
 const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -38,6 +41,9 @@ export function Stats() {
   const [history, setHistory] = useState<PlacementResult[]>([]);
   const [ach, setAch] = useState<Achievements | null>(null);
   const [weeklyDays, setWeeklyDays] = useState(4);
+  const [weak, setWeak] = useState<WeakPoint[] | null>(null);
+  const nav = useNavigate();
+  const { mode } = useSettings();
   const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
     setError(false);
@@ -45,6 +51,8 @@ export function Stats() {
     api.placementResults().then(setHistory).catch(() => setHistory([]));
     api.achievements().then(setAch).catch(() => setAch(null));
     api.settings().then((r) => setWeeklyDays(r.weeklyDays ?? 4)).catch(() => undefined);
+    // Svagpunkterna hämtas separat: /stats, som Hem anropar, ska inte bära dem.
+    api.weakPoints().then(setWeak).catch(() => setWeak(null));
   }, [courseId, attempt]);
 
   const days = s?.perDay ?? [];
@@ -143,6 +151,30 @@ export function Stats() {
               </div>
               <ul className="ach-list">{ach.items.map((a) => <AchievementItem key={a.id} a={a} />)}</ul>
             </div>
+          )}
+
+          {weak && (
+            <section className="card" style={{ padding: 16, gap: 10, borderRadius: 16 }} data-testid="weak-points" aria-labelledby="weak-h">
+              <h2 className="sec-title" id="weak-h">Dina svagaste grammatikpunkter</h2>
+              {weak.length === 0 ? (
+                <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }} data-testid="weak-empty">Här visas de grammatikspår du missar mest, när du har minst 10 svar i ett spår de senaste 30 dagarna. <Link to="/samlingar" className="btn-text">Välj ett grammatikspår</Link></p>
+              ) : (
+                <ul className="weak-list">
+                  {weak.map((w) => (
+                    <li key={w.tag} data-testid={`weak-${w.tag}`}>
+                      <div style={{ minWidth: 0 }}>
+                        <h3 style={{ fontSize: 15, fontWeight: 600 }}>{splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}</h3>
+                        <div className="bar" role="progressbar" aria-label={`Träffsäkerhet ${w.name}`} aria-valuenow={w.accuracyPct} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${w.accuracyPct} %`}><div style={{ width: `${w.accuracyPct}%` }} /></div>
+                        <div className="muted" style={{ fontSize: 13 }} lang="sv" data-testid="weak-acc">{accuracyText(w.correct, w.answers)}</div>
+                      </div>
+                      <button className="btn-ghost" style={{ height: 44 }} data-testid={`train-${w.tag}`} onClick={() => { setActiveCollection(w.collection); nav(`/runda/${mode}${roundQuery(w.collection)}`); }}>
+                        Träna {splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           )}
 
           {s.hardest.length > 0 && (

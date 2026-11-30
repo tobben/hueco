@@ -42,7 +42,13 @@ public record ClozeRecord(
     /// Andra ord som också passar i luckan (samma ordklass och böjning, belagda i samma sammanhang i korpusen). Aldrig en distraktor
     /// och aldrig svaret själv. Null i clozes.jsonl från före E15.
     /// </summary>
-    List<string>? Alternatives = null);
+    List<string>? Alternatives = null,
+    /// <summary>Grammatikspåret luckan tränar (slug, se <see cref="GrammarTags"/>); satt bara på luckor i en <c>gram-</c>-samling.</summary>
+    string? GrammarTag = null,
+    /// <summary>Verbets böjning ur spaCy och ändelsekontrollen, t.ex. <c>Mood=Ind|Tense=Past|Person=3|Number=Sing</c>. Null om ordet inte är en verbform.</summary>
+    string? Morph = null,
+    /// <summary>Ordning inom samlingen när lemmats frekvensrang inte duger (ser/estar och por/para växlar mellan formerna). Null = <see cref="FrequencyRank"/>.</summary>
+    int? Order = null);
 
 /// <summary>Steg 6: LLM-bedömning 0–3. Skrivs till quality.jsonl.</summary>
 public record QualityRecord(long SentenceId, int Score, string? Note);
@@ -98,6 +104,8 @@ public sealed class WorkDir(string root)
     public string FormLemmas => Path.Combine(Root, "form_lemmas.json");
     public string LemmaRanks => Path.Combine(Root, "lemma_ranks.json");
     public string Clozes => Path.Combine(Root, "clozes.jsonl");
+    /// <summary>Alla grammatikluckor före urvalet (<c>grammar</c>-steget), så att urvalet kan granskas och göras om.</summary>
+    public string ClozesGrammar => Path.Combine(Root, "clozes.grammar.jsonl");
     /// <summary>Alla luckor före urvalet, så att urvalet kan göras om utan att köra om spaCy.</summary>
     public string ClozesAll => Path.Combine(Root, "clozes.all.jsonl");
     public string Quality => Path.Combine(Root, "quality.jsonl");

@@ -34,12 +34,12 @@ public static class DemoData
 
     public static async Task<DemoSeedSummary?> SeedAsync(ClozeDb db, Guid userId, int courseId, string timeZone, DateTime nowUtc, CancellationToken ct)
     {
-        var total = await db.Clozes.CountAsync(z => !z.Disabled && z.Sentence.CourseId == courseId, ct);
+        var total = await db.Clozes.CountAsync(z => !z.Disabled && z.GrammarTag == null && z.Sentence.CourseId == courseId, ct);
         var target = CardsFor(total);
         if (target == 0) return null;   // tom import: inget att så av
 
         var clozes = (await db.Clozes.AsNoTracking()
-                .Where(z => !z.Disabled && z.Sentence.CourseId == courseId)
+                .Where(z => !z.Disabled && z.GrammarTag == null && z.Sentence.CourseId == courseId)
                 .OrderBy(z => z.Rank).ThenBy(z => z.Id).Take(target)
                 .Select(z => new { z.Id, z.Answer, z.Distractors })
                 .ToListAsync(ct))

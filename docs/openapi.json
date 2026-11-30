@@ -237,6 +237,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "grammarTag": {
+            "nullable": true,
+            "type": "string"
+          },
           "isNew": {
             "type": "boolean"
           },
@@ -248,6 +252,10 @@
             "type": "integer"
           },
           "mode": {
+            "type": "string"
+          },
+          "morph": {
+            "nullable": true,
             "type": "string"
           },
           "note": {
@@ -323,6 +331,13 @@
       "CollectionDto": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
           "learned": {
             "format": "int32",
             "type": "integer"
@@ -1418,6 +1433,33 @@
         "properties": {
           "token": {
             "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WeakPointDto": {
+        "additionalProperties": false,
+        "properties": {
+          "accuracyPct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "answers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "collection": {
+            "type": "string"
+          },
+          "correct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tag": {
             "type": "string"
           }
         },
@@ -3236,6 +3278,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StatsDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Statistik"
+        ]
+      }
+    },
+    "/api/v1/stats/grammar": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WeakPointDto"
+                  },
+                  "type": "array"
                 }
               }
             },

@@ -6,7 +6,7 @@ import type { Mode, Rating, Verdict } from './types';
 /** Ett delat rättningsfall (tests/shared/grading-cases.json). Bara testerna läser filen. */
 export interface GradingCase {
   name: string; mode: Mode; given: string | null; expected: string; reference: string | null; accents: AccentMode;
-  known: string[]; alternatives: string[]; elapsedMs: number; hint: boolean;
+  known: string[]; alternatives: string[]; accentsMatter?: boolean; elapsedMs: number; hint: boolean;
   verdict: Verdict; lenient: boolean; meaningChanged: boolean; alternative: string | null; rating: Rating;
 }
 

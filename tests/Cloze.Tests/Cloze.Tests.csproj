@@ -36,5 +36,6 @@
   <ItemGroup>
     <Content Include="..\fixtures\fsrs-reference.json" Link="fixtures\fsrs-reference.json" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\fixtures\doozan\sentences.tsv" Link="fixtures\doozan\sentences.tsv" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\fixtures\grammar\sentences.jsonl" Link="fixtures\grammar\sentences.jsonl" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

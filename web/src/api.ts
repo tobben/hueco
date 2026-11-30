@@ -8,6 +8,7 @@ import type {
   Achievements,
   AuthResponse,
   CollectionInfo,
+  WeakPoint,
   AdminReport,
   ExplainStatus,
   Explanation,
@@ -314,6 +315,8 @@ export const api = {
   /** Prestationer (E6), härledda ur historiken. Per kurs, som statistiken. */
   achievements: () => req<Achievements>(`${V1}/me/achievements${course(true)}`),
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),
+  /** Svagaste grammatikpunkterna de senaste 30 dagarna (minst 10 svar per spår), svagast först. Egen endpoint så att /stats förblir snabb. */
+  weakPoints: () => req<WeakPoint[]>(`${V1}/stats/grammar${course(true)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
   about: () => req<About>(`${V1}/about`),

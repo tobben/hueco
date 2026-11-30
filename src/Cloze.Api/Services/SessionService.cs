@@ -91,10 +91,20 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
                 .ToListAsync(ct);
 
             var lemmas = new HashSet<string>(due.Select(r => r.Word.Lemma));
+            var skipped = new List<Row>();
             foreach (var r in candidates)
             {
                 if (fresh.Count == newTake) break;
-                if (lemmas.Add(r.Word.Lemma)) fresh.Add(r);
+                // Ser/estar och por/para har bara två och tre olika lemman: där är det formerna, inte lemmat, som varierar.
+                if (r.Cloze.GrammarTag is GrammarTracks.SerEstar or GrammarTracks.PorPara || lemmas.Add(r.Word.Lemma)) fresh.Add(r);
+                else skipped.Add(r);
+            }
+            // Ett litet grammatikspår (imperativ: "mira" och "dar" är en tredjedel av luckorna) har färre olika verb än rundan är lång: fyll då upp med
+            // kort av redan valda verb hellre än att ge en kort runda. Frekvenssamlingarna har gott om olika lemman och berörs inte.
+            foreach (var r in skipped.Where(r => r.Cloze.GrammarTag is not null))
+            {
+                if (fresh.Count == newTake) break;
+                fresh.Add(r);
             }
         }
 
@@ -112,8 +122,10 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
 
     private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId, int startRank)
     {
-        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.Rank >= startRank && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
-        if (!string.IsNullOrEmpty(collection)) q = q.Where(z => z.Collection == collection);
+        // Startrangen (placeringstestet) gäller ordförrådet, inte grammatiken: att man kan ordet "entrar" betyder inte att man kan pretéritum.
+        // Nya grammatikkort kommer bara när man tränar ett spår (samling vald); den vanliga rundan är fortfarande frekvensordningen.
+        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && (z.GrammarTag != null || z.Rank >= startRank) && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
+        q = !string.IsNullOrEmpty(collection) ? q.Where(z => z.Collection == collection) : q.Where(z => z.GrammarTag == null);
         if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);
         return q;
     }
@@ -182,6 +194,8 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
             r.Sentence.AuthorEn,
             Mastery.Percent(r.State, r.Stability),
             r.Note,
-            confusable);
+            confusable,
+            r.Cloze.GrammarTag,
+            r.Cloze.Morph);
     }
 }

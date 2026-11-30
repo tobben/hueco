@@ -68,6 +68,7 @@ public static class AudioStep
                         && quality.TryGetValue(c.SentenceId, out var q) && q.Score >= FilterStep.MinScore
                         && !done.ContainsKey(c.SentenceId))
             .Select(c => c.SentenceId)
+            .Distinct()   // en mening kan ha luckor i flera samlingar
             .Take(limit ?? int.MaxValue)
             .ToList();
 

@@ -12,6 +12,7 @@ import { diffTranslation, type DiffToken } from '../lib/translateDiff';
 import { deriveDictationRating, dictationHint, gradeDictation } from '../lib/dictation';
 import { canSpeak, hasAudio, onPlayingChange, playCard, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
+import { explainForm, grammarCollectionName, grammarRule, isVerbTrack, splitMarked } from '../lib/grammar';
 import { getAuth } from '../lib/auth';
 import { clearRound, loadRound, saveRound } from '../lib/roundResume';
 import { useSettings } from '../lib/settings';
@@ -41,6 +42,8 @@ interface Result {
 const MODES: Mode[] = ['choice', 'type', 'listen', 'translate', 'dictate'];
 
 function collectionLabel(slug: string): string {
+  const track = grammarCollectionName(slug);
+  if (track) return track;
   const top = /^top-(\d+)$/.exec(slug);
   if (top) return `Topp ${Number(top[1]).toLocaleString('sv-SE')}`;
   return slug.replace(/-/g, ' ').replace(/\b(cefr)\b/i, 'CEFR').replace(/\b[a-z]/g, (c) => c.toUpperCase());
@@ -69,6 +72,7 @@ function Pills({ card, mode }: { card: Card; mode: Mode }) {
     <div className="row" style={{ gap: 8, marginTop: 28 }}>
       {mode === 'listen' ? <span className="pill">Lyssna</span> : mode === 'translate' ? <span className="pill">Översätt</span> : mode === 'dictate' ? <span className="pill">Diktamen</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
       <span className="pill">{card.isNew ? 'Ny mening' : 'Repetition'}</span>
+      {isVerbTrack(card.grammarTag) && (mode === 'choice' || mode === 'type') && <span className="pill" data-testid="gram-verb" lang="sv">Verb: <b lang="es" style={{ color: 'var(--text)' }}>{card.lemma}</b></span>}
     </div>
   );
 }
@@ -434,7 +438,9 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
   const reference = card.before + card.answer + card.after;
   const dict = useMemo(() => (res.mode === 'dictate' ? gradeDictation(res.given, reference, card.before.length, card.answer.length, accents) : null), [res.mode, res.given, reference, card.before.length, card.answer.length, accents]);
   // Accenten: betydelsepar (esta/está) förlåts aldrig; annars förlåts den i förlåtande läge (räknas som rätt, men feedbacken säger hur ordet skrivs).
-  const meaning = dict ? dict.accentChangesMeaning : isMeaningPair(card.answer);
+  const meaning = dict ? dict.accentChangesMeaning : (!!card.grammarTag || isMeaningPair(card.answer));
+  const gram = explainForm(card.grammarTag, card.morph, card.lemma, card.answer);
+  const rule = grammarRule(card.grammarTag, card.lemma, card.answer);
   const lenient = res.verdict === 'accent' && accents === 'forgiving' && !meaning;
   const word = (w: string) => <span className="w" lang="es" style={{ fontWeight: 600 }}>{w}</span>;
   const target = word(card.answer);
@@ -445,7 +451,9 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
         detail = <>Rätt ord. Med accent skrivs det {target}.</>;
       } else if (meaning) {
         tone = 'warn'; title = 'Nästan rätt';
-        detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. <b>Accenten ändrar betydelsen</b>: det är två olika ord.</>;
+        detail = card.grammarTag
+          ? <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. <b>Accenten avgör formen</b>: till exempel person eller tempus, så det är två olika former.</>
+          : <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. <b>Accenten ändrar betydelsen</b>: det är två olika ord.</>;
       } else {
         tone = 'warn'; title = 'Nästan rätt';
         detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. Accenten saknas eller är fel (du har valt strikt rättning av accenter).</>;
@@ -531,6 +539,21 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
         {res.mode === 'dictate' && <h2 className="sec-title" data-testid="dictate-heading">Så här lät meningen</h2>}
         <Sentence card={card} reveal />
         <p className="translation" lang="en">{card.translation}</p>
+        {gram && (
+          <section className="gram-note" data-testid="grammar-note" lang="sv" aria-labelledby="gram-h">
+            <h2 className="sec-title" id="gram-h">Grammatik</h2>
+            {(gram.tense || gram.person || gram.lemma) && (
+              <p className="gram-form" data-testid="grammar-form">
+                {[
+                  gram.tense && <span key="t" lang="es">{gram.tense}</span>,
+                  gram.person && <span key="p">{gram.person}</span>,
+                  gram.lemma && <span key="l" lang="es">{gram.lemma} → {gram.answer}</span>,
+                ].filter(Boolean).flatMap((x, i) => (i === 0 ? [x] : [' · ', x]))}
+              </p>
+            )}
+            {rule && <p className="gram-rule" data-testid="grammar-rule">{splitMarked(rule).map((p, i) => p.es ? <i key={i} lang="es">{p.text}</i> : <span key={i}>{p.text}</span>)}</p>}
+          </section>
+        )}
         {res.mode === 'translate' && res.verdict !== 'shown' && given && <TranslateDiffView given={given} reference={card.before + card.answer + card.after} />}
         {res.mode === 'dictate' && res.verdict !== 'shown' && given && <DictationDiffView given={given} reference={reference} />}
       </div>
@@ -688,7 +711,7 @@ export function Round() {
       rating = deriveDictationRating(g, elapsedMs, hint);
     } else {
       // Klienten känner inte kortets godtagbara alternativ (de skickas aldrig före svar): servern kan därför ge `alternative` där vi säger `wrong`.
-      const g = gradeAnswerFull(given, card.answer, cardMode, card.before + card.answer + card.after, { accents, known: card.confusable ?? [] });
+      const g = gradeAnswerFull(given, card.answer, cardMode, card.before + card.answer + card.after, { accents, known: card.confusable ?? [], accentsMatter: !!card.grammarTag });
       verdict = g.verdict;
       rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length), g.lenient);
     }

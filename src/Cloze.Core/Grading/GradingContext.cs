@@ -55,8 +55,9 @@ public sealed class SetWordList(IEnumerable<string> words) : IWordList
 /// Allt rättningen behöver utöver svaret och facit.
 /// <paramref name="Words"/>: känd ordlista (utan den kan ett stavfel inte skiljas från ett annat ord, och alla nära svar blir <c>almost</c>).
 /// <paramref name="Alternatives"/>: andra ord som godtas i luckan (<c>ClozeAlternatives</c>). Ignoreras i flerval, som aldrig släpper igenom något, och i Diktamen.
+/// <paramref name="AccentsMatter"/>: luckan är en grammatiklucka (ADR 0011). Där är accenten ofta själva skillnaden (entro/entró, hable/hablé: annan person eller tempus), så en saknad accent förlåts aldrig, i något accentläge.
 /// </summary>
-public sealed record GradingContext(AccentMode Accents = AccentMode.Forgiving, IWordList? Words = null, IReadOnlyCollection<string>? Alternatives = null)
+public sealed record GradingContext(AccentMode Accents = AccentMode.Forgiving, IWordList? Words = null, IReadOnlyCollection<string>? Alternatives = null, bool AccentsMatter = false)
 {
     public static readonly GradingContext Default = new();
     public IWordList WordList => Words ?? EmptyWordList.Instance;

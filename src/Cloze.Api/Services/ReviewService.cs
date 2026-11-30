@@ -48,7 +48,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
 
         var userId = currentUser.Required();
         var cloze = await db.Clozes.AsNoTracking().Where(c => c.Id == req.ClozeId)
-            .Select(c => new { c.Id, c.Answer, c.CharStart, c.CharLength, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId }).FirstOrDefaultAsync(ct);
+            .Select(c => new { c.Id, c.Answer, c.CharStart, c.CharLength, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId, c.GrammarTag }).FirstOrDefaultAsync(ct);
         // En användare kan bara repetera kurser hen är inskriven i.
         if (cloze is null || !await db.UserCourses.AnyAsync(uc => uc.UserId == userId && uc.CourseId == cloze.CourseId, ct))
             return new Outcome.NotFound();
@@ -94,11 +94,12 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
         else
         {
             // Flerval släpper bara igenom exakt träff: ordlista och alternativ behövs inte (och kostar inget).
-            var context = new GradingContext(accents);
+            // Grammatikluckor: en saknad accent är ofta en annan person eller ett annat tempus (entro/entró) och förlåts aldrig.
+            var context = new GradingContext(accents, AccentsMatter: cloze.GrammarTag is not null);
             if (mode != PlayMode.Choice)
             {
                 var alternatives = await db.ClozeAlternatives.AsNoTracking().Where(a => a.ClozeId == cloze.Id).Select(a => a.Form).ToListAsync(ct);
-                context = new GradingContext(accents, await wordLists.GetAsync(cloze.CourseId, ct), alternatives);
+                context = new GradingContext(accents, await wordLists.GetAsync(cloze.CourseId, ct), alternatives, cloze.GrammarTag is not null);
             }
             var grading = AnswerChecker.Grade(mode, req.Answer, cloze.Answer, cloze.Reference, context);
             verdict = grading.Verdict;

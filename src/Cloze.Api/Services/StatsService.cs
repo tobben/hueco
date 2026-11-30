@@ -73,7 +73,7 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         var reviewedToday = byDay.GetValueOrDefault(window.Today);
 
         var dueByTomorrowEnd = await db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Due < window.DayAfterTomorrowStartUtc).Take(Math.Max(1, settings.MaxReviewsPerDay)).CountAsync(ct);
-        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.Rank >= startRank && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
+        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.GrammarTag == null && z.Rank >= startRank && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
 
         // --- svårast just nu ---
         var recent = now.AddDays(-60);
@@ -110,6 +110,38 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             perWeek,
             shields,
             LevelDto.From(Levels.For(pointsTotal)));
+    }
+
+    /// <summary>
+    /// Svagaste grammatikpunkterna (ADR 0011): träffsäkerhet per grammatikspår de senaste <see cref="GrammarTracks.WindowDays"/> dagarna, svagast först,
+    /// bara spår med minst <see cref="GrammarTracks.MinAnswers"/> svar. Rent härlett ur <c>ReviewLog</c> och <c>Cloze.GrammarTag</c>: ingen egen tabell.
+    /// En träff är rätt, ett godtaget alternativ eller ett stavfel (man kunde formen); en saknad accent räknas som miss i grammatiken, eftersom den ofta
+    /// är hela skillnaden (entro/entró). Egen endpoint så att /stats, som Hem anropar, förblir snabb.
+    /// </summary>
+    public async Task<List<WeakPointDto>> WeakPointsAsync(int courseId, CancellationToken ct)
+    {
+        var since = clock.GetUtcNow().UtcDateTime.AddDays(-GrammarTracks.WindowDays);
+        var rows = await db.ReviewLogs.AsNoTracking()
+            .Where(l => l.CourseId == courseId && l.ReviewedAt >= since)
+            .Join(db.Clozes.Where(z => z.GrammarTag != null), l => l.ClozeId, z => z.Id, (l, z) => new { Tag = z.GrammarTag!, l.Verdict })
+            .GroupBy(x => x.Tag)
+            .Select(g => new
+            {
+                Tag = g.Key,
+                Answers = g.Count(),
+                Correct = g.Count(x => x.Verdict == "correct" || x.Verdict == "alternative" || x.Verdict == "almost"),
+            })
+            .ToListAsync(ct);
+
+        return rows
+            .Where(r => r.Answers >= GrammarTracks.MinAnswers && GrammarTracks.All.Any(t => t.Tag == r.Tag))
+            .Select(r =>
+            {
+                var track = GrammarTracks.All.First(t => t.Tag == r.Tag);
+                return new WeakPointDto(r.Tag, track.Collection, track.Name, r.Answers, r.Correct, (int)Math.Round(100.0 * r.Correct / r.Answers));
+            })
+            .OrderBy(w => w.AccuracyPct).ThenByDescending(w => w.Answers).ThenBy(w => w.Tag, StringComparer.Ordinal)
+            .ToList();
     }
 
     /// <summary>Antal veckor i framstegsdiagrammet: den pågående veckan och de elva före.</summary>

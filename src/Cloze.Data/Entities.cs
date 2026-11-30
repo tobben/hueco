@@ -51,6 +51,16 @@ public class Cloze
     public int Rank { get; set; }
     /// <summary>Avstängd av en administratör (dålig mening). Visas aldrig för någon.</summary>
     public bool Disabled { get; set; }
+    /// <summary>
+    /// Grammatikspåret luckan tränar (<c>preteritum</c>, <c>ser-estar</c>, <c>por-para</c> …, se docs/adr/0011) och därmed samlingen <c>gram-&lt;spår&gt;</c>.
+    /// Null för luckor i frekvenssamlingarna (och för rader från före grammatikspåren).
+    /// </summary>
+    public string? GrammarTag { get; set; }
+    /// <summary>
+    /// Verbformens böjning som en liten sträng, t.ex. <c>Mood=Ind|Tense=Past|Person=3|Number=Sing</c> (spaCy kontrollerad mot ändelsen). Person kan vara
+    /// <c>1/3</c> när formen är densamma för båda. Null om luckan inte är en verbform. Förklaras på svenska på feedbackkortet.
+    /// </summary>
+    public string? Morph { get; set; }
 }
 
 /// <summary>
