@@ -18,14 +18,21 @@ public class AuthOptions
     public int RefreshReuseGraceSeconds { get; set; } = 10;
     public int MinPasswordLength { get; set; } = 10;
 
-    /// <summary>Max antal anrop per minut och IP mot /auth/*. Bromsar gissning av lösenord.</summary>
+    /// <summary>Max antal anrop per minut och IP (IPv6 räknas per /64) mot /auth/* utom /refresh. Bromsar gissning av lösenord.</summary>
     public int RateLimitPerMinute { get; set; } = 10;
 
+    /// <summary>Max antal förnyelser (/auth/refresh) per minut och IP. Högre än inloggning: appen förnyar i bakgrunden, ofta från flera flikar.</summary>
+    public int RefreshRateLimitPerMinute { get; set; } = 60;
+
+    /// <summary>Max antal försök per normaliserad e-postadress mot /login respektive /forgot-password inom <see cref="RateLimitEmailWindowMinutes"/>, oavsett IP.</summary>
+    public int RateLimitPerEmail { get; set; } = 10;
+    public int RateLimitEmailWindowMinutes { get; set; } = 15;
+
     /// <summary>
-    /// Den första som registrerar sig övertar data från tiden före konton (migrerad från en användare).
-    /// Slå av om databasen delas av flera från start.
+    /// ENGÅNGSÅTGÄRD vid uppgradering från enanvändartiden: den första som registrerar sig övertar då den gamla datan. Av som standard, eftersom en
+    /// främling annars kan hinna före ägaren. Slå på (<c>Auth__AdoptLegacyData=true</c>) bara medan du själv registrerar ägarkontot, och slå av igen efteråt.
     /// </summary>
-    public bool AdoptLegacyData { get; set; } = true;
+    public bool AdoptLegacyData { get; set; }
 
     /// <summary>
     /// Kräv bekräftad e-postadress. Obekräftade användare får bara hämta sin profil, skicka om verifieringsmejlet och logga ut.
@@ -43,6 +50,9 @@ public class AuthOptions
     /// <summary>Minsta tid mellan två mejl av samma sort till samma användare (skydd mot mejlbombning).</summary>
     public int EmailThrottleSeconds { get; set; } = 60;
 
-    /// <summary>E-postadresser som får rollen admin vid registrering.</summary>
+    /// <summary>
+    /// E-postadresser som har rollen admin, under förutsättning att adressen är VERIFIERAD. Rollen räknas ut vid varje anrop (den ligger inte i
+    /// token), så en adress som tas bort härifrån förlorar admin direkt efter omstart, och en som verifieras får admin utan ny inloggning.
+    /// </summary>
     public string[] AdminEmails { get; set; } = [];
 }

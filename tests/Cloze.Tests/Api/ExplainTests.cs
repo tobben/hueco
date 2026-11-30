@@ -100,6 +100,7 @@ public class ExplainTests
             db.Clozes.Add(new Cloze.Data.Cloze { Id = 9100, SentenceId = 9100, WordId = 9100, CharStart = 11, CharLength = 4, Answer = "pain", Collection = "t", Rank = 1, Distractors = ["a", "b", "c"] });
         });
         var http = (await f.RegisterVerifiedAsync()).Http;
+        f.Init(db => db.UserCourses.RemoveRange(db.UserCourses.Where(c => c.CourseId == 2)));   // nya konton skrivs in i alla kurser: ta bort franskan
 
         Assert.Equal(HttpStatusCode.NotFound, (await Ask(http, 424242)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Ask(http, 9100)).StatusCode);   // franska: inte inskriven

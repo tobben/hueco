@@ -9,4 +9,5 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0002](0002-mobil-med-capacitor.md) | PWA nu, mobilapp via Capacitor sedan | Beslutad, ej provad på enhet |
 | [0003](0003-repetition-fsrs-och-mastery.md) | FSRS som motor, "% mastered" som visning | Beslutad |
 | [0004](0004-konton-och-datamodell.md) | Konton, isolering och kontrakt-först | Beslutad |
+| [0005](0005-sessioner-och-nycklar.md) | Sessioner, roller, nycklar och hastighetsgränser | Beslutad |
 | [0006](0006-kostnadsskydd-och-gränser.md) | Kostnadsskydd och gränser | Beslutad |

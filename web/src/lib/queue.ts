@@ -56,10 +56,13 @@ export async function queueSize(userId: string | undefined = getAuth().user?.id)
   return (await all()).filter((i) => i.userId === userId).length;
 }
 
-/** Tar bort allt som hör till en användare (vid kontoradering). */
-export async function purgeUser(userId: string) {
+/**
+ * Tar bort allt lokalt som hör till en användare: cachade rundor, sparad halvfärdig runda och (som standard) offline-kön.
+ * Vid kontoradering tas allt bort. Vid utloggning anges `keepQueue`: osynkade svar får inte gå förlorade (se leaveAccount.ts).
+ */
+export async function purgeUser(userId: string, opts: { keepQueue?: boolean } = {}) {
   for (const k of await cache.keys()) if (k.startsWith(`${userId}:`)) await cache.del(k);
-  for (const it of await all()) if (it.userId === userId) await queue.del(it.id);
+  if (!opts.keepQueue) for (const it of await all()) if (it.userId === userId) await queue.del(it.id);
   clearRound(userId);
   notify();
 }

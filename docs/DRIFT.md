@@ -6,7 +6,8 @@ Praktisk handbok för att köra Hueco. Allt här är provat där det står, anna
 
 ```bash
 cp .env.example .env
-# Redigera .env: POSTGRES_PASSWORD, HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
+# Redigera .env: POSTGRES_PASSWORD (openssl rand -base64 24), HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
+# (båda hemligheterna är tomma i .env.example med flit: compose startar inte förrän de är ifyllda, och API:t vägrar platshållare)
 # och e-post: EMAIL_PROVIDER måste väljas (smtp + EMAIL_SMTP_HOST m.fl.), compose startar inte med tomt värde
 docker compose up -d --build
 ```
@@ -21,7 +22,8 @@ docker compose up -d --build
   **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server. Det gäller även
   ändringen till icke-root i `Dockerfile`: den är granskad och `dotnet publish`-utdata är kontrollerat läsbart för alla, men själva bygget och starten som `app` är **inte provkörda**.
   Prova `docker compose up -d --build` och `docker compose logs api` innan du litar på den.
-* Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se` och registrera dig med den adressen. Rollen ligger i inloggningen, så logga ut och in igen om du ändrar den.
+* Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se`, starta om, registrera dig med den adressen och **bekräfta e-postadressen** (utan verifiering ingen admin). Rollen räknas ut vid varje anrop: ingen ny inloggning behövs, och en adress du tar bort ur listan förlorar admin vid nästa omstart.
+* **Äldre databas med data från före konton:** sätt `Auth__AdoptLegacyData=true`, starta, registrera ditt konto (du övertar datan) och **ta bort flaggan igen** och starta om. Standard är av, så att en främling inte kan hinna före dig.
 
 ## 2. Innehåll (import)
 
@@ -67,7 +69,7 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 | Situation | Gör så |
 |---|---|
 | Byta signeringsnyckel | Sätt ny `HUECO_SIGNING_KEY` och starta om. **Alla loggas ut.** |
-| Misstänkt läcka av en användares konto | `update "RefreshTokens" set "RevokedAt" = now() where "UserId" = '…' and "RevokedAt" is null;` (användaren loggas ut inom en timme, access-token gäller så länge) |
+| Misstänkt läcka av en användares konto | `update "RefreshTokens" set "RevokedAt" = now() where "UserId" = '…' and "RevokedAt" is null; update "Users" set "SessionsValidFrom" = now() where "Id" = '…';` (loggar ut direkt, även access-token; användaren kan också göra *Logga ut överallt* i appen) |
 | Misstänkt läcka av systemet | Byt signeringsnyckel, återkalla alla refresh-tokens, byt databaslösenord och SMTP-/API-nycklar |
 | Någon ber om sin data / radering | Användaren gör det själv i appen (Inställningar → Konto). Export och radering är fullständiga och testade |
 | Dålig mening rapporterad | `/admin/rapporter` (roll admin): stäng av meningen för alla |
@@ -86,9 +88,11 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true`) så att alla ser ut att komma från proxyn.
 * **Återställningsmejl kommer inte:** SMTP-uppgifterna är fel (eller `EMAIL_ALLOW_LOG_IN_PRODUCTION=true` med `log`: länkarna hamnar då i API-loggen, `docker compose logs api`). Fel vid sändning loggas men visas aldrig för användaren.
-* **`API:t startar inte i produktion`:** `Auth__SigningKey` (minst 32 tecken) eller `Email__Provider` saknas, eller `Email__Provider` är `log` utan `Email__AllowLogProviderInProduction=true`, med avsikt.
+* **`API:t startar inte i produktion`:** `Auth__SigningKey` saknas, är kortare än 32 tecken, är en känd platshållare eller har låg entropi (skapa en med `openssl rand -base64 48`); databaslösenordet är en platshållare (`cloze`, `postgres`, `byt-mig`); `Email__Provider` saknas; eller `Email__Provider` är `log` utan `Email__AllowLogProviderInProduction=true`. Allt med avsikt.
 * **Användare får 429 på svar:** `Security__UserRateLimitPerMinute` är satt för lågt. Svaret har `Retry-After`.
 * **Förklaring ger 403 `email_not_verified`:** användaren har inte bekräftat sin e-post (krävs för förklaringar). `429 busy` / `global_limit_reached`: se avsnitt 7.
+* **Inloggning ger 429 för en enskild adress:** högst 10 försök per adress och 15 minuter (`Retry-After` anger hur länge). Gränsen ligger i minnet och nollställs vid omstart.
+* **Alla fick 401 direkt efter uppgraderingen till 0005:** äldre access-tokens saknar `iat` och avvisas en gång; appen förnyar med sin refresh-token och användaren märker inget.
 * **Alla loggas ut efter omstart:** signeringsnyckeln är inte satt, och en tillfällig används (bara tillåtet i utveckling).
 * **Tomt i appen:** databasen har inget innehåll ännu, kör importen (avsnitt 2).
 

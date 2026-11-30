@@ -53,6 +53,9 @@ public sealed class PgDatabase : IDisposable
 
 public sealed class PgApiFactory(string connectionString, Action<IServiceCollection>? configure = null) : WebApplicationFactory<Program>
 {
+    /// <summary>Övertagande av gammal data är avstängt som standard; uppgraderingstestet slår på det.</summary>
+    public bool AdoptLegacyData { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -63,6 +66,8 @@ public sealed class PgApiFactory(string connectionString, Action<IServiceCollect
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = "10000",
             ["Explain:MaxConcurrent"] = "64",
+            ["Auth:RateLimitPerEmail"] = "10000",
+            ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
             ["Auth:RefreshReuseGraceSeconds"] = "0",   // strikt stöldupptäckt i dessa tester (marginalen testas separat med styrd klocka)
         }));
         if (configure is not null) builder.ConfigureServices(configure);
@@ -181,13 +186,15 @@ public class PostgresTests
             Assert.Equal((10, 50), (s.RoundSize, s.MaxReviewsPerRound));   // standardvärden för rader som fanns före kolumnerna
             Assert.Equal(0, await db.ReviewLogs.IgnoreQueryFilters().SumAsync(l => l.Points));   // historiska svar har ingen poäng
             Assert.Equal(1, await db.UserCourses.CountAsync(c => c.UserId == User.LegacyId && c.CourseId == 1));
+            // Nya kolumnen SessionsValidFrom får ett datum före alla nyutfärdade tokens på befintliga rader.
+            Assert.Equal(new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc), (await db.Users.SingleAsync(u => u.Id == User.LegacyId)).SessionsValidFrom.ToUniversalTime());
         }
         var defaults = await new NpgsqlCommandRunner(pg.ConnectionString).ScalarAsync(
             """SELECT count(*) FROM information_schema.columns WHERE column_default IS NOT NULL AND column_name IN ('UserId','CourseId') AND table_name IN ('Cards','ReviewLogs','Settings','Sentences','Words')""");
         Assert.Equal(0L, defaults);
 
         // 4. Den första som registrerar sig övertar datan, och ser den via API:t.
-        using var f = new PgApiFactory(pg.ConnectionString);
+        using var f = new PgApiFactory(pg.ConnectionString) { AdoptLegacyData = true };
         var (http, auth) = await f.RegisterAsync("agare@example.se");
         Assert.Equal(User.LegacyId, auth.User.Id);
         var settings = J(await http.GetAsync("/api/v1/settings"));

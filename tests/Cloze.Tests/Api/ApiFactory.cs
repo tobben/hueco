@@ -10,6 +10,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Cloze.Tests.Api;
@@ -31,7 +32,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
 
     /// <summary>Långlivad som standard så att tester som flyttar klockan dagar framåt inte tappar sin inloggning. Token-utgång testas separat.</summary>
     public int AccessTokenMinutes { get; init; } = 60 * 24 * 365 * 60;
-    public bool AdoptLegacyData { get; init; } = true;
+    /// <summary>Null = appens egen standard (av). Tester som förutsätter övertagande sätter true.</summary>
+    public bool? AdoptLegacyData { get; init; }
+    /// <summary>Per normaliserad e-post mot /login och /forgot-password. Högt som standard så att tester inte stöter på gränsen av misstag.</summary>
+    public int RateLimitPerEmail { get; init; } = 10_000;
+    public int RefreshRateLimitPerMinute { get; init; } = 10_000;
+    /// <summary>E-postsändaren väntar på att testet släpper den: bevisar att anropen inte väntar in sändningen.</summary>
+    public bool EmailSenderBlocks { get; init; }
+    public BlockingEmailSender Blocker { get; } = new();
+    /// <summary>Allt som API:t loggar (formaterat, inklusive undantag).</summary>
+    public CapturingLoggerProvider Logs { get; } = new();
     public bool RequireVerifiedEmail { get; init; }
     public string? AdminEmail { get; init; }
     public int RefreshReuseGraceSeconds { get; init; } = 10;
@@ -62,7 +72,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public bool EmailSenderThrows { get; init; }
 
     /// <summary>Alla mejl som API:t "skickat".</summary>
-    public CapturingEmailSender Emails { get; } = new();
+    public CapturingEmailSender Emails { get; }
+
+    public ApiFactory()
+    {
+        // Utskicket sker i bakgrunden. Läsningar av Emails väntar in att kön tömts, så att testerna blir deterministiska.
+        Emails = new CapturingEmailSender(() => Services.GetRequiredService<Cloze.Api.BackgroundJobs>().WhenIdleAsync(TimeSpan.FromSeconds(20)));
+    }
+
+    /// <summary>Väntar tills bakgrundskön (mejl) är tom.</summary>
+    public Task DrainAsync() => Services.GetRequiredService<Cloze.Api.BackgroundJobs>().WhenIdleAsync(TimeSpan.FromSeconds(20));
 
     private readonly SqliteConnection _connection = new("DataSource=:memory:");
 
@@ -70,18 +89,23 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     {
         _connection.Open();
         builder.UseEnvironment(Environment);
+        builder.ConfigureLogging(l => l.AddProvider(Logs));
         // Program.cs läser en del konfiguration innan testets inställningar läggs på, så de som styr uppstarten sätts som host-inställningar.
-        builder.UseSetting("Auth:SigningKey", "test-signing-key-test-signing-key-0123456789");
+        // Production avvisar kända platshållare och nycklar med låg entropi (säkerhetsgranskning H1), så där används en riktig nyckel.
+        builder.UseSetting("Auth:SigningKey", Environment == "Development" ? TestSigningKey : StrongTestKey);
+        // Production nekar även platshållarlösenord i anslutningssträngen. Databasen byts ändå ut mot SQLite nedan.
+        if (Environment != "Development") builder.UseSetting("ConnectionStrings:Cloze", "Host=localhost;Database=x;Username=cloze;Password=en-lang-slumpad-hemlighet-9f3k2j");
+        if (AdoptLegacyData is { } adopt) builder.UseSetting("Auth:AdoptLegacyData", adopt.ToString());
         foreach (var (key, value) in ExtraSettings) builder.UseSetting(key, value);
         if (AdminEmail is not null) builder.UseSetting("Auth:AdminEmails:0", AdminEmail);
         for (var i = 0; i < MediaSources.Length; i++)
             builder.UseSetting($"Security:MediaSources:{i}", MediaSources[i]);
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>
         {
-            ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = RateLimitPerMinute.ToString(),
             ["Auth:AccessTokenMinutes"] = AccessTokenMinutes.ToString(),
-            ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
+            ["Auth:RateLimitPerEmail"] = RateLimitPerEmail.ToString(),
+            ["Auth:RefreshRateLimitPerMinute"] = RefreshRateLimitPerMinute.ToString(),
             ["Auth:RequireVerifiedEmail"] = RequireVerifiedEmail.ToString(),
             ["Auth:RefreshReuseGraceSeconds"] = RefreshReuseGraceSeconds.ToString(),
             ["Auth:PublicUrl"] = "https://hueco.test",
@@ -93,7 +117,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["Security:ExportRateLimitPerMinute"] = ExportRateLimitPerMinute.ToString(),
             ["Web:Directory"] = WebDirectory ?? "",
             ["Database:MigrateOnStartup"] = "false",
-        }.Concat(ExtraSettings).ToDictionary(kv => kv.Key, kv => kv.Value)));
+        }));
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<DbContextOptions<ClozeDb>>();
@@ -109,7 +133,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             }
             else s.AddDbContext<ClozeDb>(o => o.UseSqlite(_connection));
             s.RemoveAll<Cloze.Api.Email.IEmailSender>();
-            if (EmailSenderThrows) s.AddSingleton<Cloze.Api.Email.IEmailSender, ThrowingEmailSender>();
+            if (EmailSenderBlocks) s.AddSingleton<Cloze.Api.Email.IEmailSender>(Blocker);
+            else if (EmailSenderThrows) s.AddSingleton<Cloze.Api.Email.IEmailSender, ThrowingEmailSender>();
             else s.AddSingleton<Cloze.Api.Email.IEmailSender>(Emails);
             Explainer.EnabledFlag = ExplainerEnabled;
             s.RemoveAll<Cloze.Api.Explain.IExplainer>();
@@ -119,6 +144,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         });
     }
 
+    /// <summary>Bekräftar adressen med länken i det senaste mejlet till den.</summary>
+    public async Task VerifyEmailAsync(string email)
+    {
+        var r = await CreateClient().PostAsJsonAsync("/api/v1/auth/verify-email", new { token = Emails.LastToken(email) });
+        r.EnsureSuccessStatusCode();
+    }
+
+    public const string TestSigningKey = "test-signing-key-test-signing-key-0123456789";
+    /// <summary>Slumpliknande nyckel för tester som startar API:t i Production (där platshållare och låg entropi nekas).</summary>
+    public const string StrongTestKey = "q7Zk2mV9xR4tB8nW1cY6pL3fH0jD5sA/G+eU=TrMiOvXbNaQzKwEyCuFhSgJdPl";
     public const string DefaultPassword = "correct-horse-battery";
 
     /// <summary>Registrerar en användare och ger en HttpClient som redan har rätt Authorization-header.</summary>
@@ -180,10 +215,17 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     }
 }
 
-public sealed class CapturingEmailSender : Cloze.Api.Email.IEmailSender
+public sealed class CapturingEmailSender(Func<Task>? whenIdle = null) : Cloze.Api.Email.IEmailSender
 {
     private readonly List<Cloze.Api.Email.EmailMessage> _sent = [];
-    public IReadOnlyList<Cloze.Api.Email.EmailMessage> Sent { get { lock (_sent) return _sent.ToList(); } }
+    public IReadOnlyList<Cloze.Api.Email.EmailMessage> Sent
+    {
+        get
+        {
+            whenIdle?.Invoke().GetAwaiter().GetResult();   // utskicket sker i bakgrunden: vänta in kön
+            lock (_sent) return _sent.ToList();
+        }
+    }
 
     public Task SendAsync(Cloze.Api.Email.EmailMessage message, CancellationToken ct)
     {
@@ -233,9 +275,41 @@ public sealed class FakeExplainer : Cloze.Api.Explain.IExplainer
     }
 }
 
+public sealed class CapturingLoggerProvider : Microsoft.Extensions.Logging.ILoggerProvider
+{
+    private readonly List<string> _lines = [];
+    public IReadOnlyList<string> Lines { get { lock (_lines) return _lines.ToList(); } }
+    public Microsoft.Extensions.Logging.ILogger CreateLogger(string categoryName) => new L(this, categoryName);
+    public void Dispose() { }
+
+    private sealed class L(CapturingLoggerProvider p, string category) : Microsoft.Extensions.Logging.ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+        public void Log<TState>(Microsoft.Extensions.Logging.LogLevel logLevel, Microsoft.Extensions.Logging.EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+        {
+            lock (p._lines) p._lines.Add($"{logLevel} {category}: {formatter(state, exception)}{(exception is null ? "" : "\n" + exception)}");
+        }
+    }
+}
+
+/// <summary>Skickar inget förrän testet anropar <see cref="Release"/>. Räknar anrop.</summary>
+public sealed class BlockingEmailSender : Cloze.Api.Email.IEmailSender
+{
+    private readonly TaskCompletionSource _gate = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _calls;
+    public int Calls => Volatile.Read(ref _calls);
+    public void Release() => _gate.TrySetResult();
+    public async Task SendAsync(Cloze.Api.Email.EmailMessage message, CancellationToken ct)
+    {
+        Interlocked.Increment(ref _calls);
+        await _gate.Task.WaitAsync(ct);
+    }
+}
+
 public sealed class ThrowingEmailSender : Cloze.Api.Email.IEmailSender
 {
-    public Task SendAsync(Cloze.Api.Email.EmailMessage message, CancellationToken ct) => throw new InvalidOperationException("SMTP-servern svarar inte");
+    public Task SendAsync(Cloze.Api.Email.EmailMessage message, CancellationToken ct) => throw new InvalidOperationException($"SMTP-servern avvisade {message.To}: {message.Body}");
 }
 
 public sealed record TestUser(HttpClient Http, Guid Id, string Email, AuthResponse Auth);

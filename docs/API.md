@@ -14,6 +14,10 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 * **Marginal vid återanvändning:** används samma refresh-token två gånger inom 10 sekunder (flera flikar förnyar samtidigt) får även den som kommer sist en ny
   token i samma familj, i stället för att loggas ut. Efter marginalen räknas återanvändning som stöld och hela familjen återkallas.
 * `change-password`, `change-email` och `DELETE /me` har samma hastighetsgräns som inloggning (en stulen token ska inte kunna gissa lösenordet).
+* **Hastighetsgränser:** per IP mot `/auth/*` (IPv6 per /64), per e-postadress (gemener, utan blanksteg) mot `/login` och `/forgot-password` (10 per 15 min), och en egen, högre gräns för `/auth/refresh`.
+  Överskrids en gräns svarar servern `429` med `Retry-After` (sekunder).
+* **Access-token** bär `sub` och `iat`, men inte rollen. Efter `logout-all`, lösenordsbyte och lösenordsåterställning ger äldre access-tokens `401` direkt. `role` i svaren (`/me`, `user`) är den aktuella rollen:
+  `admin` kräver att adressen står i `Auth:AdminEmails` och är bekräftad.
 
 ### POST /api/v1/auth/register
 
@@ -26,10 +30,10 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 
 `400` vid ogiltig e-post eller ett lösenord som är kortare än 10 tecken, bland de vanligaste (till exempel `1234567890`, `password123`), en ren upprepning eller
 talföljd, eller samma som e-postadressen. Samma regler gäller vid `reset-password` och `change-password`. `409` om e-posten redan finns.
-Den första registreringen på en databas med data från före konton **övertar** den datan (migrering från en användare).
+Har servern `Auth:AdoptLegacyData=true` (engångsåtgärd vid uppgradering, av som standard) **övertar** den första registreringen på en databas med data från före konton den datan.
 
 ### POST /api/v1/auth/login
-`{ "email", "password" }` → `200` samma svar som register. `401` vid fel uppgifter (samma svar oavsett om e-posten finns).
+`{ "email", "password" }` → `200` samma svar som register. `401` vid fel uppgifter (samma svar oavsett om e-posten finns). `429` med `Retry-After` efter för många försök mot samma adress.
 
 ### POST /api/v1/auth/refresh
 `{ "refreshToken" }` → `200` nytt par (access + refresh). `401` om ogiltig, utgången eller redan använd.
@@ -82,7 +86,7 @@ länken fungerar**. Samma sorts mejl skickas högst en gång per minut och anvä
 * `POST /api/v1/auth/verify-email` `{ "token" }` → `204`, annars `400 { "error", "code": "invalid_token" }` (använd, utgången eller okänd).
   Gäller i 48 timmar.
 * `POST /api/v1/auth/resend-verification` (kräver token) → `204`. Tyst om adressen redan är bekräftad.
-* `POST /api/v1/auth/forgot-password` `{ "email" }` → **alltid** `204`, oavsett om adressen finns (så att man inte kan lista konton).
+* `POST /api/v1/auth/forgot-password` `{ "email" }` → `204` direkt, oavsett om adressen finns (så att man inte kan lista konton). Allt arbete och mejlet sker i bakgrunden, så svarstiden avslöjar inget. `429` med `Retry-After` efter för många försök mot samma adress.
 * `POST /api/v1/auth/reset-password` `{ "token", "newPassword" }` → `204`. `400` med `code: "invalid_token"` om länken är ogiltig, eller
   `400` med `error` om lösenordet är för kort (länken **förbrukas inte** av ett för svagt lösenord). Gäller i 2 timmar. Alla sessioner
   återkallas och adressen räknas som bekräftad.

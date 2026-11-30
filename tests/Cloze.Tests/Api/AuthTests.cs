@@ -318,7 +318,7 @@ public class AuthTests
     [Fact]
     public async Task First_registration_adopts_data_from_before_accounts_and_the_second_user_gets_a_clean_slate()
     {
-        using var f = new ApiFactory();
+        using var f = new ApiFactory { AdoptLegacyData = true };
         f.Init(db =>
         {
             Seed.Clozes(db, 5);
