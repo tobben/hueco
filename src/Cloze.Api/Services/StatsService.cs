@@ -12,7 +12,11 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
     /// <summary>Hur långa bitar av historiken som hämtas när en streak fortsätter bakom de senaste 30 dagarna (högst fem frågor på 400 dagar).</summary>
     private const int OlderChunkDays = 90;
 
-    public async Task<StatsDto> GetAsync(int courseId, CancellationToken ct)
+    /// <param name="includeProgress">
+    /// Räkna ut veckoserierna (<see cref="StatsDto.PerWeek"/>). De kostar en läsning av de senaste 12 veckornas loggrader, så Hem, som bara
+    /// behöver streak och dagens siffror, frågar inte efter dem; Statistik gör det.
+    /// </param>
+    public async Task<StatsDto> GetAsync(int courseId, bool includeProgress, CancellationToken ct)
     {
         var settings = await settingsService.GetAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
@@ -59,11 +63,14 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         }
 
         // --- inlärda lemman ---
-        var learned = await db.Cards.AsNoTracking()
+        // Alla inlärda kort hämtas en gång: de ger både dagens total och, för kort som inte rörts de senaste 12 veckorna, veckodiagrammets utgångsläge.
+        var weeksFirstMonday = FirstWeekStart(window.Today);
+        var windowStartUtc = window.StartOfDayUtc(weeksFirstMonday);
+        var learnedCards = await db.Cards.AsNoTracking()
             .Where(c => c.Cloze.Sentence.CourseId == courseId && c.State == CardState.Review && c.Stability >= LearnedStabilityDays)
-            .Select(c => c.Cloze.Word.Lemma)
-            .Distinct()
-            .CountAsync(ct);
+            .Select(c => new { c.Cloze.Word.Lemma, c.LastReview })
+            .ToListAsync(ct);
+        var learned = learnedCards.Select(c => c.Lemma).Distinct().Count();
 
         var weekAgo = now.AddDays(-7);
         var learnedThisWeek = await db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId)
@@ -106,6 +113,11 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         var pointsWeek = await pointLogs.Where(l => l.ReviewedAt >= now.AddDays(-7)).SumAsync(l => (int?)l.Points, ct) ?? 0;
         var pointsTotal = await pointLogs.SumAsync(l => (int?)l.Points, ct) ?? 0;
 
+        // --- framsteg per vecka (E14-03) ---
+        IReadOnlyList<WeekDto> perWeek = includeProgress
+            ? await WeeklyAsync(courseId, window, weeksFirstMonday, windowStartUtc, learnedCards.Where(c => c.LastReview is null || c.LastReview < windowStartUtc).Select(c => c.Lemma).ToHashSet(), ct)
+            : [];
+
         return new StatsDto(
             streak,
             learned,
@@ -117,6 +129,47 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             new TomorrowStatsDto(Math.Min(dueByTomorrowEnd, settings.MaxReviewsPerDay), Math.Min(newAvailable, settings.NewPerDay)),
             hardest.Distinct().Take(4).ToList(),
             new PointsDto(pointsToday, pointsWeek, pointsTotal),
-            new GoalDto(settings.DailyGoalPoints, pointsToday, settings.DailyGoalPoints > 0 && pointsToday >= settings.DailyGoalPoints));
+            new GoalDto(settings.DailyGoalPoints, pointsToday, settings.DailyGoalPoints > 0 && pointsToday >= settings.DailyGoalPoints),
+            perWeek);
+    }
+
+    /// <summary>Antal veckor i framstegsdiagrammet: den pågående veckan och de elva före.</summary>
+    public const int WeekCount = 12;
+
+    /// <summary>Måndag (ISO-vecka) i den äldsta veckan, i användarens tidszon.</summary>
+    private static DateOnly FirstWeekStart(DateOnly today) =>
+        today.AddDays(-(((int)today.DayOfWeek + 6) % 7) - 7 * (WeekCount - 1));
+
+    /// <summary>
+    /// Inlärda ord och poäng per vecka, 12 veckor, äldst först. Veckan börjar måndag i användarens tidszon; den sista är pågående (måndag till nu).
+    /// Inlärda ord = antal lemman som var inlärda (stabilitet ≥ 60 dagar) vid veckans slut, rekonstruerat enligt <see cref="LearnedHistory"/>.
+    /// </summary>
+    private async Task<IReadOnlyList<WeekDto>> WeeklyAsync(int courseId, DayWindow window, DateOnly firstMonday, DateTime windowStartUtc, HashSet<string> untouchedLearned, CancellationToken ct)
+    {
+        int Bucket(DateTime utc) => Math.Clamp((window.ToLocalDate(utc).DayNumber - firstMonday.DayNumber) / 7, 0, WeekCount - 1);
+
+        // Loggraderna hämtas utan join (lemmat följer med kortet) och bara i fönstret.
+        var rows = await db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= windowStartUtc)
+            .Select(l => new { l.Id, l.ClozeId, l.ReviewedAt, l.Rating, l.WasNew, l.Points, l.BeforeJson })
+            .ToListAsync(ct);
+        var touched = await db.Cards.AsNoTracking()
+            .Where(c => c.Cloze.Sentence.CourseId == courseId && c.LastReview >= windowStartUtc)
+            .Select(c => new LearnedCard(c.ClozeId, c.Cloze.Word.Lemma, c.State, c.Stability, c.LastReview))
+            .ToListAsync(ct);
+
+        var logs = rows.Select(r =>
+        {
+            var before = CardSnapshot.FromJson(r.BeforeJson);
+            return new LearnedLog(r.Id, r.ClozeId, r.ReviewedAt, (Rating)r.Rating, r.WasNew,
+                before is null ? null : new CardMemory(before.State, before.Stability, before.Difficulty, before.LastReview, before.Reps, before.Lapses));
+        });
+        var learnedPerWeek = LearnedHistory.CountPerWeek(WeekCount, Bucket, untouchedLearned, touched, logs, new FsrsScheduler());
+
+        var points = new int[WeekCount];
+        foreach (var r in rows) points[Bucket(r.ReviewedAt)] += r.Points;
+
+        return Enumerable.Range(0, WeekCount)
+            .Select(w => new WeekDto(firstMonday.AddDays(7 * w).ToString("yyyy-MM-dd"), learnedPerWeek[w], points[w]))
+            .ToList();
     }
 }

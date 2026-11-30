@@ -1100,6 +1100,12 @@
             },
             "type": "array"
           },
+          "perWeek": {
+            "items": {
+              "$ref": "#/components/schemas/WeekDto"
+            },
+            "type": "array"
+          },
           "points": {
             "$ref": "#/components/schemas/PointsDto"
           },
@@ -1205,6 +1211,23 @@
         "properties": {
           "token": {
             "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WeekDto": {
+        "additionalProperties": false,
+        "properties": {
+          "learnedLemmas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "points": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weekStart": {
             "type": "string"
           }
         },
@@ -2662,6 +2685,13 @@
             "schema": {
               "format": "int32",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "progress",
+            "schema": {
+              "type": "boolean"
             }
           }
         ],

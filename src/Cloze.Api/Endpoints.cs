@@ -150,9 +150,9 @@ public static class Endpoints
                 return await svc.SetStartRankAsync(courseId, req.StartRank, ct) ? Results.NoContent() : NoCourse();
             }).WithTags("Kurser").Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
-        api.MapGet("/stats", async (int? course, StatsService stats, CourseContext courses, CancellationToken ct) =>
+        api.MapGet("/stats", async (int? course, bool? progress, StatsService stats, CourseContext courses, CancellationToken ct) =>
                 await courses.ResolveAsync(course, ct) is { } courseId
-                    ? Results.Ok(await stats.GetAsync(courseId, ct))
+                    ? Results.Ok(await stats.GetAsync(courseId, progress == true, ct))
                     : NoCourse())
             .WithTags("Statistik").Produces<StatsDto>().Produces<ErrorDto>(404);
 
