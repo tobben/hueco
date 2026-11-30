@@ -47,7 +47,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
     await p.goto(base + '/runda/choice');
     await p.waitForSelector('.option');
-    ok(await p.locator('.keyhint').first().isVisible(), 'sifferhintar syns på dator (mus finns)');
+    ok(await p.locator('.option').first().evaluate((el) => getComputedStyle(el, '::before').content) === '"1"', 'sifferhintar syns på dator (mus finns), utan att ändra knappens text');
+    ok((await p.locator('.option').first().innerText()).trim() === (await p.locator('.option').first().textContent()).trim() && !/^\d/.test((await p.locator('.option').first().textContent()).trim()), 'knappens text är bara ordet, utan siffra');
     await p.keyboard.press('2');
     await p.waitForSelector('text=/Nästa|Fortsätt/');
     await sleep(500);

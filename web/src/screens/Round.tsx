@@ -110,7 +110,7 @@ function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
         )}
       </div>
       <div className="options">
-        {opts.map((o, i) => <button key={o} className="option" onClick={() => onAnswer(o, false)}><span className="keyhint" aria-hidden="true">{i + 1}</span>{o}</button>)}
+        {opts.map((o, i) => <button key={o} className="option" data-key={i + 1} onClick={() => onAnswer(o, false)}>{o}</button>)}
       </div>
       <button className="btn-text" style={{ marginTop: 14 }} onClick={() => onAnswer(null, false)}>Visa svaret</button>
     </>
