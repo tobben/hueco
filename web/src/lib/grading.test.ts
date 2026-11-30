@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveRating, gradeAnswer, levenshtein, stripAccents } from './grading';
+import { deriveRating, gradeAnswer, levenshtein, stripAccents, words } from './grading';
 
 describe('gradeAnswer', () => {
   it('exakt svar är correct, oavsett skiftläge och blanksteg', () => {
@@ -47,6 +47,62 @@ describe('deriveRating', () => {
   });
   it('flerval ger aldrig easy', () => {
     expect(deriveRating('correct', 'choice', 500, false)).toBe('good');
+  });
+});
+
+describe('Översätt (E14-06): gradeTranslation', () => {
+  const g = (answer: string | null, target: string) => gradeAnswer(answer, target, 'translate');
+  it('målordet som helt ord i meningen är correct, oavsett skiftläge och skiljetecken', () => {
+    expect(g('Mañana tengo que levantarme temprano.', 'levantarme')).toBe('correct');
+    expect(g('¿DÓNDE ESTÁ LA CASA?', 'casa')).toBe('correct');
+    expect(g('¡Qué casa!', 'casa')).toBe('correct');
+    expect(g('hola,casa', 'casa')).toBe('correct');
+    expect(g('  Yo   vivo   en   mi   casa  ', 'casa')).toBe('correct');
+    expect(g('casa casa casa', 'casa')).toBe('correct');
+  });
+  it('rätt ord utan accent är accent, men ñ är ingen accent', () => {
+    expect(g('¿Como estas tu?', 'estás')).toBe('accent');
+    expect(g('Tengo un ano', 'año')).toBe('wrong');
+  });
+  it('liten redigeringsdistans är almost, men casa i casas är aldrig en träff', () => {
+    expect(g('Quiero hablasta mañana', 'hablaste')).toBe('almost');
+    expect(g('Las casas son grandes', 'casa')).toBe('almost');
+    expect(g('Me gusta la casaca', 'casa')).toBe('wrong');
+  });
+  it('korta ord tillåter ingen felstavning, och fel ord eller bara skiljetecken är wrong', () => {
+    expect(g('El perro es bonito', 'en')).toBe('wrong');
+    expect(g('Vivo en un piso', 'casa')).toBe('wrong');
+    expect(g('¿¡?!...', 'casa')).toBe('wrong');
+  });
+  it('tomt är shown, och resten av meningen påverkar inte betyget', () => {
+    expect(g('', 'casa')).toBe('shown');
+    expect(g(null, 'casa')).toBe('shown');
+    expect(g('Tomorrow I casa early', 'casa')).toBe('correct');
+  });
+  it('frasmål måste stå i ordning som hela ord', () => {
+    expect(g('Voy a por ello ahora', 'por ello')).toBe('correct');
+    expect(g('ello por', 'por ello')).toBe('wrong');
+  });
+  it('words ignorerar skiljetecken men behåller bindestreck och apostrof inuti ord', () => {
+    expect(words("¿Cómo? ¡ex-novio! — d'accord.")).toEqual(['Cómo', 'ex-novio', "d'accord"]);
+    expect(words(null)).toEqual([]);
+  });
+});
+
+describe('Översätt: betyg skalar med antalet ord', () => {
+  it('ett ord som i Skriv', () => {
+    expect(deriveRating('correct', 'translate', 3999, false, 1)).toBe('easy');
+    expect(deriveRating('correct', 'translate', 4000, false, 1)).toBe('good');
+  });
+  it('sex ord: easy under 11,5 s, svårt över 35 s', () => {
+    expect(deriveRating('correct', 'translate', 11499, false, 6)).toBe('easy');
+    expect(deriveRating('correct', 'translate', 11500, false, 6)).toBe('good');
+    expect(deriveRating('correct', 'translate', 35000, false, 6)).toBe('good');
+    expect(deriveRating('correct', 'translate', 35001, false, 6)).toBe('hard');
+    expect(deriveRating('correct', 'translate', 5000, true, 6)).toBe('hard');
+  });
+  it('andra lägen ignorerar ordantalet', () => {
+    expect(deriveRating('correct', 'type', 15001, false, 10)).toBe('hard');
   });
 });
 
