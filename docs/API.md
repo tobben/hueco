@@ -65,6 +65,41 @@ Högst en per minut och användare: `429` med `Retry-After` därefter.
 → `200` en JSON-fil med **allt** som hör till användaren: profil, inställningar, kort, alla repetitioner, anteckningar (`notes`), dolda meningar
 (`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) och användning av kostnadsbärande funktioner (`llmUsage`).
 
+### GET /api/v1/me/export/anki
+Dina kort som en textfil för Ankis import (E2-12). Kräver token. Delar exportgränsen med `GET /me/export` (en per minut och användare, `429` med `Retry-After`) och
+fungerar även med obekräftad e-post (den ligger under `/me`).
+
+| Parameter | |
+|---|---|
+| `scope` (krävs) | `learned` (Review-tillstånd och stabilitet ≥ 60 dagar, som Statistik), `seen` (alla kort du övat), `hard` (kort sedda minst två gånger, svårast först, högst 200) eller `collection` |
+| `collection` | Samlingens slug (`top-1000`). Krävs när `scope=collection`: alla meningar i samlingen, även ej övade |
+| `tags` | `true` lägger till en taggkolumn: `hueco::<samling>`, `pos::<ordklass>`, `mastery::<0\|25\|50\|75\|100>` (nivån finns bara för kort du övat) |
+| `course` | Kurs, som övriga innehållsvägar. Standard: aktiv kurs |
+
+→ `200` `text/plain; charset=utf-8`, UTF-8 utan BOM och `\n` som radslut, med `Content-Disposition: attachment; filename="hueco-anki-<datum>.txt"` (datumet i användarens tidszon).
+Svaret **strömmas** rad för rad; ett för stort eller tomt omfång avvisas innan något skrivs. Filen följer [Ankis textimport](https://docs.ankiweb.net/importing/text-files.html):
+
+```
+#separator:tab
+#html:true
+#guid column:1
+#notetype:Cloze
+#deck:Hueco
+#tags column:4                      (bara med tags=true)
+hueco:<clozeId> TAB <Text> TAB <Back Extra> [TAB <taggar>]
+```
+
+* **Text:** meningen med luckan som `{{c1::ordet}}`. Ordet står exakt som i meningen (versaler) och bara den specifika positionen (`CharStart`/`CharLength`) blir lucka, aldrig alla förekomster.
+* **Back Extra:** `<b>översättningen</b><br>grundform (ordklass)<br>[din anteckning]<br><small>Tatoeba, CC BY 2.0 FR (länk), es: <författare> · en: <författare> · länk till meningen</small>`.
+  Källa och författare finns på **varje** rad (licenskrav). Anteckningar (`CardNote`) följer bara med för egna omfång, inte för `collection`.
+* **Escaping:** `&`, `<`, `>` blir HTML-entiteter, `{` och `}` blir `&#123;`/`&#125;` (ingen falsk lucka av `{{` i originaltexten), tabb och radbrytning blir blanksteg (`<br>` i anteckningar),
+  styrtecken tas bort, `:` i själva luckan blir `&#58;`. Fält med `"` läggs i citattecken med dubblerade inre citattecken (CSV, som Anki läser). Unicode normaliseras till NFC.
+* **GUID** `hueco:<clozeId>` gör att en ny import uppdaterar korten i stället för att dubbla dem.
+* **Aldrig med:** dolda meningar (`HiddenCloze`), avstängda (`Disabled`) och andra användares kort. Ingen schemaläggning (FSRS-tillstånd) följer med.
+
+Fel (alltid JSON före filen): `400` okänt `scope` eller `collection` saknas, `404` `{ "code": "nothing_to_export", "error": "Inga kort att exportera." }` (tomt omfång, okänd samling) eller okänd kurs,
+`422` `{ "code": "export_too_large" }` över `Security:AnkiExportMaxRows` (standard 20 000), `429 { "code": "rate_limited" }` med `Retry-After`.
+
 ### DELETE /api/v1/me
 `{ "password": "..." }` → `204`. Raderar kontot och **all** användardata oåterkalleligt. **`403`** vid fel lösenord (`401` betyder alltid ogiltig eller utgången token, så klienten kan skilja på dem).
 

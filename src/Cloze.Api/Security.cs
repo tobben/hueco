@@ -19,6 +19,9 @@ public class SecurityOptions
     /// <summary>Högst så många dataexporter (GET /me/export) per minut och användare.</summary>
     public int ExportRateLimitPerMinute { get; set; } = 1;
 
+    /// <summary>Högst så många rader i en Anki-export (GET /me/export/anki). Fler ger 422: välj ett snävare omfång.</summary>
+    public int AnkiExportMaxRows { get; set; } = 20_000;
+
     /// <summary>Extra källor för <c>connect-src</c> i CSP, till exempel en annan API-adress. Standard: bara samma ursprung.</summary>
     public string[] ConnectSources { get; set; } = [];
 

@@ -209,6 +209,18 @@ export const api = {
     return res.blob();
   },
   /**
+   * Export till Anki (E2-10): en textfil som Ankis egen import läser. Servern strömmar den, och fel kommer som JSON före någon fil
+   * (404 `nothing_to_export`, 422 `export_too_large`, 429 vid exportgränsen). Gäller aktiv kurs.
+   */
+  exportAnki: async (scope: 'learned' | 'seen' | 'hard' | 'collection', opts: { collection?: string; tags?: boolean } = {}) => {
+    const q = new URLSearchParams({ scope });
+    if (scope === 'collection' && opts.collection) q.set('collection', opts.collection);
+    if (opts.tags) q.set('tags', 'true');
+    const res = await send(`${V1}/me/export/anki?${q.toString()}${course(false)}`);
+    if (!res.ok) throw await toError(res);
+    return { blob: await res.blob(), disposition: res.headers.get('Content-Disposition') };
+  },
+  /**
    * Raderar kontot och all data oåterkalleligt. Servern svarar 403 vid fel lösenord. 401 betyder alltid ogiltig eller
    * utgången token och går den vanliga vägen (förnyelse, annars utloggning), så ingen gissning behövs här.
    */

@@ -122,6 +122,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E2-09 | **Läsa**: längre texter där luckorna fylls i. | Se E3-02. | B | **S** | L | ⬜ |
 | E2-10 | **Comprehensible input**: korta sammanhängande texter med översättning under varje mening. | Textbibliotek med översättning per mening. | C | **C** | L | ⬜ |
 | E2-11 | **CEFR-nivåer** som samling. | Finns hos Clozemaster? **Ej bekräftat.** Verifieras i V-03. | ? | **C** | M | ⬜ |
+| E2-12 | **Export till Anki**: ladda ner mina kort som en fil som Anki läser. | Fyra omfång (inlärda, övade, svåra, en samling), dolda och avstängda utesluts, Cloze-kort med översättning, grundform och källa/författare (Tatoeba, CC BY 2.0 FR) på varje rad, valfria taggar, strömmad fil med tak, importsteg i Inställningar. Ingen schemaläggning följer med. | (utöver Clozemaster) | **S** | M | ✅ 2026-11-30. Provad mot Ankis eget importbibliotek (pip `anki`, i en tom samling), inte i skrivbordsprogrammets gränssnitt eller mobilapparna. Format: Ankis textimport, inte .apkg (se README). Saknas: .apkg, schemaläggning, flera språk i Back Extra |
 
 ---
 

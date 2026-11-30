@@ -355,6 +355,30 @@ public static class Endpoints
                 "application/json", "hueco-data.json");
         }).RequireRateLimiting(Policies.Export).Produces<ExportDto>().Produces<ErrorDto>(429);
 
+        // Export till Anki (E2-10): en textfil som Ankis egen import läser. Samma gräns som dataexporten (1 per minut och användare).
+        // Svaret strömmas rad för rad; antalet kontrolleras innan något skrivs, så fel kommer som vanliga JSON-fel och inte mitt i en fil.
+        g.MapGet("/export/anki", async (string? scope, string? collection, int? course, bool? tags, HttpContext http, AnkiExportService anki,
+                CourseContext courses, SettingsService settings, TimeProvider clock, CancellationToken ct) =>
+        {
+            if (!AnkiExportService.TryParseScope(scope, out var sc))
+                return Results.BadRequest(new ErrorDto("scope måste vara learned, seen, hard eller collection."));
+            if (sc == AnkiScope.Collection && string.IsNullOrWhiteSpace(collection))
+                return Results.BadRequest(new ErrorDto("collection krävs när scope=collection."));
+            if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+
+            var count = await anki.CountAsync(sc, collection, courseId, ct);
+            if (count == 0) return Results.NotFound(new ErrorDto("Inga kort att exportera.", "nothing_to_export"));
+            if (count > anki.MaxRows)
+                return Results.Json(new ErrorDto($"För många kort för en fil (högst {anki.MaxRows}). Välj ett snävare omfång, till exempel en samling.", "export_too_large"),
+                    statusCode: StatusCodes.Status422UnprocessableEntity);
+
+            var day = DayWindow.For((await settings.GetAsync(ct)).TimeZone, clock.GetUtcNow().UtcDateTime).Today;
+            http.Response.Headers.ContentDisposition = $"attachment; filename=\"hueco-anki-{day:yyyy-MM-dd}.txt\"";
+            var withTags = tags == true;
+            return Results.Stream(stream => anki.WriteAsync(stream, sc, collection, courseId, withTags, ct), "text/plain; charset=utf-8");
+        }).Produces<string>(200, "text/plain").Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(422).Produces<ErrorDto>(429)
+          .RequireRateLimiting(Policies.Export);
+
         g.MapDelete("", async ([FromBody] DeleteMeRequest r, ICurrentUser user, ClozeDb db, AuthService auth, CancellationToken ct) =>
         {
             var id = user.Required();

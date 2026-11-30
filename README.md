@@ -56,6 +56,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Statistik | ✔ (mer i Pro) | 🟡 grundnivå | E6-04 |
 | Explain (AI-förklaring) | ✔ | ✅ valfri (av som standard), delad cache och dagsgräns. **Ej provad mot Anthropics riktiga API** | E4-01 |
 | Anteckningar, dölj och rapportera mening | ✔ (redigering i Pro) | ✅ privata anteckningar, dölj, rapportera + adminvy. Redigera översättning saknas | E4-03 – E4-05, E11-10 |
+| Export till Anki | (inte hos Clozemaster) | ✅ textfil som Ankis egen import läser (Cloze-kort med översättning, ordets grundform och källa/författare), fyra omfång, strömmad. **Provad mot Ankis eget importbibliotek** (pip-paketet `anki`), men inte i skrivbordsprogrammets gränssnitt eller AnkiDroid/AnkiMobile | E2-12 |
 | Offline | ✔ (Pro, mobil) | 🟡 bara kö och förhämtad runda | E8-02 |
 | Leaderboards | ✔ | ⬜ efter konton | E6-05 |
 | Flera språk | ✔ 50+ | 🟡 bara spanska, modellen görs språkneutral | E9, E11-09 |
@@ -234,7 +235,8 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | `Explain__GlobalDailyLimit` | `1000` | Nya förklaringar totalt för alla användare per 24 timmar (kostnadstak) |
 | `Explain__MaxConcurrent` | `4` | Samtidiga anrop till leverantören totalt (fler får `429 busy`) |
 | `Security__UserRateLimitPerMinute` | `120` | Skrivande anrop per minut och inloggad användare (svar, anteckning, dölj, rapportera, ångra) |
-| `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare |
+| `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare (gäller både `/me/export` och Anki-exporten, som delar gränsen) |
+| `Security__AnkiExportMaxRows` | `20000` | Högst så många rader i en Anki-export (fler ger `422 export_too_large`) |
 | `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
 
 ## Konton och säkerhet
@@ -245,7 +247,7 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 * **Isolering:** `Card`, `ReviewLog` och inställningar filtreras automatiskt på den inloggade användaren i databaslagret, så en
   glömd `Where` kan inte läcka någon annans data. Det testas för varje endpoint.
 * **Verifierat end-to-end:** riktig Chromium mot det riktiga API:t och Postgres: registrera, spela, statistik, radera med fel och rätt lösenord, utan konsolfel eller serverfel.
-* **Din data:** `GET /me/export` hämtar allt, `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
+* **Din data:** `GET /me/export` hämtar allt (och `GET /me/export/anki` ger dina kort som en Anki-fil, se *Exportera till Anki*), `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
 * **Övertagande av gammal data (engångsåtgärd):** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
   Den som registrerar sig först kan ta över den (atomärt, bara en kan lyckas), men det är **avstängt som standard**: annars hinner en främling före ägaren.
   Vid uppgradering av en databas med egen data: sätt `Auth__AdoptLegacyData=true`, starta, registrera DITT konto, och **stäng av flaggan igen** (ta bort den och starta om).
@@ -280,6 +282,47 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 * **Hastighetsgränser:** `/auth/*` per IP, skrivande endpoints per användare (generös gräns, offlinekön väntar `Retry-After` vid 429 och tappar inget svar) och
   `/me/export` högst en per minut och användare. Alla 429 har `Retry-After` och en svensk text.
 * **Container:** körs som icke-privilegierad användare (`app`), inte root. OpenAPI-specen (`/openapi/v1.json`) serveras bara i utveckling. Okända `/api/*`-vägar ger JSON-404.
+
+## Exportera till Anki
+
+I **Inställningar, Exportera till Anki** laddar du ner dina kort som en textfil som Ankis egen import läser direkt (`GET /api/v1/me/export/anki`).
+Du väljer omfång: **inlärda ord** (samma som Statistik räknar: Review-tillstånd och stabilitet ≥ 60 dagar), **alla kort jag övat**, **svåra ord**
+(de 200 svåraste) eller **en hel samling** (alla meningar, även sådana du inte övat). Dolda och avstängda meningar tas aldrig med. Taggar är valfria:
+`hueco::top-1000` (samling), `pos::verb` (ordklass) och `mastery::50` (nivå).
+
+**Importera i Anki (skrivbordsprogrammet):**
+
+1. Välj **Arkiv, Importera** (File, Import) och peka på `hueco-anki-<datum>.txt`.
+2. Kontrollera i importfönstret att korttypen är **Cloze** och leken **Hueco** (de står redan i filens huvud, så Anki föreslår dem själv), och klicka på **Importera**.
+3. Importerar du filen igen senare uppdateras korten i stället för att dubbleras: varje kort har en fast GUID (`hueco:<id>`).
+
+**Vad som följer med och inte.** Varje kort är en Cloze-anteckning med fälten **Text** (meningen med luckan som `{{c1::ordet}}`, ordet exakt som i
+meningen) och **Back Extra** (den engelska översättningen, grundformen med ordklass, dina egna anteckningar när du exporterar dina egna kort, och
+**källa och författare**). **Ingen schemaläggning följer med**: Anki planerar repetitionerna själv, och det du lärt dig i Hueco räknas inte över.
+
+**Attribution är ett licenskrav.** Meningarna kommer från Tatoeba (CC BY 2.0 FR), så varje kort har i Back Extra raden
+*Tatoeba, CC BY 2.0 FR (länk till licensen), es: <författare> · en: <författare>* och en länk till meningen på tatoeba.org. Behåll den om du delar korten.
+Frekvenslistan (CC BY-SA 4.0) som ordnar korten följer inte med som innehåll; den står som källa på Om-sidan och i *Licens och attribution* nedan.
+
+**Varför en textfil och inte .apkg.** Ett `.apkg`-paket är en zip med en SQLite-databas i Ankis eget schema; det går inte att skriva rad för rad och vi skulle
+behöva följa Ankis schemaändringar. Textimporten är ren text, strömmas från servern (en samling om 20 000 rader bygger aldrig hela filen i minnet) och
+Anki mappar den själv till notetypen Cloze. Det vi tappar är schemaläggningen, som vi inte vill föra över ändå.
+
+**Gränser.** Exporten delar gränsen med dataexporten (en per minut och användare, `429` med `Retry-After`), högst 20 000 rader (`422` annars), och ett tomt omfång
+ger `404` ("Inga kort att exportera"). Fel kommer alltid före filen. Obekräftad e-post spärrar inte exporten (den ligger under `/me`, som all kontohantering).
+
+**Hur kompatibiliteten är provad.** `AnkiCompatibilityTests` importerar en riktig exportfil (med citattecken, tabbar, radbrytningar, HTML, falska `{{`, flera förekomster
+av samma ord och spanska tecken) i en tom samling med **Ankis eget importbibliotek**, pip-paketet [`anki`](https://pypi.org/project/anki/), alltså samma Rust-kod som skrivbordsprogrammet
+använder, och kontrollerar notetyp, fält, taggar, lek, antal och att en andra import inte ger dubbletter. Det testet hoppas över om `HUECO_ANKI_PYTHON` inte pekar på en Python med paketet:
+
+```bash
+python3 -m venv /tmp/ankienv && /tmp/ankienv/bin/pip install anki
+HUECO_ANKI_PYTHON=/tmp/ankienv/bin/python dotnet test --filter AnkiCompatibilityTests
+/tmp/ankienv/bin/python -I scripts/anki-import-check.py hueco-anki-2026-11-30.txt --twice   # egen fil
+```
+
+Inte provat: skrivbordsprogrammets gränssnitt (importfönstret), AnkiDroid och AnkiMobile (som har egna importvägar), och Ankis äldre versioner (före 2.1.54 saknar
+stöd för filhuvudets `#guid column` och `#notetype`).
 
 ## Teknikval och prestanda
 
@@ -330,12 +373,12 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # 359 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
+dotnet test                 # 606 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
 cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
 node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
 
-# Sex av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
+# Sju av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
 # De hoppas över om HUECO_TEST_PG saknas:
 HUECO_TEST_PG="Host=localhost;Port=5432;Username=postgres;Password=...;Database=postgres" dotnet test
 ```
@@ -370,7 +413,7 @@ Körts på riktigt i utvecklingsmiljön:
 ## Licens och attribution
 
 Meningarna kommer från [Tatoeba](https://tatoeba.org) under **CC BY 2.0 FR**. Appen visar källa, licens och författarnamn
-per mening (feedbackkortet och Om-sidan). Tatoebas egna ljudfiler används inte.
+per mening (feedbackkortet och Om-sidan), och varje kort i en Anki-export har dem i Back Extra. Tatoebas egna ljudfiler används inte.
 
 **Frekvenslistan** ([hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), byggd på OpenSubtitles) har licensen
 **CC BY-SA 4.0 för innehållet** (MIT gäller bara dess kod). Den används bara för att räkna fram varje ords rang, listan i sig

@@ -20,7 +20,7 @@ i mejl till valfri adress, containern körde som root, `log`-mejl var standard i
 * **Mejl innehåller aldrig visningsnamnet** (hälsning "Hej!"). Visningsnamn: högst 50 tecken, inga styrtecken, radbrytningar eller osynliga tecken (Unicode-kategorierna
   Cc, Cf, Zl, Zp, Co, Cn), blanksteg normaliseras. Valideras i API:t, inte i autentiseringstjänsterna. Mallarnas `name`-parameter är kvar men ignoreras, så anropen
   är oförändrade.
-* **Hastighetsgränser per användare** (`Security:UserRateLimitPerMinute`, standard 120) på skrivande endpoints, och `/me/export` högst 1 per minut. Begränsaren ligger nu
+* **Hastighetsgränser per användare** (`Security:UserRateLimitPerMinute`, standard 120) på skrivande endpoints, och `/me/export` högst 1 per minut (Anki-exporten `/me/export/anki`, E2-12, delar den gränsen och har dessutom ett tak på 20 000 rader). Begränsaren ligger nu
   *efter* autentiseringen i pipelinen så att den vet vem som anropar (gränsen för `/auth/*` är fortfarande per IP). Alla 429 har `Retry-After` och svensk text.
   Klientens offlinekö behandlar 429 som "vänta och försök igen", aldrig som ett nekat svar (tidigare kastades alla 4xx).
 * **Produktion:** `Email:Provider=log` nekas om inte `Email:AllowLogProviderInProduction=true`. Compose kräver att `EMAIL_PROVIDER` väljs. Containern körs som `app` (inte root).
