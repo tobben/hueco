@@ -47,6 +47,10 @@ services:
       Explain__DailyLimitPerUser: ${EXPLAIN_DAILY_LIMIT:-30}
       Explain__GlobalDailyLimit: ${EXPLAIN_GLOBAL_DAILY_LIMIT:-1000}
       Explain__MaxConcurrent: ${EXPLAIN_MAX_CONCURRENT:-4}
+      # Tillfälligt demokonto (ADR 0007). AV som standard. Fyll i DEMO_* i .env bara när du medvetet vill ha det, och stäng av det före publik lansering.
+      Demo__Enabled: ${DEMO_ENABLED:-false}
+      Demo__Email: ${DEMO_EMAIL:-}
+      Demo__Password: ${DEMO_PASSWORD:-}
       # Skrivande anrop per minut och användare (svar, anteckningar m.m.) och exporter per minut.
       Security__UserRateLimitPerMinute: ${HUECO_USER_RATE_LIMIT:-120}
     volumes:

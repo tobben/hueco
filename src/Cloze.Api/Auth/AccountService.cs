@@ -1,3 +1,4 @@
+using Cloze.Api.Demo;
 using Cloze.Api.Email;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public class AccountService(
     IEmailSender mail,
     BackgroundJobs jobs,
     IOptions<AuthOptions> options,
+    IOptions<DemoOptions> demoOptions,
     TimeProvider clock,
     ILogger<AccountService> log)
 {
@@ -59,7 +61,7 @@ public class AccountService(
         var normalized = (email ?? "").Trim().ToLowerInvariant();
         if (normalized.Length == 0) return;
         var user = await db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Email == normalized && u.PasswordHash != null, ct);
-        if (user is null) return;
+        if (user is null || DemoPolicy.IsDemo(demoOptions.Value, user.Email)) return;   // demokontots lösenord kan inte bytas
 
         var token = await NewTokenAsync(user.Id, EmailToken.ResetPassword, TimeSpan.FromMinutes(_o.ResetPasswordMinutes), null, ct);
         if (token is null) return;

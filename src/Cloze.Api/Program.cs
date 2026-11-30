@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Cloze.Api;
 using Cloze.Api.Auth;
+using Cloze.Api.Demo;
 using Cloze.Api.Email;
 using Cloze.Api.Explain;
 using Cloze.Api.Services;
@@ -36,6 +37,22 @@ else if (SecretPolicy.CheckSigningKey(auth.SigningKey, isDevelopment) is { } key
     // Utanför Development vägras också kända platshållare och nycklar med låg entropi: en nyckel som står i en exempelfil är publik.
     throw new InvalidOperationException(keyError);
 }
+
+// Demokontot (ADR 0007): av som standard, utan standardvärden. Påslaget utan adress eller lösenord, eller med ett svagt lösenord utanför Development, startar inte.
+var demo = builder.Configuration.GetSection(DemoOptions.Section).Get<DemoOptions>() ?? new DemoOptions();
+if (DemoPolicy.Check(demo, isDevelopment) is { } demoError) throw new InvalidOperationException(demoError);
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.Section));
+if (demo.Enabled)
+{
+    // Demokontot kan aldrig bli admin, även om adressen står i Auth__AdminEmails.
+    builder.Services.PostConfigure<AuthOptions>(o =>
+        o.AdminEmails = o.AdminEmails.Where(a => !string.Equals(a?.Trim(), demo.NormalizedEmail, StringComparison.OrdinalIgnoreCase)).ToArray());
+    builder.Services.AddScoped<DemoAccountService>();
+    if (demo.ResetDaily) builder.Services.AddHostedService<DemoResetService>();
+}
+else if (!string.IsNullOrWhiteSpace(demo.Email))
+    builder.Services.AddScoped<DemoAccountService>();   // avstängt men adressen finns kvar: ett tidigare demokonto görs obrukbart vid uppstart
+
 if (SecretPolicy.CheckDatabasePassword(builder.Configuration.GetConnectionString("Cloze"), isDevelopment) is { } dbError)
     throw new InvalidOperationException(dbError);
 
@@ -126,6 +143,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
             var opts = ctx.HttpContext.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value;
             identity.AddClaim(new System.Security.Claims.Claim("role", RoleResolver.For(user.Email, user.EmailVerifiedAt, opts)));
             ctx.HttpContext.Items[EmailVerificationGate.VerifiedItem] = user.EmailVerifiedAt is not null;
+            // Demokontot (avgörs av adressen i konfigurationen) får inte radera kontot, byta lösenord eller adress eller logga ut överallt.
+            ctx.HttpContext.Items[DemoGuard.Item] = DemoPolicy.IsDemo(ctx.HttpContext.RequestServices.GetRequiredService<IOptions<DemoOptions>>().Value, user.Email);
         },
         OnChallenge = async ctx =>
         {
@@ -239,6 +258,22 @@ if (builder.Configuration.GetValue("Database:MigrateOnStartup", true))
     using var scope = app.Services.CreateScope();
     var db = scope.ServiceProvider.GetRequiredService<ClozeDb>();
     if (db.Database.IsNpgsql()) await db.Database.MigrateAsync();
+}
+
+if (demo.Enabled || !string.IsNullOrWhiteSpace(demo.Email))
+{
+    using var scope = app.Services.CreateScope();
+    var demoDb = scope.ServiceProvider.GetRequiredService<ClozeDb>();
+    var migrated = builder.Configuration.GetValue("Database:MigrateOnStartup", true);
+    var demoService = scope.ServiceProvider.GetRequiredService<DemoAccountService>();
+    if (demo.Enabled)
+    {
+        if (!demoDb.Database.IsNpgsql()) await demoDb.Database.EnsureCreatedAsync();   // tester mot SQLite: schemat finns inte förrän nu
+        app.Logger.LogWarning("Demokontot är PÅSLAGET (Demo__Enabled=true). Det är en medveten, tillfällig bakdörr: stäng av det före publik lansering.");
+        await demoService.EnsureAsync(demo.ResetOnStartup, CancellationToken.None);
+    }
+    else if (migrated)
+        await demoService.DeactivateAsync(CancellationToken.None);
 }
 
 app.UseMiddleware<TrustedProxyMiddleware>();

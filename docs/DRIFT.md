@@ -107,3 +107,4 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 - [ ] Integritetspolicy och villkor på plats, juridiskt granskade (E11-06).
 - [ ] CSP provad i riktig webbläsare med din riktiga domän och ljud-CDN (konsolen ska vara tom).
 - [ ] En administratör finns och rapportvyn fungerar.
+- [ ] **Demokontot är avstängt:** `DEMO_ENABLED=false` och `DEMO_EMAIL` kvar (ta INTE bort adressen först: det är den som gör att API:t gör ett tidigare demokonto obrukbart vid nästa start). Det är en medveten, tillfällig bakdörr med ett känt lösenord (README "Demo-konto (tillfälligt)", ADR 0007). Kontrollera efteråt att inloggningen med demolösenordet ger 401.
