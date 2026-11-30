@@ -1,23 +1,37 @@
 /* Webbpush (ADR 0013). Importeras av den genererade service workern (workbox.importScripts).
- * Utskicket är ännu avstängt på servern; hanterarna finns här så att en prenumeration som skapas med feature-flaggan på
- * fungerar utan ny SW-version. iOS kräver att varje push visar en notis (userVisibleOnly): visa alltid något. */
+ * Servern skickar en krypterad JSON { title, body, url } en gång om dagen (lokalt klockslag valt av användaren).
+ * iOS kräver att varje push visar en notis (userVisibleOnly): visa alltid något, även om innehållet inte går att läsa. */
+const FALLBACK_BODY = 'Dags för dagens repetition.';
+
+/** Bara en sökväg i appen. Allt annat (annan adress, javascript:) blir Hem. */
+function safeUrl(u) {
+  try {
+    const url = new URL(u || '/', self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search : '/';
+  } catch {
+    return '/';
+  }
+}
+
 self.addEventListener('push', (event) => {
   let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch { /* ingen JSON */ }
-  const title = data.title || 'Hueco';
+  try { data = event.data ? event.data.json() : {}; } catch { /* ingen JSON: standardtext */ }
+  const title = typeof data.title === 'string' && data.title ? data.title : 'Hueco';
   const options = {
-    body: data.body || 'Dags för dagens repetition.',
+    body: typeof data.body === 'string' && data.body ? data.body : FALLBACK_BODY,
     icon: '/icon-192.png',
     badge: '/icon-192.png',
+    lang: 'sv',
     tag: 'hueco-daily', // ett meddelande per dag: en ny push ersätter den förra
-    data: { url: data.url || '/' }
+    data: { url: safeUrl(data.url) }
   };
   event.waitUntil(self.registration.showNotification(title, options));
 });
 
+/** Tryck på notisen: öppna appen på Hem (där rundan startas med ett tryck). En redan öppen flik/app tas fram och flyttas dit. */
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = (event.notification.data && event.notification.data.url) || '/';
+  const url = safeUrl(event.notification.data && event.notification.data.url);
   event.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
     for (const c of all) {

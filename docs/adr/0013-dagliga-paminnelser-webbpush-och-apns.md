@@ -1,7 +1,8 @@
 # ADR 0013: Dagliga påminnelser, webbpush nu och APNs via Capacitor sedan
 
-Status: beslutad som design (E13-06). **Byggt:** prenumerationstabell, påminnelseval, endpoints, klientens opt-in bakom funktionsflagga, service-worker-hanterare.
-**Inte byggt:** själva utskicket (schemaläggaren och VAPID-signeringen). Berör `Cloze.Data` (`PushSubscriptions`, `ReminderPreferences`), `PushService`, `GET/PUT /reminders`,
+Status: beslutad och byggd för webbpush (E13-06). **Byggt:** prenumerationstabell, påminnelseval, endpoints, klientens opt-in, service-worker-hanterare **och utskicket** (schemaläggare, kryptering, VAPID, städning; se "Utskicket" nedan).
+**Inte byggt:** APNs och FCM (Capacitor-skalet). **Inte provat på riktig enhet:** leverans via de riktiga push-tjänsterna och notisen på iOS 16.4+ i en hemskärmsapp.
+Berör `Cloze.Data` (`PushSubscriptions`, `ReminderPreferences`), `PushService`, `Cloze.Api/Push/*`, `GET/PUT /reminders`,
 `PUT /push/subscription`, `POST /push/unsubscribe`, `web/src/platform/notifications.ts`, `web/public/push-sw.js`, `web/src/lib/reminders.ts` och `ReminderSettings`.
 
 ## Sammanhang
@@ -35,27 +36,31 @@ Produktägaren vill ha en daglig påminnelse att repetera. Appen är i första h
 * `PUT /api/v1/push/subscription` `{ endpoint, p256dh, auth, kind? }`: upsert. `400` för icke-https webbpush-endpoint, saknade nycklar eller okänd `kind`.
 * `POST /api/v1/push/unsubscribe` `{ endpoint }`: `204` alltid (avanmälan ska lyckas även för en okänd endpoint), rör bara användarens egna rader.
 * Alla skrivande anrop delar skrivgränsen (`UserWrites`) och nekas för demokontot. Konto-radering tar bort allt (cascade).
-* Konfiguration: `Push__Enabled`, `Push__VapidPublicKey`, `Push__VapidPrivateKey` (används bara av utskicket, lämnas aldrig ut), `Push__Subject` (`mailto:`). Av som standard.
+* Konfiguration: `Push__Enabled`, `Push__VapidPublicKey`, `Push__VapidPrivateKey` (används bara av utskicket, lämnas aldrig ut), `Push__Subject` (`mailto:` eller https). Av som standard. Påslaget utan giltiga nycklar i Production startar inte API:t (`PushPolicy`, samma mönster som `SecretPolicy`). Nycklar skapas med `scripts/gen-vapid.sh`.
 
-### Klienten (bakom funktionsflaggan `push`)
+### Klienten (funktionsflaggan `push`, på som standard)
 
-`VITE_FEATURE_PUSH=true` i bygget, eller per enhet `localStorage hueco.flag.push = 1` (`lib/flags.ts`). Flödet i `lib/reminders.ts` följer iOS ordning: (1) hämta `GET /reminders` (nyckeln),
+Flaggan är **på som standard** men valet visas bara när servern rapporterar `pushAvailable=true`; `VITE_FEATURE_PUSH=false` i bygget eller per enhet `localStorage hueco.flag.push = 0` stänger av det helt (`lib/flags.ts`). Flödet i `lib/reminders.ts` följer iOS ordning: (1) hämta `GET /reminders` (nyckeln),
 (2) `Notification.requestPermission()` direkt ur trycket, (3) `pushManager.subscribe` med serverns VAPID-nyckel, (4) `PUT /push/subscription`, (5) `PUT /reminders`. Misslyckas något steg
 ändras inget på servern (ingen halv prenumeration). Lägen i Inställningar: dolt (flagga av eller servern av), *lägg på hemskärmen först* (iPhone i flik), *stöds inte*, *nekat i systeminställningarna*,
-*redo*, *på*. `public/push-sw.js` (importeras av den genererade service workern) visar alltid en notis och öppnar appen vid tryck; `tag: hueco-daily` gör att en ny push ersätter den förra.
+*redo*, *på*. `public/push-sw.js` (importeras av den genererade service workern) visar alltid en notis och tar fram/öppnar appen på Hem vid tryck (bara sökvägar i appen godtas ur nyttolasten); `tag: hueco-daily` gör att en ny push ersätter den förra. Vid appstart förnyas prenumerationen på servern (`renewReminderSubscription`, så att den inte städas bort som övergiven) och byts om serverns VAPID-nyckel ändrats.
 
-### Utskicket (ej byggt, designen)
+### Utskicket (byggt)
 
-1. **Schemaläggare** som en `BackgroundService` (samma mönster som `BackgroundJobs`) och en vaktpost per minut. Urval: `Enabled`, `PausedUntil < idag`, lokal tid (`AppSettings.TimeZone`) >= `LocalMinute` och
-   `LastSentOn != idag`. Sommartid hanteras av tidszonen: en lokal tid som inte finns (vårens hopp) skickas vid första möjliga minut, en som finns två gånger (höstens) skickas en gång tack vare `LastSentOn`.
-2. **Högst ett meddelande per dag:** `LastSentOn = lokalt datum` sätts i samma transaktion som utskicket tas (`UPDATE ... WHERE LastSentOn IS DISTINCT FROM idag` och kontrollera antal rader), så att två serverinstanser
-   eller en omstart inte skickar dubbelt. Ett misslyckat utskick försöks inte om samma dag (hellre inget än två).
-3. **Tyst läge:** `PausedUntil`, dessutom ingen push om användaren **redan övat idag** (finns `ReviewLog` sedan lokalt dygnsskifte), och ingen push om inget förfaller (inget att repetera): då är en påminnelse bara brus.
-   Lugna timmar utanför vald tid behövs inte eftersom användaren väljer tiden; ett fönster 07-21 begränsar ändå ett felaktigt tidsval.
-4. **Avsändning:** webbpush enligt RFC 8030/8291 med VAPID (RFC 8292), `TTL` 6 timmar (en påminnelse som levereras nästa dag är fel), `Urgency: low`. Bibliotek: ett etablerat (till exempel `WebPush` på NuGet);
-   vi skriver inte egen krypto. Innehållet är fast text på svenska ("Dags för dagens repetition"), **inga personuppgifter eller antal kort** i nyttolasten (den passerar Apples/Googles servrar).
-5. **Städning:** `404`/`410` från push-tjänsten tar bort prenumerationen direkt; andra fel ökar `FailureCount` och vid 5 i följd tas den bort. Prenumerationer som inte setts på 90 dagar tas bort.
-6. **Observerbarhet:** räknare för skickade, avvisade och borttagna; ingen endpoint i loggar (den är en hemlighet i praktiken).
+Kod: `src/Cloze.Api/Push/` (`ReminderScheduler`, `ReminderDispatcher`, `ReminderRules`, `WebPushCrypto`, `VapidSigner`, `WebPushSender`, `PushPolicy`).
+
+1. **Schemaläggare:** en `BackgroundService` med en vaktpost per minut (`PeriodicTimer`). Urval: `Enabled`, bekräftad e-post, minst en webbpush-prenumeration, lokal tid (`AppSettings.TimeZone`) >= `LocalMinute` och `LastSentOn != idag`, ej pausad (`PausedUntil < idag`).
+   Sommartid hanteras av tidszonen: en lokal tid som inte finns (vårens hopp) skickas första minuten efter hoppet, en som finns två gånger (höstens) skickas en gång tack vare `LastSentOn`. Reglerna ligger i en ren funktion (`ReminderRules.Evaluate`) som provas utan databas.
+   **Uppehåll efter driftstopp:** en påminnelse skickas som mest tre timmar efter vald tid (`CatchUpMinutes`); därefter hoppas dagen över, eftersom en påminnelse klockan 23 för någon som valt 19 är värre än ingen.
+2. **Högst ett meddelande per dag:** `LastSentOn = lokalt datum` sätts med ett villkorat `UPDATE ... WHERE LastSentOn IS DISTINCT FROM idag` och antalet rader kontrolleras **innan** något skickas, så att två instanser eller en omstart inte skickar dubbelt.
+3. **Tyst läge:** `PausedUntil`, dessutom ingen push om användaren **redan övat idag** (finns `ReviewLog` sedan lokalt dygnsskifte); dagen räknas då som avgjord. Om inget kort förfaller skickas ändå ett vänligt meddelande utan siffra (produktägarens val, ändrat från den första designen som hoppade över dagen).
+4. **Avsändning:** webbpush enligt RFC 8030/8291/8292, `TTL` 6 timmar, `Urgency: low`, `Topic: hueco-daily`. **Egen implementation på .NET:s inbyggda kryptografi** (ECDH P-256, HKDF-SHA-256, AES-128-GCM, ES256) i stället för ett NuGet-paket: det är ett par hundra rader utan beroenden att granska, och krypteringen provas byte för byte mot testvektorn i RFC 8291 bilaga A.
+   Meddelandet är fast, kort svenska och nämner antalet förfallna kort när det finns ("12 kort väntar på repetition. Ta en kort runda?"), inget annat. Nyttolasten är krypterad end-to-end till enheten, så antalet syns inte för Apple/Google (ändrat från den första designen, som utelämnade antalet).
+5. **Fel och städning:** `404`/`410` tar bort prenumerationen direkt. `429`, `5xx`, tidsgräns och nätfel är **övergående**: försök igen efter 1, 2, 4, 8, 16 och 30 minuter (och `Retry-After`, högst en timme) tills tre timmar gått, utan att dagens försök förloras och utan att räknas som fel på prenumerationen
+   (efter sista försöket räknas det som ett fel). Väntande omförsök ligger i minnet: en omstart släpper dem (hellre inget än två). Övriga fel (`400/401/403/413`, trasiga nycklar) ökar `FailureCount` och vid 5 i följd tas prenumerationen bort; en lyckad sändning nollställer. Prenumerationer som inte setts på 90 dagar tas bort (en gång i timmen).
+6. **Gränser:** tidsgräns per anrop (`Push__TimeoutSeconds`, 10 s) och högst `Push__MaxConcurrency` (8) samtidiga anrop.
+7. **Säkerhet:** push-adressen kommer från användarens webbläsare, så servern får inte kunna användas för anrop mot interna adresser (SSRF): bara https, inga omdirigeringar och anslutning bara till publika adresser, kontrollerat vid själva anslutningen (loopback, privata nät, länklokala, CGNAT och molnets metadata-adress nekas). Ingen endpoint i loggar.
+8. **Observerbarhet:** en loggrad per omgång som gjort något (antal, aldrig adresser) och räknare under mätaren `Hueco.Push` (levererade, avvisade, borttagna).
 
 ### Capacitor och APNs (senare)
 
@@ -67,9 +72,10 @@ Produktägaren vill ha en daglig påminnelse att repetera. Appen är i första h
 
 ## Konsekvenser
 
-* Allt som behövs för att slå på påminnelser finns utom utskicket; klienten kan provas end-to-end mot mocken (`/__mock/push`) och i en riktig installerad iPhone-app så fort utskicket byggs.
+* Påminnelserna är kompletta för webbpush: slå på dem på servern enligt `docs/DEPLOY.md` avsnitt 3.1. Klienten kan provas mot mocken (`/__mock/push`) och utskicket mot en falsk push-tjänst i `dotnet test`.
 * Inget ändras för den som inte slår på funktionen: flaggan är av, servern har `Push:Enabled=false`, och inga prenumerationer lagras.
-* **Ej provat på riktig enhet:** prenumeration och notis på iOS 16.4+ i en hemskärmsapp (Safari-specifikt beteende kan inte emuleras i Chromium).
+* **Ej provat på riktig enhet:** prenumeration, leverans via Apples/Googles/Mozillas riktiga push-tjänster och notis på iOS 16.4+ i en hemskärmsapp (Safari-specifikt beteende kan inte emuleras i Chromium).
+* Byte av VAPID-nyckelpar ogiltigförklarar befintliga prenumerationer; appen skapar nya vid nästa start.
 
 ## Valda bort
 

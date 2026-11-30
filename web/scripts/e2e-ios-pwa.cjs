@@ -148,24 +148,75 @@ const swOriginal = fs.readFileSync(swFile, 'utf8');
       await ctx.close();
     }
 
-    // ---------------------------------------------------------------- 4) push-flödet är dolt utan flagga
+    // ---------------------------------------------------------------- 4) push: på som standard, dolt när servern eller enheten säger nej
+    const mockPush = (available) => fetch(`http://127.0.0.1:${MOCK}/__mock/push`, { method: 'POST', body: JSON.stringify({ available }) });
     {
+      // Enheten har stängt av flaggan: dolt trots att servern kan skicka.
+      const { ctx, p } = await iphone(() => { localStorage.setItem('hueco.flag.push', '0'); });
+      await register(p);
+      await p.goto(base + '/installningar');
+      await openSections(p, 'ovning');
+      ok(await p.getByTestId('reminder-settings').count() === 0, 'påminnelser: dolda när enheten stängt av flaggan');
+      await ctx.close();
+    }
+    {
+      // Standard (flaggan på) men servern rapporterar pushAvailable=false: dolt.
+      await mockPush(false);
       const { ctx, p } = await iphone();
       await register(p);
       await p.goto(base + '/installningar');
       await openSections(p, 'ovning');
-      ok(await p.getByTestId('reminder-settings').count() === 0, 'påminnelser: dolda utan funktionsflagga');
+      await p.getByText('Dagligt mål').first().waitFor().catch(() => undefined);
+      ok(await p.getByTestId('reminder-settings').count() === 0, 'påminnelser: dolda när servern har push avstängt (pushAvailable=false)');
       await ctx.close();
+      await mockPush(true);
     }
     {
-      // Flaggan på, iPhone i webbläsarflik: förklaring om hemskärmen i stället för en knapp.
-      const { ctx, p } = await iphone(() => { localStorage.setItem('hueco.flag.push', '1'); });
+      // Standard och servern på, iPhone i webbläsarflik: förklaring om hemskärmen i stället för en knapp. Ingen flagga behöver sättas.
+      const { ctx, p } = await iphone();
       await register(p);
       await p.goto(base + '/installningar');
       await openSections(p, 'ovning');
       const box = p.getByTestId('reminder-settings');
       await box.waitFor();
-      ok(/hemskärmen/.test(await box.innerText()) && await box.getByRole('button').count() === 0, 'påminnelser (flagga på, iPhone i flik): förklarar hemskärmen, ingen knapp');
+      ok(/hemskärmen/.test(await box.innerText()) && await box.getByRole('button').count() === 0, 'påminnelser (standard, iPhone i flik): förklarar hemskärmen, ingen knapp');
+      await ctx.close();
+    }
+    {
+      // Installerad app med ett låtsas-PushManager: hela opt-in-flödet mot mock-servern, med serverns riktiga VAPID-nyckelform som applicationServerKey.
+      const { ctx, p } = await iphone(() => {
+        Object.defineProperty(navigator, 'standalone', { value: true });
+        const perm = { v: 'default' };
+        window.Notification = { get permission() { return perm.v; }, requestPermission: async () => { perm.v = 'granted'; return 'granted'; } };
+        window.PushManager = function PushManager() {};
+        window.__push = { keys: [], unsubscribed: [], sub: null };
+        const mk = () => ({
+          endpoint: 'https://web.push.apple.com/e2e-device-1',
+          toJSON: () => ({ endpoint: 'https://web.push.apple.com/e2e-device-1', keys: { p256dh: 'BE2E-p256dh', auth: 'e2e-auth' } }),
+          unsubscribe: async () => { window.__push.unsubscribed.push('https://web.push.apple.com/e2e-device-1'); window.__push.sub = null; return true; }
+        });
+        const pushManager = {
+          getSubscription: async () => window.__push.sub,
+          subscribe: async (o) => { window.__push.keys.push(Array.from(new Uint8Array(o.applicationServerKey))); window.__push.sub = mk(); return window.__push.sub; }
+        };
+        const reg = { pushManager, addEventListener() {}, removeEventListener() {}, update: async () => {}, installing: null, waiting: null, active: null };
+        Object.defineProperty(navigator, 'serviceWorker', {
+          value: { ready: Promise.resolve(reg), register: async () => reg, getRegistration: async () => reg, getRegistrations: async () => [reg], addEventListener() {}, removeEventListener() {}, controller: null },
+          configurable: true
+        });
+      });
+      await register(p);
+      await p.goto(base + '/installningar');
+      await openSections(p, 'ovning');
+      const box = p.getByTestId('reminder-settings');
+      await box.waitFor();
+      await box.getByRole('button', { name: 'Slå på påminnelse' }).click();
+      await box.getByRole('button', { name: 'Stäng av påminnelse' }).waitFor();
+      const used = await p.evaluate(() => window.__push.keys);
+      ok(used.length === 1 && used[0].length === 65 && used[0][0] === 4, 'push: prenumerationen skapas med serverns VAPID-nyckel (65 byte, okomprimerad P-256) som applicationServerKey');
+      await box.getByRole('button', { name: 'Stäng av påminnelse' }).click();
+      await box.getByRole('button', { name: 'Slå på påminnelse' }).waitFor();
+      ok((await p.evaluate(() => window.__push.unsubscribed)).length === 1, 'push: avstängning avslutar prenumerationen i webbläsaren');
       await ctx.close();
     }
 

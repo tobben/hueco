@@ -56,3 +56,20 @@ export async function disableReminder(current: Reminder, n: Notifications = noti
   if (endpoint) { try { await api.unsubscribePush(endpoint); } catch { /* servern rensar döda prenumerationer själv */ } }
   await api.saveReminder({ enabled: false, time: current.time, pausedUntil: current.pausedUntil });
 }
+
+/**
+ * Vid appstart: förnyar enhetens prenumeration på servern (så att den inte städas bort som övergiven efter 90 dagar) och byter den om serverns
+ * VAPID-nyckel ändrats. Gör ingenting utan flagga, utan påslagen påminnelse eller utan tillstånd, och sväljer alla fel: det här är underhåll i bakgrunden.
+ */
+export async function renewReminderSubscription(n: Notifications = notifications): Promise<void> {
+  try {
+    if (!remindersEnabled() || !n.supported() || n.permission() !== 'granted') return;
+    const state = await api.reminders();
+    if (!state.pushAvailable || !state.vapidPublicKey || !state.enabled) return;
+    const before = await n.currentSubscription();
+    const sub = await n.subscribe(state.vapidPublicKey);
+    if (!sub) return;
+    await api.subscribePush(sub);
+    if (before && before.endpoint !== sub.endpoint) { try { await api.unsubscribePush(before.endpoint); } catch { /* städas av servern */ } }
+  } catch { /* ignorera */ }
+}

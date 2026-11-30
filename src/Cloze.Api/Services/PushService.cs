@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace Cloze.Api.Services;
 
-/// <summary>Inställningar för push (ADR 0013). Avstängt som standard; utskicket är inte byggt än.</summary>
+/// <summary>Inställningar för push (ADR 0013). Avstängt som standard. Se <see cref="Push.PushPolicy"/> för kraven vid uppstart.</summary>
 public class PushOptions
 {
     public const string Section = "Push";
@@ -15,13 +15,21 @@ public class PushOptions
     public bool Enabled { get; set; }
     /// <summary>Publik VAPID-nyckel (base64url, okomprimerad P-256-punkt). Klienten behöver den för att prenumerera.</summary>
     public string VapidPublicKey { get; set; } = "";
-    /// <summary>Privat VAPID-nyckel. Används bara av utskicket (kommer senare); lämnas aldrig ut av API:t.</summary>
+    /// <summary>Privat VAPID-nyckel (base64url, 32 byte). Används bara av utskicket; lämnas aldrig ut av API:t.</summary>
     public string VapidPrivateKey { get; set; } = "";
     /// <summary>VAPID-subject (mailto: eller https-adress) som push-tjänsterna kan kontakta.</summary>
     public string Subject { get; set; } = "";
+    /// <summary>Högst så här många push-anrop samtidigt.</summary>
+    public int MaxConcurrency { get; set; } = 8;
+    /// <summary>Tidsgräns för ett anrop till push-tjänsten (sekunder).</summary>
+    public int TimeoutSeconds { get; set; } = 10;
+    /// <summary>Bara för tester: tillåt http och privata adresser som push-adress (en lokal låtsasserver). Nekas i Production.</summary>
+    public bool AllowLocalEndpoints { get; set; }
+    /// <summary>Kör schemaläggaren (en vaktpost per minut). Tester stänger av den och anropar utskicket själva.</summary>
+    public bool RunScheduler { get; set; } = true;
 }
 
-/// <summary>Push-prenumerationer och användarens val av daglig påminnelse. Själva utskicket är en senare etapp (ADR 0013).</summary>
+/// <summary>Push-prenumerationer och användarens val av daglig påminnelse. Utskicket sköts av <see cref="Push.ReminderDispatcher"/> (ADR 0013).</summary>
 public class PushService(ClozeDb db, ICurrentUser currentUser, TimeProvider clock, IOptions<PushOptions> options)
 {
     public const int MaxDevicesPerUser = 10;

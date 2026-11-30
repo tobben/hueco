@@ -5,6 +5,7 @@ using Cloze.Api.Auth;
 using Cloze.Api.Demo;
 using Cloze.Api.Email;
 using Cloze.Api.Explain;
+using Cloze.Api.Push;
 using Cloze.Api.Services;
 using Cloze.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -58,6 +59,10 @@ if (RegistrationPolicy.Validate(auth, isDevelopment) is { } registrationError)
     throw new InvalidOperationException(registrationError);
 if (SecretPolicy.CheckDatabasePassword(builder.Configuration.GetConnectionString("Cloze"), isDevelopment) is { } dbError)
     throw new InvalidOperationException(dbError);
+// Daglig påminnelse (ADR 0013): påslaget utan VAPID-nycklar i Production startar inte.
+var pushOptions = builder.Configuration.GetSection(PushOptions.Section).Get<PushOptions>() ?? new PushOptions();
+if (PushPolicy.Check(pushOptions, isDevelopment) is { } pushError)
+    throw new InvalidOperationException(pushError);
 
 // ---- tjänster ----
 builder.Services.AddHttpContextAccessor();
@@ -85,6 +90,12 @@ builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.Section));
 builder.Services.AddScoped<PushService>();
+// Utskicket: en vaktpost per minut. Egen HttpClient med tidsgräns, utan omdirigeringar och utan anslutning till privata adresser.
+builder.Services.AddHttpClient(WebPushSender.ClientName, c => c.Timeout = TimeSpan.FromSeconds(Math.Clamp(pushOptions.TimeoutSeconds, 1, 120)))
+    .ConfigurePrimaryHttpMessageHandler(() => WebPushSender.CreateHandler(pushOptions));
+builder.Services.AddSingleton<IPushSender, WebPushSender>();
+builder.Services.AddSingleton<ReminderDispatcher>();
+builder.Services.AddHostedService<ReminderScheduler>();
 builder.Services.AddScoped<ExplainService>();
 builder.Services.AddSingleton<ExplainGate>();
 builder.Services.Configure<ExplainOptions>(builder.Configuration.GetSection(ExplainOptions.Section));

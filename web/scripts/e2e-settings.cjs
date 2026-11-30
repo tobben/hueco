@@ -81,7 +81,8 @@ let uid = 0;
     const m = await p.evaluate(() => ({ sh: document.documentElement.scrollHeight, vh: innerHeight }));
     const screens = m.sh / m.vh;
     console.log(`INFO Inställningar i standardläge på 390x844: ${m.sh} px = ${screens.toFixed(2)} skärmhöjder`);
-    ok(screens <= 2.3, `skärmens höjd i standardläge är högst 2,3 skärmhöjder (${screens.toFixed(2)}; före ombyggnaden 4,87)`);
+    // 2,3 före påminnelsesektionen (ADR 0013), som nu är synlig som standard när servern har push på (mocken har det): ca 65 px extra.
+    ok(screens <= 2.5, `skärmens höjd i standardläge är högst 2,5 skärmhöjder (${screens.toFixed(2)}; före ombyggnaden 4,87)`);
 
     // Hopfällt innehåll: ingen Tab-stopp, inget i tillgänglighetsträdet, men finns kvar i DOM.
     ok(await p.getByRole('button', { name: 'Logga ut', exact: true }).count() === 0, 'hopfällt: "Logga ut" finns inte i tillgänglighetsträdet');
