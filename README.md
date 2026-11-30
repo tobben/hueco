@@ -296,7 +296,7 @@ Körts på riktigt i utvecklingsmiljön:
 * `filter` mot Anthropic och `audio` mot Azure: testade mot fejkade HTTP-svar. **Lyssningsläget har aldrig spelat upp riktigt ljud.**
 * `docker build` och `docker compose` (ingen Docker-daemon fanns).
 * Offline-läget i en riktig webbläsare med service worker.
-* LLM-granskning av luckorna (`filter` med Anthropic-nyckel) och ljud. Kedjan är körd på riktiga data utan dessa: stickprov på 16 kort såg bra ut, men urvalet väljer mest substantiv (55 %, verb 23 %), vilket kan behöva balanseras.
+* LLM-granskning av luckorna (`filter` med Anthropic-nyckel) och ljud. Kedjan är körd på riktiga data utan dessa: stickprov på 16 kort såg bra ut, ordklassfördelningen är naturlig (Topp 1 000: 47 % substantiv, 28 % verb, 16 % adjektiv, 7 % adverb).
 * Clozemasters funktionslista mot Clozemaster själv (epic V i backloggen).
 
 ## Avvikelser från specen
