@@ -10,6 +10,7 @@ import { deriveRating, gradeAnswer } from '../lib/grading';
 import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
+import { clearRound, loadRound, saveRound } from '../lib/roundResume';
 import { useSettings } from '../lib/settings';
 import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
 import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
@@ -352,6 +353,15 @@ export function Round() {
 
   const load = useCallback(async () => {
     setPhase('loading'); setTypeInstead(false); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
+    // Avbruten runda (E1-09): fortsätt med samma kort i stället för att hämta en ny runda.
+    const saved = loadRound(getAuth().user?.id, { mode, collection: collection ?? null, focus });
+    if (saved) {
+      setCards(saved.cards); setIdx(saved.idx); setTally(saved.tally); setOutcomes(saved.outcomes);
+      setToast('Du fortsätter där du slutade.');
+      shownAt.current = Date.now();
+      setPhase('question');
+      return;
+    }
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
@@ -372,6 +382,16 @@ export function Round() {
   }, [mode, collection, focus]);
 
   useEffect(() => { void load(); }, [load]);
+
+  // Spara rundan så att den kan återupptas. Efter ett svar är nästa kort det som visas härnäst.
+  useEffect(() => {
+    const userId = getAuth().user?.id;
+    if (!userId) return;
+    if (phase !== 'question' && phase !== 'feedback') { if (phase === 'done' || phase === 'empty') clearRound(userId); return; }
+    const resumeIdx = phase === 'feedback' ? idx + 1 : idx;
+    if (resumeIdx <= 0 || resumeIdx >= cards.length) { if (resumeIdx >= cards.length && cards.length > 0) clearRound(userId); return; }
+    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, cards, idx: resumeIdx, tally, outcomes, savedAt: Date.now() });
+  }, [phase, idx, cards, tally, outcomes, mode, collection, focus]);
   useEffect(() => { void flushQueue(); }, []);
 
   const card = cards[idx];

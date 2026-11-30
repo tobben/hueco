@@ -1,5 +1,5 @@
 // Tangentbordsgenvägar i riktig Chromium (mot mocken, desktop-storlek): 1–4 väljer, 0 visar svaret, Enter går vidare,
-// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen. Dölj översättning (E1-08). Byt till Skriv på ett kort (E1-04).
+// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen. Dölj översättning (E1-08). Byt till Skriv på ett kort (E1-04). Återuppta avbruten runda (E1-09).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-keys.cjs
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -46,6 +46,32 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.getByLabel('Lösenord').fill('ett-langt-losenord');
     await p.getByRole('button', { name: 'Skapa konto' }).click();
     await p.waitForSelector('text=Starta runda');
+
+    // ---- Återuppta en avbruten runda: tre svar, ladda om, fortsätt på kort 4 med samma kort
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    // en ny runda: se till att det inte är en tidigare sparad som återupptas
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')).forEach((k) => localStorage.removeItem(k)));
+    await p.reload();
+    await p.waitForSelector('.option');
+    for (let i = 0; i < 3; i++) {
+      await p.keyboard.press('1');
+      await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
+      await sleep(400);   // Enter-lyssnaren aktiveras efter 300 ms, med flit
+      await p.keyboard.press('Enter');
+      await p.waitForSelector('.option');
+    }
+    const fourth = (await p.locator('.translation').first().innerText()).trim();
+    const nResume = reviewsDelivered;
+    await p.reload();
+    await p.waitForSelector('.option');
+    ok(/4\/\d+/.test(await p.locator('body').innerText()), 'efter omladdning fortsätter rundan på kort 4');
+    ok((await p.locator('.translation').first().innerText()).trim() === fourth, 'och det är samma kort som före omladdningen');
+    ok((await p.locator('body').innerText()).includes('fortsätter där du slutade'), 'med ett meddelande om att rundan återupptas');
+    ok(reviewsDelivered === nResume, 'inga nya svar skickas av att återuppta');
+    // avsluta via kryssknappen ska inte radera rundan, men en färdig runda ska göra det
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')).forEach((k) => localStorage.removeItem(k)));
+    reviews.length = 0;   // de följande kontrollerna räknar från noll
 
     await p.goto(base + '/runda/choice');
     await p.waitForSelector('.option');

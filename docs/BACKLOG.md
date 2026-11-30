@@ -100,7 +100,7 @@ Backloggens största risk är att den bygger på andrahandskällor. Den här epi
 | E1-06 | Som spelare kan jag **visa svaret** och går vidare utan att gissa. | Knapp finns och ger Again. | S | **M** | S | ✅ |
 | E1-07 | Som spelare kan jag **ångra** senaste svaret. | "Ångra" i 10 sekunder efter svar. Servern återställer `Card` och tar bort loggraden. | ? | **C** | M | ✅ 2026-11-30 `POST /reviews/{clientId}/undo`, 7 API-tester, provat i Chromium. Offline-svar tas bort ur kön. |
 | E1-08 | Som spelare ser jag **översättningen på/av** (dölj för svårare övning). | Inställning. Av = bara den spanska meningen före svar. | ? | **C** | S | ✅ 2026-11-30 Inställning Visa/Dölj, och "Visa översättning" på kortet vid behov. Provat i Chromium. |
-| E1-09 | Som spelare kan jag pausa och **återuppta en avbruten runda**. | Pågående runda sparas lokalt och erbjuds vid nästa start. | ? | **C** | M | ⬜ |
+| E1-09 | Som spelare kan jag pausa och **återuppta en avbruten runda**. | Pågående runda sparas lokalt och erbjuds vid nästa start. | ? | **C** | M | ✅ 2026-11-30 Sparas lokalt per användare efter varje kort, förfaller efter 3 h, rensas vid klar runda och utloggning. 6 enhetstester + Chromium. |
 | E1-10 | Som spelare får jag **tangentbordsgenvägar** (1–4, Enter, mellanslag för ljud) på dator. | Alla lägen går att spela utan mus. | ? | **C** | S | ✅ 2026-11-30 Flerval: 1–9 väljer, mellanslag spelar ljud, 0 visar svaret. Skriv/lyssna: Enter (siffror och mellanslag är text). Provat i Chromium (`web/scripts/e2e-keys.cjs`). |
 
 ---

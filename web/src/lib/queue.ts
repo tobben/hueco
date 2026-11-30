@@ -1,3 +1,4 @@
+import { clearRound } from './roundResume';
 import { api, ApiError } from '../api';
 import { asyncStore } from '../platform';
 import { getAuth } from './auth';
@@ -59,6 +60,7 @@ export async function queueSize(userId: string | undefined = getAuth().user?.id)
 export async function purgeUser(userId: string) {
   for (const k of await cache.keys()) if (k.startsWith(`${userId}:`)) await cache.del(k);
   for (const it of await all()) if (it.userId === userId) await queue.del(it.id);
+  clearRound(userId);
   notify();
 }
 
