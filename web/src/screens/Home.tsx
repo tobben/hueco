@@ -43,7 +43,7 @@ function PlacementCard({ primary, onSkip }: { primary?: boolean; onSkip?: () => 
     return (
       <Link to="/placering" className="card placement-card" data-testid="placement-card">
         <h2 className="sec-title">Hitta din nivå</h2>
-        <div className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.</div>
+        <div className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.</div>
         <span className="btn-text" style={{ alignSelf: 'flex-start' }}>Gör testet <Arrow /></span>
       </Link>
     );
@@ -52,8 +52,8 @@ function PlacementCard({ primary, onSkip }: { primary?: boolean; onSkip?: () => 
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Link to="/placering" className="card placement-card primary" data-testid="placement-card">
         <div className="eyebrow">Börja här</div>
-        <h2 className="sec-title" style={{ fontSize: 20 }}>Hitta din nivå</h2>
-        <div style={{ fontSize: 14, lineHeight: 1.45 }}>Ett test på under 5 minuter (cirka 20 frågor). Då startar du på rätt nivå och slipper ord du redan kan. Du kan hoppa över det och göra det senare.</div>
+        <h2 className="sec-title" style={{ fontSize: '1.1765rem' }}>Hitta din nivå</h2>
+        <div style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>Ett test på under 5 minuter (cirka 20 frågor). Då startar du på rätt nivå och slipper ord du redan kan. Du kan hoppa över det och göra det senare.</div>
         <span className="btn-primary">Gör testet <Arrow /></span>
       </Link>
       <button className="btn-text" style={{ alignSelf: 'center' }} onClick={onSkip} data-testid="placement-skip">Hoppa över för nu</button>
@@ -134,7 +134,7 @@ export function Home() {
       </div>
 
       <div>
-        <div className="muted" style={{ fontSize: 14 }}>{dayPart()}</div>
+        <div className="muted" style={{ fontSize: '0.8235rem' }}>{dayPart()}</div>
         <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       </div>
 
@@ -143,13 +143,13 @@ export function Home() {
       {error && !stats && <LoadError message="Kunde inte hämta dagens runda. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
 
       <div className="card home-card">
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
-          <div>
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 12 }}>
+          <div style={{ flex: '1 1 6rem', minWidth: 0 }}>
             <h2 className="eyebrow">Dagens runda</h2>
             {(stats || !error) && (
               <div className="row" style={{ gap: 20, marginTop: 10, alignItems: 'flex-start' }}>
-                <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>att repetera</div></div>
-                <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>nya meningar</div></div>
+                <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="muted" style={{ fontSize: '0.7647rem', marginTop: 4 }}>att repetera</div></div>
+                <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="muted" style={{ fontSize: '0.7647rem', marginTop: 4 }}>nya meningar</div></div>
               </div>
             )}
           </div>
@@ -199,9 +199,9 @@ export function Home() {
       {hasPlacement ? (
         <Link to="/placering" className="placement-row" data-testid="placement-row">
           <span>
-            <span className="muted" style={{ fontSize: 13, display: 'block' }}>Din uppskattade nivå</span>
-            <span style={{ fontSize: 17, fontWeight: 600 }}>{estimateText(placed!.estimatedVocabulary!)}</span>
-            {placed!.cefr && <span className="muted" style={{ fontSize: 14 }}> · {cefrLabel(placed!.cefr)}</span>}
+            <span className="muted" style={{ fontSize: '0.7647rem', display: 'block' }}>Din uppskattade nivå</span>
+            <span style={{ fontSize: '1rem', fontWeight: 600 }}>{estimateText(placed!.estimatedVocabulary!)}</span>
+            {placed!.cefr && <span className="muted" style={{ fontSize: '0.8235rem' }}> · {cefrLabel(placed!.cefr)}</span>}
           </span>
           <span className="btn-text">Gör om</span>
         </Link>
@@ -210,11 +210,11 @@ export function Home() {
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
           <h2 className="sec-title">Inlärda ord</h2>
-          <div className="muted" style={{ fontSize: 13 }}>mot {thousands(goal)}</div>
+          <div className="muted" style={{ fontSize: '0.7647rem' }}>mot {thousands(goal)}</div>
         </div>
         <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
-          <span style={{ fontSize: 28, fontWeight: 600 }}>{stats ? thousands(stats.learnedLemmas) : '–'}</span>
-          {stats && <span style={{ fontSize: 13, color: 'var(--good)' }}>+{stats.learnedThisWeek} denna vecka</span>}
+          <span style={{ fontSize: '1.6471rem', fontWeight: 600 }}>{stats ? thousands(stats.learnedLemmas) : '–'}</span>
+          {stats && <span style={{ fontSize: '0.7647rem', color: 'var(--good)' }}>+{stats.learnedThisWeek} denna vecka</span>}
         </div>
         <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
       </div>
@@ -226,11 +226,11 @@ export function Home() {
             <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}
               onClick={() => setActiveCollection(active === c.slug ? null : c.slug)}>
               <span className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
-                <span style={{ fontSize: 15 }}>{c.name}</span>
-                <span style={{ fontSize: 14, fontWeight: 600 }}>{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
+                <span style={{ fontSize: '0.8824rem' }}>{c.name}</span>
+                <span style={{ fontSize: '0.8235rem', fontWeight: 600 }}>{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
               </span>
               <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
-              <span className="muted" style={{ fontSize: 13 }}>inlärda {thousands(c.learned)} av {thousands(c.total)} · sedda {thousands(c.seen)}</span>
+              <span className="muted" style={{ fontSize: '0.7647rem' }}>inlärda {thousands(c.learned)} av {thousands(c.total)} · sedda {thousands(c.seen)}</span>
             </button>
           ))}
         </div>

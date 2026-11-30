@@ -47,13 +47,13 @@ export function AnkiExport() {
 
       <fieldset className="report-fieldset" aria-describedby={`${id}-d`}>
         <legend className="sec-title">Vilka kort?</legend>
-        <div id={`${id}-d`} className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>
+        <div id={`${id}-d`} className="muted" style={{ fontSize: '0.7647rem', margin: '4px 0 8px' }}>
           Dolda och avstängda meningar tas aldrig med. Dina egna anteckningar följer med när du exporterar dina egna kort.
         </div>
         {ANKI_SCOPES.map((s) => (
           <label key={s.id} className="radio-row" style={{ alignItems: 'flex-start', paddingTop: 8, paddingBottom: 8 }}>
             <input type="radio" name={`${id}-scope`} value={s.id} checked={scope === s.id} onChange={() => setScope(s.id)} />
-            <span>{s.label}<span className="muted" style={{ display: 'block', fontSize: 13 }}>{s.hint}</span></span>
+            <span>{s.label}<span className="muted" style={{ display: 'block', fontSize: '0.7647rem' }}>{s.hint}</span></span>
           </label>
         ))}
       </fieldset>
@@ -85,7 +85,7 @@ export function AnkiExport() {
         <li>Kontrollera att korttypen är <b>Cloze</b> och leken <b>Hueco</b>, och klicka på <b>Importera</b>.</li>
         <li>Importerar du filen igen senare uppdateras korten i stället för att dubbleras.</li>
       </ol>
-      <p className="muted" style={{ margin: 0, fontSize: 13 }}>
+      <p className="muted" style={{ margin: 0, fontSize: '0.7647rem' }}>
         Varje kort har källa och författare (Tatoeba, CC BY 2.0 FR). Behåll uppgiften om du delar korten vidare.
       </p>
     </section>

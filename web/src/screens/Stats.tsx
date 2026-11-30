@@ -78,19 +78,19 @@ export function Stats() {
           <div className="card level-card" data-testid="level-card">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
               <h2 className="sec-title" id="level-label">{levelLabel(s.level)}</h2>
-              <div className="muted" style={{ fontSize: 13 }}>{thousands(s.level.points)} poäng</div>
+              <div className="muted" style={{ fontSize: '0.7647rem' }}>{thousands(s.level.points)} poäng</div>
             </div>
             <div className="bar" role="progressbar" aria-labelledby="level-label" aria-valuetext={`${toNextText(s.level)}`} aria-valuenow={s.level.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${s.level.pct}%` }} /></div>
-            <div className="muted" style={{ fontSize: 13 }} data-testid="level-next">{toNextText(s.level)} ({s.level.nextName})</div>
+            <div className="muted" style={{ fontSize: '0.7647rem' }} data-testid="level-next">{toNextText(s.level)} ({s.level.nextName})</div>
           </div>
 
           <div className="card level-card" data-testid="streak-card">
             <h2 className="sec-title">Streak och veckomål</h2>
-            <div style={{ fontSize: 15 }}><b>{s.streak} {s.streak === 1 ? 'dag' : 'dagar'}</b> i rad · <span data-testid="stats-shields">Streakskydd: <b>{s.shields.count}</b> av {s.shields.max}</span></div>
+            <div style={{ fontSize: '0.8824rem' }}><b>{s.streak} {s.streak === 1 ? 'dag' : 'dagar'}</b> i rad · <span data-testid="stats-shields">Streakskydd: <b>{s.shields.count}</b> av {s.shields.max}</span></div>
             {shieldNotice(s) && <p className="shield-note" style={{ margin: 0 }}><Shield />{shieldNotice(s)}</p>}
-            <div className="muted" style={{ fontSize: 13, lineHeight: 1.5 }}>{shieldsHelp(s.shields)}</div>
+            <div className="muted" style={{ fontSize: '0.7647rem', lineHeight: 1.5 }}>{shieldsHelp(s.shields)}</div>
             <WeekDots days={weekDays(s.perDay, s.shields.savedDays)} labels />
-            <div style={{ fontSize: 14 }} data-testid="stats-week">{weekProgress(weekDays(s.perDay, s.shields.savedDays), weeklyDays).text}</div>
+            <div style={{ fontSize: '0.8235rem' }} data-testid="stats-week">{weekProgress(weekDays(s.perDay, s.shields.savedDays), weeklyDays).text}</div>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -105,14 +105,14 @@ export function Stats() {
           <div className="card" style={{ padding: 16, gap: 12, borderRadius: 16 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
               <h2 className="sec-title">Repetitioner per dag</h2>
-              <div className="muted" style={{ fontSize: 12 }}>30 dagar</div>
+              <div className="muted" style={{ fontSize: '0.7059rem' }}>30 dagar</div>
             </div>
             <div className="bars" role="img" aria-label={`Stapeldiagram: repetitioner per dag de senaste 30 dagarna, idag ${todayCount}`}>
               {days.map((d, i) => (
                 <div key={d.date} className={i === days.length - 1 ? 'today' : ''} style={{ height: Math.max(2, Math.round((d.count / max) * 110)) }} />
               ))}
             </div>
-            <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 12 }}>
+            <div className="row muted" style={{ justifyContent: 'space-between', fontSize: '0.7059rem' }}>
               <span>{first ? `${first.getDate()} ${MONTHS[first.getMonth()]}` : ''}</span>
               <span>Idag · <b style={{ color: 'var(--text)' }}>{todayCount}</b></span>
             </div>
@@ -123,8 +123,8 @@ export function Stats() {
           <div className="row" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, border: '1px solid var(--border)' }}>
             <span className="muted"><Calendar /></span>
             <div style={{ flex: 1 }}>
-              <h2 style={{ fontSize: 15, fontWeight: 400 }}>I morgon</h2>
-              <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{s.tomorrow.due} kort att repetera · {s.tomorrow.new} nya</div>
+              <h2 style={{ fontSize: '0.8824rem', fontWeight: 400 }}>I morgon</h2>
+              <div className="muted" style={{ fontSize: '0.7647rem', marginTop: 2 }}>{s.tomorrow.due} kort att repetera · {s.tomorrow.new} nya</div>
             </div>
           </div>
 
@@ -134,7 +134,7 @@ export function Stats() {
                 <h2 className="sec-title">Dina placeringstest</h2>
                 <Link to="/placering" className="btn-text">Gör om</Link>
               </div>
-              <div className="muted" style={{ fontSize: 13 }}>Senaste: <b style={{ color: 'var(--text)' }}>{estimateText(history[0].estimatedVocabulary)}</b> · {cefrLabel(history[0].cefr)}. Siffrorna är uppskattningar.</div>
+              <div className="muted" style={{ fontSize: '0.7647rem' }}>Senaste: <b style={{ color: 'var(--text)' }}>{estimateText(history[0].estimatedVocabulary)}</b> · {cefrLabel(history[0].cefr)}. Siffrorna är uppskattningar.</div>
               <ul className="history-list">
                 {history.map((h) => (
                   <li key={h.id}>
@@ -150,7 +150,7 @@ export function Stats() {
             <div className="card" style={{ padding: 16, gap: 8, borderRadius: 16 }} data-testid="achievements">
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <h2 className="sec-title">Prestationer</h2>
-                <div className="muted" style={{ fontSize: 13 }} data-testid="ach-count">{ach.earned} av {ach.total}</div>
+                <div className="muted" style={{ fontSize: '0.7647rem' }} data-testid="ach-count">{ach.earned} av {ach.total}</div>
               </div>
               <ul className="ach-list">{ach.items.map((a) => <AchievementItem key={a.id} a={a} />)}</ul>
             </div>
@@ -160,17 +160,17 @@ export function Stats() {
             <section className="card" style={{ padding: 16, gap: 10, borderRadius: 16 }} data-testid="weak-points" aria-labelledby="weak-h">
               <h2 className="sec-title" id="weak-h">Dina svagaste grammatikpunkter</h2>
               {weak.length === 0 ? (
-                <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }} data-testid="weak-empty">Här visas de grammatikspår du missar mest, när du har minst 10 svar i ett spår de senaste 30 dagarna. <Link to="/samlingar" className="btn-text">Välj ett grammatikspår</Link></p>
+                <p className="muted" style={{ fontSize: '0.7647rem', lineHeight: 1.5, margin: 0 }} data-testid="weak-empty">Här visas de grammatikspår du missar mest, när du har minst 10 svar i ett spår de senaste 30 dagarna. <Link to="/samlingar" className="btn-text">Välj ett grammatikspår</Link></p>
               ) : (
                 <ul className="weak-list">
                   {weak.map((w) => (
                     <li key={w.tag} data-testid={`weak-${w.tag}`}>
                       <div style={{ minWidth: 0 }}>
-                        <h3 style={{ fontSize: 15, fontWeight: 600 }}>{splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}</h3>
+                        <h3 style={{ fontSize: '0.8824rem', fontWeight: 600 }}>{splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}</h3>
                         <div className="bar" role="progressbar" aria-label={`Träffsäkerhet ${w.name}`} aria-valuenow={w.accuracyPct} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${w.accuracyPct} %`}><div style={{ width: `${w.accuracyPct}%` }} /></div>
-                        <div className="muted" style={{ fontSize: 13 }} lang="sv" data-testid="weak-acc">{accuracyText(w.correct, w.answers)}</div>
+                        <div className="muted" style={{ fontSize: '0.7647rem' }} lang="sv" data-testid="weak-acc">{accuracyText(w.correct, w.answers)}</div>
                       </div>
-                      <button className="btn-ghost" style={{ height: 44 }} data-testid={`train-${w.tag}`} onClick={() => { setActiveCollection(w.collection); nav(`/runda/${mode}${roundQuery(w.collection)}`); }}>
+                      <button className="btn-ghost" style={{ minHeight: 44 }} data-testid={`train-${w.tag}`} onClick={() => { setActiveCollection(w.collection); nav(`/runda/${mode}${roundQuery(w.collection)}`); }}>
                         Träna {splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}
                       </button>
                     </li>

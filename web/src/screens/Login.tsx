@@ -101,7 +101,7 @@ export function Login() {
         <div className="logo">hueco<span>_</span></div>
         <div>
           <h1 className="title">{register ? 'Skapa konto' : 'Välkommen tillbaka'}</h1>
-          <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>
+          <p className="muted" style={{ marginTop: 6, fontSize: '0.8235rem' }}>
             {register ? 'Dina framsteg sparas på kontot och följer med mellan enheter.' : 'Logga in för att fortsätta träna.'}
           </p>
         </div>
@@ -112,7 +112,7 @@ export function Login() {
             <button role="tab" id="tab-register" ref={(el) => { tabRefs.current.register = el; }} tabIndex={register ? 0 : -1} aria-selected={register} aria-controls="auth-panel" type="button" onClick={() => { setTab('register'); clearErrors(); }}>Skapa konto</button>
           </div>
         )}
-        {!registrationOpen && <p className="muted" id="registration-closed" role="status" style={{ fontSize: 14 }}>Registreringen är stängd just nu. Har du redan ett konto kan du logga in.</p>}
+        {!registrationOpen && <p className="muted" id="registration-closed" role="status" style={{ fontSize: '0.8235rem' }}>Registreringen är stängd just nu. Har du redan ett konto kan du logga in.</p>}
 
         {notice && <div className="notice-ok" role="status">{notice}</div>}
 
@@ -120,16 +120,16 @@ export function Login() {
           {register && (
             <div className="field">
               <label htmlFor="name">Visningsnamn</label>
-              <input id="name" value={name} autoComplete="name" required maxLength={60} onChange={(e) => setName(e.target.value)} />
+              <input id="name" value={name} autoComplete="name" enterKeyHint="next" required maxLength={60} onChange={(e) => setName(e.target.value)} />
             </div>
           )}
           <div className="field">
             <label htmlFor="email">E-postadress</label>
-            <input id="email" type="email" value={email} autoComplete={register ? 'email' : 'username'} inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} required onChange={(e) => setEmail(e.target.value)} />
+            <input id="email" type="email" value={email} autoComplete={register ? 'email' : 'username'} inputMode="email" enterKeyHint="next" autoCapitalize="off" autoCorrect="off" spellCheck={false} required onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="password">Lösenord</label>
-            <input id="password" type="password" value={password} autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? MIN_PASSWORD : undefined} onChange={(e) => setPassword(e.target.value)} />
+            <input id="password" type="password" enterKeyHint={register ? "next" : "go"} value={password} autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? MIN_PASSWORD : undefined} onChange={(e) => setPassword(e.target.value)} />
             {register && <span className="hint">Minst {MIN_PASSWORD} tecken.</span>}
           </div>
           {register && needsInviteCode(mode ?? 'open') && (

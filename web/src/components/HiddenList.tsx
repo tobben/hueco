@@ -26,13 +26,13 @@ export function HiddenList() {
     <div className="sub-section" data-testid="hidden-list">
       <h3 className="sec-title" id="hidden-h">Dolda meningar</h3>
       {items === null && <div className="muted" role="status">Hämtar…</div>}
-      {items !== null && items.length === 0 && !error && <div className="muted" style={{ fontSize: 14 }}>Du har inte dolt några meningar.</div>}
+      {items !== null && items.length === 0 && !error && <div className="muted" style={{ fontSize: '0.8235rem' }}>Du har inte dolt några meningar.</div>}
       {items !== null && items.length > 0 && (
         <ul className="hidden-items" aria-labelledby="hidden-h">
           {items.map((h) => (
             <li key={h.clozeId}>
-              <span className="serif" style={{ fontSize: 16, lineHeight: 1.4 }}>{h.before}<b>{h.answer}</b>{h.after}</span>
-              <button className="btn-ghost" style={{ height: 44 }} disabled={busyId === h.clozeId} onClick={() => void show(h.clozeId)}
+              <span className="serif" style={{ fontSize: '0.9412rem', lineHeight: 1.4 }}>{h.before}<b>{h.answer}</b>{h.after}</span>
+              <button className="btn-ghost" style={{ minHeight: 44 }} disabled={busyId === h.clozeId} onClick={() => void show(h.clozeId)}
                 aria-label={`Visa igen: ${h.before}${h.answer}${h.after}`}>Visa igen</button>
             </li>
           ))}

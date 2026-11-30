@@ -8,7 +8,7 @@ export function PublicPage({ title, subtitle, children }: { title: string; subti
         <div className="logo">hueco<span>_</span></div>
         <div>
           <h1 className="title">{title}</h1>
-          {subtitle && <p className="muted" style={{ marginTop: 6, fontSize: 14 }}>{subtitle}</p>}
+          {subtitle && <p className="muted" style={{ marginTop: 6, fontSize: '0.8235rem' }}>{subtitle}</p>}
         </div>
         {children}
       </main>

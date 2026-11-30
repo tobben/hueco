@@ -3,7 +3,7 @@ export function LoadError({ message, onRetry }: { message: string; onRetry: () =
   return (
     <div className="notice load-error" role="alert" data-testid="load-error">
       <div>{message}</div>
-      <button className="btn-ghost" style={{ height: 44, marginTop: 10, color: 'var(--text)' }} onClick={onRetry}>Försök igen</button>
+      <button className="btn-ghost" style={{ minHeight: 44, marginTop: 10, color: 'var(--text)' }} onClick={onRetry}>Försök igen</button>
     </div>
   );
 }

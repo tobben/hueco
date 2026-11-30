@@ -15,6 +15,8 @@ export { share } from './share';
 export type { Share, ShareData, ShareResult } from './share';
 export { files } from './files';
 export type { Files } from './files';
+export { createHaptics, haptics } from './haptics';
+export type { Haptics, HapticsEnv, ImpactStyle, NotificationKind } from './haptics';
 export { env, isStandalone, platformName } from './env';
 export { install, isTouchMac, userAgent } from './install';
 export { createWebTts, pickSpanishVoice, tts } from './tts';

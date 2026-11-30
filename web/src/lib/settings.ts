@@ -79,9 +79,22 @@ export function useSettings(): LocalSettings {
   return useSyncExternalStore(subscribe, getSettings, getSettings);
 }
 
+/** Sidans bakgrund per tema (= --bg i styles.css). Statusfältet/adressfältet i Safari följer theme-color. */
+export const THEME_COLORS = { dark: '#111315', light: '#FAF8F4' } as const;
+
+/** theme-color för valt tema: "auto" lämnar de två mediafrågorna i index.html orörda, annars tvingas båda till det valda temat. */
+export function themeColors(theme: ThemePref): { dark: string; light: string } {
+  if (theme === 'dark') return { dark: THEME_COLORS.dark, light: THEME_COLORS.dark };
+  if (theme === 'light') return { dark: THEME_COLORS.light, light: THEME_COLORS.light };
+  return { ...THEME_COLORS };
+}
+
 export function applyTheme(s: LocalSettings) {
   const root = document.documentElement;
   root.dataset.theme = s.theme;
+  const c = themeColors(s.theme);
+  document.querySelector('meta[name="theme-color"][media*="dark"]')?.setAttribute('content', c.dark);
+  document.querySelector('meta[name="theme-color"][media*="light"]')?.setAttribute('content', c.light);
   root.style.setProperty('--accent', s.accent);
   root.style.setProperty('--accent-ink-light', ACCENT_INK[s.accent] ?? '#8F6200');
 }

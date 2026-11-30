@@ -12,8 +12,8 @@ export function MasteryMeter({ before, after }: { before: number; after?: number
   return (
     <div className="mastery">
       <div className="row" style={{ justifyContent: 'space-between', gap: 8 }}>
-        <span className="muted" style={{ fontSize: 13 }}>Behärskning</span>
-        <b style={{ fontSize: 13 }} data-testid="mastery-text">
+        <span className="muted" style={{ fontSize: '0.7647rem' }}>Behärskning</span>
+        <b style={{ fontSize: '0.7647rem' }} data-testid="mastery-text">
           {after !== undefined && after !== before ? <>{before} % → {after} %</> : <>{level} %</>}
         </b>
       </div>

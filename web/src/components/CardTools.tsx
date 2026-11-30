@@ -40,13 +40,13 @@ export function ExplainPanel({ clozeId, status }: { clozeId: number; status: Exp
         </button>
       )}
       <div aria-live="polite">
-        {st.kind === 'loading' && <div className="muted" role="status" style={{ fontSize: 14 }}>Skapar en förklaring, det kan ta några sekunder.</div>}
+        {st.kind === 'loading' && <div className="muted" role="status" style={{ fontSize: '0.8235rem' }}>Skapar en förklaring, det kan ta några sekunder.</div>}
         {st.kind === 'error' && <div className="notice" role="alert" data-testid="explain-error">{st.message}</div>}
         {st.kind === 'done' && (
           <div className="explain-card" data-testid="explain-card">
             <div className="ai-label">Förklaring skriven av AI. Den kan innehålla fel.</div>
-            <p lang={st.e.language} style={{ margin: '8px 0 0', lineHeight: 1.5, fontSize: 15 }}>{st.e.text}</p>
-            <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>kvar idag: {st.e.remainingToday}</div>
+            <p lang={st.e.language} style={{ margin: '8px 0 0', lineHeight: 1.5, fontSize: '0.8824rem' }}>{st.e.text}</p>
+            <div className="muted" style={{ fontSize: '0.7647rem', marginTop: 8 }}>kvar idag: {st.e.remainingToday}</div>
           </div>
         )}
       </div>
@@ -84,9 +84,9 @@ export function NoteEditor({ clozeId, initial, onSaved }: { clozeId: number; ini
         onChange={(e) => { setText(e.target.value); if (state !== 'idle') setState('idle'); }}
         onBlur={() => void save()} />
       <div className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
-        <span id={`${id}-count`} className="muted" style={{ fontSize: 13 }} data-testid="note-count">{noteLeft(text)} tecken kvar</span>
+        <span id={`${id}-count`} className="muted" style={{ fontSize: '0.7647rem' }} data-testid="note-count">{noteLeft(text)} tecken kvar</span>
         <span className="row" style={{ gap: 10 }}>
-          {state === 'saved' && !dirty && <span role="status" style={{ fontSize: 13, color: 'var(--good)' }}>Sparad</span>}
+          {state === 'saved' && !dirty && <span role="status" style={{ fontSize: '0.7647rem', color: 'var(--good)' }}>Sparad</span>}
           <button className="btn-text" style={{ minHeight: 44 }} disabled={!dirty || state === 'saving'} onClick={() => void save()}>{state === 'saving' ? 'Sparar…' : 'Spara anteckning'}</button>
         </span>
       </div>
@@ -137,7 +137,7 @@ export function MoreMenu({ clozeId, onDone }: { clozeId: number; onDone: (messag
             <form onSubmit={(e) => { e.preventDefault(); void report(); }}>
               <fieldset className="report-fieldset" aria-describedby={groupId}>
                 <legend className="sec-title">Rapportera meningen</legend>
-                <div id={groupId} className="muted" style={{ fontSize: 13, margin: '4px 0 8px' }}>Meningen döljs för dig direkt. Administratörer ser rapporten.</div>
+                <div id={groupId} className="muted" style={{ fontSize: '0.7647rem', margin: '4px 0 8px' }}>Meningen döljs för dig direkt. Administratörer ser rapporten.</div>
                 {REPORT_REASONS.map((r) => (
                   <label key={r.id} className="radio-row">
                     <input type="radio" name="report-reason" value={r.id} checked={reason === r.id} onChange={() => setReason(r.id)} />
@@ -148,7 +148,7 @@ export function MoreMenu({ clozeId, onDone }: { clozeId: number; onDone: (messag
               <div className="field" style={{ marginTop: 10 }}>
                 <label htmlFor={`${groupId}-c`}>Kommentar (valfri)</label>
                 <textarea id={`${groupId}-c`} rows={2} maxLength={REPORT_COMMENT_MAX} value={comment} onChange={(e) => setComment(e.target.value)} />
-                <span className="muted" style={{ fontSize: 13 }}>{REPORT_COMMENT_MAX - comment.length} tecken kvar</span>
+                <span className="muted" style={{ fontSize: '0.7647rem' }}>{REPORT_COMMENT_MAX - comment.length} tecken kvar</span>
               </div>
               <div className="row" style={{ gap: 10, marginTop: 12 }}>
                 <button type="button" className="btn-ghost" disabled={busy} onClick={() => { setReporting(false); setError(''); }}>Avbryt</button>

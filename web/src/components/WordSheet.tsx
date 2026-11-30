@@ -110,7 +110,7 @@ function Entry({ r }: { r: Lookup }) {
         {r.lemma.toLowerCase() !== r.word && (
           <>
             <span className="muted">Grundform: </span>
-            <b lang="es" className="serif" style={{ fontSize: 22 }}>{r.lemma}</b>{' '}
+            <b lang="es" className="serif" style={{ fontSize: '1.2941rem' }}>{r.lemma}</b>{' '}
           </>
         )}
         <span className="muted" data-testid="sheet-pos">{posLine(r.partOfSpeech, r.gender)}</span>

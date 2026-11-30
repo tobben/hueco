@@ -49,7 +49,7 @@ export function VerifyGate() {
 
   return (
     <PublicPage title="Bekräfta din e-postadress" subtitle="Du behöver bekräfta adressen innan du kan fortsätta träna.">
-      <p style={{ fontSize: 15, lineHeight: 1.5 }}>
+      <p style={{ fontSize: '0.8824rem', lineHeight: 1.5 }}>
         Vi har skickat en länk till <b style={{ overflowWrap: 'anywhere' }}>{auth.me?.email ?? auth.user?.email}</b>. Öppna länken i mejlet, kom sedan tillbaka hit och tryck på knappen.
       </p>
       {err && <div className="notice" role="alert">{err}</div>}

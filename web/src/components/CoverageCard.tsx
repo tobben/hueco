@@ -21,7 +21,7 @@ export function CoverageCard({ coverage }: { coverage: Coverage }) {
         <b data-testid="coverage-pct">{empty ? '0 %' : coverageHeadline(coverage.pct)}</b>
         <span className="muted">av orden i vanlig talad spanska</span>
       </div>
-      <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }} data-testid="coverage-lead">{coverageLead(coverage.pct)}</p>
+      <p className="muted" style={{ margin: 0, fontSize: '0.8235rem', lineHeight: 1.5 }} data-testid="coverage-lead">{coverageLead(coverage.pct)}</p>
 
       <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={coverageAria(coverage)} data-testid="coverage-chart">
         {coverage.goals.map((x, i) => {
@@ -43,12 +43,12 @@ export function CoverageCard({ coverage }: { coverage: Coverage }) {
         <text x={W - R} y={H - 8} textAnchor="end">{thousands(coverage.ofTop)} ord</text>
         {!empty && <circle className="dot now" cx={g.you.x} cy={g.you.y} r={5} />}
       </svg>
-      <div className="muted" style={{ fontSize: 12 }}>
+      <div className="muted" style={{ fontSize: '0.7059rem' }}>
         Linjen visar hur mycket de vanligaste orden ger tillsammans{empty ? '' : '; pricken är du'}. Inlärda ord: <b style={{ color: 'var(--text)' }}>{thousands(coverage.learnedLemmas)}</b> av de {thousands(coverage.ofTop)} vanligaste.
       </div>
 
       <div>
-        <h3 style={{ fontSize: 14, fontWeight: 600, margin: '0 0 6px' }}>Vägen till mer</h3>
+        <h3 style={{ fontSize: '0.8235rem', fontWeight: 600, margin: '0 0 6px' }}>Vägen till mer</h3>
         <ul className="coverage-goals" data-testid="coverage-goals">
           {coverage.goals.map((x) => (
             <li key={x.targetPct} data-reached={x.reached} data-next={x === next}>{goalText(x)}{x === next && <span className="sr-only"> (nästa mål)</span>}</li>
@@ -71,7 +71,7 @@ export function CoverageCard({ coverage }: { coverage: Coverage }) {
 
       <details className="coverage-how" data-testid="coverage-how">
         <summary>Så här räknar vi</summary>
-        <div className="muted" style={{ fontSize: 13, lineHeight: 1.55 }}>
+        <div className="muted" style={{ fontSize: '0.7647rem', lineHeight: 1.55 }}>
           <p>Vi utgår från en frekvenslista över {thousands(coverage.ofTop)} ord i filmundertexter, alltså <b>talad</b> spanska. Varje ord i listan står för en andel av all text. Siffran är den sammanlagda andelen för de ord du lärt dig, och ett ord räknas som inlärt när du kan det så stadigt att du väntas minnas det i ungefär två månader (samma som "inlärda ord" ovan). Böjda former räknas med ordets grundform.</p>
           <p>Det här är en <b>uppskattning ur frekvenser, inte ett test</b> av vad du faktiskt förstår: du kan känna igen ord du inte övat, och kunna ett ord utan att förstå det i en mening. Undertexter är inte samma sak som böcker eller nyheter, och ordens grundformer bestäms av ett program som ibland har fel. Se siffran som en riktning, inte som ett betyg.</p>
         </div>

@@ -1,0 +1,178 @@
+[
+  {
+    "file": "splash/splash-1320x2868-dark.png",
+    "width": 440,
+    "height": 956,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 16 Pro Max"
+  },
+  {
+    "file": "splash/splash-1320x2868-light.png",
+    "width": 440,
+    "height": 956,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 16 Pro Max"
+  },
+  {
+    "file": "splash/splash-1290x2796-dark.png",
+    "width": 430,
+    "height": 932,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 15/14 Pro Max, 15/16 Plus"
+  },
+  {
+    "file": "splash/splash-1290x2796-light.png",
+    "width": 430,
+    "height": 932,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 15/14 Pro Max, 15/16 Plus"
+  },
+  {
+    "file": "splash/splash-1284x2778-dark.png",
+    "width": 428,
+    "height": 926,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 14 Plus, 13/12 Pro Max"
+  },
+  {
+    "file": "splash/splash-1284x2778-light.png",
+    "width": 428,
+    "height": 926,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 14 Plus, 13/12 Pro Max"
+  },
+  {
+    "file": "splash/splash-1206x2622-dark.png",
+    "width": 402,
+    "height": 874,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 16 Pro"
+  },
+  {
+    "file": "splash/splash-1206x2622-light.png",
+    "width": 402,
+    "height": 874,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 16 Pro"
+  },
+  {
+    "file": "splash/splash-1179x2556-dark.png",
+    "width": 393,
+    "height": 852,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 16, 15, 15 Pro, 14 Pro"
+  },
+  {
+    "file": "splash/splash-1179x2556-light.png",
+    "width": 393,
+    "height": 852,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 16, 15, 15 Pro, 14 Pro"
+  },
+  {
+    "file": "splash/splash-1170x2532-dark.png",
+    "width": 390,
+    "height": 844,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 14, 13, 13 Pro, 12, 12 Pro"
+  },
+  {
+    "file": "splash/splash-1170x2532-light.png",
+    "width": 390,
+    "height": 844,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 14, 13, 13 Pro, 12, 12 Pro"
+  },
+  {
+    "file": "splash/splash-1242x2688-dark.png",
+    "width": 414,
+    "height": 896,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 11 Pro Max, XS Max"
+  },
+  {
+    "file": "splash/splash-1242x2688-light.png",
+    "width": 414,
+    "height": 896,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 11 Pro Max, XS Max"
+  },
+  {
+    "file": "splash/splash-828x1792-dark.png",
+    "width": 414,
+    "height": 896,
+    "dpr": 2,
+    "theme": "dark",
+    "devices": "iPhone 11, XR"
+  },
+  {
+    "file": "splash/splash-828x1792-light.png",
+    "width": 414,
+    "height": 896,
+    "dpr": 2,
+    "theme": "light",
+    "devices": "iPhone 11, XR"
+  },
+  {
+    "file": "splash/splash-1125x2436-dark.png",
+    "width": 375,
+    "height": 812,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 13 mini, 12 mini, 11 Pro, XS, X"
+  },
+  {
+    "file": "splash/splash-1125x2436-light.png",
+    "width": 375,
+    "height": 812,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 13 mini, 12 mini, 11 Pro, XS, X"
+  },
+  {
+    "file": "splash/splash-1242x2208-dark.png",
+    "width": 414,
+    "height": 736,
+    "dpr": 3,
+    "theme": "dark",
+    "devices": "iPhone 8 Plus"
+  },
+  {
+    "file": "splash/splash-1242x2208-light.png",
+    "width": 414,
+    "height": 736,
+    "dpr": 3,
+    "theme": "light",
+    "devices": "iPhone 8 Plus"
+  },
+  {
+    "file": "splash/splash-750x1334-dark.png",
+    "width": 375,
+    "height": 667,
+    "dpr": 2,
+    "theme": "dark",
+    "devices": "iPhone SE (2:a, 3:e), 8"
+  },
+  {
+    "file": "splash/splash-750x1334-light.png",
+    "width": 375,
+    "height": 667,
+    "dpr": 2,
+    "theme": "light",
+    "devices": "iPhone SE (2:a, 3:e), 8"
+  }
+]

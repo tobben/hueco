@@ -11,7 +11,7 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Hueco',
         short_name: 'Hueco',
@@ -30,6 +30,8 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Startskärmsbilderna hämtas av iOS vid installation, inte av appen: de ska inte ligga i förhandscachen.
+        globIgnores: ['splash/**', 'apple-touch-icon-*.png'],
         navigateFallbackDenylist: [/^\/api\//, /^\/audio\//],
         runtimeCaching: [
           {

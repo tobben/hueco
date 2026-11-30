@@ -45,7 +45,7 @@ export function Collections() {
       {grammar.length > 0 && (
         <section aria-labelledby="gram-h" data-testid="grammar-section" className="coll-section">
           <h2 className="sec-title" id="gram-h">Grammatik</h2>
-          <p className="muted" style={{ fontSize: 13, lineHeight: 1.5, margin: 0 }}>Öva böjning och grammatiska val. Varje spår har sina egna meningar, och felen visas som svagpunkter i Statistik.</p>
+          <p className="muted" style={{ fontSize: '0.7647rem', lineHeight: 1.5, margin: 0 }}>Öva böjning och grammatiska val. Varje spår har sina egna meningar, och felen visas som svagpunkter i Statistik.</p>
           {grammar.map((c) => <CollectionCard key={c.slug} c={c} active={active === c.slug} onTrain={train} />)}
         </section>
       )}
@@ -61,17 +61,17 @@ function CollectionCard({ c, active, onTrain }: { c: CollectionInfo; active: boo
     <div className="card" data-testid={`coll-${c.slug}`} style={{ gap: 12, padding: 16, borderColor: active ? 'var(--accent)' : undefined }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <div>
-          <h3 style={{ fontSize: 16, fontWeight: 600 }}>
+          <h3 style={{ fontSize: '0.9412rem', fontWeight: 600 }}>
             {grammar ? splitName(c.name).map((p, i) => <span key={i} {...(p.es ? { lang: 'es' } : { lang: 'sv' })}>{p.text}</span>) : c.name}
           </h3>
-          {c.description && <div style={{ fontSize: 14, lineHeight: 1.45, marginTop: 2 }} lang="sv" data-testid="coll-desc">{c.description}</div>}
-          <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>inlärda {thousands(c.learned)} av {thousands(c.total)} meningar · {pct} %</div>
+          {c.description && <div style={{ fontSize: '0.8235rem', lineHeight: 1.45, marginTop: 2 }} lang="sv" data-testid="coll-desc">{c.description}</div>}
+          <div className="muted" style={{ fontSize: '0.7647rem', marginTop: 2 }}>inlärda {thousands(c.learned)} av {thousands(c.total)} meningar · {pct} %</div>
         </div>
         {active && <span className="pill">Vald</span>}
       </div>
       <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
-      <div className="muted" style={{ fontSize: 13 }}>Sedda {thousands(c.seen)}</div>
-      <button className="btn-ghost" style={{ height: 44 }} onClick={() => onTrain(c.slug)}>Träna bara den här</button>
+      <div className="muted" style={{ fontSize: '0.7647rem' }}>Sedda {thousands(c.seen)}</div>
+      <button className="btn-ghost" style={{ minHeight: 44 }} onClick={() => onTrain(c.slug)}>Träna bara den här</button>
     </div>
   );
 }

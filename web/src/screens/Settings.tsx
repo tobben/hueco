@@ -290,7 +290,7 @@ export function Settings() {
         <SettingsSection id="konto" title="Konto" open={open.konto} onToggle={() => toggle('konto')}>
           <div className="field">
             <span className="lab">Inloggad som</span>
-            <div id="acc-email" style={{ fontSize: 16, overflowWrap: 'anywhere' }}>{auth.user?.email}</div>
+            <div id="acc-email" style={{ fontSize: '0.9412rem', overflowWrap: 'anywhere' }}>{auth.user?.email}</div>
             {auth.me && (auth.me.emailVerified
               ? <span className="status-badge ok" data-testid="verified-status"><Check width={16} height={16} />E-postadressen är bekräftad</span>
               : <span className="status-badge no" data-testid="verified-status"><Info width={16} height={16} />E-postadressen är inte bekräftad</span>)}
@@ -362,10 +362,10 @@ export function Settings() {
           <h3 className="sec-title" id="niva">Nivå</h3>
           {course && (
             <div className="sub-section" data-testid="level-section">
-              <div style={{ fontSize: 15 }}>
+              <div style={{ fontSize: '0.8824rem' }}>
                 {course.estimatedVocabulary != null ? <>Din uppskattade nivå: <b>{estimateText(course.estimatedVocabulary)}</b>{course.cefr ? ` (${course.cefr})` : ''}.</> : 'Du har inte gjort något placeringstest än.'}
               </div>
-              <div className="muted" style={{ fontSize: 14 }} data-testid="start-rank">Nya ord börjar vid frekvensrang {course.startRank.toLocaleString('sv-SE')}{course.startRank === 0 ? ' (från början)' : ''}.</div>
+              <div className="muted" style={{ fontSize: '0.8235rem' }} data-testid="start-rank">Nya ord börjar vid frekvensrang {course.startRank.toLocaleString('sv-SE')}{course.startRank === 0 ? ' (från början)' : ''}.</div>
               <Link to="/placering" className="btn-ghost">{course.estimatedVocabulary != null ? 'Gör om placeringstestet' : 'Gör placeringstest'}</Link>
               {course.startRank > 0 && <button className="btn-ghost" onClick={() => void resetStartRank()}>Börja från början</button>}
               {rankMsg && <div className="toast" role="status">{rankMsg}</div>}

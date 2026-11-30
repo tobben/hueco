@@ -16,20 +16,20 @@ export function ProgressCharts({ weeks }: { weeks: Week[] }) {
     <div className="card" style={{ padding: 16, gap: 14, borderRadius: 16 }} data-testid="progress">
       <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
         <h2 className="sec-title">Framsteg</h2>
-        <div className="muted" style={{ fontSize: 12 }}>{weeks.length} veckor</div>
+        <div className="muted" style={{ fontSize: '0.7059rem' }}>{weeks.length} veckor</div>
       </div>
 
       {empty ? (
-        <p className="muted" style={{ margin: 0, fontSize: 14 }} data-testid="progress-empty">
+        <p className="muted" style={{ margin: 0, fontSize: '0.8235rem' }} data-testid="progress-empty">
           Här visas dina framsteg vecka för vecka så fort du har övat en tid. Ett ord räknas som inlärt när du kan det riktigt stadigt, vilket tar några veckor.
         </p>
       ) : (
         <>
           <div>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <h3 style={{ fontSize: 15, fontWeight: 400, margin: 0 }}>Inlärda ord</h3>
+              <h3 style={{ fontSize: '0.8824rem', fontWeight: 400, margin: 0 }}>Inlärda ord</h3>
               {change !== null && (
-                <div className="muted" style={{ fontSize: 13 }} data-testid="progress-change">
+                <div className="muted" style={{ fontSize: '0.7647rem' }} data-testid="progress-change">
                   <b style={{ color: 'var(--text)' }}>{signed(change)}</b> på {weeks.length - 1} veckor
                 </div>
               )}
@@ -51,8 +51,8 @@ export function ProgressCharts({ weeks }: { weeks: Week[] }) {
 
           <div>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-              <h3 style={{ fontSize: 15, fontWeight: 400, margin: 0 }}>Poäng per vecka</h3>
-              <div className="muted" style={{ fontSize: 13 }}>denna vecka <b style={{ color: 'var(--text)' }}>{thousands(last.points)}</b></div>
+              <h3 style={{ fontSize: '0.8824rem', fontWeight: 400, margin: 0 }}>Poäng per vecka</h3>
+              <div className="muted" style={{ fontSize: '0.7647rem' }}>denna vecka <b style={{ color: 'var(--text)' }}>{thousands(last.points)}</b></div>
             </div>
             <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={pointsAria(weeks)} data-testid="chart-points">
               <line className="grid" x1={L} x2={W - R} y1={bars.baselineY} y2={bars.baselineY} />
@@ -89,7 +89,7 @@ export function ProgressCharts({ weeks }: { weeks: Week[] }) {
         </>
       )}
 
-      <div className="muted" style={{ fontSize: 12, lineHeight: 1.5 }} data-testid="progress-how">
+      <div className="muted" style={{ fontSize: '0.7059rem', lineHeight: 1.5 }} data-testid="progress-how">
         <b style={{ color: 'var(--text)' }}>Så räknar vi.</b> Ett ord räknas som inlärt när något av dess kort har en stabilitet på minst 60 dagar, det vill säga att du väntas minnas det i
         ungefär två månader. Veckans siffra gäller veckans slut (den pågående veckan: just nu), så sista punkten är alltid samma som antalet inlärda ord ovan.
         Äldre veckor räknas ut ur din svarshistorik, så de är en rekonstruktion och inte ett sparat facit. Ord du markerat som &quot;kan redan&quot; räknas från ungefär den vecka du markerade dem.

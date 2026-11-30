@@ -79,7 +79,7 @@ export function Placement() {
         <h1 className="title">Hitta din nivå</h1>
         <p style={{ lineHeight: 1.5 }}>Cirka 20 flervalsfrågor, några minuter. Du får inget rätt eller fel efter varje fråga, och kan inte ändra ett svar när du valt.</p>
         <p style={{ lineHeight: 1.5 }}>Vet du inte, tryck <b>Vet inte</b>. Det är helt okej och ger en ärligare uppskattning än att gissa.</p>
-        <p className="muted" style={{ lineHeight: 1.5, fontSize: 14 }}>Resultatet är en uppskattning av hur många ord du kan, inte ett facit. Testet påverkar inte dina repetitioner. Det kräver nät.</p>
+        <p className="muted" style={{ lineHeight: 1.5, fontSize: '0.8235rem' }}>Resultatet är en uppskattning av hur många ord du kan, inte ett facit. Testet påverkar inte dina repetitioner. Det kräver nät.</p>
       </div>
       <button className="btn-primary" onClick={() => void start()}>Starta testet <Arrow /></button>
     </div>
@@ -108,8 +108,8 @@ export function Placement() {
         {back}
         <div>
           <div className="eyebrow">Din uppskattade nivå</div>
-          <div className="big-num" style={{ fontSize: 44, marginTop: 6 }} data-testid="placement-estimate">{estimateText(result.estimatedVocabulary)}</div>
-          <div style={{ fontSize: 18, marginTop: 4 }} data-testid="placement-cefr">{cefrLabel(result.cefr)}</div>
+          <div className="big-num" style={{ fontSize: '2.5882rem', marginTop: 6 }} data-testid="placement-estimate">{estimateText(result.estimatedVocabulary)}</div>
+          <div style={{ fontSize: '1.0588rem', marginTop: 4 }} data-testid="placement-cefr">{cefrLabel(result.cefr)}</div>
         </div>
 
         {(result.partial || thin) && (
@@ -127,10 +127,10 @@ export function Placement() {
               </div>
             ))}
           </div>
-          <div className="muted" style={{ fontSize: 13 }}>{result.correct} av {result.items} rätt. Procenten är andelen ord du troligen kan i varje band, med gissningar avräknade.</div>
+          <div className="muted" style={{ fontSize: '0.7647rem' }}>{result.correct} av {result.items} rätt. Procenten är andelen ord du troligen kan i varje band, med gissningar avräknade.</div>
         </div>
 
-        <p className="muted" style={{ fontSize: 14, lineHeight: 1.5 }}>
+        <p className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.5 }}>
           <Info style={{ verticalAlign: '-4px', marginRight: 6 }} />
           Det här är en uppskattning från bara {result.items} frågor, så den kan avvika uppåt eller nedåt. Gör om testet när som helst om du vill följa utvecklingen.
         </p>
@@ -138,7 +138,7 @@ export function Placement() {
         {saveError && <div className="notice" role="alert">{saveError}</div>}
         <div style={{ flex: 1 }} />
         <button className="btn-primary" disabled={saving} onClick={() => void choose(result.suggestedStartRank)}>Börja på min nivå <Arrow /></button>
-        <div className="muted" style={{ fontSize: 13, textAlign: 'center', marginTop: -8 }}>Nya ord börjar vid frekvensrang {thousands(result.suggestedStartRank)}.</div>
+        <div className="muted" style={{ fontSize: '0.7647rem', textAlign: 'center', marginTop: -8 }}>Nya ord börjar vid frekvensrang {thousands(result.suggestedStartRank)}.</div>
         <button className="btn-ghost" style={{ width: '100%' }} disabled={saving} onClick={() => void choose(0)}>Börja från början</button>
       </div>
     );
@@ -152,7 +152,7 @@ export function Placement() {
       <div className="row" style={{ gap: 12 }}>
         <Link to="/" className="icon-btn plain" aria-label="Avbryt testet"><Close /></Link>
         <div className="bar" style={{ flex: 1 }} role="progressbar" aria-label="Framsteg i testet" aria-valuemin={0} aria-valuemax={prog.total} aria-valuenow={prog.done}><div style={{ width: `${prog.pct}%` }} /></div>
-        <div className="muted" style={{ fontSize: 13, minWidth: 48, textAlign: 'right' }} data-testid="placement-progress">{prog.text}</div>
+        <div className="muted" style={{ fontSize: '0.7647rem', minWidth: 48, textAlign: 'right' }} data-testid="placement-progress">{prog.text}</div>
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
         <p className="sentence" lang="es">{item.before}<span className="gap" role="img" aria-label="lucka" lang="sv" style={{ minWidth: 120 }}>&nbsp;</span>{item.after}</p>

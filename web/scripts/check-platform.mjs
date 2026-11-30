@@ -14,6 +14,7 @@ const RULES = [
   { name: 'new Audio', re: /\bnew\s+Audio\b/, use: "player från '../platform'" },
   { name: 'Notification', re: /\bNotification\b/, use: "notifications från '../platform'" },
   { name: 'SpeechRecognition', re: /\b(?:webkit)?SpeechRecognition\b/, use: "speech från '../platform'" },
+  { name: 'navigator.vibrate', re: /\bnavigator\s*\.\s*vibrate\b/, use: "haptics från '../platform'" },
   { name: 'navigator.share', re: /\bnavigator\s*\.\s*share\b/, use: "share från '../platform'" }
 ];
 

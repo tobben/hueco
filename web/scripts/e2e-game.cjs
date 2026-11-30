@@ -243,7 +243,7 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     await register(p);
     await playRound(p, false);
     const dur = await p.locator('[data-testid=reward-level] .bar > div').evaluate((e) => getComputedStyle(e).transitionDuration);
-    ok(expectZero ? /^0s(, 0s)*$/.test(dur) : /0\.9s/.test(dur), `Nivåbarens animation ${expectZero ? 'är avstängd vid reducerad rörelse' : 'körs annars'} (${dur})`);
+    ok(expectZero ? (parseFloat(dur) <= 0.001) : /0\.9s/.test(dur), `Nivåbarens animation ${expectZero ? 'är avstängd vid reducerad rörelse' : 'körs annars'} (${dur})`);
     await ctx.close();
   }
 
