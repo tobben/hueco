@@ -1745,6 +1745,7 @@ export interface paths {
             parameters: {
                 query?: {
                     course?: number;
+                    progress?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -2209,6 +2210,7 @@ export interface components {
             /** Format: int32 */
             learnedThisWeek: number;
             perDay: components["schemas"]["DayCountDto"][];
+            perWeek: components["schemas"]["WeekDto"][];
             points: components["schemas"]["PointsDto"];
             /** Format: int32 */
             retentionPct: number | null;
@@ -2251,6 +2253,13 @@ export interface components {
         };
         VerifyEmailRequest: {
             token: string | null;
+        };
+        WeekDto: {
+            /** Format: int32 */
+            learnedLemmas: number;
+            /** Format: int32 */
+            points: number;
+            weekStart: string;
         };
     };
     responses: never;

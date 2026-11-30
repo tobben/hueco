@@ -242,7 +242,26 @@ function goalOf(state) {
   return { target, points, reached: target > 0 && points >= target };   // target 0 = inget mål, reached då alltid false
 }
 
-function stats(state) {
+// Påhittad veckohistorik (äldst först) så att demon har något att visa. Sista veckan följer alltid learnedLemmas och veckans riktiga poäng.
+const WEEK_LEARNED_GAIN = [31, 24, 28, 19, 35, 22, 17, 26, 21, 30, 18];   // nya ord per vecka, elva veckor
+const WEEK_POINTS = [310, 420, 380, 150, 560, 610, 480, 520, 300, 640, 700];
+
+function perWeek(state, learnedNow) {
+  const day = new Date(); day.setHours(12, 0, 0, 0);
+  const monday = new Date(day.getTime() - ((day.getDay() + 6) % 7) * 864e5);
+  const sod = new Date(); sod.setHours(0, 0, 0, 0);
+  const weekStart = sod.getTime() - ((sod.getDay() + 6) % 7) * 864e5;
+  const learned = [learnedNow];
+  for (let i = WEEK_LEARNED_GAIN.length - 1; i >= 0; i--) learned.unshift(learned[0] - WEEK_LEARNED_GAIN[i]);
+  const thisWeekPoints = state.pointsLog.filter((p) => p.at >= weekStart).reduce((a, p) => a + p.points, 0);
+  return learned.map((l, i) => {
+    const d = new Date(monday.getTime() - (11 - i) * 7 * 864e5);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    return { weekStart: date, learnedLemmas: l, points: i === 11 ? thisWeekPoints : WEEK_POINTS[i] };
+  });
+}
+
+function stats(state, withProgress = false) {
   const { cards, reviewsToday, settings } = state;
   const perDay = [];
   for (let i = 29; i >= 0; i--) {
@@ -255,7 +274,8 @@ function stats(state) {
     perDay, today: { reviewed: reviewsToday.length, ...remaining(state) }, tomorrow: { due: 41 + tomorrowDue, new: settings.newPerDay },
     hardest: ['por / para', 'quedarse', 'aunque', 'soler'],
     points: pointsStats(state),
-    goal: goalOf(state)
+    goal: goalOf(state),
+    perWeek: withProgress ? perWeek(state, 1248 + cards.size) : []
   };
 }
 
@@ -589,7 +609,7 @@ const server = http.createServer(async (req, res) => {
   if (course !== null && !COURSES.some((c) => String(c.id) === course)) return send(404, { error: 'Okänd kurs.' });
 
   if (req.method === 'GET' && p === '/session') { const [code, out] = session(url, st); return send(code, out); }
-  if (req.method === 'GET' && p === '/stats') return send(200, stats(st));
+  if (req.method === 'GET' && p === '/stats') return send(200, stats(st, url.searchParams.get('progress') === 'true'));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
 

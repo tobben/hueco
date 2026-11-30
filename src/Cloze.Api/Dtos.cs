@@ -59,7 +59,12 @@ public record StatsDto(
     TomorrowStatsDto Tomorrow,
     IReadOnlyList<string> Hardest,
     PointsDto Points,
-    GoalDto Goal);
+    GoalDto Goal,
+    /// <summary>Tolv veckor, äldst först, bara med <c>?progress=true</c>; annars tom lista.</summary>
+    IReadOnlyList<WeekDto> PerWeek);
+
+/// <summary>En vecka i framstegsdiagrammet. <paramref name="WeekStart"/> är måndagen (lokalt datum). <paramref name="LearnedLemmas"/> gäller veckans slut.</summary>
+public record WeekDto(string WeekStart, int LearnedLemmas, int Points);
 
 public record GoalDto(int Target, int Points, bool Reached);
 

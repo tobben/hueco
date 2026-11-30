@@ -253,7 +253,8 @@ export const api = {
   /** Ångra ett svar (E1-07). 204 = återställt; 409 = för sent eller kortet har ändrats; 404 = okänt. */
   undoReview: (clientId: string) => req<void>(`${V1}/reviews/${encodeURIComponent(clientId)}/undo`, { method: 'POST' }),
   known: (clozeId: number) => req<KnownResponse>(`${V1}/cards/${clozeId}/known`, { method: 'POST' }),
-  stats: () => req<Stats>(`${V1}/stats${course(true)}`),
+  /** `progress: true` ger också veckoserierna (`perWeek`); utan den är listan tom och anropet billigare. */
+  stats: (progress = false) => req<Stats>(`${V1}/stats${progress ? `${course(true) || '?'}${course(true) ? '&' : ''}progress=true` : course(true)}`),
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),

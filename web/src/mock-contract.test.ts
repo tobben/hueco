@@ -122,7 +122,13 @@ describe('mock-servern följer docs/openapi.json', () => {
     const course = `course=${me.activeCourseId}`;
     await call('GET', '/api/v1/collections', `/api/v1/collections?${course}`, { token, expect: 200 });
     await call('GET', '/api/v1/collections', '/api/v1/collections?course=999', { token, expect: 404 });
-    await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 });
+    const st = (await call('GET', '/api/v1/stats', `/api/v1/stats?${course}&progress=true`, { token, expect: 200 })).body as { learnedLemmas: number; perWeek: { weekStart: string; learnedLemmas: number }[] };
+    // Kontraktets löften om perWeek som schemat inte kan uttrycka: 12 måndagar i följd, och sista veckan är dagens total.
+    expect(st.perWeek).toHaveLength(12);
+    expect(st.perWeek.every((w) => new Date(`${w.weekStart}T12:00:00Z`).getUTCDay() === 1)).toBe(true);
+    expect(st.perWeek.at(-1)!.learnedLemmas).toBe(st.learnedLemmas);
+    // Utan progress=true är listan tom (Hem betalar inte för veckoserierna).
+    expect(((await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 })).body as { perWeek: unknown[] }).perWeek).toEqual([]);
     await call('GET', '/api/v1/stats', '/api/v1/stats?course=999', { token, expect: 404 });
     const choice = (await call('GET', '/api/v1/session', `/api/v1/session?mode=choice&size=10&${course}`, { token, expect: 200 })).body as { cards: { clozeId: number; options: string[] | null; answer: string; isNew: boolean; masteryPct: number }[] };
     expect(choice.cards[0].options).toContain(choice.cards[0].answer);

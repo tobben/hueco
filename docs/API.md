@@ -198,6 +198,8 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 
 ## GET /api/v1/stats
 
+`?course=<id>` väljer kurs. `?progress=true` lägger också till `perWeek` (utan den är `perWeek` en tom lista, vilket gör Hem billigare).
+
 ```json
 {
   "streak": 12,
@@ -210,7 +212,8 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   "tomorrow": { "due": 41, "new": 20 },
   "hardest": [ "por / para", "quedarse" ],
   "points": { "today": 120, "week": 640, "total": 5210 },
-  "goal": { "target": 100, "points": 120, "reached": true }
+  "goal": { "target": 100, "points": 120, "reached": true },
+  "perWeek": [ { "weekStart": "2026-11-23", "learnedLemmas": 1248, "points": 640 } ]
 }
 ```
 
@@ -222,6 +225,14 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 * `points` = summa av poäng för kursen: idag (lokalt dygn), senaste 7 dagarna och totalt.
 * `goal` = dagligt mål i poäng (`dailyGoalPoints` i inställningarna). `target` 0 betyder inget mål, och `reached` är då alltid false.
 * `hardest` = upp till 4 lemman med högst svårighet bland nyligen sedda kort.
+* `perWeek` (bara med `progress=true`) har exakt 12 poster, äldst först, sista är pågående vecka. `weekStart` är veckans måndag (lokalt datum i
+  användarens tidszon). `points` = summan av poäng för svaren den veckan (måndag till söndag, lokal tid). `learnedLemmas` = antal lemman som var
+  inlärda vid veckans slut (pågående vecka: nu), med samma definition som `learnedLemmas` ovan (Review-tillstånd och stabilitet ≥ 60 dagar), så
+  sista veckans värde är alltid exakt `learnedLemmas`. Veckorna rekonstrueras (ingen sparad historik): för varje kort som rörts de senaste 12
+  veckorna startar servern från kortets exakta tillstånd före dess första svar i fönstret (`ReviewLog.BeforeJson`) och spelar upp svaren genom FSRS;
+  kort som inte rörts i fönstret räknas som oförändrade. "Kan redan" skapar ingen loggrad, så det dateras till nästa svar på kortet eller, om
+  inget svar följt, till kortets senaste repetition: en uppskattning. Loggrader från före `BeforeJson` fanns kan inte spelas upp och byter
+  tillstånd först vid kortets senaste repetition. Ångrade svar finns inte i historiken och påverkar alltså inte veckorna.
 
 ## GET /api/v1/collections
 
