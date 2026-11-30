@@ -6,6 +6,8 @@ export type DiffStatus = 'hit' | 'extra' | 'missing';
 export interface DiffToken {
   text: string;
   status: DiffStatus;
+  /** Bara på `hit`: ordet är rätt men accenten (eller trema) skiljer sig från exemplet. Används av Diktamen; Översätt ignorerar det. */
+  accent?: true;
 }
 
 export interface TranslateDiff {
@@ -39,17 +41,24 @@ export function diffTranslation(given: string | null | undefined, reference: str
 
   const gs: DiffStatus[] = g.map(() => 'extra');
   const rs: DiffStatus[] = r.map(() => 'missing');
+  const ga = g.map(() => false);
+  const ra = r.map(() => false);
   let i = 0;
   let j = 0;
   while (i < g.length && j < r.length) {
-    if (gk[i] === rk[j]) { gs[i] = 'hit'; rs[j] = 'hit'; i++; j++; }
+    if (gk[i] === rk[j]) {
+      gs[i] = 'hit'; rs[j] = 'hit';
+      // Samma ord utan hänsyn till accent, men inte exakt lika: fel eller saknad accent.
+      if (g[i].normalize('NFC').toLowerCase() !== r[j].normalize('NFC').toLowerCase()) { ga[i] = true; ra[j] = true; }
+      i++; j++;
+    }
     else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
     else j++;
   }
 
   return {
-    given: g.map((text, n) => ({ text, status: gs[n] })),
-    reference: r.map((text, n) => ({ text, status: rs[n] })),
+    given: g.map((text, n): DiffToken => (ga[n] ? { text, status: gs[n], accent: true } : { text, status: gs[n] })),
+    reference: r.map((text, n): DiffToken => (ra[n] ? { text, status: rs[n], accent: true } : { text, status: rs[n] })),
     hits: lcs[0][0]
   };
 }

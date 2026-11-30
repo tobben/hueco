@@ -1,0 +1,335 @@
+[
+ {
+  "name": "exakt",
+  "reference": "Mañana tengo que levantarme temprano para el tren.",
+  "target": "levantarme",
+  "given": "Mañana tengo que levantarme temprano para el tren.",
+  "verdict": "correct",
+  "matches": "EEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "skiljetecken och versaler ignoreras",
+  "reference": "Mañana tengo que levantarme temprano para el tren.",
+  "target": "levantarme",
+  "given": "¡MAÑANA, tengo que levantarme: temprano; para el tren!",
+  "verdict": "correct",
+  "matches": "EEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "NFD-inmatning",
+  "reference": "Mañana tengo que levantarme temprano para el tren.",
+  "target": "levantarme",
+  "given": "Mañana tengo que levantarme temprano para el tren.",
+  "verdict": "correct",
+  "matches": "EEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "ñ är inte en accent (ett fel ord av åtta)",
+  "reference": "Mañana tengo que levantarme temprano para el tren.",
+  "target": "levantarme",
+  "given": "Manana tengo que levantarme temprano para el tren",
+  "verdict": "almost",
+  "matches": "MEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "sista ordet saknas",
+  "reference": "Mañana tengo que levantarme temprano para el tren.",
+  "target": "levantarme",
+  "given": "Mañana tengo que levantarme temprano para el",
+  "verdict": "almost",
+  "matches": "EEEEEEEM",
+  "targetMatch": "E"
+ },
+ {
+  "name": "bara målordet",
+  "reference": "Mañana tengo que levantarme temprano para el tren.",
+  "target": "levantarme",
+  "given": "levantarme",
+  "verdict": "wrong",
+  "matches": "MMMEMMMM",
+  "targetMatch": "E"
+ },
+ {
+  "name": "alla accenter saknas",
+  "reference": "¿Dónde está la casa de la abuela?",
+  "target": "casa",
+  "given": "donde esta la casa de la abuela",
+  "verdict": "accent",
+  "matches": "AAEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "versaler med accent är exakt",
+  "reference": "¿Dónde está la casa de la abuela?",
+  "target": "casa",
+  "given": "DÓNDE ESTÁ LA CASA DE LA ABUELA",
+  "verdict": "correct",
+  "matches": "EEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "saknat upprepat ord (la)",
+  "reference": "¿Dónde está la casa de la abuela?",
+  "target": "casa",
+  "given": "dónde está la casa de abuela",
+  "verdict": "almost",
+  "matches": "EEEEEME",
+  "targetMatch": "E"
+ },
+ {
+  "name": "bara ett ord",
+  "reference": "¿Dónde está la casa de la abuela?",
+  "target": "casa",
+  "given": "casa",
+  "verdict": "wrong",
+  "matches": "MMMEMMM",
+  "targetMatch": "E"
+ },
+ {
+  "name": "accent och ett fel ord",
+  "reference": "¿Dónde está la casa de la abuela?",
+  "target": "casa",
+  "given": "donde esta la caza de la abuela",
+  "verdict": "almost",
+  "matches": "AAEMEEE",
+  "targetMatch": "M"
+ },
+ {
+  "name": "målordet har fel accent",
+  "reference": "Mi casa está aquí ahora.",
+  "target": "está",
+  "given": "mi casa esta aquí ahora",
+  "verdict": "accent",
+  "matches": "EEAEE",
+  "targetMatch": "A"
+ },
+ {
+  "name": "accent på två ord och ett saknas (gränsen 80 %)",
+  "reference": "Mi casa está aquí ahora.",
+  "target": "está",
+  "given": "Mi casa esta aqui",
+  "verdict": "almost",
+  "matches": "EEAAM",
+  "targetMatch": "A"
+ },
+ {
+  "name": "ett fel ord av tio",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana al mercodo a comprar pan.",
+  "verdict": "almost",
+  "matches": "EEEEEEMEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "målordet är det felstavade",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana al mercado a comprat pan.",
+  "verdict": "almost",
+  "matches": "EEEEEEEEME",
+  "targetMatch": "M"
+ },
+ {
+  "name": "två fel av tio är exakt 80 %",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermano al mercodo a comprar pan.",
+  "verdict": "almost",
+  "matches": "EEEEMEMEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "tre fel av tio är under 80 %",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fue con mi hermano al mercodo a comprar pan.",
+  "verdict": "wrong",
+  "matches": "EMEEMEMEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "ett extra ord sist",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana al mercado a comprar pan fresco.",
+  "verdict": "almost",
+  "matches": "EEEEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "två extra ord är exakt 80 %",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana al mercado a comprar pan muy fresco.",
+  "verdict": "almost",
+  "matches": "EEEEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "tre extra ord är under 80 %",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana al mercado a comprar pan muy muy fresco.",
+  "verdict": "wrong",
+  "matches": "EEEEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "extra ord i mitten förskjuter inte resten",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana pequeña al mercado a comprar pan.",
+  "verdict": "almost",
+  "matches": "EEEEEEEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "två saknade ord är exakt 80 %",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui mi hermana al mercado a pan.",
+  "verdict": "almost",
+  "matches": "EEMEEEEEME",
+  "targetMatch": "M"
+ },
+ {
+  "name": "tre saknade ord är under 80 %",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui mi hermana mercado a pan.",
+  "verdict": "wrong",
+  "matches": "EEMEEMEEME",
+  "targetMatch": "M"
+ },
+ {
+  "name": "två grannord i fel ordning",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "Ayer fui con mi hermana al mercado a pan comprar.",
+  "verdict": "almost",
+  "matches": "EEEEEEEEEM",
+  "targetMatch": "E"
+ },
+ {
+  "name": "helt omvänd ordning",
+  "reference": "Ayer fui con mi hermana al mercado a comprar pan.",
+  "target": "comprar",
+  "given": "pan comprar a mercado al hermana mi con fui Ayer",
+  "verdict": "wrong",
+  "matches": "EMMMMMMMMM",
+  "targetMatch": "M"
+ },
+ {
+  "name": "ñ ersatt av n är fel ord",
+  "reference": "Tengo un año.",
+  "target": "año",
+  "given": "Tengo un ano",
+  "verdict": "wrong",
+  "matches": "EEM",
+  "targetMatch": "M"
+ },
+ {
+  "name": "korrekt med extra mellanrum",
+  "reference": "Tengo un año.",
+  "target": "año",
+  "given": "  tengo   un  año  ",
+  "verdict": "correct",
+  "matches": "EEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "bara skiljetecken",
+  "reference": "Tengo un año.",
+  "target": "año",
+  "given": "¿¡?!...",
+  "verdict": "wrong",
+  "matches": "MMM",
+  "targetMatch": "M"
+ },
+ {
+  "name": "tomt",
+  "reference": "Tengo un año.",
+  "target": "año",
+  "given": "",
+  "verdict": "shown",
+  "matches": "MMM",
+  "targetMatch": null
+ },
+ {
+  "name": "bara blanksteg",
+  "reference": "Tengo un año.",
+  "target": "año",
+  "given": "   ",
+  "verdict": "shown",
+  "matches": "MMM",
+  "targetMatch": null
+ },
+ {
+  "name": "null",
+  "reference": "Tengo un año.",
+  "target": "año",
+  "given": null,
+  "verdict": "shown",
+  "matches": "MMM",
+  "targetMatch": null
+ },
+ {
+  "name": "fras som mål, rätt",
+  "reference": "Voy a por ello ahora",
+  "target": "por ello",
+  "given": "Voy a por ello ahora",
+  "verdict": "correct",
+  "matches": "EEEEE",
+  "targetMatch": "E"
+ },
+ {
+  "name": "fras som mål, ett ord fel",
+  "reference": "Voy a por ello ahora",
+  "target": "por ello",
+  "given": "Voy a por ellos ahora",
+  "verdict": "almost",
+  "matches": "EEEME",
+  "targetMatch": "M"
+ },
+ {
+  "name": "fras som mål, accent",
+  "reference": "Voy a por ello ahora",
+  "target": "por ello",
+  "given": "voy a por élló ahora",
+  "verdict": "accent",
+  "matches": "EEEAE",
+  "targetMatch": "A"
+ },
+ {
+  "name": "upprepat ord, ett saknas",
+  "reference": "La casa de la abuela",
+  "target": "abuela",
+  "given": "La casa de abuela",
+  "verdict": "almost",
+  "matches": "EEEME",
+  "targetMatch": "E"
+ },
+ {
+  "name": "trema är en accent",
+  "reference": "¿Qué pingüino es?",
+  "target": "pingüino",
+  "given": "Que pinguino es",
+  "verdict": "accent",
+  "matches": "AAE",
+  "targetMatch": "A"
+ },
+ {
+  "name": "målordet finns inte i meningen (ingen målinformation)",
+  "reference": "Tengo un año.",
+  "target": "zzz",
+  "given": "Tengo un año",
+  "verdict": "correct",
+  "matches": "EEE",
+  "targetMatch": null
+ }
+]

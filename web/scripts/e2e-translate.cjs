@@ -60,13 +60,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     // ---- Läget syns på startsidan och ryms på 390 px
     const seg = p.getByRole('group', { name: 'Spelläge' });
     const labels = await seg.getByRole('button').allInnerTexts();
-    ok(labels.join('|') === 'Flerval|Skriv|Lyssna|Översätt', `fyra lägen på startsidan: ${labels.join(', ')}`);
+    ok(labels.join('|') === 'Flerval|Skriv|Lyssna|Diktamen|Översätt', `fem lägen på startsidan (Diktamen finns när talsyntes finns): ${labels.join(', ')}`);
     const fit = await seg.evaluate((el) => ({
       clipped: [...el.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1),
       pageOverflow: document.documentElement.scrollWidth > window.innerWidth,
       minWidth: Math.min(...[...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().width))
     }));
-    ok(!fit.clipped && !fit.pageOverflow, `fyra segment ryms på 390 px utan avklippt text eller sidscroll (smalaste knappen ${Math.round(fit.minWidth)} px)`);
+    ok(!fit.clipped && !fit.pageOverflow, `fem segment ryms på 390 px utan avklippt text eller sidscroll (smalaste knappen ${Math.round(fit.minWidth)} px)`);
 
     // ---- Välj Översätt och en samling, starta runda
     await p.locator('.coll-row').first().click();

@@ -41,14 +41,14 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
     private async Task<Outcome> SubmitOnceAsync(ReviewRequest req, CancellationToken ct)
     {
         if (!PlayModeExtensions.TryParse(req.Mode, out var mode))
-            return new Outcome.Invalid("mode måste vara choice, type, listen eller translate.");
+            return new Outcome.Invalid("mode måste vara choice, type, listen, translate eller dictate.");
         if (req.ElapsedMs < 0) return new Outcome.Invalid("elapsedMs får inte vara negativ.");
         if (req.ClientId is { Length: > 64 }) return new Outcome.Invalid("clientId är för långt.");
         if (req.Answer is { Length: > 200 }) return new Outcome.Invalid("answer är för långt.");
 
         var userId = currentUser.Required();
         var cloze = await db.Clozes.AsNoTracking().Where(c => c.Id == req.ClozeId)
-            .Select(c => new { c.Id, c.Answer, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId }).FirstOrDefaultAsync(ct);
+            .Select(c => new { c.Id, c.Answer, c.CharStart, c.CharLength, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId }).FirstOrDefaultAsync(ct);
         // En användare kan bara repetera kurser hen är inskriven i.
         if (cloze is null || !await db.UserCourses.AnyAsync(uc => uc.UserId == userId && uc.CourseId == cloze.CourseId, ct))
             return new Outcome.NotFound();
@@ -80,8 +80,20 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         var settings = await settingsService.GetAsync(ct);
         var scheduler = new FsrsScheduler(new FsrsParameters { RequestRetention = settings.TargetRetention });
 
-        var verdict = AnswerChecker.Check(mode, req.Answer, cloze.Answer, cloze.Reference);
-        var rating = RatingDeriver.Derive(verdict, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
+        Verdict verdict;
+        Rating rating;
+        if (mode == PlayMode.Dictate)
+        {
+            // Diktamen (E14-05): hela meningen rättas ordvis, men betyget gäller målordet (luckan).
+            var dictation = AnswerChecker.CheckDictation(req.Answer, cloze.Reference, cloze.CharStart, cloze.CharLength);
+            verdict = dictation.Verdict;
+            rating = RatingDeriver.DeriveDictation(dictation, req.ElapsedMs, req.HintUsed);
+        }
+        else
+        {
+            verdict = AnswerChecker.Check(mode, req.Answer, cloze.Answer, cloze.Reference);
+            rating = RatingDeriver.Derive(verdict, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
+        }
 
         var wasNew = card is null;
         if (card is null)

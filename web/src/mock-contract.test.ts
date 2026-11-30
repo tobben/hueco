@@ -154,6 +154,25 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr3/undo', { token, expect: 204 });
     await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'x'.repeat(201), elapsedMs: 1, hintUsed: false }, expect: 400 });
 
+    // Diktamen (E14-05): som Skriv i sessionen (inga alternativ), hela meningen rättas ordvis och utan tts=true krävs ljudfil (mocken har ljud).
+    const dictated = (await call('GET', '/api/v1/session', '/api/v1/session?mode=dictate&size=3&tts=true', { token, expect: 200 })).body as { cards: { clozeId: number; mode: string; options: string[] | null; before: string; answer: string; after: string }[] };
+    expect(dictated.cards[0]).toMatchObject({ mode: 'dictate', options: null });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=dictate&size=3', { token, expect: 200 });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=diktamen', { token, expect: 400 });
+    const dc = dictated.cards[0];
+    const sentence = dc.before + dc.answer + dc.after;
+    const dRight = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: dc.clozeId, mode: 'dictate', answer: sentence.toUpperCase().replace(/[.!?]+$/, ''), elapsedMs: 9000, hintUsed: false, clientId: 'dk1' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(dRight.verdict).toBe('correct');
+    expect(dRight.points).toBeGreaterThan(0);
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/dk1/undo', { token, expect: 204 });
+    // Bara målordet: meningen är fel (again) även om ordet är rätt.
+    const dBare = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: dc.clozeId, mode: 'dictate', answer: dc.answer, elapsedMs: 1000, hintUsed: false, clientId: 'dk2' }, expect: 200 })).body as { verdict: string; rating: string; points: number };
+    expect(dBare).toMatchObject({ verdict: 'wrong', rating: 'again', points: 0 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/dk2/undo', { token, expect: 204 });
+    const dShown = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: dc.clozeId, mode: 'dictate', answer: null, elapsedMs: 1000, hintUsed: false, clientId: 'dk3' }, expect: 200 })).body as { verdict: string };
+    expect(dShown.verdict).toBe('shown');
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/dk3/undo', { token, expect: 204 });
+
     // Ett NYTT kort: 0 % före, och rätt i flerval (Good) ger 25 % och 4 poäng.
     const first = choice.cards.find((c) => c.isNew)!;
     expect(first.masteryPct).toBe(0);

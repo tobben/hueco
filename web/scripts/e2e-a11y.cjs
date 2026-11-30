@@ -438,14 +438,14 @@ let uid = 0;
     await ctx.close();
   }
 
-  // ================================================================ 9) Översätt-vyn, Statistik-diagram och fyra lägessegment (efter sammanslagningen)
+  // ================================================================ 9) Översätt-vyn, Statistik-diagram och fem lägessegment (efter sammanslagningen och Diktamen)
   const LONGSENT = 'donde vives ahora mismo con tu familia y tus amigos cuando hace buen tiempo en la ciudad grande de madrid o barcelona siempre';
   for (const theme of ['dark', 'light']) {
     const { ctx, p } = await newPage({ w: 320, h: 568, theme });
     await register(p);
-    // Hem: fyra lägen ryms med tillräcklig tryckyta och oklippt text
-    const seg = await p.evaluate(() => [...document.querySelectorAll('.seg button')].map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent, w: r.width, h: r.height, clipped: x.scrollWidth > x.clientWidth }; }));
-    ok(seg.length === 4 && seg.every((x) => x.h >= 44 && x.w >= 44 && !x.clipped), `320 px ${theme}: fyra lägessegment, alla ≥ 44 px och oklippta (${seg.map((x) => `${x.t} ${Math.round(x.w)}×${Math.round(x.h)}`).join(', ')})`);
+    // Hem: fem lägen (Diktamen finns när enheten har talsyntes) ryms med tillräcklig tryckyta och oklippt text, som 3 + 2 rader
+    const seg = await p.evaluate(() => [...document.querySelectorAll('.seg button')].map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent, w: r.width, h: r.height, top: Math.round(r.top), clipped: x.scrollWidth > x.clientWidth }; }));
+    ok(seg.length === 5 && seg.every((x) => x.h >= 44 && x.w >= 44 && !x.clipped) && new Set(seg.map((x) => x.top)).size === 2, `320 px ${theme}: fem lägessegment i två rader, alla ≥ 44 px och oklippta (${seg.map((x) => `${x.t} ${Math.round(x.w)}×${Math.round(x.h)}`).join(', ')})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `320 px ${theme}: Hem utan horisontell scroll`);
 
     // Översätt, frågefas: referensmeningen och facit finns inte i trädet
@@ -523,6 +523,82 @@ let uid = 0;
       return { linje: ratio(q('.chart .line', 'stroke'), surface), staplar: ratio(q('.chart .chart-bar', 'fill'), surface), axel: ratio(q('.chart .grid', 'stroke'), surface), dagsstaplar: ratio(q('.bars div', 'backgroundColor'), parse(getComputedStyle(document.body).backgroundColor)) };
     });
     for (const [k, v] of Object.entries(gc)) ok(v >= 3, `Statistik ${theme}: ${k} har ${v.toFixed(2)}:1 mot ytan (grafik, krav 3:1)`);
+    await ctx.close();
+  }
+
+  // ================================================================ 10) Diktamen: meningen läcker inte före svar, fokus, tryckytor och 320 px
+  const FAKE_SYNTH = () => {
+    window.__spoken = [];
+    window.SpeechSynthesisUtterance = function (text) { this.text = text; this.lang = ''; this.rate = 1; this.voice = null; };
+    Object.defineProperty(window, 'speechSynthesis', { value: { speak(u) { window.__spoken.push({ text: u.text, lang: u.lang, rate: u.rate }); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 20); }, 5); }, cancel() {}, getVoices: () => [{ lang: 'es-ES', name: 'Monica', localService: true, default: true }] }, configurable: true });
+  };
+  for (const [theme, w, h] of [['dark', 320, 568], ['light', 375, 667]]) {
+    const { ctx, p } = await newPage({ w, h, theme });
+    await ctx.addInitScript(FAKE_SYNTH);
+    await register(p);
+    let dictCards = [];
+    p.on('response', async (r) => { if (/\/api\/v1\/session\?.*mode=dictate/.test(r.url()) && r.status() === 200) { const j = await r.json().catch(() => null); if (j?.cards?.length) dictCards = j.cards; } });
+    await freshRound(p, base + '/runda/dictate');
+    await p.waitForSelector('#dictation');
+    await p.waitForTimeout(400);
+    // Meningen ur sessionssvaret (kortets data): den ska inte finnas i DOM:en trots att den finns i kortet.
+    const sentenceD = dictCards[0] ? dictCards[0].before + dictCards[0].answer + dictCards[0].after : '';
+    const bigD = (sentenceD.normalize('NFC').match(/[\p{L}]{4,}/gu) ?? []);
+    const hitD = (t) => bigD.filter((x) => new RegExp(`(^|[^\\p{L}])${esc(x)}([^\\p{L}]|$)`, 'iu').test(t));
+    ok(bigD.length > 0, `Diktamen ${theme}: meningen som läses upp är känd för testet ("${sentenceD}")`);
+    const snapD = await p.locator('body').ariaSnapshot();
+    ok(hitD(snapD).length === 0 && hitD(await p.locator('body').innerText()).length === 0, `Diktamen ${theme}, frågefas: meningens ord finns varken i tillgänglighetsträdet eller i den synliga texten`);
+    ok(!(await p.evaluate(() => document.documentElement.outerHTML)).includes(sentenceD.replace(/[¿?¡!.]/g, '').trim()) && await p.locator('.sentence, .gap, .skel, [aria-label*=lucka]').count() === 0, `Diktamen ${theme}, frågefas: meningen finns inte i DOM:en och ingen lucka eller skelett visas`);
+    ok((await p.locator('#dictation').getAttribute('lang')) === 'es' && (await p.locator('#dictation').getAttribute('enterkeyhint')) === 'send', `Diktamen ${theme}: textarean har lang="es" och enterkeyhint="send"`);
+    ok((await p.locator('label[for=dictation]').count()) === 1, `Diktamen ${theme}: textarean har en synlig label`);
+    let a = await active(p);
+    ok(a.id === 'dictation', `Diktamen ${theme}: fokus i textarean när kortet visas`);
+    const tapD = await p.evaluate(() => [...document.querySelectorAll('.accent-keys button, .btn-chip, .btn-text, .btn-ghost, .btn-primary')].map((b) => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.getAttribute('aria-label'), r.width, r.height]; }));
+    ok(tapD.length >= 14 && tapD.every(([, bw, bh]) => bw >= 44 && bh >= 44), `Diktamen ${theme}: alla ${tapD.length} knappar ≥ 44×44 (${tapD.filter(([, bw, bh]) => bw < 44 || bh < 44).map(([t]) => t).join(', ') || 'inga för små'})`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Diktamen ${w} px ${theme}: frågevyn utan horisontell scroll`);
+    const brD = await p.evaluate(() => {
+      const parse = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ratio = (x, y) => { const [hh, l] = [lum(x), lum(y)].sort((u, v) => v - u); return (hh + 0.05) / (l + 0.05); };
+      return ratio(parse(getComputedStyle(document.querySelector('#dictation')).borderTopColor), parse(getComputedStyle(document.body).backgroundColor));
+    });
+    ok(brD >= 3, `Diktamen ${theme}: textareans ram ${brD.toFixed(2)}:1 mot bakgrunden`);
+
+    // svar, fokus, Fortsätt synlig, facit i meningen
+    await p.fill('#dictation', sentenceD.toLowerCase().replace(/[¿?¡!.]/g, '') + ' y otra cosa más aquí');
+    await p.press('#dictation', 'Enter');
+    await p.waitForSelector('[data-testid=dictate-diff]');
+    await p.waitForTimeout(450);
+    a = await active(p);
+    ok(a.inStatus && a.focusTarget, `Diktamen ${theme}: efter svar ligger fokus i svarsbanderollen`);
+    const fbD = await p.locator('.sentence').first().ariaSnapshot();
+    ok(bigD.every((x) => new RegExp(esc(x), 'iu').test(fbD)) && !/lucka/.test(fbD), `Diktamen ${theme}, feedbackfas: hela meningen finns i trädet och ingen lucka`);
+    ok(await p.getByRole('heading', { level: 2, name: 'Så här lät meningen' }).count() === 1 && await p.locator('.diff-text[lang=es]').count() === 2, `Diktamen ${theme}: h2 "Så här lät meningen" och diffraderna har lang="es"`);
+    const mD = await p.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /^Fortsätt/.test(x.textContent.trim())); const r = b.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, vh: innerHeight, h: r.height }; });
+    ok(mD.top >= 0 && mD.bottom <= mD.vh && mD.h >= 44, `Diktamen ${theme}: "Fortsätt" syns utan scroll (y ${Math.round(mD.top)}–${Math.round(mD.bottom)} av ${mD.vh})`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Diktamen ${w} px ${theme}: feedbackvyn utan horisontell scroll`);
+    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const ovD = await p.evaluate(() => {
+      const bar = document.querySelector('.sticky-next').getBoundingClientRect();
+      const kids = [...document.querySelectorAll('.screen > *')].filter((e) => !e.classList.contains('sticky-next') && e.getBoundingClientRect().height > 1);
+      return { lowest: Math.max(...kids.map((e) => e.getBoundingClientRect().bottom)), barTop: bar.top };
+    });
+    ok(ovD.lowest <= ovD.barTop + 1, `Diktamen ${theme}: längst ner döljs inget bakom Fortsätt-knappen`);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.getByRole('button', { name: 'Ångra', exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Ångra', exact: true }).click();
+    await p.waitForSelector('#dictation');
+    a = await active(p);
+    ok(a.id === 'dictation', `Diktamen ${theme}: efter Ångra ligger fokus i textarean`);
+    ok(hitD(await p.locator('body').ariaSnapshot()).length === 0, `Diktamen ${theme}: efter Ångra är meningen dold igen`);
+    await p.fill('#dictation', 'xyzzy');
+    await p.press('#dictation', 'Enter');
+    await p.waitForSelector('.banner');
+    await p.waitForTimeout(450);
+    await p.getByRole('button', { name: /Fortsätt/ }).click();
+    await p.waitForSelector('#dictation');
+    a = await active(p);
+    ok(a.id === 'dictation', `Diktamen ${theme}: efter Fortsätt ligger fokus i textarean`);
     await ctx.close();
   }
 

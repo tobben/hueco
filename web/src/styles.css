@@ -93,6 +93,11 @@ html.kb-open .screen { padding-bottom: calc(28px + var(--kb, 0px)); }
 .seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* Fyra lägen ryms inte på en rad på mycket smala skärmar ("Översätt" skulle klippas): två rader à 44 px i stället. */
 @media (max-width: 359px) { .seg.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Fem lägen (när Diktamen visas) ryms inte på en rad vid någon bredd under ~500 px: alltid två rader, 3 + 2. Sex kolumner, de tre första
+   spänner över två och de två sista över tre, så att andra raden blir bredare knappar och inget hamnar ensamt. */
+.seg.five { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.seg.five button { grid-column: span 2; }
+.seg.five button:nth-child(n + 4) { grid-column: span 3; }
 .seg button { height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
 .seg button[aria-pressed='true'] { background: var(--seg); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ctl-border); }
 
@@ -146,6 +151,7 @@ html.kb-open .screen { padding-bottom: calc(28px + var(--kb, 0px)); }
 .dw.hit { color: var(--good); }
 .dw.extra { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 3px; }
 .dw.missing { color: var(--bad); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.dw.hit.accent { color: var(--warn); text-decoration: underline wavy; text-underline-offset: 3px; }
 .diff-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; }
 .play-big { width: 120px; height: 120px; border-radius: 60px; border: 0; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
 .wave { display: flex; align-items: center; gap: 3px; height: 40px; }

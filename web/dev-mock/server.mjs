@@ -147,9 +147,9 @@ function session(url, state) {
   const size = Math.max(1, Math.min(50, Number(url.searchParams.get('size') ?? state.settings.roundSize)));
   const col = url.searchParams.get('collection');
   const focus = url.searchParams.get('focus');
-  if (!['choice', 'type', 'listen', 'translate'].includes(mode)) return [400, { error: 'mode måste vara choice, type, listen eller translate.' }];
+  if (!['choice', 'type', 'listen', 'translate', 'dictate'].includes(mode)) return [400, { error: 'mode måste vara choice, type, listen, translate eller dictate.' }];
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
-  if (mode === 'listen' && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 } }];
+  if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 } }];
   const pool = cloze.filter((c) => (!col || c.collection === col) && visible(c, state));
   const now = Date.now();
   if (focus === 'hard') {
@@ -200,6 +200,37 @@ function gradeTarget(answer, correct) {
   }
   return best;
 }
+/**
+ * Diktamen (E14-05): hela meningen ordvis mot referensen, som AnswerChecker.CheckDictation på servern. Orden paras ihop med längsta gemensamma
+ * delföljd (accent- och skiftlägesokänsligt). correct = alla exakta och inga extra; accent = alla rätta, minst en med fel accent;
+ * almost = minst 80 % av det större antalet ord; annars wrong; tomt = shown. Returnerar också målordets utfall (för betyget).
+ */
+function gradeDictation(answer, reference, targetStart, targetLength) {
+  const r = wordsOf(reference), g = wordsOf(answer);
+  const n = r.length, m = g.length;
+  if (answer == null || answer.trim() === '') return { verdict: 'shown', refWords: n, target: null };
+  const key = (w) => strip(w.toLowerCase());
+  const gk = g.map(key), rk = r.map(key);
+  const lcs = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+  for (let i = m - 1; i >= 0; i--) for (let j = n - 1; j >= 0; j--) lcs[i][j] = gk[i] === rk[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const match = new Array(n).fill('missed');
+  for (let i = 0, j = 0; i < m && j < n;) {
+    if (gk[i] === rk[j]) { match[j] = g[i].toLowerCase() === r[j].toLowerCase() ? 'exact' : 'accent'; i++; j++; }
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) i++;
+    else j++;
+  }
+  const right = lcs[0][0], exact = match.filter((x) => x === 'exact').length;
+  const verdict = n === 0 ? 'wrong' : m === n && exact === n ? 'correct' : m === n && right === n ? 'accent' : right * 5 >= Math.max(n, m) * 4 ? 'almost' : 'wrong';
+  // Målordets utfall: sämsta utfallet bland referensorden som överlappar målets tecken.
+  let target = null;
+  const order = ['exact', 'accent', 'missed'];
+  let j = 0;
+  for (const mt of reference.normalize('NFC').matchAll(/[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu)) {
+    if (targetLength > 0 && mt.index + mt[0].length > targetStart && mt.index < targetStart + targetLength && (target === null || order.indexOf(match[j]) > order.indexOf(target))) target = match[j];
+    j++;
+  }
+  return { verdict, refWords: n, target };
+}
 function grade(answer, correct, mode, reference) {
   if (mode === 'translate') return gradeTranslation(answer, correct, reference);
   if (answer == null || answer.trim() === '') return 'shown';
@@ -212,8 +243,9 @@ function grade(answer, correct, mode, reference) {
 function rate(v, mode, ms, hint, words = 1) {
   if (v === 'wrong' || v === 'shown') return 'again';
   if (v === 'accent' || v === 'almost') return 'hard';
-  const extra = mode === 'translate' ? Math.max(0, words - 1) : 0;
-  const slow = 15000 + (mode === 'translate' ? 4000 : 0) * extra, fast = 4000 + (mode === 'translate' ? 1500 : 0) * extra;
+  const scales = mode === 'translate' || mode === 'dictate';
+  const extra = scales ? Math.max(0, words - 1) : 0;
+  const slow = 15000 + (scales ? 4000 : 0) * extra, fast = 4000 + (scales ? 1500 : 0) * extra;
   if (hint || ms > slow) return 'hard';
   return mode !== 'choice' && ms < fast ? 'easy' : 'good';
 }
@@ -225,13 +257,22 @@ function review(body, state) {
   const { cards, reviewsToday, seenClientIds } = state;
   const c = cloze.find((x) => x.clozeId === body.clozeId);
   if (!c) return [404, { error: 'Okänd cloze.' }];
-  if (!['choice', 'type', 'listen', 'translate'].includes(body.mode)) return [400, { error: 'mode måste vara choice, type, listen eller translate.' }];
+  if (!['choice', 'type', 'listen', 'translate', 'dictate'].includes(body.mode)) return [400, { error: 'mode måste vara choice, type, listen, translate eller dictate.' }];
   if (typeof body.answer === 'string' && body.answer.length > 200) return [400, { error: 'answer är för långt.' }];
   // Samma clientId igen: samma svar, ingen ny skrivning (idempotens per användare, som servern).
   if (body.clientId && seenClientIds.has(body.clientId)) return [200, seenClientIds.get(body.clientId)];
 
-  const verdict = grade(body.answer, c.answer, body.mode, c.before + c.answer + c.after);
-  const rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, wordsOf(body.answer).length));
+  let verdict, rating;
+  if (body.mode === 'dictate') {
+    // Diktamen: meningen rättas ordvis, betyget gäller målordet. Fel målord ger aldrig bättre än hard.
+    const d = gradeDictation(body.answer, c.before + c.answer + c.after, c.before.length, c.answer.length);
+    verdict = d.verdict;
+    rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, d.refWords));
+    if (d.target === 'missed' && (rating === 'good' || rating === 'easy')) rating = 'hard';
+  } else {
+    verdict = grade(body.answer, c.answer, body.mode, c.before + c.answer + c.after);
+    rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, wordsOf(body.answer).length));
+  }
   const prev = cards.get(c.clozeId);
   const wasNew = !prev;
   const st = prev ?? { reps: 0, seen: 0, difficulty: 5, stability: 0, state: 'new' };

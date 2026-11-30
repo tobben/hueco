@@ -1,7 +1,7 @@
 namespace Cloze.Core.Grading;
 
 /// <summary>
-/// Poäng per svar, efter Clozemasters publicerade formel: (4 poäng för flerval, 8 för skriv) × (% mastered ÷ 25).
+/// Poäng per svar, efter Clozemasters publicerade formel: (4 poäng för flerval, 8 för skriv, översätt och diktamen) × (% mastered ÷ 25).
 /// Ledtråd och för tidig repetition halverar. Fel svar ger 0.
 /// Procenten är efter svaret, så ett nytt kort som besvaras rätt (25 %) ger 1× baspoängen.
 /// </summary>

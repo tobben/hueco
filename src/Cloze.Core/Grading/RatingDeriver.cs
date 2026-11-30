@@ -14,13 +14,16 @@ public static class RatingDeriver
     public const int TranslateFastPerWordMs = 1_500;
     public const int TranslateSlowPerWordMs = 4_000;
 
+    /// <summary>Lägen där hela meningen skrivs, så att tiden skalas med antalet ord.</summary>
+    private static bool ScalesWithWords(PlayMode mode) => mode is PlayMode.Translate or PlayMode.Dictate;
+
     public static long SlowAfter(PlayMode mode, int words) =>
-        mode == PlayMode.Translate ? SlowAfterMs + (long)TranslateSlowPerWordMs * Math.Max(0, words - 1) : SlowAfterMs;
+        ScalesWithWords(mode) ? SlowAfterMs + (long)TranslateSlowPerWordMs * Math.Max(0, words - 1) : SlowAfterMs;
 
     public static long FastBelow(PlayMode mode, int words) =>
-        mode == PlayMode.Translate ? FastBelowMs + (long)TranslateFastPerWordMs * Math.Max(0, words - 1) : FastBelowMs;
+        ScalesWithWords(mode) ? FastBelowMs + (long)TranslateFastPerWordMs * Math.Max(0, words - 1) : FastBelowMs;
 
-    /// <param name="words">Antal ord användaren skrev. Bara Översätt skalar tiden med det.</param>
+    /// <param name="words">Antal ord användaren skrev (i Diktamen: referensens). Översätt och Diktamen skalar tiden med det.</param>
     public static Rating Derive(Verdict verdict, PlayMode mode, long elapsedMs, bool hintUsed, int words = 1)
     {
         switch (verdict)
@@ -41,5 +44,22 @@ public static class RatingDeriver
         if (mode != PlayMode.Choice && elapsedMs < FastBelow(mode, words)) return Rating.Easy;
 
         return Rating.Good;
+    }
+
+    /// <summary>
+    /// Betyg i Diktamen (E14-05). Kortets schemaläggning gäller <b>målordet</b> (luckan), men det är hela meningen som skrivs. Därför:
+    /// <list type="bullet">
+    /// <item>Betyget härleds ur meningens utfall som i övriga lägen (wrong/shown → again, accent/almost → hard, correct → tid och ledtråd avgör).
+    /// En <c>wrong</c> mening är alltså <b>again</b> även om målordet råkade vara rätt: ordet hördes inte i ett sammanhang du klarade.</item>
+    /// <item>Är målordet självt fel (saknas eller felstavat) blir betyget aldrig bättre än <b>hard</b>, även om resten av meningen var bra.
+    /// (Eftersom correct kräver alla ord exakta följer det redan av utfallet; spärren står ändå kvar som en uttalad regel.)</item>
+    /// </list>
+    /// Tiden skalas med referensens antal ord.
+    /// </summary>
+    public static Rating DeriveDictation(AnswerChecker.DictationResult result, long elapsedMs, bool hintUsed)
+    {
+        var rating = Derive(result.Verdict, PlayMode.Dictate, elapsedMs, hintUsed, Math.Max(1, result.RefWords));
+        if (result.Target == AnswerChecker.WordMatch.Missed && rating > Rating.Hard) rating = Rating.Hard;
+        return rating;
     }
 }

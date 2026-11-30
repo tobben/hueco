@@ -106,7 +106,7 @@ tar `?course=<id>`. Utelämnas den används `activeCourseId`. Okänd eller icke-
 * `GET /healthz` → `200 { "status": "ok" }` (ingen token). Kontrollerar databasen.
 * `GET /openapi/v1.json` → OpenAPI 3-spec (ingen token). Checkas in som `docs/openapi.json`.
 
-## GET /api/v1/session?mode=choice|type|listen|translate&size=10&collection=<slug>
+## GET /api/v1/session?mode=choice|type|listen|translate|dictate&size=10&collection=<slug>
 
 Nästa runda. Förfallna kort först (mest försenade först), sedan nya kort efter `rank`,
 inom dagens gränser. `collection` är valfri. `size` är valfri: utelämnas den används `roundSize` ur inställningarna (standard 10).
@@ -118,7 +118,7 @@ räknas som vanliga (de påverkar schemat och ger poäng, men halva poängen om 
 
 **`tts=true`** betyder att klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver `mode=listen` inte att meningen har en
 förgenererad ljudfil (`audioUrl` är `null` för de utan, och klienten läser upp `before + answer + after`). Utan flaggan serveras lyssningsrundor bara
-med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`.
+med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`. Samma sak gäller `mode=dictate`.
 
 ```json
 {
@@ -154,6 +154,8 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`.
 * **`mode=translate` (Översätt, E14-06)** serveras som `type`: `options` är `null` och ljudfil krävs inte. Klienten visar `translation` (den engelska
   meningen) och användaren skriver hela meningen på spanska. Kortet (luckan) är fortfarande det som schemaläggs; se *Översätt* under reviews.
   Inga extra fält skickas: klienten har redan `before + answer + after` (exemplet) för jämförelsen efter svaret.
+* **`mode=dictate` (Diktamen, E14-05)** serveras som `listen` med `tts=true`: `options` är `null`, ljudfil krävs bara utan `tts=true`, och `focus=hard` och
+  samlingar fungerar. Kortet innehåller meningens text (`before + answer + after`) för talsyntesen; klienten får inte visa den före svaret. Se *Diktamen* under reviews.
 * `answer` skickas med så att PWA:n kan ge direkt återkoppling och fungera offline.
   Servern rättar ändå om vid `POST /api/reviews`, och `ReviewLog` är sanningen.
 * `audioUrl` kan vara `null`.
@@ -218,6 +220,30 @@ Tidsgränserna för betyget skalar med antalet ord (n) i `answer`, eftersom en h
 `hard` om `elapsedMs > 15000 + 4000 × (n − 1)`, `easy` om `elapsedMs < 4000 + 1500 × (n − 1)` (utan ledtråd). Med ett ord är gränserna som i Skriv,
 med sex ord är det easy under 11,5 s och hard över 35 s. Poäng som i övriga skrivlägen (8 × nivå ÷ 25; ledtråd och för tidig repetition halverar).
 Ledtråden är första bokstaven i målordet. `ReviewLog.mode` är `translate`. Ångra fungerar som vanligt.
+
+### Diktamen (`mode: "dictate"`, E14-05)
+
+Användaren lyssnar på hela meningen och skriver ner den. `answer` är hela meningen (högst 200 tecken). Servern rättar **ordvis mot referensmeningen**
+(`Sentence.Text`): ord enligt samma regel som Översätt (skiljetecken `¿?¡!.,;:-` räknas inte, NFC, skiftlägesokänsligt). Orden paras ihop med längsta
+gemensamma delföljd (accent- och skiftlägesokänsligt), så ett extra eller saknat ord förskjuter inte resten; ordningen räknas alltså. Ett referensord är
+*exakt*, *accent* (rätt ord, fel eller saknad accent, ñ är inte en accent) eller *fel* (saknas eller felstavat: diktamen tränar stavning, så Levenshtein 1 förlåts inte).
+
+* `correct`: alla ord exakta och inga extra ord.
+* `accent`: alla ord rätta, minst ett bara med fel accent, inga extra ord.
+* `almost`: minst 80 % rätta, räknat mot det **större** av referensens och ditt antal ord (extra ord kostar lika mycket som saknade). Gränsen är inklusive:
+  8 av 10 är `almost`, 7 av 10 `wrong`. Konstanten är `AnswerChecker.AlmostNumerator/-Denominator` (klienten: `ALMOST_NUMERATOR/-DENOMINATOR`).
+* `wrong`: annars. `shown`: tom text eller "Visa text" (`answer: null`).
+
+**Betyg och schemaläggning gäller målordet** (`cloze.answer`, luckan), men det är hela meningen som skrivs. Betyget härleds ur meningens utfall som i övriga lägen
+(`wrong`/`shown` → again, `accent`/`almost` → hard, `correct` → tid och ledtråd avgör). En mening som är `wrong` ger alltså again även om målordet råkade vara
+rätt, och är målordet självt fel blir betyget aldrig bättre än hard (följer redan av utfallet, men är en uttalad spärr: `RatingDeriver.DeriveDictation`).
+Motivering: ett kort ska bara bli "lätt" när hela meningen hördes och stavades rätt; ett halvt rätt diktamen är ett svårt minne, inte ett glömt.
+
+Poäng som Skriv och Översätt: 8 × (nivå ÷ 25); `correct` och `accent` ger poäng, `almost`/`wrong`/`shown` ger 0; ledtråd och för tidig repetition halverar.
+Tidsgränserna skalar med antalet ord i referensmeningen (n): `hard` om `elapsedMs > 15000 + 4000 × (n − 1)`, `easy` om `elapsedMs < 4000 + 1500 × (n − 1)` utan ledtråd.
+Ledtråd i klienten = första bokstaven i varje ord (visar meningens form utan att avslöja orden; en enkel regel som fungerar för meningar av alla längder).
+`ReviewLog.mode` är `dictate`. Ångra och återupptagna rundor fungerar som vanligt. Klienten räknar samma regler för snabb återkoppling
+(`web/src/lib/dictation.ts`), och båda sidor testas mot samma fall i `tests/shared/dictation-cases.json`.
 
 ## POST /api/v1/reviews/{clientId}/undo
 

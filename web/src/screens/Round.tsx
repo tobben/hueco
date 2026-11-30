@@ -8,6 +8,7 @@ import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousa
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
 import { deriveRating, distinctWordCount, gradeAnswer, minTranslateWords, words as wordsOf } from '../lib/grading';
 import { diffTranslation, type DiffToken } from '../lib/translateDiff';
+import { deriveDictationRating, dictationHint, gradeDictation } from '../lib/dictation';
 import { canSpeak, hasAudio, onPlayingChange, playCard, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
@@ -34,7 +35,7 @@ interface Result {
   outcome: ServerOutcome;
 }
 
-const MODES: Mode[] = ['choice', 'type', 'listen', 'translate'];
+const MODES: Mode[] = ['choice', 'type', 'listen', 'translate', 'dictate'];
 
 function collectionLabel(slug: string): string {
   const top = /^top-(\d+)$/.exec(slug);
@@ -63,7 +64,7 @@ function Translation({ card }: { card: Card }) {
 function Pills({ card, mode }: { card: Card; mode: Mode }) {
   return (
     <div className="row" style={{ gap: 8, marginTop: 28 }}>
-      {mode === 'listen' ? <span className="pill">Lyssna</span> : mode === 'translate' ? <span className="pill">Översätt</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
+      {mode === 'listen' ? <span className="pill">Lyssna</span> : mode === 'translate' ? <span className="pill">Översätt</span> : mode === 'dictate' ? <span className="pill">Diktamen</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
       <span className="pill">{card.isNew ? 'Ny mening' : 'Repetition'}</span>
     </div>
   );
@@ -318,6 +319,102 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
   );
 }
 
+
+/**
+ * Diktamen (E14-05): meningen läses upp (ljudfil, annars enhetens talsyntes) och användaren skriver ner hela meningen.
+ * Meningens text får INTE finnas i DOM:en före svaret (inte heller för skärmläsare): den finns bara i kortets data för talsyntesen
+ * och renderas först i feedbacken. Därför visas ingen lucka, inget skelett med ordlängder och ingen text i någon etikett.
+ * "Visa text" ger upp kortet (verdict shown): texten visas i feedbacken, och kortet räknas som missat.
+ */
+function DictateView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
+  const [val, setVal] = useState('');
+  const [hint, setHint] = useState(false);
+  const [slow, setSlow] = useState(false);
+  const [playing, setPlaying] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const submitRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  useKeyboardReveal(ref, submitRef);
+  useEffect(() => onPlayingChange(setPlaying), []);
+  useEffect(() => {
+    void playCard(card, 1).then((ok) => { if (!ok) setFailed(true); });
+    return () => stop();
+  }, [card.clozeId, card.audioUrl]);
+  const play = (rate: number) => { setFailed(false); void playCard(card, rate); };
+  const playable = hasAudio(card);
+  const initials = useMemo(() => dictationHint(card.before + card.answer + card.after), [card]);
+  function insert(ch: string) {
+    const el = ref.current;
+    const s = el?.selectionStart ?? val.length;
+    const e = el?.selectionEnd ?? val.length;
+    if (val.length - (e - s) + ch.length > 200) return;
+    setVal(val.slice(0, s) + ch + val.slice(e));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(s + ch.length, s + ch.length); });
+  }
+  const submit = () => onAnswer(val, hint);
+  return (
+    <>
+      <Pills card={card} mode="dictate" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 24 }}>
+        <div className="eyebrow">Skriv det du hör</div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+          <button className="btn-chip" aria-pressed={!slow && playing} disabled={!playable} data-testid="dictate-play" onClick={() => { setSlow(false); play(1); }}><Replay />Spela igen</button>
+          <button className="btn-chip" aria-pressed={slow} disabled={!playable} data-testid="dictate-slow" onClick={() => { setSlow(true); play(0.75); }}>0,75×</button>
+        </div>
+        <div className="muted" style={{ fontSize: 13 }} role="status" data-testid="dictate-status">
+          {!playable ? 'Det här kortet kan inte spelas upp på den här enheten. Tryck Visa text.' : failed ? 'Tryck på Spela igen för att höra meningen.' : playing ? 'Lyssnar…' : 'Skriv hela meningen. Texten visas när du svarat.'}
+        </div>
+      </div>
+      <div className="field" style={{ marginTop: 18 }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <label htmlFor="dictation">Meningen på spanska</label>
+          {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
+        </div>
+        <textarea id="dictation" ref={ref} data-focus-target="" enterKeyHint="send" inputMode="text" className="text-input active area" rows={3} maxLength={200} value={val} lang="es" autoComplete="off" autoCapitalize="sentences" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setVal(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+        {hint && <div className="muted" style={{ fontSize: 13 }} data-testid="dictate-hint">Ledtråd: {initials.length} ord som börjar på <b lang="es" style={{ color: 'var(--text)' }}>{initials.join(' ')}</b></div>}
+      </div>
+      <div style={{ flex: 1 }} />
+      <div className="accent-keys nine" role="group" aria-label="Specialtecken">
+        {SENTENCE_KEYS.map((k) => <button key={k} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} aria-label={`Infoga ${k}`}>{k}</button>)}
+      </div>
+      <div className="row" style={{ gap: 10, marginTop: 14 }}>
+        <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa text</button>
+        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+      </div>
+    </>
+  );
+}
+
+/** Din text mot meningen, ord för ord, med accentmarkering. Bara information: betyget kommer från servern. */
+function DictationDiffView({ given, reference }: { given: string; reference: string }) {
+  const d = useMemo(() => diffTranslation(given, reference), [given, reference]);
+  const tok = (t: DiffToken, i: number) => (
+    <span key={i} className={`dw ${t.status}${t.accent ? ' accent' : ''}`} data-status={t.accent ? 'accent' : t.status}>{t.text}</span>
+  );
+  const list = (ts: DiffToken[]) => ts.map((t, i) => <span key={i}>{i > 0 ? ' ' : ''}{tok(t, i)}</span>);
+  return (
+    <div className="diff" data-testid="dictate-diff">
+      <div className="diff-row">
+        <div className="eyebrow">Du skrev</div>
+        <p className="diff-text" lang="es" data-testid="diff-given">{d.given.length ? list(d.given) : <span className="muted">(inga ord)</span>}</p>
+      </div>
+      <div className="diff-row">
+        <div className="eyebrow">Meningen</div>
+        <p className="diff-text" lang="es" data-testid="diff-reference">{list(d.reference)}</p>
+      </div>
+      <div className="diff-legend muted">
+        <span><span className="dw hit">ord</span> rätt</span>
+        <span><span className="dw hit accent">ord</span> fel accent</span>
+        <span><span className="dw extra">ord</span> för mycket</span>
+        <span><span className="dw missing">ord</span> saknas eller fel</span>
+      </div>
+    </div>
+  );
+}
+
 /* ---------- efter svaret ---------- */
 
 function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, onSkipped }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onUndo: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
@@ -363,6 +460,24 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       case 'wrong': detail = <>Ordet {target} fanns inte i din mening.</>; break;
     }
   }
+  const reference = card.before + card.answer + card.after;
+  const dict = useMemo(() => (res.mode === 'dictate' ? gradeDictation(res.given, reference, card.before.length, card.answer.length) : null), [res.mode, res.given, reference, card.before.length, card.answer.length]);
+  if (dict) {
+    // Diktamen: svaret är en hel mening. Texterna säger hur många ord som var rätta och, om ordet i luckan var fel, att det är det kortet gäller.
+    const rightWords = dict.matches.filter((m) => m !== 'missed').length;
+    const accents = dict.matches.filter((m) => m === 'accent').length;
+    const extra = dict.given.filter((t) => t.status === 'extra').length;
+    const target = <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>;
+    const targetNote = dict.target === 'missed' ? <> Kortets ord {target} var fel, så kortet räknas som svårt.</> : null;
+    switch (res.verdict) {
+      case 'correct': detail = <>Du skrev hela meningen rätt.</>; break;
+      case 'accent': detail = <>Alla ord var rätt, men {accents === 1 ? 'ett ord saknade' : `${accents} ord saknade`} rätt accent. Accenten kan ändra betydelsen.</>; break;
+      case 'almost': detail = <>{rightWords} av {dict.refWords} ord var rätt{extra > 0 ? `, och du skrev ${extra} ord för mycket` : ''}.{targetNote}</>; break;
+      case 'wrong': detail = <>{rightWords} av {dict.refWords} ord var rätt. Lyssna igen och jämför.</>; break;
+      case 'shown': detail = <>Här är meningen. Du får se kortet snart igen.</>; break;
+    }
+    if (res.verdict === 'shown') title = 'Här är texten';
+  }
   useEffect(() => {
     // Fördröjd, så att Enter som skickade svaret inte även går vidare till nästa kort.
     const onKey = (e: KeyboardEvent) => {
@@ -387,9 +502,11 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
+        {res.mode === 'dictate' && <h2 className="sec-title" data-testid="dictate-heading">Så här lät meningen</h2>}
         <Sentence card={card} reveal />
         <p className="translation" lang="en">{card.translation}</p>
         {res.mode === 'translate' && res.verdict !== 'shown' && given && <TranslateDiffView given={given} reference={card.before + card.answer + card.after} />}
+        {res.mode === 'dictate' && res.verdict !== 'shown' && given && <DictationDiffView given={given} reference={reference} />}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: hasAudio(card) ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8, marginTop: 22 }}>
@@ -438,7 +555,7 @@ export function Round() {
   const nav = useNavigate();
   const requested: Mode = MODES.includes(params.mode as Mode) ? (params.mode as Mode) : 'choice';
   // Ljud av: en direktlänk till Lyssna spelas som Flerval i stället.
-  const mode: Mode = requested === 'listen' && !soundOn() ? 'choice' : requested;
+  const mode: Mode = (requested === 'listen' || requested === 'dictate') && !soundOn() ? 'choice' : requested;
   const collection = sp.get('collection') ?? undefined;
   /** Extra övning på svåra ord (`?focus=hard`). */
   const focus: 'hard' | null = sp.get('focus') === 'hard' ? 'hard' : null;
@@ -462,7 +579,7 @@ export function Round() {
   const cardMode: Mode = mode === 'choice' && typeInstead ? 'type' : mode;
 
   /** Lyssningsrundor får meningar utan ljudfil när enheten kan läsa upp dem själv. */
-  const speech = mode === 'listen' && canSpeak();
+  const speech = (mode === 'listen' || mode === 'dictate') && canSpeak();
 
   const load = useCallback(async () => {
     setPhase('loading'); setTypeInstead(false); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
@@ -523,8 +640,17 @@ export function Round() {
   async function answer(given: string | null, hint: boolean) {
     if (!card) return;
     const elapsedMs = Date.now() - shownAt.current;
-    const verdict = gradeAnswer(given, card.answer, cardMode, card.before + card.answer + card.after);
-    const rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length));
+    let verdict: Verdict;
+    let rating: Rating;
+    if (cardMode === 'dictate') {
+      // Diktamen: hela meningen rättas ordvis, betyget gäller kortets ord (som servern).
+      const g = gradeDictation(given, card.before + card.answer + card.after, card.before.length, card.answer.length);
+      verdict = g.verdict;
+      rating = deriveDictationRating(g, elapsedMs, hint);
+    } else {
+      verdict = gradeAnswer(given, card.answer, cardMode, card.before + card.answer + card.after);
+      rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length));
+    }
     const at = idx;
     const before = card.masteryPct;
     const clientId = newId();
@@ -533,7 +659,7 @@ export function Round() {
     setOutcomes((o) => { const n = [...o]; n[at] = result.outcome; return n; });
     moveFocus.current = true;
     setPhase('feedback');
-    if (card.audioUrl) void playCard(card);   // efter svaret spelas bara riktiga ljudfiler automatiskt; talsyntes bara på begäran
+    if (card.audioUrl && cardMode !== 'dictate') void playCard(card);   // efter svaret spelas bara riktiga ljudfiler automatiskt; talsyntes bara på begäran
     const body = { clozeId: card.clozeId, mode: cardMode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
     const userId = getAuth().user?.id ?? '';
     setTally((t) => [...t, rating]);
@@ -617,7 +743,7 @@ export function Round() {
   if (phase === 'empty') return (
     <div className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
-      <div className="center"><h1 className="title">{focus === 'hard' ? 'Inga svåra ord än' : 'Klart för idag'}</h1><p className="muted">{focus === 'hard' ? 'Du har inga svåra ord just nu. Ord du ofta missar dyker upp här, så kom tillbaka efter några fler rundor.' : mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
+      <div className="center"><h1 className="title">{focus === 'hard' ? 'Inga svåra ord än' : 'Klart för idag'}</h1><p className="muted">{focus === 'hard' ? 'Du har inga svåra ord just nu. Ord du ofta missar dyker upp här, så kom tillbaka efter några fler rundor.' : mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : mode === 'dictate' ? 'Inga meningar att skriva ner just nu. Diktamen behöver ljud eller en enhet som kan läsa upp spanska, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
     </div>
   );
   if (phase === 'done') {
@@ -664,6 +790,7 @@ export function Round() {
           {cardMode === 'type' && <TypeView card={card} onAnswer={answer} />}
           {cardMode === 'listen' && <ListenView card={card} onAnswer={answer} />}
           {cardMode === 'translate' && <TranslateView card={card} onAnswer={answer} />}
+          {cardMode === 'dictate' && <DictateView card={card} onAnswer={answer} />}
         </>
       )}
     </div>
