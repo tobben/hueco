@@ -338,8 +338,8 @@ Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får bety
 
 ## GET /api/v1/about
 
-Licens och attribution för Om-sidan:
-`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/" } ] }`
+**Publik, kräver ingen token** (Om-sidan visas även utloggad). Licens och attribution för alla källor:
+`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … } ] }`
 
 ## Fel
 
