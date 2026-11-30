@@ -36,14 +36,16 @@ export function seedSeen(userId: string, courseId: number, items: Achievement[])
 }
 
 /**
- * Efter en runda: de nya (uppnådda och inte sedda) som ska firas, och de markeras som sedda.
- * Saknas listan (offline vid rundans start) seedas den i stället och ingenting firas.
+ * Efter en runda: de nya (uppnådda och varken sedda eller med i rundans baslinje) som ska firas, och de markeras som sedda.
+ * `baseline` är det som var uppnått när rundan började (sparas med rundan, så den följer med en återupptagen runda).
+ * Saknas både sett-lista och baslinje (offline vid rundans start) seedas listan i stället och ingenting firas.
  */
-export function takeNew(userId: string, courseId: number, items: Achievement[]): Achievement[] {
+export function takeNew(userId: string, courseId: number, items: Achievement[], baseline: string[] | null = null): Achievement[] {
   const seen = getSeen(userId, courseId);
-  if (seen === null) { setSeen(userId, courseId, earnedIds(items)); return []; }
-  const fresh = items.filter((a) => a.earned && !seen.has(a.id));
-  if (fresh.length > 0) setSeen(userId, courseId, [...seen, ...fresh.map((a) => a.id)]);
+  if (seen === null && baseline === null) { setSeen(userId, courseId, earnedIds(items)); return []; }
+  const known = new Set([...(seen ?? []), ...(baseline ?? [])]);
+  const fresh = items.filter((a) => a.earned && !known.has(a.id));
+  setSeen(userId, courseId, [...known, ...fresh.map((a) => a.id)]);
   return fresh;
 }
 

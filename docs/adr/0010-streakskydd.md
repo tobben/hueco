@@ -37,6 +37,12 @@ och testar mot samma vektorer (`tests/shared/levels.json`).
 **Firande** sker på klienten: enheten minns vilka prestationer som visats (`kv`, per användare och kurs, rensas vid utloggning). Första gången på en enhet sparas det redan uppnådda som sett utan firande
 när en runda börjar, så ingen får en hel samling firad på en gång.
 
+Baslinjen (vad som var uppnått när rundan började) sparas i den sparade rundan (`roundResume`, valfritt fält), så att en återupptagen runda firar det som uppnåddes före omladdningen.
+Ordtrösklarna (`words-*`) har inget härledbart datum (kort byter tillstånd utan sparad tidpunkt; rekonstruktionen i `LearnedHistory` är dyr och ungefärlig), så de visas som "Uppnådd" utan datum: känd begränsning.
+
+### Hem på smala eller låga skärmar
+Under 360 px bredd eller 600 px höjd flyttas nivå, vecka och streakskydd till ett eget block under kortet, så att "Starta runda" ligger kvar där den låg före (mätt 488 px på 320×568, navigeringen börjar vid ca 500). På större skärmar ligger en kompakt rad i kortet.
+
 ### Integritet
 Inga topplistor och inga jämförelser. Allt räknas per användare med ordinarie query-filter (`UserId`) och lämnar aldrig kontot.
 

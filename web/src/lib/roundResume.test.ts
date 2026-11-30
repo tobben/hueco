@@ -11,6 +11,23 @@ const round = (over: Partial<SavedRound> = {}): SavedRound => ({
 
 beforeEach(() => { kv.remove('hueco.round.u1'); kv.remove('hueco.round.u2'); });
 
+describe('roundResume: baslinje för prestationer (E6)', () => {
+  it('baslinjen följer med den sparade rundan', () => {
+    saveRound(round({ baseline: ['a', 'b'] }));
+    expect(loadRound('u1', key, 1_000_500)?.baseline).toEqual(['a', 'b']);
+  });
+  it('äldre sparade rundor utan baslinje fungerar fortfarande', () => {
+    saveRound(round());
+    const r = loadRound('u1', key, 1_000_500);
+    expect(r).not.toBeNull();
+    expect(r?.baseline).toBeUndefined();
+  });
+  it('en trasig baslinje gör att rundan inte återupptas', () => {
+    saveRound(round({ baseline: [1 as unknown as string] }));
+    expect(loadRound('u1', key, 1_000_500)).toBeNull();
+  });
+});
+
 describe('roundResume', () => {
   it('ger tillbaka en sparad runda för samma användare och nyckel', () => {
     saveRound(round());

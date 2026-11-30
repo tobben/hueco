@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
@@ -35,6 +35,9 @@ const SEG_CLASS: Record<number, string> = { 4: 'seg four', 5: 'seg five' };
  * "Hitta din nivå". Utan gjort eller avfärdat test är det Hems primära kort (`primary`): tydligt vad testet är (under 5 minuter,
  * startar på rätt nivå) och att man kan hoppa över det. Därefter ligger samma kort längre ner som ett lugnt tips.
  */
+/** Ett helt nytt konto (inga poäng, ingen streak) ser ingen spelrad: förstagångsflödet hålls kort. */
+const showStrip = (s: Stats) => s.points.total > 0 || s.streak > 0;
+
 function PlacementCard({ primary, onSkip }: { primary?: boolean; onSkip?: () => void }) {
   if (!primary) {
     return (
@@ -58,7 +61,21 @@ function PlacementCard({ primary, onSkip }: { primary?: boolean; onSkip?: () => 
   );
 }
 
+/**
+ * Smala eller låga skärmar (under 360 px bredd eller 600 px höjd, till exempel iPhone SE 1:a gen): där får "Starta runda" inte skjutas ner av
+ * spelraden. Nivå, vecka och streakskydd flyttas då till ett eget block under kortet, och kortets rubrik har kvar bara streak och poäng.
+ */
+const COMPACT_QUERY = '(max-width: 359px), (max-height: 600px)';
+function useCompact(): boolean {
+  return useSyncExternalStore(
+    (cb) => { const m = window.matchMedia(COMPACT_QUERY); m.addEventListener('change', cb); return () => m.removeEventListener('change', cb); },
+    () => window.matchMedia(COMPACT_QUERY).matches,
+    () => false
+  );
+}
+
 export function Home() {
+  const compact = useCompact();
   const s = useSettings();
   const auth = useAuth();
   const courseId = auth.me?.activeCourseId;
@@ -138,12 +155,12 @@ export function Home() {
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
             {stats && <div className="streak" data-testid="streak"><Flame />{stats.streak} {stats.streak === 1 ? 'dag' : 'dagar'}</div>}
-            {stats && (stats.streak > 0 || stats.shields.count > 0) && <div className="shield-line" data-testid="shields"><Shield />{shieldsText(stats.shields)}</div>}
+            {stats && !compact && (stats.streak > 0 || stats.shields.count > 0) && <div className="shield-line" data-testid="shields"><Shield />{shieldsText(stats.shields)}</div>}
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
           </div>
         </div>
-        {stats && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
-        {stats && (stats.points.total > 0 || stats.streak > 0) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
+        {stats && !compact && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
+        {stats && !compact && showStrip(stats) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
         <div className={SEG_CLASS[modes.length] ?? 'seg'} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
@@ -158,6 +175,13 @@ export function Home() {
           <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}>Träna mina svåra ord</button>
         )}
       </div>
+
+      {stats && compact && showStrip(stats) && (
+        <div className="game-below">
+          {shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
+          <GameStrip stats={stats} weeklyDays={weeklyDays} shields />
+        </div>
+      )}
 
       <EmailBanner />
       <InstallHint />

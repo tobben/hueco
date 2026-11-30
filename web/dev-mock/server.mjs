@@ -73,7 +73,7 @@ function newState() {
     cards,
     settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, weeklyDays: 4 },
     // Spelkänsla (E6). Styrs av tester via POST /__mock/game: streak, skydd, poäng före, vilka dagar som spelats (dagar sedan idag).
-    game: { streak: 12, shields: { count: 1, max: 2, daysToNext: 2, savedDays: [] }, pointsBase: 5000, learned: 1248, playedDaysAgo: null, comeback: false, shieldUsed: false },
+    game: { streak: 12, shields: { count: 1, max: 2, daysToNext: 2, savedDays: [] }, pointsBase: 5000, learned: 1248, today: null, playedDaysAgo: null, comeback: false, shieldUsed: false },
     reviewsToday: [],
     reviewLog: [],
     pointsLog: [],            // { at: ms, points } (finns inte i exporten)
@@ -382,7 +382,7 @@ function stats(state, withProgress = false) {
   const { cards, reviewsToday, settings } = state;
   const perDay = [];
   for (let i = 29; i >= 0; i--) {
-    const d = new Date(Date.now() - i * 864e5);
+    const d = new Date((state.game.today ? Date.parse(`${state.game.today}T12:00:00Z`) : Date.now()) - i * 864e5);
     const played = state.game.playedDaysAgo;
     perDay.push({ date: d.toISOString().slice(0, 10), count: i === 0 ? reviewsToday.length : played ? (played.includes(i) ? 5 : 0) : HIST[29 - i] ?? 0 });
   }
@@ -604,7 +604,7 @@ const server = http.createServer(async (req, res) => {
     return send(200, explainCtl);
   }
   if (path === '/__mock/game' && req.method === 'POST') {
-    // Sätter spelkänslans tillstånd för ett konto: { email, streak, shields: {count, daysToNext, savedDays}, pointsBase, learned, playedDaysAgo: [..], comeback, shieldUsed }.
+    // Sätter spelkänslans tillstånd för ett konto: { email, streak, shields: {count, daysToNext, savedDays}, pointsBase, learned, today: 'YYYY-MM-DD' (serverns "idag", för veckotester), playedDaysAgo: [..], comeback, shieldUsed }.
     const b = await readBody(req);
     const u = [...users.values()].find((x) => x.email === String(b?.email ?? '').toLowerCase());
     if (!u) return send(404, { error: 'Okänt konto.' });

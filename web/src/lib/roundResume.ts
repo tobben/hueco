@@ -25,6 +25,11 @@ export interface SavedRound extends RoundKey {
   tally: Rating[];
   outcomes: ServerOutcome[];
   savedAt: number;
+  /**
+   * Prestationer som var uppnådda när rundan började (E6). Sparas med rundan så att en återupptagen runda jämför mot samma baslinje
+   * och firar det som uppnåddes före omladdningen. Saknas i äldre sparade rundor (valfritt, då gäller `achievementsSeen` ensam).
+   */
+  baseline?: string[];
 }
 
 const keyFor = (userId: string) => `hueco.round.${userId}`;
@@ -68,6 +73,7 @@ export function loadRound(userId: string | undefined, key: RoundKey, now = Date.
       Array.isArray(r.tally) &&
       Array.isArray(r.outcomes) &&
       typeof r.idx === 'number' && Number.isInteger(r.idx) && r.idx > 0 && r.idx < r.cards.length &&
+      (r.baseline === undefined || (Array.isArray(r.baseline) && r.baseline.every((x) => typeof x === 'string'))) &&
       typeof r.savedAt === 'number' && now - r.savedAt >= 0 && now - r.savedAt <= MAX_AGE_MS;
     if (valid) return r as SavedRound;
   } catch {

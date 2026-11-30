@@ -60,6 +60,8 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   await p.getByRole('button', { name: 'Minska: Meningar per runda' }).click();
   await p.getByRole('button', { name: 'Spara', exact: true }).click(); await p.waitForTimeout(800);
   await p.goto(BASE + '/'); await p.waitForSelector('text=Starta runda');
+  // Rundstorleken kommer från ett eget anrop (GET /settings) som svarar efter att knappen ritats: vänta in den i stället för att läsa direkt.
+  await p.waitForSelector('text=Starta runda · 7 kort', { timeout: 5000 }).catch(() => undefined);
   ok('Hem-knappen följer rundstorleken (7 kort)', /Starta runda · 7 kort/.test(await body()));
 
   await p.getByRole('button', { name: 'Skriv', exact: true }).click();

@@ -573,6 +573,7 @@ export function Round() {
   /** Satt när fokus ska flyttas efter nästa vyombyte (svar, Fortsätt, Ångra). Se effekten nedan. */
   const moveFocus = useRef(false);
   const [offlineNote, setOfflineNote] = useState(false);
+  const [baseline, setBaseline] = useState<string[] | null>(null);
   /** Kort besked på nästa kort, till exempel att en mening dolts. */
   const [toast, setToast] = useState('');
   /** Bytte från Flerval till Skriv på det här kortet (E1-04). Nollställs vid nästa kort. */
@@ -587,12 +588,15 @@ export function Round() {
     // Avbruten runda (E1-09): fortsätt med samma kort i stället för att hämta en ny runda.
     const saved = loadRound(getAuth().user?.id, { mode, collection: collection ?? null, focus });
     if (saved) {
+      setBaseline(saved.baseline ?? null);
       setCards(saved.cards); setIdx(saved.idx); setTally(saved.tally); setOutcomes(saved.outcomes);
       setToast('Du fortsätter där du slutade.');
       shownAt.current = Date.now();
       setPhase('question');
       return;
     }
+    setBaseline(null);
+    seedAchievementBaseline(setBaseline);
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
@@ -613,10 +617,9 @@ export function Round() {
   }, [mode, collection, focus, speech]);
 
   useEffect(() => { void load(); }, [load]);
-  // Prestationer (E6): ange vad som redan var uppnått före rundan, så att bara det rundan ger firas i sammanfattningen.
-  useEffect(() => { seedAchievementBaseline(); }, []);
+  // Prestationer (E6): baslinjen (vad som var uppnått före rundan) sparas med rundan, så att en återupptagen runda firar det som uppnåddes före omladdningen.
   const roundSum = summarizeRound(outcomes);
-  const reward = useRoundReward(phase === 'done', roundSum.unconfirmed);
+  const reward = useRoundReward(phase === 'done', roundSum.unconfirmed, baseline);
 
   // Spara rundan så att den kan återupptas. Efter ett svar är nästa kort det som visas härnäst.
   useEffect(() => {
@@ -625,8 +628,8 @@ export function Round() {
     if (phase !== 'question' && phase !== 'feedback') { if (phase === 'done' || phase === 'empty') clearRound(userId); return; }
     const resumeIdx = phase === 'feedback' ? idx + 1 : idx;
     if (resumeIdx <= 0 || resumeIdx >= cards.length) { if (resumeIdx >= cards.length && cards.length > 0) clearRound(userId); return; }
-    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, cards, idx: resumeIdx, tally, outcomes, savedAt: Date.now() });
-  }, [phase, idx, cards, tally, outcomes, mode, collection, focus]);
+    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, cards, idx: resumeIdx, tally, outcomes, savedAt: Date.now(), ...(baseline ? { baseline } : {}) });
+  }, [phase, idx, cards, tally, outcomes, mode, collection, focus, baseline]);
   useEffect(() => { void flushQueue(); }, []);
 
   const card = cards[idx];

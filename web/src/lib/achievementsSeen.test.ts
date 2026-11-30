@@ -35,6 +35,18 @@ describe('sedda prestationer (E6)', () => {
     expect(getSeen('u1', 1)).toEqual(new Set(['a']));
   });
 
+  it('en återupptagen runda jämför mot den sparade baslinjen: det som uppnåddes före omladdningen firas, en gång', () => {
+    // Enheten har ingen sett-lista (seedningen hann aldrig före omladdningen), men rundans baslinje finns.
+    const items = [ach('a', true), ach('b', true)];
+    expect(takeNew('u1', 1, items, ['a']).map((x) => x.id)).toEqual(['b']);
+    expect(takeNew('u1', 1, items, ['a'])).toEqual([]);
+  });
+
+  it('en baslinje hindrar firande av sådant som redan var uppnått vid rundans start', () => {
+    setSeen('u1', 1, []);
+    expect(takeNew('u1', 1, [ach('a', true)], ['a'])).toEqual([]);
+  });
+
   it('låsta prestationer firas inte', () => {
     setSeen('u1', 1, []);
     expect(takeNew('u1', 1, [ach('a', false)])).toEqual([]);

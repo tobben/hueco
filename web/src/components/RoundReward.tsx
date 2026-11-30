@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from '../api';
 import { getAuth } from '../lib/auth';
-import { seedSeen, takeNew } from '../lib/achievementsSeen';
+import { earnedIds, seedSeen, takeNew } from '../lib/achievementsSeen';
 import { accuracy, dayWord, goalLine, levelLabel, roundReward, shieldsText, toNextText } from '../lib/game';
 import { thousands } from '../lib/format';
 import type { RoundSummary } from '../lib/roundResult';
@@ -18,10 +18,10 @@ function who(): { userId: string; courseId: number } | null {
  * Vid rundans start: finns ingen lista över sedda prestationer på enheten sparas det som redan är uppnått som sett (utan firande).
  * Då firas efter rundan bara det rundan gav. Misslyckas anropet (offline) görs ingenting; då seedas listan efter rundan i stället och inget firas.
  */
-export function seedAchievementBaseline(): void {
+export function seedAchievementBaseline(onBaseline?: (earned: string[]) => void): void {
   const w = who();
   if (!w) return;
-  api.achievements().then((r) => seedSeen(w.userId, w.courseId, r.items)).catch(() => undefined);
+  api.achievements().then((r) => { seedSeen(w.userId, w.courseId, r.items); onBaseline?.(earnedIds(r.items)); }).catch(() => undefined);
 }
 
 interface RewardData { stats: Stats | null; fresh: Achievement[] }
@@ -31,7 +31,7 @@ interface RewardData { stats: Stats | null; fresh: Achievement[] }
  * Väntar tills rundans svar är bekräftade av servern (högst ett par sekunder), så att totalen räknar med sista svaret.
  * Misslyckas något visas helt enkelt mindre; sammanfattningen fungerar offline.
  */
-export function useRoundReward(done: boolean, unconfirmed: number): { ready: boolean; data: RewardData } {
+export function useRoundReward(done: boolean, unconfirmed: number, baseline: string[] | null): { ready: boolean; data: RewardData } {
   const [ready, setReady] = useState(false);
   const [data, setData] = useState<RewardData>({ stats: null, fresh: [] });
   const [waited, setWaited] = useState(false);
@@ -51,11 +51,12 @@ export function useRoundReward(done: boolean, unconfirmed: number): { ready: boo
       const [s, a] = await Promise.allSettled([api.stats(), api.achievements()]);
       if (!live) return;
       const w = who();
-      const fresh = a.status === 'fulfilled' && w ? takeNew(w.userId, w.courseId, a.value.items) : [];
+      const fresh = a.status === 'fulfilled' && w ? takeNew(w.userId, w.courseId, a.value.items, baseline) : [];
       setData({ stats: s.status === 'fulfilled' ? s.value : null, fresh });
       setReady(true);
     })();
     return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [done, unconfirmed, waited]);
 
   return { ready, data };

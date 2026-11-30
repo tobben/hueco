@@ -356,3 +356,5 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .done-actions .btn-primary { flex: 1.4 1 0; width: auto; }
 .done-actions .btn-ghost { flex: 1 1 0; padding: 0 10px; color: var(--text); }
 .reward .r-ach p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.game-below { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); }
+.game-below .game-strip { border-top: 0; padding-top: 0; }

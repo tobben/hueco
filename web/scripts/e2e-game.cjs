@@ -274,6 +274,129 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     await ctx.close();
   }
 
+
+  // ================================================================ 9) layout: "Starta runda" ovanför navigeringen (etablerat konto) och "Gör testet" (nytt konto)
+  {
+    for (const [w, h] of [[320, 568], [375, 667], [390, 844]]) {
+      for (const theme of ['dark', 'light']) {
+        const { ctx, p } = await newPage({ w, h, theme });
+        await register(p, null, true);
+        await p.waitForSelector('[data-testid=game-strip]');
+        const start = await p.getByRole('button', { name: /Starta runda/ }).boundingBox();
+        const nav = await p.locator('.nav').boundingBox();
+        ok(start.y + start.height <= nav.y, `Etablerat konto ${w}×${h} ${theme}: "Starta runda" ovanför navigeringen (botten ${Math.round(start.y + start.height)}, navigering ${Math.round(nav.y)})`);
+        const strip = await p.getByTestId('game-strip').boundingBox();
+        ok(strip.height >= 44, `${w}×${h} ${theme}: spelraden är minst 44 px hög (${Math.round(strip.height)})`);
+        const label = await p.getByTestId('game-strip').getAttribute('aria-label');
+        ok(/Nivå 14/.test(label) && /Streakskydd: 1|dagar denna vecka/.test(label) && (w >= 360 && h > 600 ? true : /Streakskydd: 1/.test(label)), `${w}×${h} ${theme}: spelraden har samma uppgifter som text (${label})`);
+        ok(!(await hScroll(p)), `${w}×${h} ${theme}: ingen horisontell scroll`);
+        await shot(p, `home-${w}-${theme}-etablerad`);
+        await shot(p, `home-${w}-${theme}-etablerad-full`, true);
+        await ctx.close();
+
+        const n = await newPage({ w, h, theme });
+        await register(n.p);
+        const btn = await n.p.getByTestId('placement-card').getByText('Gör testet').boundingBox();
+        const nav2 = await n.p.locator('.nav').boundingBox();
+        ok(btn.y + btn.height <= nav2.y, `Nytt konto ${w}×${h} ${theme}: "Gör testet" syns utan scroll (botten ${Math.round(btn.y + btn.height)}, navigering ${Math.round(nav2.y)})`);
+        await shot(n.p, `home-${w}-${theme}-nytt`);
+        await n.ctx.close();
+      }
+    }
+    // iPhone (InstallHint visas): knappen ska fortfarande vara ovanför navigeringen på 375×667 för ett etablerat konto
+    const ctx = await browser.newContext({ viewport: { width: 375, height: 667 }, deviceScaleFactor: 2, serviceWorkers: 'block', colorScheme: 'dark', hasTouch: true, isMobile: true, userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1' });
+    const p = await ctx.newPage();
+    p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+    await register(p, null, true);
+    await p.waitForSelector('[data-testid=game-strip]');
+    const start = await p.getByRole('button', { name: /Starta runda/ }).boundingBox();
+    const nav = await p.locator('.nav').boundingBox();
+    ok(start.y + start.height <= nav.y, `iPhone-UA 375×667: "Starta runda" ovanför navigeringen (${Math.round(start.y + start.height)} mot ${Math.round(nav.y)})`);
+    await shot(p, 'home-375-dark-iphone-full', true);
+    await ctx.close();
+  }
+
+  // ================================================================ 10) veckoprickar med fast datum (serverns "idag"), veckoskifte och tidszon
+  {
+    const dayName = ['sön', 'mån', 'tis', 'ons', 'tors', 'fre', 'lör'];
+    const addDays = (d, n) => new Date(Date.parse(`${d}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+    const states = (p) => p.locator('[data-testid=week-dots] .wd').evaluateAll((els) => els.map((e) => e.getAttribute('data-state') + (e.hasAttribute('data-today') ? '*' : '')));
+    /** Förväntade prickar för en vecka med idag = `today` och spelade dagar (dagar sedan idag). */
+    const expected = (today, playedAgo) => {
+      const idx = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+      return Array.from({ length: 7 }, (_, i) => {
+        const ago = idx - i;
+        const st = ago < 0 ? 'future' : ago === 0 ? 'missed' : playedAgo.includes(ago) ? 'played' : 'missed';
+        return st + (ago === 0 ? '*' : '');
+      });
+    };
+    const cases = [['2026-11-26', 'torsdag'], ['2026-11-29', 'söndag'], ['2026-11-30', 'måndag']];
+    const { ctx, p } = await newPage({ timezoneId: 'Pacific/Auckland' });   // webbläsarens tidszon ska inte påverka: servern bestämmer "idag"
+    const email = await register(p, null, true);
+    for (const [today, name] of cases) {
+      const playedAgo = [1, 2, 3, 5];
+      await fetch(`${mockBase}/__mock/game`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, today, playedDaysAgo: playedAgo }) });
+      await p.goto(base + '/');
+      await p.waitForSelector('[data-testid=game-strip]');
+      const got = await states(p);
+      const want = expected(today, playedAgo);
+      ok(JSON.stringify(got) === JSON.stringify(want), `${name} ${today}: prickarna följer serverns datum (${got.join(',')}; väntade ${want.join(',')}) trots annan webbläsartidszon`);
+      const playedCount = want.filter((x) => x.startsWith('played')).length;
+      ok(new RegExp(`^${playedCount} av 4 dagar denna vecka$`).test(await text(p, 'week-summary')), `${name}: veckotexten är ${playedCount} av 4`);
+    }
+    // Veckoskifte: söndag med spelade torsdag-lördag, dagen efter (måndag) är veckan tom.
+    await fetch(`${mockBase}/__mock/game`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, today: '2026-11-29', playedDaysAgo: [1, 2, 3] }) });
+    await p.goto(base + '/');
+    await p.waitForSelector('[data-testid=game-strip]');
+    ok(/^3 av 4 dagar/.test(await text(p, 'week-summary')), 'Söndag: tre spelade dagar i veckan (3 av 4)');
+    await fetch(`${mockBase}/__mock/game`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, today: '2026-11-30', playedDaysAgo: [2, 3, 4] }) });
+    await p.goto(base + '/');
+    await p.waitForSelector('[data-testid=game-strip]');
+    ok(/^0 av 4 dagar/.test(await text(p, 'week-summary')) && (await states(p))[0] === 'missed*', 'Veckoskiftet söndag → måndag: nya veckan börjar tom och måndagen är dagens prick');
+    // Regression: dagens prick fylls efter en runda.
+    await fetch(`${mockBase}/__mock/game`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, today: '2026-11-26', playedDaysAgo: [1] }) });
+    await p.goto(base + '/');
+    await p.waitForSelector('[data-testid=game-strip]');
+    ok((await states(p))[3] === 'missed*' && /^1 av 4/.test(await text(p, 'week-summary')), 'Torsdag före rundan: dagens prick är tom, 1 av 4');
+    await playRound(p, true);
+    await p.getByRole('link', { name: 'Till startsidan' }).click();
+    await p.waitForSelector('[data-testid=game-strip]');
+    ok((await states(p))[3] === 'played*' && /^2 av 4/.test(await text(p, 'week-summary')), 'Efter en runda är dagens prick ifylld och veckan 2 av 4');
+    await ctx.close();
+  }
+
+  // ================================================================ 11) en prestation som uppnås i en återupptagen runda firas, en gång
+  {
+    const { ctx, p } = await newPage();
+    await register(p);
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')).forEach((k) => localStorage.removeItem(k)));
+    await p.goto(base + '/runda/type');
+    const answerOne = async () => {
+      await p.waitForSelector('#answer');
+      const tr = (await p.locator('.translation').first().innerText()).trim();
+      await p.fill('#answer', facit.get(tr) ?? 'xyzzy');
+      await p.press('#answer', 'Enter');
+      await p.waitForSelector('.banner');
+      await sleep(400);
+      await p.locator('.sticky-next button').click();
+    };
+    await answerOne();            // "Första steget" uppnås i den här rundan
+    await sleep(800);             // baslinjen och rundan hinner sparas
+    // Simulera att enheten inte hann seeda sett-listan (så att bara den sparade baslinjen kan rädda firandet).
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.achievements.seen.')).forEach((k) => localStorage.removeItem(k)));
+    const saved = await p.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.startsWith('hueco.round.')))).baseline);
+    ok(Array.isArray(saved) && !saved.includes('first-correct'), `Den sparade rundan innehåller baslinjen (${JSON.stringify(saved)})`);
+    await p.reload();
+    for (let i = 0; i < 9; i++) await answerOne();
+    await p.waitForSelector('[data-testid=round-reward]');
+    const ach = (await p.getByTestId('reward-achievement').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+    ok(ach.filter((t) => /Första steget/.test(t)).length === 1 && ach.some((t) => /Felfri tia/.test(t)), `Återupptagen runda: "Första steget" firas en gång (${ach.join(' | ')})`);
+    await p.goto(base + '/');
+    await playRound(p, true);
+    ok(await p.getByTestId('reward-achievement').count() === 0, 'Inte firade en gång till i nästa runda');
+    await ctx.close();
+  }
+
   ok(errors.length === 0, `Inga konsolfel (${errors.join(' | ')})`);
   await browser.close();
   for (const c of children) c.kill();
