@@ -56,6 +56,13 @@ services:
       Auth__RequireVerifiedEmail: ${HUECO_REQUIRE_VERIFIED_EMAIL:-true}
       Auth__AdminEmails__0: ${HUECO_ADMIN_EMAIL:-}
       Auth__AdoptLegacyData: ${HUECO_ADOPT_LEGACY_DATA:-false}
+      # Vem som får skapa konto: invite (kräver inbjudningskod, standard), closed (ingen ny registrering) eller open (alla; bara för prov).
+      # Adressen i HUECO_ADMIN_EMAIL får alltid registrera sig utan kod, så att den första administratören kan skapas (se docs/DEPLOY.md).
+      Auth__RegistrationMode: ${HUECO_REGISTRATION_MODE:-invite}
+      # Inbjudningskoder är hemligheter (minst 12 tecken, API:t startar inte med svagare). Compose kan inte dela upp en lista, så det är
+      # två platser: den andra är till för att byta kod utan att någon stängs ute (båda gäller tills du tömmer den gamla). Tomma platser ignoreras.
+      Auth__InviteCodes__0: ${HUECO_INVITE_CODE:-}
+      Auth__InviteCodes__1: ${HUECO_INVITE_CODE_2:-}
       # E-post: "smtp" är det enda som startar i Production. "log" kräver också EMAIL_ALLOW_LOG_IN_PRODUCTION=true (bara för eget prov).
       Email__Provider: ${EMAIL_PROVIDER:?välj e-postleverantör i .env, till exempel EMAIL_PROVIDER=smtp (och EMAIL_SMTP_HOST m.fl.)}
       Email__AllowLogProviderInProduction: ${EMAIL_ALLOW_LOG_IN_PRODUCTION:-false}

@@ -53,6 +53,9 @@ if (demo.Enabled)
 else if (!string.IsNullOrWhiteSpace(demo.Email))
     builder.Services.AddScoped<DemoAccountService>();   // avstängt men adressen finns kvar: ett tidigare demokonto görs obrukbart vid uppstart
 
+// Ogiltigt registreringsläge, eller en svag inbjudningskod utanför Development: API:t startar inte (felet nämner aldrig själva koden).
+if (RegistrationPolicy.Validate(auth, isDevelopment) is { } registrationError)
+    throw new InvalidOperationException(registrationError);
 if (SecretPolicy.CheckDatabasePassword(builder.Configuration.GetConnectionString("Cloze"), isDevelopment) is { } dbError)
     throw new InvalidOperationException(dbError);
 
@@ -68,6 +71,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundJobs>())
 builder.Services.AddSingleton<EmailThrottle>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.Configure<SecurityOptions>(builder.Configuration.GetSection(SecurityOptions.Section));
+builder.Services.AddSingleton<RegistrationGate>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));

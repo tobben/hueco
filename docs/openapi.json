@@ -904,8 +904,21 @@
             "nullable": true,
             "type": "string"
           },
+          "inviteCode": {
+            "nullable": true,
+            "type": "string"
+          },
           "password": {
             "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RegistrationDto": {
+        "additionalProperties": false,
+        "properties": {
+          "mode": {
             "type": "string"
           }
         },
@@ -1603,6 +1616,16 @@
             },
             "description": "Bad Request"
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
           "409": {
             "content": {
               "application/json": {
@@ -1612,6 +1635,25 @@
               }
             },
             "description": "Conflict"
+          }
+        },
+        "tags": [
+          "Inloggning"
+        ]
+      }
+    },
+    "/api/v1/auth/registration": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegistrationDto"
+                }
+              }
+            },
+            "description": "OK"
           }
         },
         "tags": [

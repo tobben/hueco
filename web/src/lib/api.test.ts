@@ -168,7 +168,7 @@ describe('konto', () => {
     vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async (_u, init) => { s.calls.push({ url: 'x', method: 'POST', auth: '', body: JSON.parse(String(init?.body)) }); return json(tokens(1), 201); });
     const r = await api.register('a@b.se', 'långtlösenord', 'Tobias');
     expect(r.user.displayName).toBe('Tobias');
-    expect(s.calls[0].body).toEqual({ email: 'a@b.se', password: 'långtlösenord', displayName: 'Tobias' });
+    expect(s.calls[0].body).toEqual({ email: 'a@b.se', password: 'långtlösenord', displayName: 'Tobias', inviteCode: null });
   });
 
   it('deleteMe: fel lösenord ger 403 och ett tydligt fel, utan förnyelse och utan utloggning', async () => {

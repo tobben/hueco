@@ -110,7 +110,8 @@ nano .env
 ```ini
 COMPOSE_FILE=docker-compose.prod.yml     # avkommentera: då räcker `docker compose up -d` utan -f
 HUECO_DOMAIN=hueco.example.com           # bara namnet, utan https://
-HUECO_ADMIN_EMAIL=du@example.com         # valfritt: blir administratör när adressen är bekräftad (avsnitt 3)
+HUECO_ADMIN_EMAIL=du@example.com         # blir administratör när adressen är bekräftad. Får registrera sig utan inbjudningskod (avsnitt 3)
+HUECO_INVITE_CODE=…                      # inbjudningskoden du delar ut (avsnitt 3), minst 12 tecken: openssl rand -base64 12 | tr '+/' '-_'
 HOST_UID=1000                            # `id -u` och `id -g`: gör att backupfilerna blir dina
 HOST_GID=1000
 EMAIL_PROVIDER=smtp
@@ -127,6 +128,8 @@ EMAIL_SMTP_PASSWORD=…
 |---|---|---|
 | `POSTGRES_PASSWORD` | `openssl rand -hex 24` | Hex (bara 0–9, a–f): tecknen `/ + =` från base64 krånglar i anslutningssträngar och URL:er. API:t vägrar platshållare som `postgres`. **Ändras inte i efterhand** utan att också byta lösenordet inne i databasen (databasen sätter det bara första gången volymen skapas). |
 | `HUECO_SIGNING_KEY` | `openssl rand -base64 48` | Signerar inloggningarna. Byts den loggas alla ut. Den som känner nyckeln kan skapa en admin-token. |
+
+| `HUECO_INVITE_CODE` (och `HUECO_INVITE_CODE_2`) | `openssl rand -base64 12 \| tr '+/' '-_'` | Inbjudningskoden. Minst 12 tecken, annars startar inte API:t. Se avsnitt 3 om hur du delar ut och byter den. |
 
 Spara dem också i en lösenordshanterare: utan `.env` kan du inte starta om på en ny server (databasdumpen räcker för datan, men inte för nycklarna).
 
@@ -148,12 +151,13 @@ att `/api/v1/about` är publik, att OpenAPI-specen inte serveras, JSON-404 för 
 
 ### 1.7 Första inloggning och hemskärmen
 
-1. Öppna `https://hueco.example.com` på mobilen och **skapa ett konto** (e-post + lösenord, minst 10 tecken). Mejlet med verifieringslänk ska komma inom en minut (avsnitt 3 om det inte gör det).
+1. Öppna `https://hueco.example.com` på mobilen och **skapa ett konto** (e-post + lösenord, minst 10 tecken). Registreringen är stängd för andra än dig: använd adressen du satt som `HUECO_ADMIN_EMAIL` och **lämna fältet Inbjudningskod tomt** (se avsnitt 3). Mejlet med verifieringslänk ska komma inom en minut (avsnitt 3 om det inte gör det).
 2. **iPhone (Safari):** dela-knappen → *Lägg till på hemskärmen*. **Android (Chrome):** menyn → *Installera app* / *Lägg till på startskärmen*. Det fungerar bara med giltigt https-certifikat.
 3. Appen är tom tills du importerat innehåll (avsnitt 4).
 
-> **Registreringen är öppen för alla som hittar adressen.** Det finns ännu ingen inställning för att stänga den. Håll adressen för dig själv tills
-> du bestämt dig, och läs `docs/DRIFT.md` (kostnadsskydd, checklista) innan du bjuder in andra. Mejlbekräftelse är påslagen som standard (`HUECO_REQUIRE_VERIFIED_EMAIL=true`).
+> **Registreringen är stängd med inbjudningskod som standard** (`HUECO_REGISTRATION_MODE=invite`). Främlingar som hittar adressen kan alltså inte skapa konton som kostar AI-budget, fyller databasen
+> eller skickar mejl via din domän. Läs avsnitt 3 om hur du skapar första administratören och delar ut koder, och `docs/DRIFT.md` (kostnadsskydd, checklista) innan du bjuder in andra.
+> Mejlbekräftelse är påslagen som standard (`HUECO_REQUIRE_VERIFIED_EMAIL=true`).
 
 ## 2. Hemligheter, kort
 
@@ -181,6 +185,26 @@ Krävs bekräftad e-post och du inte vill ha mejl alls under provet: `HUECO_REQU
 
 **Skapa en administratör:** sätt `HUECO_ADMIN_EMAIL=du@example.com` i `.env`, kör `docker compose up -d`, registrera dig med **exakt den adressen** och **bekräfta e-posten**
 (utan verifiering ingen admin; rollen räknas ut vid varje anrop, så ingen ny inloggning behövs). Administratören ser rapporterade meningar under `/admin/rapporter`.
+
+**Registrering och inbjudningskoder** (`HUECO_REGISTRATION_MODE`, standard `invite`; bakgrund i `docs/adr/0008-registrering-och-inbjudningskoder.md`):
+
+| Läge | Betydelse |
+|---|---|
+| `invite` (standard på servern) | Skapa konto kräver en inbjudningskod. Fel eller saknad kod ger `403 invite_required`. |
+| `closed` | Ingen ny registrering alls (`403 registration_closed`, även med rätt kod). Befintliga konton kan logga in som vanligt. |
+| `open` | Alla som hittar adressen kan registrera sig. Bara för ett eget prov, och bara om du själv betalar för det. |
+
+* **Första administratören i läget `invite` eller `closed`:** sätt `HUECO_ADMIN_EMAIL=du@example.com` i `.env`, kör `docker compose up -d`, öppna appen, välj *Skapa konto* och registrera dig med **exakt den adressen och utan kod**
+  (adresser i `HUECO_ADMIN_EMAIL` får alltid registrera sig). Bekräfta sedan e-posten, så får kontot rollen admin. Registrerar någon din adress före dig får de ett konto som aldrig blir admin (rollen kräver bekräftad e-post),
+  och du kommer in via *Glömt lösenord*, som också bekräftar adressen.
+* **Skapa och dela ut en kod:** `openssl rand -base64 12 | tr '+/' '-_'` ger en kod på 16 tecken. Lägg den i `.env` som `HUECO_INVITE_CODE=…` och kör `docker compose up -d` (API:t startar om, ingen databasändring). Skicka koden till de du vill bjuda in
+  **via en säker kanal** (krypterat meddelande, personligen), aldrig i ett öppet forum, en kanal som flera läser eller i en länk. Koden är en hemlighet: den som får den kan i sin tur ge den vidare.
+  API:t vägrar att starta med en kod som är kortare än 12 tecken eller en känd platshållare (`byt-mig…`, `changeme…`), och skriver aldrig koden i loggar eller felmeddelanden.
+* **En kod för många, inget engångsbruk:** samma kod fungerar för alla tills du byter den. Vill du hålla isär grupper (till exempel testgrupp och familj) ger du dem varsin kod: `HUECO_INVITE_CODE` och `HUECO_INVITE_CODE_2`.
+* **Byta kod** (rutin, eller om koden läckt): lägg den nya i `HUECO_INVITE_CODE_2` (båda gäller en stund), kör `docker compose up -d`, och när alla du bjudit in hunnit registrera sig: flytta den nya till `HUECO_INVITE_CODE`, töm `_2` och kör `docker compose up -d` igen.
+  Läckte koden: byt direkt och töm den gamla. **Redan skapade konton påverkas inte** av att koden byts, och det går inte att se vilken kod ett konto skapades med (kontona finns i tabellen `Users`, kolumnen `CreatedAt`).
+* **Stänga helt:** `HUECO_REGISTRATION_MODE=closed` och `docker compose up -d`. Öppna igen genom att sätta tillbaka `invite`.
+* Fältet *Inbjudningskod* visas i appen när läget är `invite`. Försök med fel kod räknas mot hastighetsgränsen mot `/auth/*` (10 per minut och IP), så koden går inte att gissa fram.
 
 ## 4. Importera innehåll
 

@@ -22,6 +22,11 @@ public static class Endpoints
                     : Results.Json(new HealthDto("databasen svarar inte"), statusCode: StatusCodes.Status503ServiceUnavailable))
             .AllowAnonymous().Produces<HealthDto>().WithTags("Hälsa");
 
+        // Anonym och utan /auth-gränsen (den delas med inloggningen och ska inte tas i anspråk av sidladdningar). Svarar bara med läget,
+        // aldrig med koder eller adresser.
+        app.MapGet("/api/v1/auth/registration", (RegistrationGate gate) => Results.Ok(new RegistrationDto(RegistrationPolicy.ToWire(gate.Mode))))
+            .AllowAnonymous().WithTags("Inloggning").Produces<RegistrationDto>();
+
         MapAuth(app.MapGroup("/api/v1/auth").AllowAnonymous().RequireRateLimiting("auth").WithTags("Inloggning"));
 
         var api = app.MapGroup("/api/v1").RequireAuthorization();
@@ -220,18 +225,20 @@ public static class Endpoints
             AuthOutcome.Ok ok => Results.Ok(ok.Response),
             AuthOutcome.Invalid i => Results.BadRequest(new ErrorDto(i.Error)),
             AuthOutcome.Conflict c => Results.Conflict(new ErrorDto(c.Error)),
+            AuthOutcome.RegistrationDenied { Reason: RegistrationDenial.Closed } => Results.Json(
+                new ErrorDto("Registreringen är stängd.", "registration_closed"), statusCode: StatusCodes.Status403Forbidden),
+            AuthOutcome.RegistrationDenied => Results.Json(
+                new ErrorDto("Registreringen kräver en inbjudningskod", "invite_required"), statusCode: StatusCodes.Status403Forbidden),
             _ => Results.Json(new ErrorDto("Fel e-post eller lösenord, eller ogiltig inloggning."), statusCode: StatusCodes.Status401Unauthorized),
         };
 
         g.MapPost("/register", async (RegisterRequest r, AuthService auth, AccountService accounts, CancellationToken ct) =>
             {
-                var (name, nameError) = DisplayNames.Normalize(r.DisplayName);
-                if (nameError is not null) return Results.BadRequest(new ErrorDto(nameError));
-                var outcome = await auth.RegisterAsync(r.Email, r.Password, name, ct);
+                var outcome = await auth.RegisterAsync(r.Email, r.Password, r.DisplayName, r.InviteCode, ct);
                 if (outcome is not AuthOutcome.Ok ok) return Map(outcome);
                 await accounts.SendVerificationAsync(ok.Response.User.Id, ct);   // ett misslyckat mejl får inte fälla registreringen
                 return Results.Json(ok.Response, statusCode: StatusCodes.Status201Created);
-            }).Produces<AuthResponse>(201).Produces<ErrorDto>(400).Produces<ErrorDto>(409);
+            }).Produces<AuthResponse>(201).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409);
 
         // Utöver IP-gränsen: högst RateLimitPerEmail försök per adress och 15 minuter, oavsett varifrån de kommer.
         g.MapPost("/login", async (LoginRequest r, HttpContext http, AuthService auth, EmailThrottle throttle, CancellationToken ct) =>

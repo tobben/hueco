@@ -58,8 +58,8 @@ let child: ChildProcess;
 const covered = new Set<string>();
 
 interface Res { status: number; body: unknown; headers: Headers }
-async function call(method: string, specPath: string, actualPath: string, opts: { body?: unknown; token?: string; expect: number }): Promise<Res> {
-  const res = await fetch(BASE + actualPath, {
+async function call(method: string, specPath: string, actualPath: string, opts: { body?: unknown; token?: string; expect: number; base?: string }): Promise<Res> {
+  const res = await fetch((opts.base ?? BASE) + actualPath, {
     method,
     headers: { ...(opts.body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) },
     body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
@@ -100,6 +100,8 @@ describe('mock-servern följer docs/openapi.json', () => {
     const pw = 'ett-langt-losenord';
 
     // --- konto ---
+    const mode = await call('GET', '/api/v1/auth/registration', '/api/v1/auth/registration', { expect: 200 });
+    expect(mode.body).toEqual({ mode: 'open' });
     await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email: 'a', password: 'kort', displayName: 'T' }, expect: 400 });
     const reg = await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email, password: pw, displayName: 'Kontrakt' }, expect: 201 });
     await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email, password: pw, displayName: 'Kontrakt' }, expect: 409 });
@@ -441,6 +443,46 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email: 'upptagen@example.com', password: pw, displayName: 'X' }, expect: 201 });
     await call('POST', '/api/v1/auth/confirm-email-change', '/api/v1/auth/confirm-email-change', { body: { token: takenToken }, expect: 409 });
   }, 20000);
+
+  it('registreringslägen invite och closed ger 403 med felkoderna i schemat, och administratörens adress får alltid registrera sig', async () => {
+    const code = 'kontraktskod-12345';
+    const spawnMock = async (port: number, env: Record<string, string>) => {
+      const c = spawn(process.execPath, [mockPath], { env: { ...process.env, PORT: String(port), ...env }, stdio: ['ignore', 'pipe', 'inherit'] });
+      await new Promise<void>((resolve, reject) => {
+        const t = setTimeout(() => reject(new Error('mocken startade inte')), 8000);
+        c.stdout!.on('data', (d: Buffer) => { if (String(d).includes('Hueco-mock')) { clearTimeout(t); resolve(); } });
+        c.on('error', reject);
+      });
+      return c;
+    };
+    const invite = await spawnMock(PORT + 1, { MOCK_REGISTRATION: 'invite', MOCK_INVITE_CODE: code });
+    const closed = await spawnMock(PORT + 2, { MOCK_REGISTRATION: 'closed' });
+    try {
+      const b1 = `http://127.0.0.1:${PORT + 1}`, b2 = `http://127.0.0.1:${PORT + 2}`;
+      const R = '/api/v1/auth/register';
+      const pw = 'ett-langt-losenord';
+      expect((await call('GET', '/api/v1/auth/registration', '/api/v1/auth/registration', { base: b1, expect: 200 })).body).toEqual({ mode: 'invite' });
+      expect(JSON.stringify((await call('GET', '/api/v1/auth/registration', '/api/v1/auth/registration', { base: b1, expect: 200 })).body)).not.toContain(code);
+      expect((await call('GET', '/api/v1/auth/registration', '/api/v1/auth/registration', { base: b2, expect: 200 })).body).toEqual({ mode: 'closed' });
+
+      // Utan kod och med fel kod: samma svar, oavsett om adressen redan finns.
+      const none = await call('POST', R, R, { base: b1, body: { email: 'ny@example.com', password: pw, displayName: 'N', inviteCode: null }, expect: 403 });
+      const wrong = await call('POST', R, R, { base: b1, body: { email: 'ny@example.com', password: pw, displayName: 'N', inviteCode: 'fel' }, expect: 403 });
+      expect(none.body).toEqual({ error: 'Registreringen kräver en inbjudningskod', code: 'invite_required' });
+      expect(wrong.body).toEqual(none.body);
+      await call('POST', R, R, { base: b1, body: { email: 'ny@example.com', password: pw, displayName: 'N', inviteCode: code }, expect: 201 });
+      expect((await call('POST', R, R, { base: b1, body: { email: 'ny@example.com', password: pw, displayName: 'N', inviteCode: 'fel' }, expect: 403 })).body).toEqual(none.body);
+      await call('POST', R, R, { base: b1, body: { email: 'ny@example.com', password: pw, displayName: 'N', inviteCode: code }, expect: 409 });
+      await call('POST', R, R, { base: b1, body: { email: 'admin@example.com', password: pw, displayName: 'A', inviteCode: null }, expect: 201 });
+
+      const shut = await call('POST', R, R, { base: b2, body: { email: 'x@example.com', password: pw, displayName: 'N', inviteCode: code }, expect: 403 });
+      expect((shut.body as { code: string }).code).toBe('registration_closed');
+      await call('POST', R, R, { base: b2, body: { email: 'admin@example.com', password: pw, displayName: 'A', inviteCode: null }, expect: 201 });
+    } finally {
+      invite.kill();
+      closed.kill();
+    }
+  }, 30000);
 
   /**
    * Endpoints som finns i schemat men som mocken och klienten ännu inte har (backend byggdes före frontend). Listan är uttrycklig:

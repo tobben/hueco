@@ -30,6 +30,9 @@ services:
       ASPNETCORE_ENVIRONMENT: Production
       Auth__PublicUrl: ${HUECO_PUBLIC_URL:-http://localhost:8080}
       Auth__RequireVerifiedEmail: ${HUECO_REQUIRE_VERIFIED_EMAIL:-false}
+      # Den här filen är för lokal utveckling (port 8080, ingen HTTPS): registreringen är öppen här. Servern (docker-compose.prod.yml) har invite som standard.
+      Auth__RegistrationMode: ${HUECO_REGISTRATION_MODE:-open}
+      Auth__InviteCodes__0: ${HUECO_INVITE_CODE:-}
       # E-post: välj uttryckligen. "smtp" (med EMAIL_SMTP_HOST m.fl.) är det enda som startar i Production. "log" lägger länkar för
       # verifiering och lösenordsåterställning i API-loggen och nekas, om du inte också sätter EMAIL_ALLOW_LOG_IN_PRODUCTION=true.
       Email__Provider: ${EMAIL_PROVIDER:?välj e-postleverantör i .env, till exempel EMAIL_PROVIDER=smtp (och EMAIL_SMTP_HOST m.fl.)}

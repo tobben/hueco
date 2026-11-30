@@ -496,6 +496,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorDto"];
                     };
                 };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
                 /** @description Conflict */
                 409: {
                     headers: {
@@ -507,6 +516,41 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RegistrationDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2279,7 +2323,11 @@ export interface components {
         RegisterRequest: {
             displayName: string | null;
             email: string | null;
+            inviteCode: string | null;
             password: string | null;
+        };
+        RegistrationDto: {
+            mode: string;
         };
         ReportRequest: {
             comment: string | null;

@@ -19,9 +19,14 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 * **Access-token** bär `sub` och `iat`, men inte rollen. Efter `logout-all`, lösenordsbyte och lösenordsåterställning ger äldre access-tokens `401` direkt. `role` i svaren (`/me`, `user`) är den aktuella rollen:
   `admin` kräver att adressen står i `Auth:AdminEmails` och är bekräftad.
 
+### GET /api/v1/auth/registration
+
+Anonym. `{ "mode": "open" | "invite" | "closed" }`: vem som får skapa konto (`Auth:RegistrationMode`). Så vet inloggningssidan om den ska visa fältet *Inbjudningskod* eller dölja *Skapa konto*.
+Avslöjar aldrig koder eller adresser. Standard: `open` i Development, `invite` i alla andra miljöer (se `docs/adr/0008-registrering-och-inbjudningskoder.md`).
+
 ### POST /api/v1/auth/register
 
-`{ "email": "a@b.se", "password": "minst 10 tecken", "displayName": "Tobias" }` → `201`
+`{ "email": "a@b.se", "password": "minst 10 tecken", "displayName": "Tobias", "inviteCode": "valfri" }` → `201`
 
 ```json
 { "accessToken": "...", "expiresAt": "2026-11-29T21:00:00Z", "refreshToken": "...",
@@ -30,6 +35,9 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 
 `400` vid ogiltig e-post eller ett lösenord som är kortare än 10 tecken, bland de vanligaste (till exempel `1234567890`, `password123`), en ren upprepning eller
 talföljd, eller samma som e-postadressen. Samma regler gäller vid `reset-password` och `change-password`. `409` om e-posten redan finns.
+`403` när läget inte släpper in: `{ "error": "Registreringen kräver en inbjudningskod", "code": "invite_required" }` (läge `invite`, kod saknas eller är fel; samma svar för alla felaktiga koder) eller
+`{ "error": "Registreringen är stängd.", "code": "registration_closed" }` (läge `closed`, även med rätt kod). `inviteCode` ignoreras i läget `open`. Adresser i `Auth:AdminEmails` släpps alltid in utan kod.
+Kontrollen sker **före** all validering och före kontrollen av om adressen finns, så ett `403` avslöjar ingenting om vilka adresser som är registrerade. Koden är en hemlighet och loggas aldrig.
 Har servern `Auth:AdoptLegacyData=true` (engångsåtgärd vid uppgradering, av som standard) **övertar** den första registreringen på en databas med data från före konton den datan.
 
 ### POST /api/v1/auth/login

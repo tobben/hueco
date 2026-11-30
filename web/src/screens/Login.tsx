@@ -1,8 +1,9 @@
-import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { setTokens, useAuth } from '../lib/auth';
 import { MIN_PASSWORD } from '../lib/forms';
+import { canRegister, needsInviteCode, modeFromError, registerErrorMessage, type RegistrationMode } from '../lib/registration';
 import { loadMe } from '../lib/session';
 
 type Tab = 'login' | 'register';
@@ -21,11 +22,28 @@ export function Login() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [inviteCode, setInviteCode] = useState('');
   const [error, setError] = useState('');
+  /** Felet gäller inbjudningskoden: visas vid fältet (aria-describedby) i stället för under formuläret. */
+  const [inviteError, setInviteError] = useState(false);
   const [busy, setBusy] = useState(false);
+  /** Vem som får skapa konto. Okänt (null) tills servern svarat, och då visas formuläret som om det vore öppet. */
+  const [mode, setMode] = useState<RegistrationMode | null>(null);
+  const inviteRef = useRef<HTMLInputElement | null>(null);
+
+  // Efter ett kodfel flyttas fokus till fältet (det kan ha ritats först nu, när servern visade sig kräva kod).
+  useEffect(() => { if (inviteError) inviteRef.current?.focus(); }, [inviteError, mode]);
+
+  useEffect(() => {
+    let alive = true;
+    void api.registrationMode().then((m) => { if (!alive) return; setMode(m); if (m === 'closed') setTab('login'); });
+    return () => { alive = false; };
+  }, []);
 
   const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ login: null, register: null });
-  const TABS: Tab[] = ['login', 'register'];
+  const registrationOpen = mode === null || canRegister(mode);
+  const TABS: Tab[] = registrationOpen ? ['login', 'register'] : ['login'];
+  const register = tab === 'register' && registrationOpen;
   /** ARIA-mönstret för flikar: piltangenter, Home och End flyttar fokus och väljer fliken. Bara den valda fliken är tabbbar (roving tabindex). */
   function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
     const i = TABS.indexOf(tab);
@@ -36,35 +54,47 @@ export function Login() {
     else if (e.key === 'End') next = TABS[TABS.length - 1];
     if (!next) return;
     e.preventDefault();
-    setTab(next); setError('');
+    setTab(next); clearErrors();
     tabRefs.current[next]?.focus();
   }
+
+  function clearErrors() { setError(''); setInviteError(false); }
 
   if (auth.user) return <Navigate to={from} replace />;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
-    setError('');
-    if (tab === 'register' && password.length < MIN_PASSWORD) {
+    clearErrors();
+    if (register && password.length < MIN_PASSWORD) {
       setError(`Lösenordet måste vara minst ${MIN_PASSWORD} tecken.`);
       return;
     }
     setBusy(true);
     try {
-      const r = tab === 'login'
+      const r = !register
         ? await api.login(email.trim(), password)
-        : await api.register(email.trim(), password, name.trim());
+        : await api.register(email.trim(), password, name.trim(), needsInviteCode(mode ?? 'open') ? inviteCode : undefined);
       setTokens(r);
       await loadMe();
       nav(from, { replace: true });
     } catch (err) {
-      setError((err as Error).message);
+      const code = (err as { code?: string | null }).code ?? null;
+      // Servern kan ha ett annat läge än klienten trodde: rätta bilden så att rätt fält eller text visas.
+      const actual = modeFromError(code);
+      if (actual) setMode(actual);
+      if (actual === 'invite') {
+        setInviteError(true);
+        setError(registerErrorMessage(code) ?? (err as Error).message);
+      } else {
+        // Stängd: texten "Registreringen är stängd" (role=status) tar över, så felet visas inte en gång till.
+        if (actual === 'closed') setTab('login');
+        else setError((err as Error).message);
+      }
     } finally {
       setBusy(false);
     }
   }
 
-  const register = tab === 'register';
   return (
     <div className="app">
       <main className="page tall auth">
@@ -76,14 +106,17 @@ export function Login() {
           </p>
         </div>
 
-        <div className="tabs" role="tablist" aria-label="Inloggning eller nytt konto" onKeyDown={onTabKey}>
-          <button role="tab" id="tab-login" ref={(el) => { tabRefs.current.login = el; }} tabIndex={register ? -1 : 0} aria-selected={!register} aria-controls="auth-panel" type="button" onClick={() => { setTab('login'); setError(''); }}>Logga in</button>
-          <button role="tab" id="tab-register" ref={(el) => { tabRefs.current.register = el; }} tabIndex={register ? 0 : -1} aria-selected={register} aria-controls="auth-panel" type="button" onClick={() => { setTab('register'); setError(''); }}>Skapa konto</button>
-        </div>
+        {registrationOpen && (
+          <div className="tabs" role="tablist" aria-label="Inloggning eller nytt konto" onKeyDown={onTabKey}>
+            <button role="tab" id="tab-login" ref={(el) => { tabRefs.current.login = el; }} tabIndex={register ? -1 : 0} aria-selected={!register} aria-controls="auth-panel" type="button" onClick={() => { setTab('login'); clearErrors(); }}>Logga in</button>
+            <button role="tab" id="tab-register" ref={(el) => { tabRefs.current.register = el; }} tabIndex={register ? 0 : -1} aria-selected={register} aria-controls="auth-panel" type="button" onClick={() => { setTab('register'); clearErrors(); }}>Skapa konto</button>
+          </div>
+        )}
+        {!registrationOpen && <p className="muted" id="registration-closed" role="status" style={{ fontSize: 14 }}>Registreringen är stängd just nu. Har du redan ett konto kan du logga in.</p>}
 
         {notice && <div className="notice-ok" role="status">{notice}</div>}
 
-        <form id="auth-panel" role="tabpanel" aria-labelledby={register ? 'tab-register' : 'tab-login'} onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <form id="auth-panel" role={registrationOpen ? 'tabpanel' : undefined} aria-labelledby={registrationOpen ? (register ? 'tab-register' : 'tab-login') : undefined} onSubmit={submit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           {register && (
             <div className="field">
               <label htmlFor="name">Visningsnamn</label>
@@ -99,7 +132,21 @@ export function Login() {
             <input id="password" type="password" value={password} autoComplete={register ? 'new-password' : 'current-password'} required minLength={register ? MIN_PASSWORD : undefined} onChange={(e) => setPassword(e.target.value)} />
             {register && <span className="hint">Minst {MIN_PASSWORD} tecken.</span>}
           </div>
-          {error && <div className="notice" role="alert">{error}</div>}
+          {register && needsInviteCode(mode ?? 'open') && (
+            <div className="field">
+              <label htmlFor="invite-code">Inbjudningskod</label>
+              <input
+                id="invite-code" ref={inviteRef} value={inviteCode} maxLength={200}
+                autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false}
+                aria-invalid={inviteError || undefined}
+                aria-describedby={inviteError ? 'invite-hint invite-error' : 'invite-hint'}
+                onChange={(e) => setInviteCode(e.target.value)}
+              />
+              <span className="hint" id="invite-hint">Koden har du fått av den som bjöd in dig.</span>
+              {inviteError && error && <div className="notice" id="invite-error" role="alert">{error}</div>}
+            </div>
+          )}
+          {error && !(inviteError && register) && <div className="notice" role="alert">{error}</div>}
           <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Vänta…' : register ? 'Skapa konto' : 'Logga in'}</button>
           {!register && <Link to="/glomt-losenord" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>Glömt lösenord?</Link>}
         </form>
