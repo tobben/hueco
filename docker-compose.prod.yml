@@ -82,6 +82,12 @@ services:
       Explain__DailyLimitPerUser: ${EXPLAIN_DAILY_LIMIT:-30}
       Explain__GlobalDailyLimit: ${EXPLAIN_GLOBAL_DAILY_LIMIT:-1000}
       Explain__MaxConcurrent: ${EXPLAIN_MAX_CONCURRENT:-4}
+      # Dagliga påminnelser (ADR 0013, docs/DEPLOY.md avsnitt 3.1). AV som standard. PUSH_ENABLED=true utan nycklar: API:t startar inte (med flit).
+      # Skapa nycklarna med:  bash scripts/gen-vapid.sh mailto:du@example.com
+      Push__Enabled: ${PUSH_ENABLED:-false}
+      Push__VapidPublicKey: ${PUSH_VAPID_PUBLIC_KEY:-}
+      Push__VapidPrivateKey: ${PUSH_VAPID_PRIVATE_KEY:-}
+      Push__Subject: ${PUSH_SUBJECT:-}
     volumes:
       - ./work/audio:/audio:ro   # ljud från importern. Mappen måste finnas och vara läsbar för alla (chmod -R a+rX work/audio)
     expose:

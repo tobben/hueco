@@ -31,6 +31,8 @@ export interface Notifications {
 
 interface PushSubscriptionLike {
   endpoint: string;
+  /** Nyckeln prenumerationen skapades med. Saknas i äldre webbläsare. */
+  options?: { applicationServerKey?: ArrayBuffer | null };
   toJSON(): { endpoint?: string; keys?: { p256dh?: string; auth?: string } };
   unsubscribe(): Promise<boolean>;
 }
@@ -61,6 +63,15 @@ export function urlBase64ToBytes(b64: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
+/** Är prenumerationen skapad med just den här VAPID-nyckeln? Okänt (nyckeln går inte att läsa) räknas som ja. */
+function sameKey(sub: PushSubscriptionLike, vapidPublicKey: string): boolean {
+  const have = sub.options?.applicationServerKey;
+  if (!have) return true;
+  const key = urlBase64ToBytes(vapidPublicKey);
+  const a = new Uint8Array(have);
+  return a.length === key.length && a.every((v, i) => v === key[i]);
+}
+
 function toData(sub: PushSubscriptionLike | null): PushSubscriptionData | null {
   if (!sub) return null;
   const j = sub.toJSON();
@@ -87,7 +98,9 @@ export function createNotifications(d: NotificationsDeps): Notifications {
         const reg = await d.registration();
         const pm = reg?.pushManager;
         if (!pm) return null;
-        const existing = await pm.getSubscription();
+        let existing = await pm.getSubscription();
+        // Serverns VAPID-nyckel har bytts: en gammal prenumeration går inte att skicka till (403) och en ny kan inte skapas medan den finns.
+        if (existing && !sameKey(existing, vapidPublicKey)) { await existing.unsubscribe(); existing = null; }
         return toData(existing ?? (await pm.subscribe({ userVisibleOnly: true, applicationServerKey: urlBase64ToBytes(vapidPublicKey) })));
       } catch {
         return null;

@@ -56,6 +56,12 @@ services:
       Demo__Password: ${DEMO_PASSWORD:-}
       # Skrivande anrop per minut och användare (svar, anteckningar m.m.) och exporter per minut.
       Security__UserRateLimitPerMinute: ${HUECO_USER_RATE_LIMIT:-120}
+      # Dagliga påminnelser (ADR 0013, docs/DEPLOY.md avsnitt 3.1). AV som standard. PUSH_ENABLED=true utan nycklar: API:t startar inte (med flit).
+      # Skapa nycklarna med:  bash scripts/gen-vapid.sh mailto:du@example.com
+      Push__Enabled: ${PUSH_ENABLED:-false}
+      Push__VapidPublicKey: ${PUSH_VAPID_PUBLIC_KEY:-}
+      Push__VapidPrivateKey: ${PUSH_VAPID_PRIVATE_KEY:-}
+      Push__Subject: ${PUSH_SUBJECT:-}
     volumes:
       - ./work/audio:/audio:ro   # ljud från importern, om du inte använder Blob Storage + CDN
     ports:

@@ -429,7 +429,7 @@ public class PushSubscription
     public DateTime CreatedAt { get; set; }
     /// <summary>Senast klienten bekräftade prenumerationen (appen förnyar den vid start). Äldst tas bort när gränsen nås.</summary>
     public DateTime LastSeenAt { get; set; }
-    /// <summary>Misslyckade utskick i följd. Prenumerationen tas bort vid 404/410 från push-tjänsten (utskicket byggs senare).</summary>
+    /// <summary>Misslyckade utskick i följd. Prenumerationen tas bort vid 404/410 från push-tjänsten eller efter 5 i följd (se ReminderDispatcher).</summary>
     public int FailureCount { get; set; }
 }
 
@@ -444,7 +444,7 @@ public class ReminderPreference
     public int LocalMinute { get; set; } = DefaultMinute;
     /// <summary>Tyst läge: inga påminnelser till och med detta datum (användarens tidszon).</summary>
     public DateOnly? PausedUntil { get; set; }
-    /// <summary>Lokalt datum då en påminnelse senast skickades. Garanterar högst ett meddelande per dag, även vid omstart eller två servrar.</summary>
+    /// <summary>Lokalt datum då dagens påminnelse senast avgjordes (skickad, eller avstyrd för att användaren redan övat). Garanterar högst ett meddelande per dag, även vid omstart eller två servrar.</summary>
     public DateOnly? LastSentOn { get; set; }
     public DateTime UpdatedAt { get; set; }
 }

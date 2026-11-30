@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Cloze.Tests.Api;
 
-/// <summary>Prenumerationer och daglig påminnelse (ADR 0013). Utskicket är inte byggt än och provas därför inte här.</summary>
+/// <summary>Prenumerationer och daglig påminnelse (ADR 0013): API-delen. Utskicket provas i tests/Cloze.Tests/Push.</summary>
 public class PushReminderTests
 {
     private const string Key = "BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM";

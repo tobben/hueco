@@ -18,6 +18,7 @@ import { AboutPage } from './screens/AboutPage';
 import { useAuth } from './lib/auth';
 import { flushQueue } from './lib/queue';
 import { startAppLifecycle } from './lib/resume';
+import { renewReminderSubscription } from './lib/reminders';
 import { UpdateBanner } from './components/UpdateBanner';
 import { loadMe } from './lib/session';
 import { applyTheme, useSettings } from './lib/settings';
@@ -33,6 +34,7 @@ export function App() {
   useEffect(() => {
     if (!userId) return;
     void loadMe().then(() => flushQueue());
+    void renewReminderSubscription();
   }, [userId]);
 
   // Återupptagning (iOS suspenderar appen): förnya inloggning, töm kön, kolla efter ny version, tysta ljud i bakgrunden.

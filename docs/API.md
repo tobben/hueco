@@ -551,7 +551,7 @@ Egen endpoint så att `GET /stats`, som Hem anropar, inte får en extra fråga.
 
 ## Dagliga påminnelser och push (E13-06, ADR 0013)
 
-Av som standard (`Push__Enabled=false`). Utskicket är inte byggt än; prenumerationer och val lagras.
+Av som standard (`Push__Enabled=false`). När det är på skickar en bakgrundstjänst högst ett meddelande per användare och dag vid vald tid (`docs/adr/0013-*.md`, `docs/DEPLOY.md` avsnitt 3.1). API:t har inga endpoints för själva utskicket.
 
 ### GET /api/v1/reminders · PUT /api/v1/reminders
 

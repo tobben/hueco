@@ -70,7 +70,7 @@ Capacitor-implementation kan bytas in på ett ställe.
 | **Talsyntes:** `getVoices()` är tom tills `voiceschanged`; iOS har nyhetsröster även på spanska. | Väntar upp till 1,2 s på `voiceschanged`. Väljer es-ES före andra varianter och inom varianten Premium, Enhanced, Siri, naturliga, lokala; nyhetsröster (Eddy, Flo, Grandma, Reed, Rocko, Sandy, Shelley m.fl.) utesluts. Ger upp efter 6 s om iOS tappar uppläsningen. | `platform/tts.ts` |
 | **Filnedladdning via blob fungerar dåligt i hemskärmsläge.** | På iPhone/iPad används Web Share med fil (`navigator.share({ files })`, "Spara i Filer"). "Avbryt" ger "Exporten avbröts", inte "Klart". Saknas stöd (iOS < 15, okänd filtyp): nedladdning, i hemskärmsläge öppnas filen i en ny vy. Delningen måste anropas i samma tryck. | `platform/files.ts` |
 | **Haptik:** Safari saknar `navigator.vibrate`. | `haptics` är ett tyst no-op på webben på iPhone och använder Capacitor Haptics i skalet. | `platform/haptics.ts` |
-| **Push:** kräver iOS/iPadOS 16.4+ och hemskärmsapp; frågan måste komma ur ett tryck. | Se ADR 0013. Klientens opt-in ligger bakom funktionsflaggan `push` och visar "lägg på hemskärmen först" för iPhone i flik. Själva utskicket är inte byggt. | `docs/adr/0013-*.md`, `ReminderSettings` |
+| **Push:** kräver iOS/iPadOS 16.4+ och hemskärmsapp; frågan måste komma ur ett tryck. | Se ADR 0013. Klientens opt-in (funktionsflaggan `push`, på som standard men synlig bara när servern har push på) visar "lägg på hemskärmen först" för iPhone i flik. Utskicket (schemaläggare, RFC 8291-kryptering, VAPID) är byggt och provat mot en falsk push-tjänst; **leverans via Apples push-tjänst är inte provad på en riktig iPhone**. | `docs/adr/0013-*.md`, `ReminderSettings` |
 
 ### Capacitor-beredskap
 
@@ -82,7 +82,7 @@ finns inga direkta anrop till de API:erna (kontrolleras av `check:platform`). De
 
 * `npm test` (vitest): lagring (kvot, privat läge, omöppning), livscykel, återupptagning och token, kön vid frysning och dubbelskick, ljud-grind, röstval, filer, uppdatering, notiser, påminnelseflöde.
 * `node scripts/e2e-ios-pwa.cjs` (Chromium med iPhone 13-emulering: UA, viewport, touch): privat läge, offline-start, uppdateringsprompt och ny version, Web Share-export, push-flaggan. Kräver `npm run build`.
-* `dotnet test`: prenumerationer och påminnelser (`PushReminderTests`), cache-huvuden (`PwaCache`).
+* `dotnet test`: prenumerationer och påminnelser (`PushReminderTests`), utskicket (`tests/Cloze.Tests/Push`: RFC 8291-vektor, VAPID, schemaläggning, 410/429, falsk push-tjänst), cache-huvuden (`PwaCache`).
 
 ### Ej provat i riktig WebKit (kräver en iPhone)
 
@@ -94,4 +94,4 @@ Chromium-emulering ger rätt användaragent, skärm och touch men **inte** Safar
 4. Uppdateringsflödet i en hemskärmsapp: ny `sw.js` upptäcks efter återupptagning, "Uppdatera nu" laddar om utan fastnad.
 5. Offline-start från hemskärmen i flygplansläge, samt köat svar som skickas när nätet kommer tillbaka efter en natt i bakgrunden (token har gått ut).
 6. Delningsrutan för Anki-exporten ("Spara i Filer") och att filen går att importera i Anki.
-7. Push (när utskicket byggts): tillståndsfråga, prenumeration, notis och tryck på notisen i en installerad app.
+7. Push (kräver riktiga VAPID-nycklar på servern, `docs/DEPLOY.md` avsnitt 3.1): tillståndsfråga, prenumeration, notis (sätt tiden till om två minuter och lås skärmen) och tryck på notisen i en installerad app: Hueco ska öppnas på startsidan.

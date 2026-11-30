@@ -206,6 +206,27 @@ Krävs bekräftad e-post och du inte vill ha mejl alls under provet: `HUECO_REQU
 * **Stänga helt:** `HUECO_REGISTRATION_MODE=closed` och `docker compose up -d`. Öppna igen genom att sätta tillbaka `invite`.
 * Fältet *Inbjudningskod* visas i appen när läget är `invite`. Försök med fel kod räknas mot hastighetsgränsen mot `/auth/*` (10 per minut och IP), så koden går inte att gissa fram.
 
+### 3.1 Dagliga påminnelser (webbpush)
+
+Av som standard. När det är på får varje användare som valt det **ett** meddelande om dagen vid sin tid ("12 kort väntar på repetition. Ta en kort runda?"), aldrig om de redan övat idag, är pausade eller saknar bekräftad e-post. Design och regler: `docs/adr/0013-dagliga-paminnelser-webbpush-och-apns.md`.
+
+1. **Skapa ett VAPID-nyckelpar** (en gång; kräver bara `openssl`). Adressen är kontakten push-tjänsterna (Apple, Google, Mozilla) får om något går fel, så använd en som du läser:
+
+   ```bash
+   bash scripts/gen-vapid.sh mailto:du@example.com >> .env
+   ```
+
+   Det lägger fyra rader sist i `.env`: `PUSH_ENABLED=true`, `PUSH_VAPID_PUBLIC_KEY`, `PUSH_VAPID_PRIVATE_KEY` och `PUSH_SUBJECT`. Skriptet skriver bara till terminalen, aldrig till någon fil, och rör inget annat i `.env`.
+   Kontrollera att `.env` fortfarande har rättigheter 600 (`chmod 600 .env`). **Den privata nyckeln är en hemlighet:** den får inte checkas in, loggas eller skickas runt. Lägg även en kopia i lösenordshanteraren.
+2. **Starta om API:t:** `docker compose up -d`. Hälsokontroll: `docker compose logs api | grep -i "Påminnelseutskicket"` ska visa *"Påminnelseutskicket är igång (en kontroll i minuten)"*.
+   - `PUSH_ENABLED=true` utan nycklar, med ett nyckelpar som inte hör ihop, eller med ett `PUSH_SUBJECT` som inte är `mailto:`/https gör att API:t **inte startar**, med ett fel som säger vad som saknas (`docker compose logs api`). Det är avsiktligt: hellre ett tydligt fel nu än påminnelser som tyst aldrig skickas.
+   - Slå av igen: `PUSH_ENABLED=false` (eller ta bort raden) och `docker compose up -d`. Appen döljer då valet för alla och inget skickas; prenumerationerna ligger kvar.
+3. **Användarna slår på det själva** i Inställningar, Övning, *Daglig påminnelse* (valet syns bara när servern har push på). På iPhone/iPad krävs iOS 16.4 eller senare **och att Hueco ligger på hemskärmen** (Dela, Lägg till på hemskärmen, öppna därifrån); i en vanlig Safari-flik visar appen i stället en förklaring.
+4. **Nätverk och klocka:** servern måste kunna nå push-tjänsterna över utgående https (443): `*.push.apple.com`, `fcm.googleapis.com`, `updates.push.services.mozilla.com`, `*.notify.windows.com`. `ufw` släpper utgående trafik som standard. Servern ska ha rätt klocka (NTP), eftersom VAPID-biljetten har en tidsgräns.
+5. **Byta nycklar** (till exempel om den privata läckt): kör skriptet igen och ersätt raderna. Alla befintliga prenumerationer hör till den gamla publika nyckeln och slutar fungera (push-tjänsten avvisar dem och de städas bort efter fem misslyckade dagar); appen byter prenumeration automatiskt nästa gång den startas, men bara för användare som öppnar appen.
+6. **Vad som lagras:** enhetens push-adress och nycklar (tabellen `PushSubscriptions`) samt valet (`ReminderPreferences`). Adresserna är hemligheter i praktiken och loggas aldrig. Allt raderas när kontot raderas.
+7. **Provat och inte:** kryptering mot RFC 8291:s testvektor, VAPID, schemaläggning, 410/429/5xx och en falsk push-tjänst är provat i `dotnet test`. **Inte provat:** leverans via Apples, Googles eller Mozillas riktiga push-tjänster och visning på en riktig iPhone (hemskärmsapp, iOS 16.4+). Prova själv första gången: slå på påminnelsen på din telefon, sätt tiden till om två minuter, lås skärmen och vänta; tryck på notisen ska öppna Hueco på startsidan.
+
 ## 4. Importera innehåll
 
 Appen har inget innehåll förrän databasen fyllts. Importern körs **från en utvecklardator** (den behöver .NET 10 SDK, och för riktig data nätverk, spaCy m.m. enligt `README.md`) och
@@ -374,6 +395,7 @@ Skriptläge utan docker (t.ex. mot en Postgres du själv kör): `DATABASE_URL="p
 | 502 från Caddy | API:t är nere eller startar fortfarande: `docker compose ps`, `docker compose logs api`. |
 | `smoke.sh` klagar på HSTS | Trafiken går inte via Caddy, eller `Security__TrustForwardedHeaders` är inte `true` för API:t (docker-compose.prod.yml sätter den). |
 | Alla får 429 vid inloggning | API:t ser alla som samma IP: den riktiga klientadressen når inte Caddy (till exempel en annan proxy eller en NAS-brandvägg som översätter källadressen framför Caddy). Titta i `docker compose logs api`. |
+| API:t startar inte och nämner `Push__VapidPublicKey` / `Push__Subject` | `PUSH_ENABLED=true` men nycklarna saknas eller är fel (avsnitt 3.1). Skapa dem med `bash scripts/gen-vapid.sh mailto:du@example.com` eller sätt `PUSH_ENABLED=false`. |
 | Inget mejl kommer | SMTP-uppgifterna (avsnitt 3). Fel vid sändning loggas av API:t men visas aldrig för användaren. |
 | Appen är tom | Inget innehåll importerat (avsnitt 4). |
 | "Lägg till på hemskärmen" saknas på mobilen | Sidan nås inte över giltig https, eller du öppnade den i en inbyggd webbläsare i en annan app. Öppna i Safari/Chrome. |

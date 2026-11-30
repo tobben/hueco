@@ -107,6 +107,26 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
   som sätts för lågt ger bara långsammare synk, inte tappade svar. `/me/export` är begränsad till en per minut och användare.
 * **OpenAPI** (`/openapi/v1.json`) serveras bara i Development. `scripts/gen-openapi.sh` kör Development och påverkas inte.
 
+## 7b. Dagliga påminnelser (push)
+
+Av som standard (`Push__Enabled=false`). Slå på på servern:
+
+```bash
+bash scripts/gen-vapid.sh mailto:du@example.com >> .env     # PUSH_ENABLED, PUSH_VAPID_PUBLIC_KEY, PUSH_VAPID_PRIVATE_KEY, PUSH_SUBJECT
+chmod 600 .env && docker compose up -d
+docker compose logs api | grep "Påminnelseutskicket"         # "är igång (en kontroll i minuten)"
+```
+
+* **Inställningar** (`Push__*`, i compose via `PUSH_*` i `.env`): `Enabled`, `VapidPublicKey`, `VapidPrivateKey` (hemlig, lämnas aldrig ut av API:t), `Subject` (`mailto:` eller https). Valfritt (finjustering, inte i compose): `Push__MaxConcurrency` (8), `Push__TimeoutSeconds` (10).
+* **Påslaget utan nycklar i Production startar inte API:t** (tydligt fel, nämner aldrig nyckeln). Samma för ett nyckelpar som inte hör ihop.
+* **Hur det fungerar:** en vaktpost kontrollerar varje minut vem som passerat sin tid (i sin tidszon). Högst ett meddelande per användare och dag (`ReminderPreferences.LastSentOn`, villkorat UPDATE, så två instanser eller en omstart ger inga dubbletter). Hoppar över pausade, de som redan övat idag och konton utan bekräftad e-post.
+  Efter ett driftstopp skickas en påminnelse senast tre timmar efter vald tid, därefter hoppas dagen över.
+* **Fel:** `404`/`410` från push-tjänsten tar bort prenumerationen. `429`/`5xx`/tidsgräns försöks igen efter 1, 2, 4, 8, 16 och 30 minuter (och `Retry-After`) i högst tre timmar, utan att dagens meddelande förloras; väntande omförsök ligger i minnet och släpps vid omstart. Övriga fel räknas, och efter fem i följd tas prenumerationen bort. Prenumerationer som appen inte förnyat på 90 dagar städas bort varje timme.
+* **Övervakning:** loggen har en rad per omgång som gjort något (`Påminnelser: 3 användare, 3 levererade, 0 planerade om, …`), utan adresser och namn. Räknare finns under mätaren `Hueco.Push` (`hueco.push.delivered`, `.rejected`, `.removed`). Antal enheter: `select count(*) from "PushSubscriptions";`
+* **Säkerhet:** push-adressen kommer från användarens webbläsare, så API:t ansluter bara till publika adresser (inget mot `localhost`, privata nät eller molnets metadata-adress, kontrollerat vid anslutningen) och följer inga omdirigeringar.
+* **Stänga av nödvändigt:** `PUSH_ENABLED=false` i `.env` och `docker compose up -d`.
+* Steg för steg och vad som är provat: `docs/DEPLOY.md` avsnitt 3.1.
+
 ## 8. Felsökning
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true` i dev-compose; i `docker-compose.prod.yml` är det alltid på) eller den riktiga klientadressen når inte proxyn, så att alla ser ut att komma från proxyn.
@@ -115,6 +135,8 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 * **`API:t startar inte i produktion`:** `Auth__SigningKey` saknas, är kortare än 32 tecken, är en känd platshållare eller har låg entropi (skapa en med `openssl rand -base64 48`); databaslösenordet är en platshållare (`cloze`, `postgres`, `byt-mig`); `Email__Provider` saknas; eller `Email__Provider` är `log` utan `Email__AllowLogProviderInProduction=true`. Allt med avsikt.
 * **Användare säger att de inte kan skapa konto (`invite_required` / `registration_closed`):** läget är `invite` eller `closed` (`HUECO_REGISTRATION_MODE`). Kontrollera att de fått rätt kod och att koden i `.env` inte har fått blanksteg eller citattecken. Byte av kod kräver `docker compose up -d`.
 * **API:t startar inte och nämner `Auth:RegistrationMode` eller `Auth:InviteCodes`:** läget är något annat än `open`, `invite` eller `closed`, eller en kod är kortare än 12 tecken eller en känd platshållare. Texten anger vilken plats (index), aldrig själva koden.
+* **API:t startar inte och nämner `Push__VapidPublicKey`, `Push__VapidPrivateKey` eller `Push__Subject`:** `PUSH_ENABLED=true` utan giltiga nycklar. Skapa dem med `bash scripts/gen-vapid.sh mailto:du@example.com` eller sätt `PUSH_ENABLED=false` (avsnitt 7b).
+* **Inga påminnelser kommer fast push är på:** kolla att loggen säger *Påminnelseutskicket är igång*, att användaren har bekräftad e-post, valt en tid och slagit på det på en installerad app (iPhone: hemskärmen, iOS 16.4+), och att servern når push-tjänsterna (utgående 443). `Påminnelser: … avvisade` i loggen betyder 400/401/403 från push-tjänsten (fel nyckel eller `Subject`).
 * **Användare får 429 på svar:** `Security__UserRateLimitPerMinute` är satt för lågt. Svaret har `Retry-After`.
 * **Förklaring ger 403 `email_not_verified`:** användaren har inte bekräftat sin e-post (krävs för förklaringar). `429 busy` / `global_limit_reached`: se avsnitt 7.
 * **Inloggning ger 429 för en enskild adress:** högst 10 försök per adress och 15 minuter (`Retry-After` anger hur länge). Gränsen ligger i minnet och nollställs vid omstart.
