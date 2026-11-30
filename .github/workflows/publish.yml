@@ -1,0 +1,66 @@
+# Genererad av tillim-publish.sh: bygger imagen, pushar till GHCR och deployar till servern.
+name: Publish
+on:
+  push:
+    branches: [main]
+    # Ändringar som inte hamnar i appen ska inte bygga och driftsätta den.
+    paths-ignore:
+      - 'README.md'
+      - 'CLAUDE.md'
+      - 'AGENTS.md'
+      - '.claude/**'
+      - 'LICENSE'
+      - '.github/dependabot.yml'
+  workflow_dispatch:
+concurrency:
+  group: publish
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name (GHCR kräver gemener)
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ env.IMAGE }}:latest
+            ${{ env.IMAGE }}:${{ github.sha }}
+      - uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/apps/hueco
+            # Egen Docker-konfiguration så att inloggningen inte krockar med andra appar på servern.
+            export DOCKER_CONFIG="$HOME/apps/hueco/.docker"
+            mkdir -p "$DOCKER_CONFIG"
+            if [ -d "$HOME/.docker/cli-plugins" ] && [ ! -e "$DOCKER_CONFIG/cli-plugins" ]; then
+              ln -s "$HOME/.docker/cli-plugins" "$DOCKER_CONFIG/cli-plugins"
+            fi
+            echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+            export IMAGE_TAG=${{ github.sha }}
+            docker compose pull
+            docker compose up -d
+            # Appen räknas som uppe när den svarar under 500; API:er svarar ofta 401 eller 404 på /.
+            for i in $(seq 1 20); do
+              code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(cat .port)/" || true)"
+              [ "$code" -ge 200 ] 2>/dev/null && [ "$code" -lt 500 ] && exit 0
+              sleep 2
+            done
+            echo "hueco svarar inte efter deploy" >&2
+            exit 1
