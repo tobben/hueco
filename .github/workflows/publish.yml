@@ -38,6 +38,14 @@ jobs:
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ github.sha }}
+      # Compose-filen och backup-skripten är versionshanterade i repot och skrivs över på servern vid varje deploy.
+      - uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.DEPLOY_HOST }}
+          username: ${{ secrets.DEPLOY_USER }}
+          key: ${{ secrets.DEPLOY_SSH_KEY }}
+          source: deploy/tillim/docker-compose.yml,deploy/backup-loop.sh,scripts/backup-db.sh
+          target: apps/hueco
       - uses: appleboy/ssh-action@v1.0.3
         with:
           host: ${{ secrets.DEPLOY_HOST }}
@@ -52,14 +60,16 @@ jobs:
             if [ -d "$HOME/.docker/cli-plugins" ] && [ ! -e "$DOCKER_CONFIG/cli-plugins" ]; then
               ln -s "$HOME/.docker/cli-plugins" "$DOCKER_CONFIG/cli-plugins"
             fi
+            cp deploy/tillim/docker-compose.yml docker-compose.yml
+            mkdir -p backups
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
             export IMAGE_TAG=${{ github.sha }}
             docker compose pull
-            docker compose up -d
-            # Appen räknas som uppe när den svarar under 500; API:er svarar ofta 401 eller 404 på /.
-            for i in $(seq 1 20); do
-              code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(cat .port)/" || true)"
-              [ "$code" -ge 200 ] 2>/dev/null && [ "$code" -lt 500 ] && exit 0
+            docker compose up -d --remove-orphans
+            # /healthz frågar databasen, så deployen räknas bara som lyckad när API:t och Postgres fungerar.
+            for i in $(seq 1 30); do
+              code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(cat .port)/healthz" || true)"
+              [ "$code" = 200 ] && exit 0
               sleep 2
             done
             echo "hueco svarar inte efter deploy" >&2

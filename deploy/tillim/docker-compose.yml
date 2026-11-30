@@ -1,0 +1,76 @@
+# Hueco på tillim-servern (hueco.tillim.xyz). Källan för ~/apps/hueco/docker-compose.yml:
+# .github/workflows/publish.yml kopierar den hit vid varje deploy, så ändra här och inte på servern.
+#
+#   Cloudflare -> Caddy (runmap-caddy-1, delad) -> 127.0.0.1:4113 -> hueco -> db <- backup
+#
+# * Porten 4113 kommer från tillim-publish.sh (~/apps/hueco/.port) och är bara bunden till 127.0.0.1.
+#   Därför är Security__TrustForwardedHeaders=true i .env säkert.
+# * Hemligheter och appens konfiguration ligger i ~/apps/hueco/.env på servern (chmod 600), aldrig här.
+# * Kopiorna hamnar i ~/apps/hueco/backups. Prova dem: scripts/restore-db.sh --verify (se docs/DRIFT.md).
+
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
+services:
+  db:
+    image: postgres:16
+    container_name: hueco-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cloze
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?saknas i .env}
+      POSTGRES_DB: cloze
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloze -d cloze"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - ./pgdata:/var/lib/postgresql/data
+    logging: *logging
+
+  hueco:
+    image: ghcr.io/tobben/hueco:${IMAGE_TAG:-latest}
+    container_name: hueco
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:4113:8080"
+    logging: *logging
+
+  backup:
+    image: postgres:16
+    container_name: hueco-backup
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Kör som tobias (uid 1000) så att kopiorna i ./backups går att läsa och flytta från servern.
+    user: "1000:1000"
+    environment:
+      PGHOST: db
+      PGUSER: cloze
+      PGDATABASE: cloze
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      MODE: direct
+      BACKUP_DIR: /backups
+      KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_AT: ${BACKUP_AT:-03:15}
+    entrypoint: ["/bin/bash", "/deploy/backup-loop.sh"]
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-db.sh:/scripts/backup-db.sh:ro
+      - ./deploy/backup-loop.sh:/deploy/backup-loop.sh:ro
+    # Friskt = senaste kopian är yngre än 26 timmar. En kopia tas en minut efter start.
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$(find /backups -maxdepth 1 -name 'hueco-*.dump' -mmin -1560 | head -n 1)\" ]"]
+      interval: 1h
+      timeout: 10s
+      start_period: 5m
+    logging: *logging
