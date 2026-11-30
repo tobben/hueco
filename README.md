@@ -412,7 +412,7 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # ANTAL tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
+dotnet test                 # 744 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
 cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
 node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
