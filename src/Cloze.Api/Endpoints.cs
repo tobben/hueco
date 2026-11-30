@@ -226,12 +226,12 @@ public static class Endpoints
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);
 
-        api.MapGet("/about", () => Results.Ok(new AboutDto([
+        api.MapGet("/about", (IHostEnvironment env) => Results.Ok(new AboutDto([
                 new AboutSource("Tatoeba", "https://tatoeba.org", "CC BY 2.0 FR", "https://creativecommons.org/licenses/by/2.0/fr/",
                     "Meningar och översättningar. Författare anges på varje kort."),
                 new AboutSource("FrequencyWords (Hermit Dave)", "https://github.com/hermitdave/FrequencyWords", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
                     "Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är; själva listan delas inte vidare."),
-            ]))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
+            ], new AboutVersion(BuildInfo.BuildTimeUtc, env.EnvironmentName)))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
     }
 
     private static void MapAuth(RouteGroupBuilder g)

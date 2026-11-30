@@ -118,7 +118,10 @@ public record SettingsDto(
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 
-public record AboutDto(IReadOnlyList<AboutSource> Sources);
+/// <summary>Vilken version som körs. <c>BuildTimeUtc</c> är ISO 8601 i UTC (eller null om den saknas), <c>Environment</c> är miljönamnet (Development, Production). Ingenting annat: inga sökvägar, inga nycklar.</summary>
+public record AboutVersion(string? BuildTimeUtc, string Environment);
+
+public record AboutDto(IReadOnlyList<AboutSource> Sources, AboutVersion Version);
 
 public record ErrorDto(string Error, string? Code = null);
 

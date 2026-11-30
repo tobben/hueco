@@ -15,6 +15,8 @@ import crypto from 'node:crypto';
 import http from 'node:http';
 import { confusableFor, grade, gradeDictation, norm, rate, wordsOf, strip } from './grading.mjs';
 
+/** Mockens "byggtid": när mocken startade (servern svarar med sin riktiga byggtid). */
+const MOCK_BUILD_TIME = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 const PORT = Number(process.env.PORT ?? 5080);
 const ACCESS_TTL_MS = Number(process.env.MOCK_ACCESS_TTL_MS ?? 3600e3);
 const REFRESH_TTL_MS = 30 * 864e5;
@@ -655,7 +657,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/about') return send(200, { sources: [
     { name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' },
     { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är; själva listan delas inte vidare.' },
-  ] });
+  ], version: { buildTimeUtc: MOCK_BUILD_TIME, environment: 'Development' } });
 
   // ----- allt annat kräver bearer -----
   const user = authed(req);

@@ -78,6 +78,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 * **Flera användare:** ja, från början. Användarmodell, bearer-auth och språkneutral modell görs **före** riktig data (epic 11).
 * **Mobil:** PWA nu, **Capacitor** runt samma kod sedan (D4, epic 13).
 * **Betalning:** förbereds (entitlements, användningsmätning), byggs inte (D5, epic 12).
+* **Inställningar är indelade i hopfällbara avsnitt** (Övning, Utseende och ljud, Konto, Mina data, Övrigt). Övning och Utseende och ljud är öppna från start; valet minns per enhet, och länkar som `/installningar#konto` öppnar rätt avsnitt. Om-sidan visar byggdatum (UTC) för appen och servern, så att du ser vilken version som körs (`version` i `GET /api/v1/about`).
 * **Ljud är valfritt** (D12). **Inställningar → Ljud → Av** döljer Lyssna-läget och alla ljudknappar. Med ljud på läser enhetens egen talsyntes upp meningar som saknar ljudfil, så Lyssna fungerar utan någon TTS-tjänst; `audio`-steget i importen ger bättre och jämnare röster när du vill ha det.
 * **Poäng** byggs nu, **leaderboards** efter konton (D2).
 

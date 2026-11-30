@@ -10,6 +10,7 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5082';
 const LOG = process.argv[2];
 if (!LOG) { console.error('Ange sökvägen till API:ts loggfil som första argument.'); process.exit(2); }
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 const fs = require('fs');
 
 const PW = 'correct-horse-battery', PW2 = 'en-helt-ny-hemlighet-1';
@@ -99,7 +100,7 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   else ok('samlingar visas på Hem', false);
 
   // --- glömt lösenord med riktig länk ---
-  await p.goto(BASE + '/installningar'); await p.waitForSelector('text=Konto');
+  await p.goto(BASE + '/installningar'); await p.waitForSelector('text=Konto'); await openSections(p, 'konto');
   await p.getByRole('button', { name: 'Logga ut', exact: true }).click();
   await p.waitForURL(/logga-in/);
   await p.getByRole('link', { name: 'Glömt lösenord?' }).waitFor({ timeout: 5000 }).catch(() => {});   // sidan renderas efter att URL:en bytts

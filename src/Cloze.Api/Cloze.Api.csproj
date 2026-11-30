@@ -11,6 +11,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Byggtid (UTC) bakas in i assemblyn och visas på Om-sidan, så att ägaren ser vilken version som körs. -->
+    <AssemblyMetadata Include="BuildTimeUtc" Value="$([System.DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ'))" />
+  </ItemGroup>
+
+  <ItemGroup>
     <InternalsVisibleTo Include="Cloze.Tests" />
   </ItemGroup>
 

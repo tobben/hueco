@@ -9,6 +9,9 @@
               "$ref": "#/components/schemas/AboutSource"
             },
             "type": "array"
+          },
+          "version": {
+            "$ref": "#/components/schemas/AboutVersion"
           }
         },
         "type": "object"
@@ -29,6 +32,19 @@
             "type": "string"
           },
           "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AboutVersion": {
+        "additionalProperties": false,
+        "properties": {
+          "buildTimeUtc": {
+            "nullable": true,
+            "type": "string"
+          },
+          "environment": {
             "type": "string"
           }
         },

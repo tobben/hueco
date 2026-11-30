@@ -2167,6 +2167,7 @@ export interface components {
     schemas: {
         AboutDto: {
             sources: components["schemas"]["AboutSource"][];
+            version: components["schemas"]["AboutVersion"];
         };
         AboutSource: {
             description: string;
@@ -2174,6 +2175,10 @@ export interface components {
             licenseUrl: string;
             name: string;
             url: string;
+        };
+        AboutVersion: {
+            buildTimeUtc: string | null;
+            environment: string;
         };
         AchievementDto: {
             description: string;

@@ -2,6 +2,7 @@
 // Startar själv två mock-/preview-par: A (vanlig) och B (MOCK_REQUIRE_VERIFIED=1, spärr för obekräftad e-post).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-account.cjs [--shots]   (--shots sparar skärmdumpar i docs/screens/)
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const out = path.resolve(__dirname, '../docs/screens');
@@ -128,6 +129,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(true, 'länk utan token: "Länken fungerar inte"');
 
   await p.goto(baseA + '/installningar');
+  await openSections(p, 'konto');
   await p.waitForSelector('text=E-postadressen är bekräftad');
   ok(true, 'Inställningar visar att e-postadressen är bekräftad');
 
@@ -188,6 +190,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // ======================= A3: byt lösenord och e-post =======================
   await p.goto(baseA + '/installningar');
+  await openSections(p, 'konto');
   await p.getByRole('button', { name: 'Byt lösenord' }).click();
   await p.getByLabel('Nuvarande lösenord').fill('fel-fel-fel-fel');
   await p.getByLabel('Nytt lösenord', { exact: true }).fill(PW3);
@@ -346,6 +349,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     ok((await idbKeys(d, 'hueco-cache', 'kv')).length > 0, 'utloggning: förhämtade rundor ligger i cachen');
 
     await d.goto(baseA + '/installningar');
+    await openSections(d, 'konto');
     await d.waitForSelector('text=Konto');
     await d.getByRole('button', { name: 'Logga ut', exact: true }).click();
     await d.waitForURL('**/logga-in');
@@ -414,6 +418,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // Utloggning från spärrskärmen: skapa en ny obekräftad användare och logga ut därifrån.
   await q.getByRole('link', { name: 'Inställningar' }).click();
+  await openSections(q, 'konto');
   await q.getByRole('button', { name: 'Logga ut', exact: true }).click();
   await q.waitForURL('**/logga-in');
   await q.getByRole('tab', { name: 'Skapa konto' }).click();

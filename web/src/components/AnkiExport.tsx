@@ -40,7 +40,7 @@ export function AnkiExport() {
   const needsCollection = scope === 'collection';
   return (
     <section className="sub-section" aria-labelledby={`${id}-h`} data-testid="anki-export">
-      <h2 className="sec-title" id={`${id}-h`}>Exportera till Anki</h2>
+      <h3 className="sec-title" id={`${id}-h`}>Exportera till Anki</h3>
       <p style={{ margin: 0 }}>
         Ladda ner dina kort som en fil som Anki läser in direkt. Anki planerar repetitionerna själv; det du lärt dig i Hueco räknas inte över.
       </p>
@@ -78,7 +78,7 @@ export function AnkiExport() {
       {err && <div className="notice" role="alert">{err}</div>}
       {msg && <div className="toast" role="status">{msg}</div>}
 
-      <h3 className="sec-title" style={{ marginTop: 4 }}>Så importerar du i Anki</h3>
+      <h4 className="sec-title" style={{ marginTop: 4 }}>Så importerar du i Anki</h4>
       <ol style={{ margin: 0, paddingLeft: 22, display: 'flex', flexDirection: 'column', gap: 6 }}>
         <li>Öppna Anki på datorn och välj <b>Arkiv, Importera</b> (File, Import).</li>
         <li>Välj filen du just laddade ner, <b>hueco-anki-…txt</b>.</li>

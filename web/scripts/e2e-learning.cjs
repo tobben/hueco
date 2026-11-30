@@ -3,6 +3,7 @@
 // serviceWorkers: 'block' (390×844).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-learning.cjs [--shots]   (--shots sparar skärmdumpar i docs/screens/)
 const { chromium } = require('playwright');
+const { openSections } = require('./settings-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const out = path.resolve(__dirname, '../docs/screens');
@@ -81,6 +82,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   }
   async function logout() {
     await p.goto(base + '/installningar');
+    await openSections(p, 'konto');
     await p.getByRole('button', { name: 'Logga ut', exact: true }).click();
     await p.waitForURL('**/logga-in');
   }
@@ -217,6 +219,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // inställningar: startrang och återställning
   await p.goto(base + '/installningar');
+  await openSections(p, 'ovrigt');
   await p.waitForSelector('[data-testid=start-rank]');
   ok(!(await p.getByTestId('start-rank').innerText()).includes('(från början)'), 'Inställningar visar startrang > 0');
   await shot('29-installningar-niva');
@@ -314,6 +317,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // engelska + 429 + 502 + offline
   await p.goto(base + '/installningar');
+  await openSections(p, 'ovrigt');
   await p.getByRole('button', { name: 'English' }).click();
   await freshRound(base + '/runda/choice?focus=hard');
   await ctl({ dailyLimit: 0 });
@@ -333,6 +337,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(true, 'Offline: förklaringen säger att den kräver nät (köas inte)');
   await ctx.setOffline(false);
   await p.goto(base + '/installningar');
+  await openSections(p, 'ovrigt');
   await p.getByRole('button', { name: 'Svenska' }).click();
   await ctl({ enabled: false });
   await freshRound(base + '/runda/choice?focus=hard');
@@ -395,6 +400,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   const hiddenId = hid.url.match(/cards\/(\d+)\/hide/)[1];
   ok(!!hid && (await p.getByTestId('round-toast').innerText()).includes('dold'), 'Dölj: bekräftelse och rundan går vidare till nästa kort');
   await p.goto(base + '/installningar');
+  await openSections(p, 'ovrigt');
   await p.waitForSelector('[data-testid=hidden-list] li');
   ok((await p.locator('[data-testid=hidden-list] li').count()) === 1, 'Inställningar → Dolda meningar listar den dolda meningen');
   await shot('36-dolda-meningar');
@@ -443,6 +449,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   await register('admin@example.com', 'Admin');
   await p.goto(base + '/installningar');
+  await openSections(p, 'ovrigt');
   await p.waitForSelector('[data-testid=admin-link]');
   await shot('39-installningar-admin');
   await p.getByTestId('admin-link').click();

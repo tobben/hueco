@@ -230,6 +230,23 @@ public sealed class ApiTests : IDisposable
         Assert.Equal("Tatoeba", s.GetProperty("name").GetString());
         Assert.Contains("CC BY", s.GetProperty("license").GetString());
     }
+
+    [Fact]
+    public async Task About_shows_version_anonymously_without_secrets_or_paths()
+    {
+        using var anon = _f.CreateClient();   // ingen token
+        var res = await anon.GetAsync("/api/v1/about");
+        Assert.Equal(System.Net.HttpStatusCode.OK, res.StatusCode);
+        var body = await res.Content.ReadAsStringAsync();
+        var v = System.Text.Json.JsonDocument.Parse(body).RootElement.GetProperty("version");
+        var built = v.GetProperty("buildTimeUtc").GetString();
+        Assert.Matches(@"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$", built);
+        Assert.True(System.DateTimeOffset.Parse(built!) <= System.DateTimeOffset.UtcNow.AddMinutes(5), "byggtiden ligger inte i framtiden");
+        Assert.False(string.IsNullOrWhiteSpace(v.GetProperty("environment").GetString()));
+        Assert.Equal(2, v.EnumerateObject().Count());   // bara dessa två fält
+        // Inget som liknar en sökväg (/home, C:\, ../), en nyckel eller en anslutningssträng.
+        Assert.DoesNotMatch(@"(?i)(/home/|/src/|/tmp/|/root/|[a-z]:\\|\.\./|password|secret|signingkey|bearer|Host=)", v.GetRawText());
+    }
 }
 
 /// <summary>Egna databaser per test: dygnsgränser, streak, dagliga gränser.</summary>

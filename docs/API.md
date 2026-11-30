@@ -572,7 +572,9 @@ Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får bety
 ## GET /api/v1/about
 
 **Publik, kräver ingen token** (Om-sidan visas även utloggad). Licens och attribution för alla källor:
-`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … } ] }`
+`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … } ], "version": { "buildTimeUtc": "2026-11-30T12:00:00Z", "environment": "Production" } }`
+
+`version` visar vilken serverversion som körs: `buildTimeUtc` är byggtiden i UTC (bakad i assemblyn vid bygget, `null` om den saknas) och `environment` är miljönamnet (Development, Production). Inga sökvägar, nycklar eller andra interna uppgifter.
 
 ## Fel
 

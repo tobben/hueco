@@ -166,6 +166,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E5-06 | **Optimera FSRS-vikterna** mot min historik. | Python-optimeraren körs mot `ReviewLog` och skriver vikter som API:t läser. | S | **C** | M | ⬜ |
 | E5-07 | **FSRS mot officiella referensvektorer.** | Testerna jämför mot den officiella implementationens utdata för minst 20 sekvenser. | S | **M** | S | ✅ 150 sekvenser, 1 946 steg mot py-fsrs 5.1.1 (`tests/fixtures/fsrs-reference.json`). Hittade två avvikelser, båda rättade. |
 | E5-08 | **Förhandsvisa nästa intervall** per svar. | Efter svar: "Nästa gång om N dagar" (finns). Före svar visas inget. | S | **M** | S | ✅ |
+| E5-09 | **Inställningar i avsnitt.** Skärmen var drygt fyra skärmhöjder på en iPhone (390×844). | Fem hopfällbara avsnitt (h2 med riktig knapp, aria-expanded, ≥ 44 px, pil som vänds): Övning och Utseende och ljud öppna, Konto, Mina data och Övrigt hopfällda. Valet minns per enhet; hash-länkar (`#konto`, `#anki`) och obekräftad e-post öppnar rätt avsnitt; hopfällt innehåll är `hidden` (ingen Tab, inte i tillgänglighetsträdet). Standardläget är ca 2,2 skärmhöjder (uppmätt 1823 px på 390×844, före 4113 px). Om-sidan fick en sann ljudtext och raden Version (app- och serverbyggtid, `/api/v1/about`). | — | **S** | S | ✅ 2026-11-30 |
 
 ---
 
