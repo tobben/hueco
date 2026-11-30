@@ -176,7 +176,8 @@ const noAccents = (t) => t.normalize('NFD').replace(/[́̈]/g, '').normalize('NF
     await p.keyboard.press('Enter');
     await p.waitForSelector('text=Inte riktigt');
     await p.waitForSelector('[data-testid=dictate-diff]');
-    ok(replies[1].verdict === 'wrong' && replies[1].rating === 'again' && replies[1].points === 0, 'servern: wrong, again, 0 poäng');
+    const r1 = await reply(2);
+    ok(r1.verdict === 'wrong' && r1.rating === 'again' && r1.points === 0, 'servern: wrong, again, 0 poäng');
     ok(await p.getByTestId('points-earned').count() === 0, 'inga poäng visas för fel mening');
     ok(await p.locator('[data-testid=diff-reference] .dw.missing').count() > 0 && await p.locator('[data-testid=diff-given] .dw.extra').count() > 0, 'saknade och extra ord markeras');
     await p.getByRole('button', { name: 'Ångra', exact: true }).click();
