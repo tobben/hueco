@@ -51,7 +51,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
             .ToListAsync(ct);
     }
 
-    /// <param name="clientSpeech">Klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver lyssningsläget inte
+    /// <param name="clientSpeech">Klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver Lyssna och Diktamen inte
     /// att meningen har en förgenererad ljudfil.</param>
     public async Task<SessionDto> BuildAsync(PlayMode mode, int? requestedSize, string? collection, int courseId, CancellationToken ct, bool hardOnly = false, bool clientSpeech = false)
     {
@@ -59,7 +59,8 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
         var size = Math.Clamp(requestedSize ?? settings.RoundSize, 1, MaxRoundSize);
         var now = clock.GetUtcNow().UtcDateTime;
         var window = DayWindow.For(settings.TimeZone, now);
-        var needAudio = mode == PlayMode.Listen && !clientSpeech;
+        // Lyssna och Diktamen spelar upp meningen: utan klientens talsyntes krävs en ljudfil.
+        var needAudio = (mode is PlayMode.Listen or PlayMode.Dictate) && !clientSpeech;
 
         var startRank = await GetStartRankAsync(courseId, ct);
         var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, startRank, ct);

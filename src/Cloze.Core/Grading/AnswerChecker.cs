@@ -12,6 +12,7 @@ public static partial class AnswerChecker
     {
         if (string.IsNullOrWhiteSpace(given)) return Verdict.Shown;
         if (mode == PlayMode.Translate) return CheckTranslation(given, expected, reference);
+        if (mode == PlayMode.Dictate) return CheckDictation(given, reference ?? expected).Verdict;
 
         var g = Normalize(given);
         var e = Normalize(expected);
@@ -90,6 +91,100 @@ public static partial class AnswerChecker
             if (best == Verdict.Correct) break;
         }
         return best;
+    }
+
+    /// <summary>Hur ett ord i referensmeningen blev skrivet i ett diktamen.</summary>
+    public enum WordMatch
+    {
+        /// <summary>Samma ord (NFC, skiftlägesokänsligt).</summary>
+        Exact,
+        /// <summary>Rätt ord men fel eller saknad accent (esta för está).</summary>
+        Accent,
+        /// <summary>Ordet saknas eller är fel stavat.</summary>
+        Missed,
+    }
+
+    /// <param name="Verdict">Hela meningens utfall.</param>
+    /// <param name="RefWords">Antal ord i referensmeningen.</param>
+    /// <param name="GivenWords">Antal ord användaren skrev.</param>
+    /// <param name="Matches">En post per referensord, i referensens ordning.</param>
+    /// <param name="Target">Målordets (luckans) utfall: sämsta utfallet bland dess ord. Null om målet inte hittas i meningen.</param>
+    public sealed record DictationResult(Verdict Verdict, int RefWords, int GivenWords, IReadOnlyList<WordMatch> Matches, WordMatch? Target)
+    {
+        public int Exact => Matches.Count(m => m == WordMatch.Exact);
+        public int AccentOnly => Matches.Count(m => m == WordMatch.Accent);
+        public int Right => Exact + AccentOnly;
+    }
+
+    /// <summary>Andelen rätta ord (av det större av referensens och ditt antal ord) som krävs för <see cref="Verdict.Almost"/>: 4/5 = 80 %.</summary>
+    public const int AlmostNumerator = 4, AlmostDenominator = 5;
+
+    /// <summary>
+    /// Rättning i Diktamen (E14-05): hela meningen jämförs ordvis mot referensen. Orden paras ihop med längsta gemensamma delföljd
+    /// (accent- och skiftlägesokänsligt), så ett extra eller saknat ord förskjuter inte resten. Ett parat ord är <see cref="WordMatch.Exact"/>
+    /// eller <see cref="WordMatch.Accent"/>; ett oparat referensord är <see cref="WordMatch.Missed"/>. Felstavning är fel (diktamen tränar stavning).
+    /// <list type="bullet">
+    /// <item><b>correct</b>: alla ord exakta och inga extra ord.</item>
+    /// <item><b>accent</b>: alla ord rätta, minst ett bara med fel accent, inga extra ord.</item>
+    /// <item><b>almost</b>: minst 80 % rätta, räknat mot det större av referensens och ditt antal ord (extra ord kostar alltså lika mycket som saknade).</item>
+    /// <item><b>wrong</b>: annars. <b>shown</b>: tom text.</item>
+    /// </list>
+    /// <paramref name="targetStart"/> och <paramref name="targetLength"/> är målordets tecken i referensen (luckan); de används bara för <see cref="DictationResult.Target"/>.
+    /// </summary>
+    public static DictationResult CheckDictation(string? given, string reference, int targetStart = 0, int targetLength = 0)
+    {
+        var refSpans = WordSpans(reference);
+        var n = refSpans.Count;
+        if (string.IsNullOrWhiteSpace(given))
+            return new DictationResult(Verdict.Shown, n, 0, Enumerable.Repeat(WordMatch.Missed, n).ToList(), null);
+
+        var g = Words(given);
+        var m = g.Count;
+        var gk = g.Select(w => StripAccents(Normalize(w))).ToArray();
+        var rk = refSpans.Select(s => StripAccents(Normalize(s.Text))).ToArray();
+
+        var lcs = new int[m + 1, n + 1];
+        for (var i = m - 1; i >= 0; i--)
+            for (var j = n - 1; j >= 0; j--)
+                lcs[i, j] = gk[i] == rk[j] ? lcs[i + 1, j + 1] + 1 : Math.Max(lcs[i + 1, j], lcs[i, j + 1]);
+
+        var matches = Enumerable.Repeat(WordMatch.Missed, n).ToArray();
+        for (int i = 0, j = 0; i < m && j < n;)
+        {
+            if (gk[i] == rk[j])
+            {
+                matches[j] = Normalize(g[i]) == Normalize(refSpans[j].Text) ? WordMatch.Exact : WordMatch.Accent;
+                i++; j++;
+            }
+            else if (lcs[i + 1, j] >= lcs[i, j + 1]) i++;
+            else j++;
+        }
+
+        var right = lcs[0, 0];
+        var exact = matches.Count(x => x == WordMatch.Exact);
+        Verdict verdict;
+        if (n == 0) verdict = Verdict.Wrong;
+        else if (m == n && exact == n) verdict = Verdict.Correct;
+        else if (m == n && right == n) verdict = Verdict.Accent;
+        else if (right * AlmostDenominator >= Math.Max(n, m) * AlmostNumerator) verdict = Verdict.Almost;
+        else verdict = Verdict.Wrong;
+
+        WordMatch? target = null;
+        for (var j = 0; j < n; j++)
+        {
+            var s = refSpans[j];
+            if (targetLength <= 0 || s.Start + s.Length <= targetStart || s.Start >= targetStart + targetLength) continue;
+            if (target is null || matches[j] > target) target = matches[j];   // Exact < Accent < Missed
+        }
+        return new DictationResult(verdict, n, m, matches, target);
+    }
+
+    private readonly record struct WordSpan(string Text, int Start, int Length);
+
+    private static List<WordSpan> WordSpans(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        return WordPattern().Matches(text.Normalize(NormalizationForm.FormC)).Select(m => new WordSpan(m.Value, m.Index, m.Length)).ToList();
     }
 
     /// <summary>NFC, trimmat, enkla mellanrum och skiftlägesokänsligt.</summary>

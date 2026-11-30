@@ -10,7 +10,7 @@ import type { components } from '../api/schema';
  */
 type Schemas = components['schemas'];
 
-export type Mode = 'choice' | 'type' | 'listen' | 'translate';
+export type Mode = 'choice' | 'type' | 'listen' | 'translate' | 'dictate';
 export type Verdict = 'correct' | 'accent' | 'almost' | 'wrong' | 'shown';
 export type Rating = 'again' | 'hard' | 'good' | 'easy';
 

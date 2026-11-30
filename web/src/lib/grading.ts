@@ -96,7 +96,13 @@ function gradeTargetWord(answer: string | null | undefined, target: string): Ver
   return best;
 }
 
-/** `reference` är hela meningen och behövs bara i Översätt (kravet på att skriva en mening). */
+/** Ord med plats i texten (teckenindex i NFC-texten), för att hitta målordet i referensmeningen. Samma ordregel som `words`. */
+export function wordSpans(text: string | null | undefined): { text: string; start: number; length: number }[] {
+  if (!text || !text.trim()) return [];
+  return [...text.normalize('NFC').matchAll(WORD)].map((m) => ({ text: m[0], start: m.index ?? 0, length: m[0].length }));
+}
+
+/** Diktamen rättas av `gradeDictation` (dictation.ts), som också ger orden och målordets utfall. `reference` är hela meningen och behövs bara i Översätt (kravet på att skriva en mening). */
 export function gradeAnswer(answer: string | null | undefined, correct: string, mode: Mode = 'type', reference?: string): Verdict {
   if (mode === 'translate') return gradeTranslation(answer, correct, reference);
   if (answer == null || answer.trim() === '') return 'shown';
@@ -110,12 +116,18 @@ export function gradeAnswer(answer: string | null | undefined, correct: string, 
   return 'wrong';
 }
 
-/** Tidsgränser. Översätt skalar med antalet ord som skrevs: easy under 4 s + 1,5 s per extra ord, svårt över 15 s + 4 s per extra ord. */
+/** Lägen där hela meningen skrivs, så att tidsgränserna växer med antalet ord. */
+const scalesWithWords = (mode: Mode) => mode === 'translate' || mode === 'dictate';
+
+/**
+ * Tidsgränser. Översätt och Diktamen skalar med antalet ord (Översätt: de som skrevs, Diktamen: meningens):
+ * easy under 4 s + 1,5 s per extra ord, svårt över 15 s + 4 s per extra ord.
+ */
 export function slowAfterMs(mode: Mode, wordCount: number): number {
-  return mode === 'translate' ? 15000 + 4000 * Math.max(0, wordCount - 1) : 15000;
+  return scalesWithWords(mode) ? 15000 + 4000 * Math.max(0, wordCount - 1) : 15000;
 }
 export function fastBelowMs(mode: Mode, wordCount: number): number {
-  return mode === 'translate' ? 4000 + 1500 * Math.max(0, wordCount - 1) : 4000;
+  return scalesWithWords(mode) ? 4000 + 1500 * Math.max(0, wordCount - 1) : 4000;
 }
 
 export function deriveRating(

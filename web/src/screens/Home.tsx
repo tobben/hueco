@@ -15,14 +15,19 @@ import { useAuth } from '../lib/auth';
 import { cacheSet, sessionCacheKey } from '../lib/queue';
 import { cefrLabel, estimateText, goalText } from '../lib/learning';
 import { updateSettings, useSettings } from '../lib/settings';
+import { canSpeak } from '../lib/audio';
 import type { CollectionInfo, Mode, Stats } from '../lib/types';
 
 const MODES: { id: Mode; label: string }[] = [
   { id: 'choice', label: 'Flerval' },
   { id: 'type', label: 'Skriv' },
   { id: 'listen', label: 'Lyssna' },
+  { id: 'dictate', label: 'Diktamen' },
   { id: 'translate', label: 'Översätt' }
 ];
+
+/** Hur många lägessegment som visas styr layouten (se .seg i styles.css): tre eller färre i en rad, fyra i en rad (två rader under 360 px), fem som 3 + 2. */
+const SEG_CLASS: Record<number, string> = { 4: 'seg four', 5: 'seg five' };
 
 /**
  * "Hitta din nivå". Utan gjort eller avfärdat test är det Hems primära kort (`primary`): tydligt vad testet är (under 5 minuter,
@@ -77,7 +82,9 @@ export function Home() {
 
   // Hämta rundan i förväg så att den går att spela offline. Servern bestämmer rundstorleken ur inställningarna.
   useEffect(() => {
-    api.session(s.mode, undefined, active).then((r) => cacheSet(sessionCacheKey(s.mode, undefined, undefined, active), r)).catch(() => undefined);
+    // Diktamen frågar efter meningar för talsyntesen (tts=true), som Rundan gör, så att samma cachenyckel används offline.
+    const speech = s.mode === 'dictate' && canSpeak();
+    api.session(s.mode, undefined, active, null, speech).then((r) => cacheSet(sessionCacheKey(s.mode, undefined, undefined, active, null, speech), r)).catch(() => undefined);
   }, [s.mode, courseId, active]);
 
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
@@ -90,12 +97,14 @@ export function Home() {
   /** Förstagångsflödet: testet är det primära kortet tills det är gjort eller avfärdat. */
   const placementFirst = !hasPlacement && !skipped;
   const goalInfo = stats?.goal ? goalText(stats.goal) : null;
-  const modes = s.sound ? MODES : MODES.filter((m) => m.id !== 'listen');
+  // Ljud av döljer Lyssna och Diktamen. Diktamen kräver dessutom att enheten kan läsa upp spanska (ljudfiler finns inte alltid, så de räknas inte här).
+  const speaks = canSpeak();
+  const modes = MODES.filter((m) => (m.id === 'listen' ? s.sound : m.id === 'dictate' ? s.sound && speaks : true));
 
-  // Ljud av: ett sparat Lyssna-val faller tillbaka på Flerval.
+  // Ljud av (eller ingen talsyntes): ett sparat Lyssna- eller Diktamen-val faller tillbaka på Flerval.
   useEffect(() => {
-    if (!s.sound && s.mode === 'listen') updateSettings({ mode: 'choice' });
-  }, [s.sound, s.mode]);
+    if ((!s.sound && s.mode === 'listen') || (!(s.sound && speaks) && s.mode === 'dictate')) updateSettings({ mode: 'choice' });
+  }, [s.sound, speaks, s.mode]);
 
   return (
     <Shell>
@@ -129,7 +138,7 @@ export function Home() {
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
           </div>
         </div>
-        <div className={modes.length === 4 ? 'seg four' : 'seg'} role="group" aria-label="Spelläge" style={modes.length === 4 ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
+        <div className={SEG_CLASS[modes.length] ?? 'seg'} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
           ))}
