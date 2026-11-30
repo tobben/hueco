@@ -7,7 +7,7 @@ PORT="${PORT:-5099}"
 export ASPNETCORE_URLS="http://127.0.0.1:$PORT" ASPNETCORE_ENVIRONMENT=Development Database__MigrateOnStartup=false
 
 dotnet build "$ROOT/src/Cloze.Api" -c Release -v q >/dev/null
-dotnet "$ROOT/src/Cloze.Api/bin/Release/net8.0/Cloze.Api.dll" >/tmp/hueco-openapi.log 2>&1 &
+dotnet "$ROOT/src/Cloze.Api/bin/Release/net10.0/Cloze.Api.dll" >/tmp/hueco-openapi.log 2>&1 &
 PID=$!
 trap 'kill $PID 2>/dev/null || true' EXIT
 for _ in $(seq 1 40); do curl -sf "http://127.0.0.1:$PORT/healthz" -o /dev/null -m 1 && break || true; curl -sf "http://127.0.0.1:$PORT/openapi/v1.json" -o /dev/null -m 1 && break; sleep 0.5; done

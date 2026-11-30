@@ -42,6 +42,7 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   await p.getByRole('button', { name: 'Skapa konto', exact: true }).last().click();
   await p.waitForSelector('text=Starta runda');
   ok('registrerad, hälsning med namn', /Anna/.test(await body()));
+  await p.waitForSelector('text=Bekräfta din e-postadress', { timeout: 5000 }).catch(() => {});   // bannern kommer när /me har svarat
   ok('banner: bekräfta din e-postadress syns', /Bekräfta din e-post/i.test(await body()));
   await p.waitForTimeout(500);
   const vtoken = linkFrom('/verifiera-epost', EMAIL);
@@ -98,6 +99,7 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   await p.goto(BASE + '/installningar'); await p.waitForSelector('text=Konto');
   await p.getByRole('button', { name: 'Logga ut', exact: true }).click();
   await p.waitForURL(/logga-in/);
+  await p.getByRole('link', { name: 'Glömt lösenord?' }).waitFor({ timeout: 5000 }).catch(() => {});   // sidan renderas efter att URL:en bytts
   ok('inloggningssidan har länken Glömt lösenord?', (await p.getByRole('link', { name: 'Glömt lösenord?' }).count()) === 1);
   await p.goto(BASE + '/glomt-losenord');
   await p.getByLabel('E-postadress').fill(EMAIL);

@@ -234,7 +234,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E10-07 | **End-to-end-tester i webbläsare** (Playwright) i CI. | Skriv-, flerval- och lyssningsrunda mot riktig backend. | S | **S** | M | ⬜ |
 | E10-08 | **Uppgradera till senaste .NET LTS.** | `TargetFramework` och EF-paket höjda. Alla tester gröna. | S | **S** | S | ⬜ |
 | E10-09 | **Färre frågor per anrop.** `/session` kör ~12 frågor (användarkontroll, kurs, inställningar, räkningar, urval) och tar ~24 ms för ett enskilt anrop. Ramverket själv tar ~3 ms. | Slå ihop och cacha användarkontroll och kursupplösning per anrop. Mät före och efter. Mål: under 10 ms. | **C** | M | ⬜ |
-| E10-10 | **Upgradera till .NET 10 LTS blockerades i utvecklingsmiljön** (bara 8 gick att installera), vilket är en del av E10-08. | Görs lokalt hos dig där SDK:n finns. | **S** | S | ⬜ |
+| E10-10 | **Upgradera till .NET 10 LTS blockerades i utvecklingsmiljön** (bara 8 gick att installera), vilket är en del av E10-08. | Görs lokalt hos dig där SDK:n finns. | **S** | S | ✅ 2026-11-30 .NET 10.0.15. 359 tester, e2e mot riktig Postgres och identiskt OpenAPI-kontrakt. Docker/CI ej provkörda. |
 | E10-11 | **Säkerhetsrubriker och härdning.** `nosniff`, `X-Frame-Options`, strikt CSP på PWA:n, `no-store` på API:t, HSTS i produktion, begränsad body-storlek. | Testat. CSP är **inte** provad mot den byggda PWA:n i riktig webbläsare, så kontrollera att inget blockeras (konsolen) innan lansering. | **M** | S | ✅ 2026-11-29 |
 | E10-12 | **Klient-IP bakom reverse proxy** (`Security:TrustForwardedHeaders`), annars delar alla användare samma hastighetsgräns på `/auth`. | Testat: per-IP-kvot med proxy-förtroende, och förfalskad header ignoreras utan. | **M** | S | ✅ 2026-11-29 |
 

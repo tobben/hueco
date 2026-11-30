@@ -103,7 +103,7 @@ Tatoeba ─► Cloze.Importer ─► Postgres ◄─ Cloze.Api ◄─ PWA (web/)
 
 ## Kom igång
 
-Krav: .NET 8 SDK, Node 22, Postgres 16.
+Krav: .NET 10 SDK, Node 22, Postgres 16.
 
 ```bash
 # 1. Databas (eller använd docker compose, se nedan)
@@ -233,8 +233,8 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
   i webbläsartest mot riktig databas: varje nytt konto fick ett 500 vid första laddningen), en `DELETE` som inte läste sin body,
   en sortering EF inte kunde översätta, konfiguration som lästes för tidigt och en felstavad GC-inställning. Alla fångades av tester
   eller belastningstest och har regressionstester.
-* **Versionen:** projektet står på .NET 8 eftersom det var den som gick att installera där appen byggdes. Uppgradering till senaste LTS
-  är en mekanisk ändring (E10-10).
+* **Versionen:** .NET 10 (LTS), uppgraderat från 8 den 2026-11-30 (E10-10). Alla tester och helhetskontrollerna mot riktig Postgres gick igenom.
+  Docker-bygget med `10.0`-avbildningarna och CI på GitHub är ännu inte provkörda.
 * **Byte senare är möjligt:** API:t är kontrakt-först (`docs/openapi.json` plus tester), och appen pratar bara med kontraktet.
 * Skalan: en runda är ungefär 10–20 anrop. Tusen dagliga användare med 30 anrop var är ~0,35 anrop/s i snitt.
   Det är långt under vad den här servern klarar. Mobilnätets latens (50–200 ms) är större än serverns.
@@ -287,7 +287,6 @@ Körts på riktigt i utvecklingsmiljön:
 
 ## Avvikelser från specen
 
-* **.NET 8, inte "senaste LTS".** Det var den SDK som gick att installera där appen byggdes (E10-08).
 * **Autentisering:** egen e-post/lösenord med JWT, inte Entra ID (extern leverantör: E11-12).
 * **Lång tryckning på ett ord** för lemma och frekvensrang är inte gjort (E4-02).
 * **Extra fält** utöver specens datamodell: `Cloze.CharStart/CharLength`, `ReviewLog.Verdict/HintUsed/WasNew/ClientId` och en

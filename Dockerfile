@@ -6,13 +6,13 @@ RUN npm ci
 COPY web/ ./
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:8.0 AS api
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
 WORKDIR /src
 COPY src/ src/
 RUN dotnet publish src/Cloze.Api/Cloze.Api.csproj -c Release -o /out
 
 # Debianbaserad runtime-bild: innehåller tzdata, som dygnsgränserna (Europe/Stockholm) behöver.
-FROM mcr.microsoft.com/dotnet/aspnet:8.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=api /out ./
 COPY --from=web /web/dist ./web

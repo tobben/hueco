@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: 8.0.x
+          dotnet-version: 10.0.x
       - run: dotnet build Hueco.sln -c Release -warnaserror
       - run: dotnet test Hueco.sln -c Release --no-build
       - name: OpenAPI-specen är aktuell

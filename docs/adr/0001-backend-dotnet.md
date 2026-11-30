@@ -16,7 +16,7 @@ Behåll .NET. De buggar som hittades var egna fel (kapplöpningar, EF-översätt
 och belastningstest. Hastighet är inte flaskhalsen. Teamet kan .NET, vilket avgör underhållbarheten.
 
 ## Konsekvenser
-* Projektet står på .NET 8 eftersom det var den SDK som gick att installera där appen byggdes. Uppgradering till senaste LTS är mekanisk (backlog E10-10).
+* Projektet kör **.NET 10 (LTS)** sedan 2026-11-30 (E10-10). Uppgraderingen krävde tre ändringar: paketen (EF Core, Npgsql, JwtBearer) till 10.x, `Microsoft.Extensions.Identity.Core` bort (ingår i ramverket), och testfabriken måste ta bort `IDbContextOptionsConfiguration<ClozeDb>` när databasen byts (EF Core 9+). Två transitiva paket med kända sårbarheter fästes till patchade versioner. Swashbuckle står kvar på 6.9 (10.x byter OpenAPI-bibliotek) och genererar ett identiskt kontrakt.
 * Backenden är **utbytbar**: appen pratar bara med kontraktet i `docs/openapi.json` (se ADR 0004), så ett byte senare kräver ingen ändring i klienten.
 
 ## Valdes bort

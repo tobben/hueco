@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Cloze.Api.Auth;
@@ -75,6 +76,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<DbContextOptions<ClozeDb>>();
+            s.RemoveAll<IDbContextOptionsConfiguration<ClozeDb>>();   // EF Core 9+: appens Npgsql-konfiguration ligger kvar annars
             s.RemoveAll<DbContextOptions>();
             s.RemoveAll<ClozeDb>();
             s.AddDbContext<ClozeDb>(o => o.UseSqlite(_connection));
