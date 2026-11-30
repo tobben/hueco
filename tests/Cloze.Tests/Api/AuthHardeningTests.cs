@@ -419,7 +419,7 @@ public class BackgroundMailTests
         await f.RegisterAsync("finns@example.se");       // verifieringsmejlet hänger i kön: sändaren är blockerad
         f.Clock.Advance(TimeSpan.FromMinutes(5));
         var http = f.CreateClient();
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));     // väntar svaret på sändaren faller testet här
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));   // väntade svaret på sändaren (blockerad) hängde det här för evigt; gränsen är generös så att belastning inte fäller testet
 
         var known = await http.PostAsJsonAsync("/api/v1/auth/forgot-password", new { email = "finns@example.se" }, cts.Token);
         var unknown = await http.PostAsJsonAsync("/api/v1/auth/forgot-password", new { email = "finns-inte@example.se" }, cts.Token);
@@ -436,9 +436,11 @@ public class BackgroundMailTests
     public async Task Registration_and_verification_mail_are_sent_in_the_background_too()
     {
         using var f = new ApiFactory { EmailSenderBlocks = true };
-        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
         var http = f.CreateClient();
         f.EnsureDatabase();
+        // Timern startar först efter uppvärmningen (värdstart, migrering, JIT), annars räknas de med och testet fäller under belastning.
+        // Sändaren är blockerad tills testet släpper den: väntade anropet in mejlet skulle det hänga för evigt, så en generös gräns bevisar lika mycket.
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         var r = await http.PostAsJsonAsync("/api/v1/auth/register", new { email = "ny@example.se", password = ApiFactory.DefaultPassword }, cts.Token);
         Assert.Equal(HttpStatusCode.Created, r.StatusCode);
         f.Blocker.Release();
