@@ -162,3 +162,35 @@ export function MoreMenu({ clozeId, onDone }: { clozeId: number; onDone: (messag
     </div>
   );
 }
+
+/**
+ * "Mitt svar borde ha godkänts": efter ett fel eller nästan-rätt svar i Skriv och Lyssna. Skickar svaret som en rapport
+ * (orsak `alternative-answer`) som en administratör går igenom; ett godkänt svar blir ett alternativ för luckan.
+ * Rättningen ändras inte av rapporten, och meningen döljs inte. Kräver nät. En rapport per svar och lucka.
+ */
+export function AlternativeReport({ clozeId, answer }: { clozeId: number; answer: string }) {
+  const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
+  const [error, setError] = useState('');
+
+  async function send() {
+    setState('busy'); setError('');
+    try {
+      await api.report(clozeId, 'alternative-answer', answer);
+      setState('done');
+    } catch (e) { setError(actionErrorMessage(e)); setState('idle'); }
+  }
+
+  return (
+    <div data-testid="alt-report">
+      {state !== 'done' && (
+        <button className="btn-ghost" style={{ minHeight: 44 }} disabled={state === 'busy'} onClick={() => void send()}>
+          Mitt svar borde ha godkänts
+        </button>
+      )}
+      <div role="status" aria-live="polite" data-testid="alt-report-status">
+        {state === 'done' && <span className="muted">Tack, vi tittar på det.</span>}
+        {error && <span className="notice" role="alert">{error}</span>}
+      </div>
+    </div>
+  );
+}

@@ -77,6 +77,7 @@ builder.Services.AddScoped<AccountService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));
 builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
+builder.Services.AddSingleton<WordLists>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();

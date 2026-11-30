@@ -66,6 +66,32 @@ export function AdminReports() {
               {Object.entries(r.reasons).map(([k, n]) => <span className="chip" key={k}>{reasonLabel(k)}: {n}</span>)}
               {r.disabled && <span className="chip" style={{ borderColor: 'var(--bad-border)', color: 'var(--bad)' }}>Avstängd för alla</span>}
             </div>
+            {r.suggestions.length > 0 && (
+              <div data-testid="admin-suggestions">
+                <h2 className="sec-title" style={{ fontSize: 14, margin: '4px 0' }}>Föreslagna alternativ</h2>
+                <ul className="admin-comments" aria-label="Föreslagna alternativ">
+                  {r.suggestions.map((s) => (
+                    <li key={s.answer} className="row" style={{ gap: 8, justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                      <span><b lang="es">{s.answer}</b> <span className="muted">({s.reports} {s.reports === 1 ? 'rapport' : 'rapporter'})</span></span>
+                      {!resolved && <button className="btn-ghost" style={{ minHeight: 44 }} disabled={busyId === r.clozeId} onClick={() => void act(r.clozeId, () => api.adminAddAlternative(r.clozeId, s.answer))}>
+                        Godkänn som alternativ<span className="sr-only">: {s.answer}</span>
+                      </button>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {r.alternatives.length > 0 && (
+              <div className="muted" style={{ fontSize: 14 }} data-testid="admin-alternatives">
+                Godtagna alternativ:{' '}
+                {r.alternatives.map((a) => (
+                  <span key={a} className="chip" style={{ marginRight: 6 }}>
+                    <span lang="es">{a}</span>
+                    <button className="btn-text" style={{ minHeight: 44, minWidth: 44 }} disabled={busyId === r.clozeId} aria-label={`Ta bort alternativet ${a}`} onClick={() => void act(r.clozeId, () => api.adminRemoveAlternative(r.clozeId, a))}>×</button>
+                  </span>
+                ))}
+              </div>
+            )}
             {r.comments.length > 0 && (
               <ul className="admin-comments" aria-label="Kommentarer">{r.comments.map((c, i) => <li key={i}>“{c}”</li>)}</ul>
             )}

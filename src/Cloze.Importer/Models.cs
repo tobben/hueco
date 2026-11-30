@@ -37,7 +37,12 @@ public record ClozeRecord(
     string Answer,
     List<string> Distractors,
     int FrequencyRank,
-    string Collection);
+    string Collection,
+    /// <summary>
+    /// Andra ord som också passar i luckan (samma ordklass och böjning, belagda i samma sammanhang i korpusen). Aldrig en distraktor
+    /// och aldrig svaret själv. Null i clozes.jsonl från före E15.
+    /// </summary>
+    List<string>? Alternatives = null);
 
 /// <summary>Steg 6: LLM-bedömning 0–3. Skrivs till quality.jsonl.</summary>
 public record QualityRecord(long SentenceId, int Score, string? Note);

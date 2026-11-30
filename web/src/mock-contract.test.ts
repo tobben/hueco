@@ -209,6 +209,10 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 4 }, expect: 400 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 51 }, expect: 400 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, maxReviewsPerRound: 51 }, expect: 400 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, accents: 'blandat' }, expect: 400 });
+    expect(((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, accents: 'strict' }, expect: 200 })).body as { accents: string }).accents).toBe('strict');
+    expect(((await call('GET', '/api/v1/session', '/api/v1/session?mode=type&size=2', { token, expect: 200 })).body as { accents: string }).accents, 'rundan bär accentläget').toBe('strict');
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, accents: 'forgiving' }, expect: 200 });
     expect(settings).toMatchObject({ roundSize: 10, maxReviewsPerRound: 50 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 7, maxReviewsPerRound: 0 }, expect: 200 });
     // Rundstorleken styr sessionen när size utelämnas, och 0 förfallna per runda ger bara nya kort.
@@ -316,10 +320,40 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('PUT', '/api/v1/admin/clozes/{clozeId}/disabled', `/api/v1/admin/clozes/${repId}/disabled`, { token: adm.accessToken, body: { disabled: false }, expect: 204 });
     await call('POST', '/api/v1/admin/reports/{clozeId}/resolve', `/api/v1/admin/reports/${repId}/resolve`, { token: adm.accessToken, expect: 204 });
 
+    // --- "Mitt svar borde ha godkänts" och godkända alternativ (E15) ---
+    const R = '/api/v1/cards/{clozeId}/report';
+    const alt = 6;   // "¿Dónde ___ ahora?": vives
+    const hiddenBefore = ((await call('GET', '/api/v1/cards/hidden', '/api/v1/cards/hidden', { token: adm.accessToken, expect: 200 })).body as unknown[]).length;
+    await call('POST', R, `/api/v1/cards/${alt}/report`, { token: adm.accessToken, body: { reason: 'alternative-answer' }, expect: 400 });                       // svaret saknas
+    await call('POST', R, `/api/v1/cards/${alt}/report`, { token: adm.accessToken, body: { reason: 'alternative-answer', comment: 'dos palabras' }, expect: 400 });   // ett enda ord
+    await call('POST', R, `/api/v1/cards/${alt}/report`, { token: adm.accessToken, body: { reason: 'alternative-answer', comment: 'vives' }, expect: 400 });          // målordet
+    await call('POST', R, `/api/v1/cards/${alt}/report`, { token: adm.accessToken, body: { reason: 'alternative-answer', comment: 'Vivés' }, expect: 400 });          // målordet med fel accent
+    await call('POST', R, `/api/v1/cards/${alt}/report`, { token: adm.accessToken, body: { reason: 'alternative-answer', comment: 'Resides' }, expect: 204 });
+    await call('POST', R, `/api/v1/cards/${alt}/report`, { token: adm.accessToken, body: { reason: 'alternative-answer', comment: 'resides' }, expect: 204 });         // samma svar igen: ingen ny rapport
+    expect(((await call('GET', '/api/v1/cards/hidden', '/api/v1/cards/hidden', { token: adm.accessToken, expect: 200 })).body as unknown[]).length, 'rapporten döljer inte meningen').toBe(hiddenBefore);
+    const sugg = ((await call('GET', '/api/v1/admin/reports', '/api/v1/admin/reports', { token: adm.accessToken, expect: 200 })).body as { clozeId: number; suggestions: { answer: string; reports: number }[]; alternatives: string[]; comments: string[] }[]).find((r) => r.clozeId === alt)!;
+    expect(sugg.suggestions).toEqual([{ answer: 'resides', reports: 1 }]);
+    expect(sugg.comments).toEqual([]);
+    const ALT = '/api/v1/admin/clozes/{clozeId}/alternatives';
+    expect((await asUser('POST', `/api/v1/admin/clozes/${alt}/alternatives`, { answer: 'resides' })).status).toBe(403);
+    await call('POST', ALT, '/api/v1/admin/clozes/424242/alternatives', { token: adm.accessToken, body: { answer: 'resides' }, expect: 404 });
+    await call('POST', ALT, `/api/v1/admin/clozes/${alt}/alternatives`, { token: adm.accessToken, body: { answer: 'vives' }, expect: 400 });
+    await call('POST', ALT, `/api/v1/admin/clozes/${alt}/alternatives`, { token: adm.accessToken, body: { answer: 'resides' }, expect: 204 });
+    expect((await call('GET', '/api/v1/admin/reports', '/api/v1/admin/reports?resolved=false', { token: adm.accessToken, expect: 200 })).body, 'godkänt förslag är hanterat').toEqual([]);
+    // Alternativet godtas av rättningen men finns aldrig i korten (varken som alternativ eller som distraktor).
+    const altRev = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: alt, mode: 'type', answer: 'resides', elapsedMs: 2000, hintUsed: false, clientId: 'alt1' }, expect: 200 })).body as { verdict: string; rating: string; alternative: string | null };
+    expect(altRev).toMatchObject({ verdict: 'alternative', rating: 'good', alternative: 'resides' });
+    for (const m of ['choice', 'type', 'listen', 'translate']) {
+      const sess = JSON.stringify((await call('GET', '/api/v1/session', `/api/v1/session?mode=${m}&size=50&focus=hard`, { token, expect: 200 })).body);
+      expect(sess.includes('resides'), `alternativet läcker inte i ${m}-kort`).toBe(false);
+    }
+    await call('DELETE', ALT + '/{form}', `/api/v1/admin/clozes/${alt}/alternatives/resides`, { token: adm.accessToken, expect: 204 });
+    await call('DELETE', ALT + '/{form}', `/api/v1/admin/clozes/${alt}/alternatives/resides`, { token: adm.accessToken, expect: 404 });
+
     // --- export (ExportDto) ---
     const exp = (await call('GET', '/api/v1/me/export', '/api/v1/me/export', { token, expect: 200 })).body as { profile: { email: string }; reviews: unknown[]; cards: unknown[] };
     expect(exp.profile.email).toBe(email);
-    expect(exp.reviews).toHaveLength(2);   // ett vanligt svar + svaret som inte gick att ångra efter "kan redan" (det ångrade är borta)
+    expect(exp.reviews).toHaveLength(3);   // ett vanligt svar + svaret som inte gick att ångra efter "kan redan" (det ångrade är borta) + alternativsvaret
     expect((exp as unknown as { reports: unknown[] }).reports).toHaveLength(20);
     expect(exp.cards.length).toBeGreaterThan(0);
 

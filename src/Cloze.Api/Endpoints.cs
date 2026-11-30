@@ -109,6 +109,13 @@ public static class Endpoints
             await svc.SetDisabledAsync(clozeId, r.Disabled, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Meningen finns inte.")))
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
 
+        admin.MapPost("/clozes/{clozeId:long}/alternatives", async (long clozeId, AddAlternativeRequest r, CardMetaService svc, CancellationToken ct) =>
+                Meta(await svc.AddAlternativeAsync(clozeId, r.Answer, ct)))
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
+        admin.MapDelete("/clozes/{clozeId:long}/alternatives/{form}", async (long clozeId, string form, CardMetaService svc, CancellationToken ct) =>
+                await svc.RemoveAlternativeAsync(clozeId, form, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Alternativet finns inte.")))
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
+
         api.MapPost("/cards/{clozeId:long}/known", async (long clozeId, ReviewService reviews, CancellationToken ct) =>
                 await reviews.MarkKnownAsync(clozeId, ct) is { } r
                     ? Results.Ok(r)
@@ -206,6 +213,7 @@ public static class Endpoints
                 s.RoundSize = dto.RoundSize;
                 s.MaxReviewsPerRound = dto.MaxReviewsPerRound;
                 s.DailyGoalPoints = dto.DailyGoalPoints;
+                if (dto.Accents is not null) s.Accents = dto.Accents.ToLowerInvariant();
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);

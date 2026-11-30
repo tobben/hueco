@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrentUser currentUser, TimeProvider clock)
+public class ReviewService(ClozeDb db, SettingsService settingsService, WordLists wordLists, ICurrentUser currentUser, TimeProvider clock)
 {
     /// <summary>Samtidiga skrivningar till samma kort löses genom att försöka om. Varje varv låter minst en av dem lyckas.</summary>
     private const int MaxAttempts = 12;
@@ -80,19 +80,30 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         var settings = await settingsService.GetAsync(ct);
         var scheduler = new FsrsScheduler(new FsrsParameters { RequestRetention = settings.TargetRetention });
 
+        AccentModeExtensions.TryParse(settings.Accents, out var accents);
         Verdict verdict;
         Rating rating;
+        string? alternative = null;
         if (mode == PlayMode.Dictate)
         {
-            // Diktamen (E14-05): hela meningen rättas ordvis, men betyget gäller målordet (luckan).
-            var dictation = AnswerChecker.CheckDictation(req.Answer, cloze.Reference, cloze.CharStart, cloze.CharLength);
+            // Diktamen (E14-05): hela meningen rättas ordvis, men betyget gäller målordet (luckan). Bara accentläget påverkar; se GradeDictation.
+            var (dictation, grading) = AnswerChecker.GradeDictation(req.Answer, cloze.Reference, new GradingContext(accents), cloze.CharStart, cloze.CharLength);
             verdict = dictation.Verdict;
-            rating = RatingDeriver.DeriveDictation(dictation, req.ElapsedMs, req.HintUsed);
+            rating = RatingDeriver.DeriveDictation(dictation, req.ElapsedMs, req.HintUsed, grading.Lenient);
         }
         else
         {
-            verdict = AnswerChecker.Check(mode, req.Answer, cloze.Answer, cloze.Reference);
-            rating = RatingDeriver.Derive(verdict, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
+            // Flerval släpper bara igenom exakt träff: ordlista och alternativ behövs inte (och kostar inget).
+            var context = new GradingContext(accents);
+            if (mode != PlayMode.Choice)
+            {
+                var alternatives = await db.ClozeAlternatives.AsNoTracking().Where(a => a.ClozeId == cloze.Id).Select(a => a.Form).ToListAsync(ct);
+                context = new GradingContext(accents, await wordLists.GetAsync(cloze.CourseId, ct), alternatives);
+            }
+            var grading = AnswerChecker.Grade(mode, req.Answer, cloze.Answer, cloze.Reference, context);
+            verdict = grading.Verdict;
+            alternative = grading.Alternative;
+            rating = RatingDeriver.Derive(grading, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
         }
 
         var wasNew = card is null;
@@ -130,7 +141,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
 
         await db.SaveChangesAsync(ct);
 
-        return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays, masteryAfter, points));
+        return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays, masteryAfter, points, alternative));
     }
 
     /// <summary>Hur länge efter svaret det går att ångra. Gränssnittet erbjuder det bara i några sekunder; servern är generösare.</summary>

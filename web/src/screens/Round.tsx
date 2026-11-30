@@ -6,7 +6,7 @@ import { SyncBadge } from '../components/SyncBadge';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
-import { deriveRating, distinctWordCount, gradeAnswer, minTranslateWords, words as wordsOf } from '../lib/grading';
+import { deriveRating, distinctWordCount, gradeAnswerFull, isMeaningPair, minTranslateWords, words as wordsOf, type AccentMode } from '../lib/grading';
 import { diffTranslation, type DiffToken } from '../lib/translateDiff';
 import { deriveDictationRating, dictationHint, gradeDictation } from '../lib/dictation';
 import { canSpeak, hasAudio, onPlayingChange, playCard, soundOn, stop } from '../lib/audio';
@@ -14,7 +14,7 @@ import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
 import { clearRound, loadRound, saveRound } from '../lib/roundResume';
 import { useSettings } from '../lib/settings';
-import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
+import { AlternativeReport, ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
 import { useKeyboardReveal } from '../lib/keyboard';
 import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
@@ -31,6 +31,8 @@ interface Result {
   intervalDays?: number;
   pending: boolean;
   known: boolean;
+  /** Ordet servern godtog som alternativ (verdict `alternative`). */
+  alternative?: string | null;
   /** Behärskning och poäng från servern. Saknas poäng/`masteryAfter` (offline, eller svaret ännu inte bekräftat) visas inget. */
   outcome: ServerOutcome;
 }
@@ -417,7 +419,7 @@ function DictationDiffView({ given, reference }: { given: string; reference: str
 
 /* ---------- efter svaret ---------- */
 
-function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, onSkipped }: { card: Card; res: Result; n: number; total: number; onKnown: () => void; onUndo: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
+function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, onNote, onSkipped }: { card: Card; res: Result; accents: AccentMode; n: number; total: number; onKnown: () => void; onUndo: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
   const [slow, setSlow] = useState(false);
   // "Ångra" erbjuds i 10 sekunder, och först när svaret är bekräftat av servern eller ligger i offline-kön.
   const [undoOpen, setUndoOpen] = useState(true);
@@ -428,50 +430,73 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
   let tone: 'good' | 'warn' | 'bad' = 'good';
   let title = 'Rätt!';
   let detail: React.ReactNode = <>Rätt svar: <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+  const reference = card.before + card.answer + card.after;
+  const dict = useMemo(() => (res.mode === 'dictate' ? gradeDictation(res.given, reference, card.before.length, card.answer.length, accents) : null), [res.mode, res.given, reference, card.before.length, card.answer.length, accents]);
+  // Accenten: betydelsepar (esta/está) förlåts aldrig; annars förlåts den i förlåtande läge (räknas som rätt, men feedbacken säger hur ordet skrivs).
+  const meaning = dict ? dict.accentChangesMeaning : isMeaningPair(card.answer);
+  const lenient = res.verdict === 'accent' && accents === 'forgiving' && !meaning;
+  const word = (w: string) => <span className="w" lang="es" style={{ fontWeight: 600 }}>{w}</span>;
+  const target = word(card.answer);
   switch (res.verdict) {
     case 'accent':
-      tone = 'warn'; title = 'Nästan rätt';
-      detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>. Accenten kan ändra betydelsen.</>;
+      if (lenient) {
+        tone = 'good'; title = 'Rätt!';
+        detail = <>Rätt ord. Med accent skrivs det {target}.</>;
+      } else if (meaning) {
+        tone = 'warn'; title = 'Nästan rätt';
+        detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. <b>Accenten ändrar betydelsen</b>: det är två olika ord.</>;
+      } else {
+        tone = 'warn'; title = 'Nästan rätt';
+        detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. Accenten saknas eller är fel (du har valt strikt rättning av accenter).</>;
+      }
+      break;
+    case 'alternative':
+      tone = 'good'; title = 'Rätt!';
+      detail = <>Ett annat ord som också passar: {word(res.alternative ?? given)}. Målordet var {target}.</>;
       break;
     case 'almost':
       tone = 'warn'; title = 'Nästan rätt';
-      detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      detail = <>Du skrev <span className="w" lang="es">{given}</span> – rätt är {target}. Ett stavfel räknas som svårt, inte som fel.</>;
       break;
     case 'wrong':
       tone = 'bad'; title = 'Inte riktigt';
-      detail = <>Du {res.mode === 'choice' ? 'valde' : 'skrev'} <span className="w" lang="es">{given}</span> – rätt är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      detail = <>Du {res.mode === 'choice' ? 'valde' : 'skrev'} <span className="w" lang="es">{given}</span> – rätt är {target}.</>;
       break;
     case 'shown':
       tone = 'bad'; title = 'Här är svaret';
-      detail = <>Rätt svar är <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>. Du får se kortet snart igen.</>;
+      detail = <>Rätt svar är {target}. Du får se kortet snart igen.</>;
       break;
   }
   if (res.mode === 'translate') {
     // Översätt: svaret är en hel mening, så texterna talar om ordet i luckan i stället för att citera hela meningen.
-    const target = <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>;
     switch (res.verdict) {
       case 'correct': detail = <>Du använde ordet {target}.</>; break;
-      case 'accent': detail = <>Du skrev ordet utan rätt accent – rätt är {target}. Accenten kan ändra betydelsen.</>; break;
+      case 'accent':
+        detail = lenient ? <>Du använde ordet {target}. Med accent skrivs det så.</>
+          : meaning ? <>Du skrev ordet utan rätt accent – rätt är {target}. <b>Accenten ändrar betydelsen</b>: det är två olika ord.</>
+          : <>Du skrev ordet utan rätt accent – rätt är {target}.</>;
+        break;
+      case 'alternative': detail = <>Du använde ett annat ord som också passar: {word(res.alternative ?? given)}. Målordet var {target}.</>; break;
       case 'almost':
-        detail = distinctWordCount(given) < minTranslateWords(card.before + card.answer + card.after)
-          ? <>Skriv hela meningen, inte bara ordet. Ordet {target} fanns, men du skrev för få ord (minst {minTranslateWords(card.before + card.answer + card.after)}).</>
+        detail = distinctWordCount(given) < minTranslateWords(reference)
+          ? <>Skriv hela meningen, inte bara ordet. Ordet {target} fanns, men du skrev för få ord (minst {minTranslateWords(reference)}).</>
           : <>Nästan: ordet ska vara {target}.</>;
         break;
       case 'wrong': detail = <>Ordet {target} fanns inte i din mening.</>; break;
     }
   }
-  const reference = card.before + card.answer + card.after;
-  const dict = useMemo(() => (res.mode === 'dictate' ? gradeDictation(res.given, reference, card.before.length, card.answer.length) : null), [res.mode, res.given, reference, card.before.length, card.answer.length]);
   if (dict) {
     // Diktamen: svaret är en hel mening. Texterna säger hur många ord som var rätta och, om ordet i luckan var fel, att det är det kortet gäller.
     const rightWords = dict.matches.filter((m) => m !== 'missed').length;
-    const accents = dict.matches.filter((m) => m === 'accent').length;
+    const accentCount = dict.matches.filter((m) => m === 'accent').length;
     const extra = dict.given.filter((t) => t.status === 'extra').length;
-    const target = <span className="w" lang="es" style={{ fontWeight: 600 }}>{card.answer}</span>;
     const targetNote = dict.target === 'missed' ? <> Kortets ord {target} var fel, så kortet räknas som svårt.</> : null;
     switch (res.verdict) {
       case 'correct': detail = <>Du skrev hela meningen rätt.</>; break;
-      case 'accent': detail = <>Alla ord var rätt, men {accents === 1 ? 'ett ord saknade' : `${accents} ord saknade`} rätt accent. Accenten kan ändra betydelsen.</>; break;
+      case 'accent':
+        if (lenient) { tone = 'good'; title = 'Rätt!'; detail = <>Alla ord var rätt. {accentCount === 1 ? 'Ett ord' : `${accentCount} ord`} skrivs med annan accent, se jämförelsen nedan.</>; }
+        else detail = <>Alla ord var rätt, men {accentCount === 1 ? 'ett ord saknade' : `${accentCount} ord saknade`} rätt accent.{meaning ? <> <b>Accenten ändrar betydelsen</b> i minst ett av dem.</> : null}</>;
+        break;
       case 'almost': detail = <>{rightWords} av {dict.refWords} ord var rätt{extra > 0 ? `, och du skrev ${extra} ord för mycket` : ''}.{targetNote}</>; break;
       case 'wrong': detail = <>{rightWords} av {dict.refWords} ord var rätt. Lyssna igen och jämför.</>; break;
       case 'shown': detail = <>Här är meningen. Du får se kortet snart igen.</>; break;
@@ -528,6 +553,9 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 18 }}>
+        {(res.verdict === 'wrong' || res.verdict === 'almost') && (res.mode === 'type' || res.mode === 'listen') && wordsOf(given).length === 1 && !res.pending && (
+          <AlternativeReport clozeId={card.clozeId} answer={given} />
+        )}
         <ExplainPanel clozeId={card.clozeId} status={explain} />
         <NoteEditor clozeId={card.clozeId} initial={card.note ?? null} onSaved={onNote} />
         <MoreMenu clozeId={card.clozeId} onDone={onSkipped} />
@@ -561,6 +589,8 @@ export function Round() {
   const focus: 'hard' | null = sp.get('focus') === 'hard' ? 'hard' : null;
 
   const [cards, setCards] = useState<Card[]>([]);
+  /** Användarens accentläge (följer med rundan från servern, så att rättningen offline är som servern). */
+  const [accents, setAccents] = useState<AccentMode>('forgiving');
   const [idx, setIdx] = useState(0);
   const [phase, setPhase] = useState<Phase>('loading');
   const [error, setError] = useState('');
@@ -586,7 +616,7 @@ export function Round() {
     // Avbruten runda (E1-09): fortsätt med samma kort i stället för att hämta en ny runda.
     const saved = loadRound(getAuth().user?.id, { mode, collection: collection ?? null, focus });
     if (saved) {
-      setCards(saved.cards); setIdx(saved.idx); setTally(saved.tally); setOutcomes(saved.outcomes);
+      setCards(saved.cards); setIdx(saved.idx); setTally(saved.tally); setOutcomes(saved.outcomes); setAccents(saved.accents === 'strict' ? 'strict' : 'forgiving');
       setToast('Du fortsätter där du slutade.');
       shownAt.current = Date.now();
       setPhase('question');
@@ -607,6 +637,7 @@ export function Round() {
     // Servern avgör läget per kort, men vi spelar alltid det valda läget.
     const list = r.cards.map((c) => ({ ...c, mode, options: mode === 'choice' ? c.options ?? [c.answer] : null }));
     setCards(list);
+    setAccents(r.accents === 'strict' ? 'strict' : 'forgiving');
     shownAt.current = Date.now();
     setPhase(list.length ? 'question' : 'empty');
   }, [mode, collection, focus, speech]);
@@ -620,8 +651,8 @@ export function Round() {
     if (phase !== 'question' && phase !== 'feedback') { if (phase === 'done' || phase === 'empty') clearRound(userId); return; }
     const resumeIdx = phase === 'feedback' ? idx + 1 : idx;
     if (resumeIdx <= 0 || resumeIdx >= cards.length) { if (resumeIdx >= cards.length && cards.length > 0) clearRound(userId); return; }
-    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, cards, idx: resumeIdx, tally, outcomes, savedAt: Date.now() });
-  }, [phase, idx, cards, tally, outcomes, mode, collection, focus]);
+    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, cards, idx: resumeIdx, tally, outcomes, accents, savedAt: Date.now() });
+  }, [phase, idx, cards, tally, outcomes, accents, mode, collection, focus]);
   useEffect(() => { void flushQueue(); }, []);
 
   const card = cards[idx];
@@ -644,12 +675,14 @@ export function Round() {
     let rating: Rating;
     if (cardMode === 'dictate') {
       // Diktamen: hela meningen rättas ordvis, betyget gäller kortets ord (som servern).
-      const g = gradeDictation(given, card.before + card.answer + card.after, card.before.length, card.answer.length);
+      const g = gradeDictation(given, card.before + card.answer + card.after, card.before.length, card.answer.length, accents);
       verdict = g.verdict;
       rating = deriveDictationRating(g, elapsedMs, hint);
     } else {
-      verdict = gradeAnswer(given, card.answer, cardMode, card.before + card.answer + card.after);
-      rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length));
+      // Klienten känner inte kortets godtagbara alternativ (de skickas aldrig före svar): servern kan därför ge `alternative` där vi säger `wrong`.
+      const g = gradeAnswerFull(given, card.answer, cardMode, card.before + card.answer + card.after, { accents, known: card.confusable ?? [] });
+      verdict = g.verdict;
+      rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length), g.lenient);
     }
     const at = idx;
     const before = card.masteryPct;
@@ -666,7 +699,7 @@ export function Round() {
     try {
       const s: ReviewResponse = await api.review(body);
       const outcome = applyServerReview(before, s);
-      setRes((r) => (r ? { ...r, verdict: s.verdict, rating: s.rating, nextDueAt: s.nextDueAt, intervalDays: s.intervalDays, outcome } : r));
+      setRes((r) => (r ? { ...r, verdict: s.verdict, rating: s.rating, alternative: s.alternative ?? null, nextDueAt: s.nextDueAt, intervalDays: s.intervalDays, outcome } : r));
       setOutcomes((o) => { const n = [...o]; n[at] = outcome; return n; });
       setTally((t) => [...t.slice(0, -1), s.rating]);
     } catch (e) {
@@ -778,7 +811,7 @@ export function Round() {
   return (
     <div className={`screen${phase === 'feedback' ? ' fb' : ''}`} key={`${idx}-${phase}`}>
       {phase === 'feedback' && res ? (
-        <FeedbackView card={card} res={res} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
+        <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
       ) : (
         <>
           <TopBar n={idx + 1} total={cards.length} />

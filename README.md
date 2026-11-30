@@ -42,6 +42,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Lyssna | ✔ | ✅ fungerar för **alla** meningar utan ljudfiler genom enhetens talsyntes (gratis, spanska röster på iOS/Android); förgenererat ljud används om det finns. Provad med låtsassyntes i Chromium, **inte med riktiga röster**. Kan stängas av | E3-01, E3-07 |
 | Översätt till spanska (skriv hela meningen) | ? (ej verifierat) | 🟡 Läget `translate`, deterministiskt utan LLM: du ser den engelska meningen och skriver hela meningen på spanska. Betyget gäller målordet (minst hälften av referensens olika ord måste skrivas, annars högst "nästan"); resten är en ordvis jämförelse mot exemplet. Provat i Chromium mot mocken, ingen LLM-feedback på grammatik | E14-06 |
 | Diktamen (lyssna och skriv hela meningen) | ? (ej verifierat) | 🟡 Läget `dictate`: meningen läses upp (ljudfil eller enhetens talsyntes), du skriver ner den, rättning ordvis med accentmarkering. Provat i Chromium med låtsassyntes, **inte med riktiga röster eller på riktig iOS** | E14-05 |
+| Förlåtande rättning | ? (ej verifierat) | 🟡 Stavfel (Damerau-Levenshtein, tolerans efter ordets längd) ger "nästan" och Svårt, aldrig missad, men ett annat riktigt ord är fel; saknad accent förlåts (inställningen Accenter, utom när den ändrar betydelsen: esta/está); andra ord som passar (alternativ) räknas som rätt; "Mitt svar borde ha godkänts" skickar svaret till en administratör. Importen hittar alternativ för **0,74 %** av luckorna (hög precision, låg täckning); resten växer via rapporterna. Provat i Chromium mot mocken, inte på riktig enhet | E15 (ADR 0009) |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
 | Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 5–50 ✅, oändligt läge saknas | E1-01, E1-02 |
@@ -99,7 +100,7 @@ Tatoeba ─► Cloze.Importer ─► Postgres ◄─ Cloze.Api ◄─ PWA (web/)
 
 | Del | Vad | Var |
 |---|---|---|
-| `Cloze.Core` | `FsrsScheduler` (FSRS-5), rättning (NFC, accenter, Levenshtein), betygshärledning | `src/Cloze.Core` |
+| `Cloze.Core` | `FsrsScheduler` (FSRS-5), rättning (NFC, accenter, Damerau-Levenshtein, ordlista och alternativ via `IWordList`), betygshärledning | `src/Cloze.Core` |
 | `Cloze.Data` | EF Core-modell och migrationer för Postgres | `src/Cloze.Data` |
 | `Cloze.Api` | ASP.NET Core Minimal API (v1), JWT-inloggning, serverar PWA och ljud | `src/Cloze.Api` |
 | `Cloze.Importer` | Konsolapp i sju steg som bygger korten | `src/Cloze.Importer` |
@@ -168,10 +169,10 @@ dotnet run --project src/Cloze.Importer -- --help
 | `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord (`--source doozan`: se nedan) | |
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
-| `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. | |
+| `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. **Alternativ:** ord som också passar i luckan (`alternatives` i `clozes.jsonl`): en annan mening i korpusen som är identisk utom i luckan och har samma engelska översättning, med samma ordklass och böjning (`AlternativeFinder`, ADR 0009); ett alternativ är aldrig en distraktor. | |
 | `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. `--no-llm` ger i stället betyg 0–2 med enkla regler (se nedan). **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
-| `load` | Skriver till Postgres, matchar på Tatoeba-id | `ConnectionStrings__Cloze` eller `--connection` |
+| `load` | Skriver till Postgres, matchar på Tatoeba-id. Läser också in alternativen (`ClozeAlternatives`, bara importens egna rader ersätts, nollställer inga kort) och ordlistan `KnownForms` (former ur korpusen och frekvenslistan, för att skilja stavfel från andra ord) | `ConnectionStrings__Cloze` eller `--connection` |
 
 Börja litet: `filter --limit 2000` och `audio --limit 2000` ger de första 2 000 meningarna.
 
@@ -393,15 +394,23 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Hur appen räknar
 
 * **Betyg härleds, du betygsätter aldrig själv.** Fel eller "visa svaret" → Again. Rätt men med ledtråd, efter mer än 15 s,
-  med saknad accent eller felstavad på Levenshtein-avstånd 1 → Hard. Rätt → Good. Rätt i skriv/lyssna på under 4 s → Easy.
-  Flervalsläget ger aldrig Easy.
+  stavfel (`almost`, aldrig Again) eller en saknad accent som inte förlåts → Hard. Rätt, ett godtaget alternativ eller en förlåten accent → Good.
+  Rätt i skriv/lyssna på under 4 s → Easy (inte för alternativ och förlåten accent). Flervalsläget ger aldrig Easy.
+  Hela tabellen verdict × läge × tid × ledtråd → betyg står i `docs/API.md`.
+* **Stavfel och andra ord (`almost`/`wrong`):** felet räknas med Damerau-Levenshtein (två ombytta grannbokstäver är ett fel). Ord på ≤ 3 bokstäver tål inget fel,
+  4–7 bokstäver ett, ≥ 8 bokstäver två. Men skrev du själv ett riktigt spanskt ord (*pero* för *perro*, *caza* för *casa*) är det ett annat ord och räknas som fel:
+  importen bygger en ordlista (`KnownForms`) ur korpusen och frekvenslistan. Utan ordlista är alla nära svar "nästan".
+* **Alternativ:** andra ord som också passar i luckan (*zumo*/*jugo*) räknas som rätt i Skriv, Lyssna och Översätt (Good, aldrig Easy, full poäng) men är aldrig valbara i Flerval och
+  skickas aldrig till klienten före svar. Importen kräver belägg: en annan mening i korpusen som är identisk utom i luckan och har samma engelska översättning, och ordet har samma ordklass och böjning.
+  Trigramkontrollen räckte inte som belägg (mätt, se ADR 0009). Efter ett fel i Skriv/Lyssna kan du trycka "Mitt svar borde ha godkänts"; en administratör godkänner i adminvyn.
 * **Översätt (`translate`):** du skriver hela meningen på spanska utifrån den engelska. Bara **målordet** (luckans ord) avgör betyget,
   eftersom en mening har flera riktiga översättningar; jämförelsen mot Tatoebas exempel är bara information. Svaret måste vara en
   mening: minst ceil(referensens olika ord ÷ 2) olika ord (frågevyn visar "minst N ord"), annars blir det högst "nästan" utan poäng.
   Tidsgränserna för Easy och Hard växer med antalet skrivna ord. Poäng som Skriv.
 * **Diktamen (`dictate`):** du hör hela meningen och skriver ner den. Rättningen är ordvis mot meningen: `correct` om alla ord är exakta, `accent` om alla är rätta men något bara med fel accent, `almost` om minst 80 % är rätta, annars `wrong`. Kortets schemaläggning gäller målordet: en felaktig mening ger Again, ett felaktigt målord aldrig mer än Hard. Poäng som Skriv. Detaljer i `docs/API.md`.
-* **Accenter:** *esta* för *está* räknas som rätt men markeras som "nästan" och betygsätts Hard. `ñ` räknas inte som accent:
-  *ano* är inte *año*.
+* **Accenter (inställningen Accenter):** *Förlåtande* (standard): rätt ord med saknad accent räknas som rätt (full poäng, betyget Good, aldrig Easy) och feedbacken
+  visar hur ordet skrivs. *Strikt*: som förut, "nästan" och Hard. **Undantag i båda lägena** är par där accenten byter ord: esta/está, si/sí, el/él, tu/tú, mas/más, solo/sólo,
+  se/sé, de/dé, te/té, mi/mí, aun/aún: "Accenten ändrar betydelsen", Hard. `ñ` räknas inte som accent: *ano* är inte *año*.
 * **Dagliga gränser:** 20 nya och 200 repetitioner (justerbart). Förfallna kort kommer före nya, de mest försenade först.
   Dygnet byter vid lokal midnatt i vald tidszon (standard Europe/Stockholm).
 * **"Kan redan"** ger en startstabilitet på 60 dagar, så kortet dyker upp igen först om ett par månader.
@@ -412,8 +421,8 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # 744 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
-cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
+dotnet test                 # 893 tester (en hoppas över utan Anki): FSRS, rättning, konton, isolering mellan användare, API, importsteg
+cd web && npm test          # 485 klienttester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen och delade rättningsfall)
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
 node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
 DEMO_E2E_EMAIL=… DEMO_E2E_PASSWORD=… node web/scripts/e2e-demo.cjs   # demokontot i Chromium mot RIKTIG backend i Production-läge (se huvudet)

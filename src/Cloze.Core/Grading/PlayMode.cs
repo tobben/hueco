@@ -16,7 +16,9 @@ public enum Verdict
     Correct,
     /// <summary>Rätt ord men saknad accent (esta i stället för está).</summary>
     Accent,
-    /// <summary>Felstavat på Levenshtein-avstånd 1.</summary>
+    /// <summary>Ett annat ord än målordet som också passar i luckan (tengo/necesito). Räknas som rätt, aldrig Easy.</summary>
+    Alternative,
+    /// <summary>Stavfel: Damerau-Levenshtein-avstånd inom tröskeln för ordets längd, och det som skrevs är inte ett annat riktigt ord.</summary>
     Almost,
     Wrong,
     /// <summary>Användaren tryckte "visa svaret" eller lämnade tomt.</summary>

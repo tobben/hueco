@@ -3,11 +3,16 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Importer.Steps;
 
-public record LoadSummary(int Sentences, int NewClozes, int UpdatedClozes, int ResetCards, int SkippedLowQuality);
+public record LoadSummary(int Sentences, int NewClozes, int UpdatedClozes, int ResetCards, int SkippedLowQuality, int AlternativesAdded = 0, int AlternativesRemoved = 0, int KnownForms = 0);
 
 /// <summary>
 /// Steg 8: skriv till Postgres. Matchar på Tatoeba-id (och samling) så att en ny import kan köras om utan att
 /// FSRS-historiken förloras. Ändras en lucka (annat svar) nollställs bara det kortet; <c>ReviewLog</c> rörs aldrig.
+/// <para>
+/// Alternativ per lucka (<c>ClozeAlternatives</c>) ersätts vid varje körning, men bara de som importen själv skrivit (<c>Source = import</c>):
+/// de en administratör godkänt ("Godkänn som alternativ") lever kvar, och inga kort nollställs av att alternativen ändras.
+/// Ett alternativ som blivit lika med svaret eller en distraktor tas bort. Kända ordformer (<c>KnownForms</c>) synkas som en mängd.
+/// </para>
 /// </summary>
 public static class LoadStep
 {
@@ -18,7 +23,8 @@ public static class LoadStep
         IReadOnlyDictionary<long, QualityRecord> quality,
         IReadOnlyDictionary<long, AudioRecord> audio,
         int courseId = Course.SpanishFromEnglishId,
-        CancellationToken ct = default)
+        CancellationToken ct = default,
+        IReadOnlyCollection<string>? knownForms = null)
     {
         var words = await db.Words.Where(w => w.CourseId == courseId).ToDictionaryAsync(w => (w.Lemma, w.Form), ct);
         var sentences = await db.Sentences.ToDictionaryAsync(s => s.Id, ct);
@@ -26,6 +32,7 @@ public static class LoadStep
 
         int newClozes = 0, updated = 0, reset = 0, lowQuality = 0;
         var touched = new HashSet<long>();
+        var withAlternatives = new List<(Cloze.Data.Cloze Cloze, List<string> Forms)>();
 
         foreach (var c in clozes)
         {
@@ -85,10 +92,67 @@ public static class LoadStep
             cloze.Answer = c.Answer;
             cloze.Distractors = c.Distractors;
             cloze.Rank = c.FrequencyRank;
+            if (c.Alternatives is not null) withAlternatives.Add((cloze, c.Alternatives));
         }
 
         await db.SaveChangesAsync(ct);
-        return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality);
+        var (altAdded, altRemoved) = await SyncAlternativesAsync(db, withAlternatives, ct);
+        var known = knownForms is null ? 0 : await SyncKnownFormsAsync(db, courseId, knownForms, ct);
+        return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality, altAdded, altRemoved, known);
+    }
+
+    private static string Norm(string s) => Cloze.Core.Grading.AnswerChecker.Normalize(s);
+
+    /// <summary>Ersätter importens alternativ per lucka (inte administratörens) och rensar alternativ som krockar med svaret eller distraktorerna.</summary>
+    private static async Task<(int Added, int Removed)> SyncAlternativesAsync(ClozeDb db, List<(Cloze.Data.Cloze Cloze, List<string> Forms)> wanted, CancellationToken ct)
+    {
+        if (wanted.Count == 0) return (0, 0);
+        var ids = wanted.Select(w => w.Cloze.Id).ToList();
+        var have = (await db.ClozeAlternatives.Where(a => ids.Contains(a.ClozeId)).ToListAsync(ct)).ToLookup(a => a.ClozeId);
+        var now = DateTime.UtcNow;
+        int added = 0, removed = 0;
+
+        foreach (var (cloze, forms) in wanted)
+        {
+            var answer = Norm(cloze.Answer);
+            var answerPlain = Cloze.Core.Grading.AnswerChecker.StripAccents(answer);
+            var distractors = cloze.Distractors.Select(Norm).ToHashSet();
+            var target = forms.Select(Norm).Where(f => f != answer && Cloze.Core.Grading.AnswerChecker.StripAccents(f) != answerPlain && !distractors.Contains(f))
+                .Distinct().ToHashSet();
+
+            var mine = have[cloze.Id].ToList();
+            foreach (var row in mine)
+            {
+                // Importens rader ersätts; administratörens bara om de blivit lika med svaret (svaret ändrades).
+                var stale = row.Source == ClozeAlternative.ImportSource ? !target.Contains(row.Form) : (row.Form == answer || Cloze.Core.Grading.AnswerChecker.StripAccents(row.Form) == answerPlain);
+                if (!stale) continue;
+                db.ClozeAlternatives.Remove(row);
+                removed++;
+            }
+            var existing = mine.Select(r => r.Form).ToHashSet();
+            foreach (var f in target.Where(f => !existing.Contains(f)))
+            {
+                db.ClozeAlternatives.Add(new ClozeAlternative { ClozeId = cloze.Id, Form = f, Source = ClozeAlternative.ImportSource, CreatedAt = now });
+                added++;
+            }
+        }
+        await db.SaveChangesAsync(ct);
+        return (added, removed);
+    }
+
+    /// <summary>Gör kursens kända former lika med <paramref name="forms"/> (lägger till saknade, tar bort de som inte längre finns).</summary>
+    private static async Task<int> SyncKnownFormsAsync(ClozeDb db, int courseId, IReadOnlyCollection<string> forms, CancellationToken ct)
+    {
+        var wanted = forms.Select(Norm).Where(f => f.Length is > 0 and <= KnownFormsStep.MaxLength).ToHashSet(StringComparer.Ordinal);
+        var have = await db.KnownForms.Where(f => f.CourseId == courseId).Select(f => f.Form).ToListAsync(ct);
+        var haveSet = have.ToHashSet(StringComparer.Ordinal);
+        var stale = have.Where(f => !wanted.Contains(f)).ToList();
+        foreach (var chunk in stale.Chunk(1000))
+            await db.KnownForms.Where(f => f.CourseId == courseId && chunk.Contains(f.Form)).ExecuteDeleteAsync(ct);
+        db.KnownForms.AddRange(wanted.Where(f => !haveSet.Contains(f)).Select(f => new KnownForm { CourseId = courseId, Form = f }));
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        return wanted.Count;
     }
 
     public static async Task RunAsync(WorkDir work, string connectionString, bool migrate, int courseId, CancellationToken ct)
@@ -103,8 +167,12 @@ public static class LoadStep
             ? Jsonl.Read<AudioRecord>(work.AudioResults).ToDictionary(a => a.SentenceId)
             : [];
 
-        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, courseId, ct);
+        // Kända ordformer ur hela korpusen (inte bara de valda luckorna) och frekvenslistan, för att skilja stavfel från andra ord.
+        var knownForms = KnownFormsStep.Build(pairs.Values.Select(p => p.Text), File.Exists(work.FrequencyList) ? File.ReadLines(work.FrequencyList) : null);
+
+        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, courseId, ct, knownForms);
         Console.WriteLine($"Inläst: {summary.Sentences} meningar, {summary.NewClozes} nya luckor, {summary.UpdatedClozes} uppdaterade, " +
-                          $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen");
+                          $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen; " +
+                          $"alternativ: {summary.AlternativesAdded} nya, {summary.AlternativesRemoved} borttagna; {summary.KnownForms} kända former");
     }
 }
