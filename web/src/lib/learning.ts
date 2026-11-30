@@ -49,7 +49,8 @@ export const noteLeft = (text: string) => NOTE_MAX - text.length;
 export function explainErrorMessage(e: unknown): string {
   if (e instanceof ApiError) {
     if (e.network) return NEEDS_NETWORK;
-    if (e.status === 429) return 'Dagens gräns är nådd. Redan hämtade förklaringar går att läsa.';
+    if (e.status === 429 && e.code === 'limit_reached') return 'Dagens gräns är nådd. Redan hämtade förklaringar går att läsa.';
+    if (e.status === 429) return e.message || 'Många förklaringar skapas just nu. Försök igen om en liten stund.'; // global_limit_reached, busy
     if (e.status === 501) return 'AI-förklaringar är avstängda just nu.';
     if (e.status === 502) return 'Förklaringen kunde inte skapas just nu. Försök igen om en stund, det räknas inte mot dagens gräns.';
     return e.message;

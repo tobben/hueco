@@ -38,6 +38,20 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public bool TrustForwardedHeaders { get; init; }
     public bool ExplainerEnabled { get; init; }
     public int ExplainDailyLimit { get; init; } = 30;
+    public int ExplainGlobalDailyLimit { get; init; } = 100_000;
+    public int ExplainMaxConcurrent { get; init; } = 64;
+    /// <summary>Gränser för skrivande anrop och export: höga som standard så att inga andra tester märker dem.</summary>
+    public int UserRateLimitPerMinute { get; init; } = 100_000;
+    public int ExportRateLimitPerMinute { get; init; } = 100_000;
+    /// <summary>Miljö (Development som standard). Production provas i tester av startkrav och stängda vägar.</summary>
+    public string Environment { get; init; } = "Development";
+    public Dictionary<string, string?> ExtraSettings { get; } = [];
+    /// <summary>
+    /// Fil-databas med WAL i stället för en delad minnesanslutning, så att anrop kan köras på riktigt samtidigt (en delad
+    /// SQLite-anslutning tål inte flera samtidiga kontexter). Används av parallellitetstester.
+    /// </summary>
+    public bool ParallelDatabase { get; init; }
+    private string? _dbFile;
 
     /// <summary>Förklaringsmotorn i testet: räknar anrop och går att få att misslyckas.</summary>
     public FakeExplainer Explainer { get; } = new();
@@ -55,7 +69,10 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         _connection.Open();
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(Environment);
+        // Program.cs läser en del konfiguration innan testets inställningar läggs på, så de som styr uppstarten sätts som host-inställningar.
+        builder.UseSetting("Auth:SigningKey", "test-signing-key-test-signing-key-0123456789");
+        foreach (var (key, value) in ExtraSettings) builder.UseSetting(key, value);
         if (AdminEmail is not null) builder.UseSetting("Auth:AdminEmails:0", AdminEmail);
         for (var i = 0; i < MediaSources.Length; i++)
             builder.UseSetting($"Security:MediaSources:{i}", MediaSources[i]);
@@ -70,16 +87,27 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["Auth:PublicUrl"] = "https://hueco.test",
             ["Security:TrustForwardedHeaders"] = TrustForwardedHeaders.ToString(),
             ["Explain:DailyLimitPerUser"] = ExplainDailyLimit.ToString(),
+            ["Explain:GlobalDailyLimit"] = ExplainGlobalDailyLimit.ToString(),
+            ["Explain:MaxConcurrent"] = ExplainMaxConcurrent.ToString(),
+            ["Security:UserRateLimitPerMinute"] = UserRateLimitPerMinute.ToString(),
+            ["Security:ExportRateLimitPerMinute"] = ExportRateLimitPerMinute.ToString(),
             ["Web:Directory"] = WebDirectory ?? "",
             ["Database:MigrateOnStartup"] = "false",
-        }));
+        }.Concat(ExtraSettings).ToDictionary(kv => kv.Key, kv => kv.Value)));
         builder.ConfigureServices(s =>
         {
             s.RemoveAll<DbContextOptions<ClozeDb>>();
             s.RemoveAll<IDbContextOptionsConfiguration<ClozeDb>>();   // EF Core 9+: appens Npgsql-konfiguration ligger kvar annars
             s.RemoveAll<DbContextOptions>();
             s.RemoveAll<ClozeDb>();
-            s.AddDbContext<ClozeDb>(o => o.UseSqlite(_connection));
+            if (ParallelDatabase)
+            {
+                _dbFile = Path.Combine(Path.GetTempPath(), $"hueco-test-{Guid.NewGuid():N}.db");
+                var cs = $"Data Source={_dbFile};Default Timeout=30;Pooling=True";
+                using (var c = new SqliteConnection(cs)) { c.Open(); using var cmd = c.CreateCommand(); cmd.CommandText = "PRAGMA journal_mode=WAL;"; cmd.ExecuteNonQuery(); }
+                s.AddDbContext<ClozeDb>(o => o.UseSqlite(cs));
+            }
+            else s.AddDbContext<ClozeDb>(o => o.UseSqlite(_connection));
             s.RemoveAll<Cloze.Api.Email.IEmailSender>();
             if (EmailSenderThrows) s.AddSingleton<Cloze.Api.Email.IEmailSender, ThrowingEmailSender>();
             else s.AddSingleton<Cloze.Api.Email.IEmailSender>(Emails);
@@ -103,6 +131,16 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         var auth = (await r.Content.ReadFromJsonAsync<AuthResponse>())!;
         http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", auth.AccessToken);
         return new TestUser(http, auth.User.Id, email, auth);
+    }
+
+    /// <summary>Som <see cref="RegisterAsync"/>, men med bekräftad e-post (förklaringar kräver det).</summary>
+    public async Task<TestUser> RegisterVerifiedAsync(string email = "user@example.se", string password = DefaultPassword, string name = "Test")
+    {
+        var user = await RegisterAsync(email, password, name);
+        using var scope = Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ClozeDb>();
+        db.Users.Where(u => u.Id == user.Id).ExecuteUpdate(s => s.SetProperty(u => u.EmailVerifiedAt, Clock.Now.UtcDateTime));
+        return user;
     }
 
     /// <summary>Skapar schemat (och seed-data: kurs och legacy-användare) om det inte finns.</summary>
@@ -130,7 +168,15 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     protected override void Dispose(bool disposing)
     {
         base.Dispose(disposing);
-        if (disposing) _connection.Dispose();
+        if (disposing)
+        {
+            _connection.Dispose();
+            if (_dbFile is not null)
+            {
+                SqliteConnection.ClearAllPools();
+                foreach (var f in new[] { _dbFile, _dbFile + "-wal", _dbFile + "-shm" }) try { File.Delete(f); } catch (IOException) { }
+            }
+        }
     }
 }
 
@@ -162,15 +208,28 @@ public sealed class FakeExplainer : Cloze.Api.Explain.IExplainer
     private readonly List<Cloze.Api.Explain.ExplainInput> _calls = [];
     public bool EnabledFlag { get; set; }
     public Exception? Throw { get; set; }
+    /// <summary>Om satt väntar varje anrop på den här uppgiften (för att hålla anrop pågående samtidigt).</summary>
+    public Task? Hold { get; set; }
+    private int _inFlight, _maxInFlight;
+    /// <summary>Flest samtidigt pågående anrop som sett.</summary>
+    public int MaxInFlight => Volatile.Read(ref _maxInFlight);
     public bool Enabled => EnabledFlag;
     public IReadOnlyList<Cloze.Api.Explain.ExplainInput> Calls { get { lock (_calls) return _calls.ToList(); } }
 
-    public Task<Cloze.Api.Explain.ExplainOutput> ExplainAsync(Cloze.Api.Explain.ExplainInput input, CancellationToken ct)
+    public async Task<Cloze.Api.Explain.ExplainOutput> ExplainAsync(Cloze.Api.Explain.ExplainInput input, CancellationToken ct)
     {
         lock (_calls) _calls.Add(input);
-        if (Throw is not null) throw Throw;
-        return Task.FromResult(new Cloze.Api.Explain.ExplainOutput(
-            $"Förklaring ({input.Language}) av {input.Answer}: {input.Translation}", "test-model", 120, 80));
+        var now = Interlocked.Increment(ref _inFlight);
+        int seen;
+        while ((seen = Volatile.Read(ref _maxInFlight)) < now && Interlocked.CompareExchange(ref _maxInFlight, now, seen) != seen) { }
+        try
+        {
+            if (Hold is not null) await Hold;
+            if (Throw is not null) throw Throw;
+            return new Cloze.Api.Explain.ExplainOutput(
+                $"Förklaring ({input.Language}) av {input.Answer}: {input.Translation}", "test-model", 120, 80);
+        }
+        finally { Interlocked.Decrement(ref _inFlight); }
     }
 }
 

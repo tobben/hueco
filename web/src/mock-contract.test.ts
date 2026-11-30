@@ -200,6 +200,11 @@ describe('mock-servern följer docs/openapi.json', () => {
     const exStatus = (await call('GET', '/api/v1/explain/status', '/api/v1/explain/status', { token, expect: 200 })).body as { enabled: boolean; remainingToday: number };
     expect(exStatus.enabled).toBe(true);
     const target = hard.cards[0].clozeId;
+    // Förklaringar kräver bekräftad e-post, även när sajten inte gör det (kostnadsskydd): först nekas, sedan bekräftas adressen.
+    const noVerify = (await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'sv' }, expect: 403 })).body as { code: string };
+    expect(noVerify.code).toBe('email_not_verified');
+    const vm = ((await (await fetch(`${BASE}/__mock/mails?to=${encodeURIComponent(email)}`)).json()) as { token: string; purpose: string }[]).filter((m) => m.purpose === 'verify-email').at(-1)!;
+    await call('POST', '/api/v1/auth/verify-email', '/api/v1/auth/verify-email', { body: { token: vm.token }, expect: 204 });
     await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'xx' }, expect: 400 });
     await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: 424242, language: 'sv' }, expect: 404 });
     const ex1 = (await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'sv' }, expect: 200 })).body as { cached: boolean; aiGenerated: boolean; remainingToday: number };

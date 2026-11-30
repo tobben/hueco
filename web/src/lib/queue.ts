@@ -86,8 +86,20 @@ export async function cacheGet<T>(key: string): Promise<T | undefined> {
   return cache.get<T>(key);
 }
 
+/** Väntan mellan försök vid 429. Egen export så att tester slipper vänta på riktigt. */
+export const queueTimers = { wait: (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)) };
+
+/** Så många gånger i följd ett svar får 429 innan vi ger upp för den här gången (posten ligger kvar i kön). */
+const MAX_RATE_LIMIT_RETRIES = 5;
+const DEFAULT_RETRY_SECONDS = 5;
+const MAX_RETRY_SECONDS = 65;
+
 let flushing = false;
-/** Skickar kön i ordning. Stannar vid nätverksfel och utloggning; kastar bort objekt som servern nekar (4xx). */
+/**
+ * Skickar kön i ordning. Stannar vid nätverksfel och utloggning; kastar bort objekt som servern nekar (4xx).
+ * 429 (för många anrop) är undantaget: svaret är inte fel, så klienten väntar Retry-After och försöker samma post igen.
+ * Efter några försök i följd stannar den och lämnar resten i kön till nästa tömning. Inget svar kastas bort på grund av 429.
+ */
 export async function flushQueue(): Promise<number> {
   if (flushing) return 0;
   const userId = getAuth().user?.id;
@@ -104,13 +116,24 @@ export async function flushQueue(): Promise<number> {
       if (owner !== userId) continue; // någon annans: rör inte
       if (getAuth().user?.id !== userId) break; // användaren byttes eller loggades ut under tiden
       try {
-        if (it.kind === 'review') await api.review(it.body);
-        else await api.known(it.clozeId);
+        for (let attempt = 0; ; attempt++) {
+          try {
+            if (it.kind === 'review') await api.review(it.body);
+            else await api.known(it.clozeId);
+            break;
+          } catch (e) {
+            if (!(e instanceof ApiError) || e.status !== 429 || attempt >= MAX_RATE_LIMIT_RETRIES) throw e;
+            const seconds = Math.min(Math.max(e.retryAfter ?? DEFAULT_RETRY_SECONDS, 1), MAX_RETRY_SECONDS);
+            await queueTimers.wait(seconds * 1000);
+            if (getAuth().user?.id !== userId) return sent; // utloggad eller användarbyte under väntan: posten ligger kvar
+          }
+        }
         await queue.del(it.id);
         sent++;
       } catch (e) {
         // Obekräftad e-post: svaren är inte fel, de får vänta tills adressen är bekräftad.
         if (e instanceof ApiError && e.code === EMAIL_NOT_VERIFIED) break;
+        if (e instanceof ApiError && e.status === 429) break; // fortfarande bromsad efter flera försök: ligger kvar till nästa tömning
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
           await queue.del(it.id);
           continue;

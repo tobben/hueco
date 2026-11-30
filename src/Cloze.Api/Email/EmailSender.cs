@@ -16,6 +16,12 @@ public class EmailOptions
     public string SmtpUser { get; set; } = "";
     public string SmtpPassword { get; set; } = "";
     public bool SmtpStartTls { get; set; } = true;
+
+    /// <summary>
+    /// Tillåt <c>log</c> i Production. Av som standard: länkar för verifiering och lösenordsåterställning är hemligheter och
+    /// hamnar annars i API-loggen. Slå bara på för ett prov där du själv läser loggen.
+    /// </summary>
+    public bool AllowLogProviderInProduction { get; set; }
 }
 
 public record EmailMessage(string To, string Subject, string Body);
@@ -48,17 +54,22 @@ public sealed class SmtpEmailSender(IOptions<EmailOptions> options) : IEmailSend
     }
 }
 
-/// <summary>Svenska mejltexter. Länkarna pekar på appen, som själv anropar API:t.</summary>
+/// <summary>
+/// Svenska mejltexter. Länkarna pekar på appen, som själv anropar API:t. Mejlen skickas till en adress som kan tillhöra någon annan
+/// än den som skrev in den (registrering, byte av adress) och innehåller därför ALDRIG användarens visningsnamn: fritext från en
+/// angripare ska inte kunna komma ut under vår avsändare. Parametern <c>name</c> finns kvar bara så att anropen är oförändrade
+/// och ignoreras med avsikt.
+/// </summary>
 public static class EmailTemplates
 {
     public static EmailMessage VerifyEmail(string to, string name, string link) => new(to, "Bekräfta din e-postadress",
-        $"{Hello(name)}\n\nBekräfta din e-postadress för Hueco genom att öppna länken:\n{link}\n\nLänken gäller i 48 timmar. Har du inte skapat ett konto kan du bortse från mejlet.");
+        $"{Hello}\n\nBekräfta din e-postadress för Hueco genom att öppna länken:\n{link}\n\nLänken gäller i 48 timmar. Har du inte skapat ett konto kan du bortse från mejlet.");
 
     public static EmailMessage ResetPassword(string to, string name, string link) => new(to, "Återställ ditt lösenord",
-        $"{Hello(name)}\n\nDu (eller någon annan) har bett om att återställa lösenordet för ditt Hueco-konto. Öppna länken för att välja ett nytt:\n{link}\n\nLänken gäller i 2 timmar och kan bara användas en gång. Har du inte bett om detta kan du bortse från mejlet. Ditt lösenord ändras inte.");
+        $"{Hello}\n\nDu (eller någon annan) har bett om att återställa lösenordet för ditt Hueco-konto. Öppna länken för att välja ett nytt:\n{link}\n\nLänken gäller i 2 timmar och kan bara användas en gång. Har du inte bett om detta kan du bortse från mejlet. Ditt lösenord ändras inte.");
 
     public static EmailMessage ConfirmNewEmail(string to, string name, string link) => new(to, "Bekräfta din nya e-postadress",
-        $"{Hello(name)}\n\nÖppna länken för att byta e-postadress för ditt Hueco-konto till den här:\n{link}\n\nLänken gäller i 2 timmar. Har du inte bett om bytet kan du bortse från mejlet.");
+        $"{Hello}\n\nÖppna länken för att byta e-postadress för ditt Hueco-konto till den här:\n{link}\n\nLänken gäller i 2 timmar. Har du inte bett om bytet kan du bortse från mejlet.");
 
-    private static string Hello(string name) => string.IsNullOrWhiteSpace(name) ? "Hej!" : $"Hej {name}!";
+    private const string Hello = "Hej!";
 }

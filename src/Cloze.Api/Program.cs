@@ -53,6 +53,7 @@ builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
 builder.Services.AddScoped<ExplainService>();
+builder.Services.AddSingleton<ExplainGate>();
 builder.Services.Configure<ExplainOptions>(builder.Configuration.GetSection(ExplainOptions.Section));
 // Förklaringar är avstängda utan provider och nyckel. Då visar klienten ingen knapp (se /explain/status).
 if (builder.Configuration["Explain:Provider"] == "anthropic")
@@ -68,6 +69,12 @@ if (string.IsNullOrEmpty(emailProvider))
     emailProvider = builder.Environment.IsDevelopment()
         ? "log"
         : throw new InvalidOperationException("Email:Provider saknas. Sätt 'smtp' (och Email:SmtpHost) eller 'log' (endast för prov: länkar hamnar i loggen).");
+// I Production skickas verifierings- och återställningslänkar bara på riktigt: "log" lägger dem (hemligheter) i API-loggen.
+if (emailProvider != "smtp" && builder.Environment.IsProduction() && !builder.Configuration.GetValue<bool>("Email:AllowLogProviderInProduction"))
+    throw new InvalidOperationException(
+        "Email:Provider måste vara 'smtp' i Production (med Email:SmtpHost m.fl.). Providern 'log' skriver länkar för verifiering och " +
+        "lösenordsåterställning i API-loggen, där alla med loggåtkomst kan ta över konton. Vill du ändå prova med 'log', sätt " +
+        "Email:AllowLogProviderInProduction=true uttryckligen.");
 if (emailProvider == "smtp") builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
 else builder.Services.AddSingleton<IEmailSender, LogEmailSender>();
 
@@ -133,6 +140,29 @@ builder.Services.AddAuthorization(o => o.AddPolicy("admin", p => p.RequireAuthen
 builder.Services.AddRateLimiter(o =>
 {
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // Alla 429 från gränserna: svensk text och Retry-After, så att klienten (offlinekön) vet hur länge den ska vänta.
+    o.OnRejected = async (ctx, ct) =>
+    {
+        var seconds = ctx.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retry) ? Math.Max(1, (int)Math.Ceiling(retry.TotalSeconds)) : 60;
+        ctx.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        ctx.HttpContext.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        await ctx.HttpContext.Response.WriteAsJsonAsync(new ErrorDto($"För många anrop. Försök igen om {seconds} sekunder.", "rate_limited"), ct);
+    };
+    // Skrivande endpoints (svar, anteckningar, dölj, rapportera, ångra): per inloggad användare. Generös, så att vanligt spelande
+    // och en offlinekö som töms inte märker den, men en skript-loop stoppas.
+    o.AddPolicy(Policies.UserWrites, ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<SecurityOptions>>().Value.UserRateLimitPerMinute;
+        return RateLimitPartition.GetFixedWindowLimiter(UserKey(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
+    });
+    // Dataexporten läser hela historiken: ett anrop per minut och användare.
+    o.AddPolicy(Policies.Export, ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<SecurityOptions>>().Value.ExportRateLimitPerMinute;
+        return RateLimitPartition.GetFixedWindowLimiter("export:" + UserKey(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
+    });
     o.AddPolicy("auth", ctx =>
     {
         var limit = ctx.RequestServices.GetRequiredService<IOptions<AuthOptions>>().Value.RateLimitPerMinute;
@@ -141,6 +171,9 @@ builder.Services.AddRateLimiter(o =>
             _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
     });
 });
+
+static string UserKey(HttpContext ctx) =>
+    ctx.User.FindFirst("sub")?.Value is { Length: > 0 } sub ? "u:" + sub : "ip:" + (ctx.Connection.RemoteIpAddress?.ToString() ?? IPAddress.None.ToString());
 
 var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>() ?? [];
 if (origins.Length > 0)
@@ -192,13 +225,20 @@ if (!string.IsNullOrWhiteSpace(audioDir) && Directory.Exists(audioDir))
     });
 }
 
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseMiddleware<EmailVerificationGate>();
+// Efter autentiseringen: användarbaserade gränser behöver veta vem som anropar (IP-baserade /auth-gränsen påverkas inte).
+app.UseRateLimiter();
 app.UseAuthorization();
 
-app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
+// OpenAPI-specen är bara till för utveckling och för scripts/gen-openapi.sh (som kör Development). Inte anonymt i Production.
+if (app.Environment.IsDevelopment() || app.Environment.IsEnvironment("Testing"))
+    app.UseSwagger(o => o.RouteTemplate = "openapi/{documentName}.json");
 app.MapClozeApi();
+
+// Okända API-vägar ger 404 som JSON, inte index.html (som PWA-fallbacken nedan annars skulle svara med).
+app.MapFallback("/api/{**rest}", () => Results.Json(new ErrorDto("Vägen finns inte."), statusCode: StatusCodes.Status404NotFound))
+    .AllowAnonymous().ExcludeFromDescription();
 
 // Bygger du PWA:n (web/dist) kan samma container servera den.
 var webDir = builder.Configuration["Web:Directory"];

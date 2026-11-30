@@ -20,6 +20,15 @@ public class ExplainOptions
     /// <summary>Högst så många NYA förklaringar per användare och dygn. Redan cachade förklaringar kostar ingenting och räknas inte.</summary>
     public int DailyLimitPerUser { get; set; } = 30;
 
+    /// <summary>
+    /// Högst så många NYA förklaringar totalt för alla användare under de senaste 24 timmarna. Tak för kostnaden även om
+    /// någon skapar många konton (registreringen är öppen). 0 stänger av nya förklaringar helt.
+    /// </summary>
+    public int GlobalDailyLimit { get; set; } = 1000;
+
+    /// <summary>Högst så många leverantörsanrop pågående samtidigt (totalt). Fler får 429 med koden <c>busy</c>.</summary>
+    public int MaxConcurrent { get; set; } = 4;
+
     public string[] Languages { get; set; } = ["sv", "en"];
 }
 
@@ -102,4 +111,44 @@ public sealed class ClaudeExplainer(HttpClient http, IOptions<ExplainOptions> op
 
     public static string BuildUserMessage(ExplainInput i) =>
         $"Mening: {i.SentenceWithGap}\nRätt ord: {i.Answer}\nGrundform: {i.Lemma} ({i.PartOfSpeech})\nÖversättning: {i.Translation}";
+}
+
+/// <summary>
+/// Delat tillstånd för kostnadsskyddet (en instans per process): en lås för själva reserveringen av kvot och en räknare för
+/// pågående leverantörsanrop. Se ADR 0006.
+/// </summary>
+public sealed class ExplainGate
+{
+    private readonly SemaphoreSlim _reserve = new(1, 1);
+    private int _inFlight;
+
+    /// <summary>Tar ett samtidighetsutrymme eller ger null om <paramref name="max"/> anrop redan pågår.</summary>
+    public IDisposable? TryEnter(int max)
+    {
+        if (Interlocked.Increment(ref _inFlight) > Math.Max(1, max))
+        {
+            Interlocked.Decrement(ref _inFlight);
+            return null;
+        }
+        return new Slot(this);
+    }
+
+    /// <summary>Serialiserar kontroll + reservation inom processen (billigt: två korta frågor och en skrivning).</summary>
+    public async Task<IDisposable> LockReserveAsync(CancellationToken ct)
+    {
+        await _reserve.WaitAsync(ct);
+        return new Releaser(_reserve);
+    }
+
+    private sealed class Slot(ExplainGate g) : IDisposable
+    {
+        private int _done;
+        public void Dispose() { if (Interlocked.Exchange(ref _done, 1) == 0) Interlocked.Decrement(ref g._inFlight); }
+    }
+
+    private sealed class Releaser(SemaphoreSlim s) : IDisposable
+    {
+        private int _done;
+        public void Dispose() { if (Interlocked.Exchange(ref _done, 1) == 0) s.Release(); }
+    }
 }

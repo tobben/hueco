@@ -49,14 +49,17 @@ public static class Endpoints
             }).WithTags("Övning")
             .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
+        // Skrivande endpoints delar en gräns per användare (Security:UserRateLimitPerMinute).
+        var writes = Policies.UserWrites;
+
         api.MapPost("/reviews", async (ReviewRequest req, ReviewService reviews, CancellationToken ct) =>
                 await reviews.SubmitAsync(req, ct) switch
                 {
                     ReviewService.Outcome.Ok ok => Results.Ok(ok.Response),
                     ReviewService.Outcome.Invalid bad => Results.BadRequest(new ErrorDto(bad.Error)),
                     _ => Results.NotFound(new ErrorDto("Clozen finns inte.")),
-                }).WithTags("Övning")
-            .Produces<ReviewResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+                }).WithTags("Övning").RequireRateLimiting(writes)
+            .Produces<ReviewResponse>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         api.MapPost("/reviews/{clientId}/undo", async (string clientId, ReviewService reviews, CancellationToken ct) =>
                 await reviews.UndoAsync(clientId, ct) switch
@@ -66,10 +69,10 @@ public static class Endpoints
                     ReviewService.UndoOutcome.TooLate => Results.Conflict(new ErrorDto("Det är för sent att ångra svaret.")),
                     ReviewService.UndoOutcome.NotLatest => Results.Conflict(new ErrorDto("Kortet har ändrats sedan svaret, så det går inte att ångra.")),
                     _ => Results.Conflict(new ErrorDto("Det här svaret går inte att ångra.")),
-                }).WithTags("Övning")
-            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces<ErrorDto>(409);
+                }).WithTags("Övning").RequireRateLimiting(writes)
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces<ErrorDto>(409).Produces<ErrorDto>(429);
 
-        var cardMeta = api.MapGroup("/cards/{clozeId:long}").WithTags("Meningar");
+        var cardMeta = api.MapGroup("/cards/{clozeId:long}").WithTags("Meningar").RequireRateLimiting(writes);
         static IResult Meta(CardMetaService.Outcome o) => o switch
         {
             CardMetaService.Outcome.Ok => Results.NoContent(),
@@ -103,7 +106,7 @@ public static class Endpoints
                 await reviews.MarkKnownAsync(clozeId, ct) is { } r
                     ? Results.Ok(r)
                     : Results.NotFound(new ErrorDto("Clozen finns inte.")))
-            .WithTags("Övning").Produces<KnownResponse>().Produces<ErrorDto>(404);
+            .WithTags("Övning").RequireRateLimiting(writes).Produces<KnownResponse>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         var explain = api.MapGroup("/explain").WithTags("Förklaringar");
 
@@ -117,10 +120,13 @@ public static class Endpoints
                     ExplainService.Outcome.Invalid i => Results.BadRequest(new ErrorDto(i.Error)),
                     ExplainService.Outcome.NotFound => Results.NotFound(new ErrorDto("Clozen finns inte.")),
                     ExplainService.Outcome.Disabled => Results.Json(new ErrorDto("Förklaringar är inte påslagna.", "feature_disabled"), statusCode: StatusCodes.Status501NotImplemented),
+                    ExplainService.Outcome.NotVerified => Results.Json(new ErrorDto("Bekräfta din e-postadress först.", "email_not_verified"), statusCode: StatusCodes.Status403Forbidden),
+                    ExplainService.Outcome.GlobalLimitReached => Results.Json(new ErrorDto("Dagens förklaringar är slut för alla användare just nu. Försök igen senare. Redan hämtade förklaringar går fortfarande att läsa.", "global_limit_reached"), statusCode: StatusCodes.Status429TooManyRequests),
+                    ExplainService.Outcome.Busy => Results.Json(new ErrorDto("Många förklaringar skapas just nu. Försök igen om en liten stund.", "busy"), statusCode: StatusCodes.Status429TooManyRequests),
                     ExplainService.Outcome.LimitReached l => Results.Json(new ErrorDto($"Du har nått dagens gräns på {l.Limit} nya förklaringar. Redan hämtade förklaringar går fortfarande att läsa.", "limit_reached"), statusCode: StatusCodes.Status429TooManyRequests),
                     _ => Results.Json(new ErrorDto("Förklaringen kunde inte skapas just nu. Försök igen senare.", "explain_failed"), statusCode: StatusCodes.Status502BadGateway),
                 })
-            .Produces<ExplanationDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429).Produces<ErrorDto>(501).Produces<ErrorDto>(502);
+            .Produces<ExplanationDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(404).Produces<ErrorDto>(429).Produces<ErrorDto>(501).Produces<ErrorDto>(502);
 
         var placement = api.MapGroup("/placement").WithTags("Placeringstest");
 
@@ -217,7 +223,9 @@ public static class Endpoints
 
         g.MapPost("/register", async (RegisterRequest r, AuthService auth, AccountService accounts, CancellationToken ct) =>
             {
-                var outcome = await auth.RegisterAsync(r.Email, r.Password, r.DisplayName, ct);
+                var (name, nameError) = DisplayNames.Normalize(r.DisplayName);
+                if (nameError is not null) return Results.BadRequest(new ErrorDto(nameError));
+                var outcome = await auth.RegisterAsync(r.Email, r.Password, name, ct);
                 if (outcome is not AuthOutcome.Ok ok) return Map(outcome);
                 await accounts.SendVerificationAsync(ok.Response.User.Id, ct);   // ett misslyckat mejl får inte fälla registreringen
                 return Results.Json(ok.Response, statusCode: StatusCodes.Status201Created);
@@ -288,11 +296,11 @@ public static class Endpoints
 
         g.MapPut("", async (UpdateMeRequest r, ICurrentUser user, ClozeDb db, CancellationToken ct) =>
         {
-            var name = (r.DisplayName ?? "").Trim();
-            if (name.Length > 80) return Results.BadRequest(new ErrorDto("Namnet är för långt."));
+            var (name, nameError) = DisplayNames.Normalize(r.DisplayName);
+            if (nameError is not null) return Results.BadRequest(new ErrorDto(nameError));
             var id = user.Required();
             var u = await db.Users.FirstAsync(x => x.Id == id, ct);
-            u.DisplayName = name;
+            u.DisplayName = name!;
             await db.SaveChangesAsync(ct);
             return Results.Ok(await BuildMe(db, id, ct));
         }).Produces<MeDto>().Produces<ErrorDto>(400);
@@ -329,7 +337,7 @@ public static class Endpoints
                 SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage);
             return Results.File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }),
                 "application/json", "hueco-data.json");
-        }).Produces<ExportDto>();
+        }).RequireRateLimiting(Policies.Export).Produces<ExportDto>().Produces<ErrorDto>(429);
 
         g.MapDelete("", async ([FromBody] DeleteMeRequest r, ICurrentUser user, ClozeDb db, AuthService auth, CancellationToken ct) =>
         {
