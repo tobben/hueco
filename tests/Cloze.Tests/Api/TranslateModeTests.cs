@@ -108,6 +108,27 @@ public class TranslateModeTests
     }
 
     [Fact]
+    public async Task Writing_only_the_target_word_is_almost_with_no_points_but_a_sentence_is_correct()
+    {
+        using var f = new ApiFactory();
+        f.Init(db => Seed.Clozes(db, 3));
+        var http = (await f.RegisterAsync()).Http;
+        var cards = J(await http.GetAsync("/api/v1/session?mode=translate&size=2")).GetProperty("cards");   // "Yo quiero ordN, por favor." = 5 ord, krav 3
+
+        var bare = J(await Answer(http, cards[0].GetProperty("clozeId").GetInt64(), cards[0].GetProperty("answer").GetString(), elapsedMs: 1_000));
+        Assert.Equal("almost", bare.GetProperty("verdict").GetString());
+        Assert.Equal("hard", bare.GetProperty("rating").GetString());
+        Assert.Equal(0, bare.GetProperty("points").GetInt32());
+
+        var id = cards[1].GetProperty("clozeId").GetInt64();
+        var word = cards[1].GetProperty("answer").GetString();
+        Assert.Equal("almost", J(await Answer(http, id, $"quiero {word}")).GetProperty("verdict").GetString());   // 2 ord: en för lite
+        var three = J(await Answer(http, id, $"yo quiero {word}"));                                              // 3 ord: gränsen
+        Assert.Equal("correct", three.GetProperty("verdict").GetString());
+        Assert.True(three.GetProperty("points").GetInt32() > 0);
+    }
+
+    [Fact]
     public async Task Too_long_text_is_rejected_by_the_existing_limit()
     {
         using var f = new ApiFactory();

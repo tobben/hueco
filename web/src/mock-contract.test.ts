@@ -142,6 +142,10 @@ describe('mock-servern följer docs/openapi.json', () => {
     const trWrong = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'una frase sin el ordet', elapsedMs: 9000, hintUsed: false, clientId: 'tr2' }, expect: 200 })).body as { verdict: string; points: number };
     expect(trWrong).toMatchObject({ verdict: 'wrong', points: 0 });
     await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr2/undo', { token, expect: 204 });
+    // Bara ordet är för kort för en mening: almost och inga poäng.
+    const trBare = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: tr.answer, elapsedMs: 1000, hintUsed: false, clientId: 'tr3' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(trBare).toMatchObject({ verdict: 'almost', points: 0 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr3/undo', { token, expect: 204 });
     await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'x'.repeat(201), elapsedMs: 1, hintUsed: false }, expect: 400 });
 
     // Ett NYTT kort: 0 % före, och rätt i flerval (Good) ger 25 % och 4 poäng.

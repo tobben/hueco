@@ -141,7 +141,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     ok(undos.length === 1 && undos[0] === 204, 'ångra anropade servern och fick 204');
     ok((await p.getByTestId('translate-prompt').innerText()).trim() === c2.translation, 'samma kort visas igen efter ångra');
     ok(await p.getByRole('textbox').inputValue() === '', 'fältet är tomt igen');
-    await p.getByRole('textbox').fill(`Esto es ${c2.answer}.`);
+    await p.getByRole('textbox').fill(`Esto es ${c2.answer} y es una frase larga con muchas palabras más.`);
     await p.keyboard.press('Enter');
     await p.waitForSelector('[data-testid=points-earned]');
     ok(reviewReplies[2].verdict === 'correct' && reviewReplies[2].points === pts(reviewReplies[2], false) && reviewReplies[2].points > reviewReplies[0].points / 2, `omförsök efter ångra: correct och hela poängen utan ledtråd: ${JSON.stringify(reviewReplies[2])}`);
@@ -155,9 +155,24 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     ok((await p.locator('body').innerText()).includes('fortsätter där du slutade'), 'omladdad runda återupptas');
     ok((await p.getByTestId('translate-prompt').innerText()).trim() === c3.translation && new URL(p.url()).pathname === '/runda/translate', 'samma kort och samma läge efter omladdning');
 
+    // ---- Kort 3: bara ordet räcker inte, det ska vara en mening
+    const minN = Math.ceil(new Set((c3.before + c3.answer + c3.after).toLowerCase().normalize('NFD').replace(/[\u0301\u0308]/g, '').match(/[\p{L}\p{N}]+/gu)).size / 2);
+    ok((await p.getByTestId('translate-lemma').innerText()).includes(`minst ${minN} ord`), `frågevyn visar kravet "minst ${minN} ord"`);
+    await p.getByRole('textbox').fill(c3.answer);
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('text=Skriv hela meningen, inte bara ordet');
+    await sleep(400);
+    const bare = reviewReplies[reviewReplies.length - 1];
+    ok(bare.verdict === 'almost' && bare.points === 0 && bare.rating === 'hard', `servern: bara ordet ger almost, 0 poäng och hard: ${JSON.stringify(bare)}`);
+    ok(await p.getByTestId('points-earned').count() === 0, 'inga poäng visas');
+    ok(await p.getByTestId('translate-diff').count() === 1, 'jämförelsen visas som vanligt');
+    await p.getByRole('button', { name: 'Ångra' }).click();
+    await p.waitForSelector('[data-testid=translate-prompt]');
+
     // ---- Kort 3: Visa svaret -> Här är svaret, ingen jämförelse
     await p.getByRole('button', { name: 'Visa svaret' }).click();
     await p.waitForSelector('text=Här är svaret');
+    await sleep(400);
     ok(reviews[reviews.length - 1].answer === null && reviewReplies[reviewReplies.length - 1].verdict === 'shown', 'servern: shown');
     ok(await p.getByTestId('translate-diff').count() === 0, 'ingen jämförelse när man visar svaret');
     await nextCard();

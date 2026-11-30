@@ -60,7 +60,28 @@ function gradeWord(candidate: string, expected: string): Verdict {
  * eftersom en mening ofta har flera riktiga översättningar. Bäst utfall över alla ord (eller ordföljder, för ett frasmål) gäller.
  * Klienten räknar för snabb återkoppling; servern bestämmer.
  */
-export function gradeTranslation(answer: string | null | undefined, target: string): Verdict {
+export function gradeTranslation(answer: string | null | undefined, target: string, reference?: string): Verdict {
+  const v = gradeTargetWord(answer, target);
+  // Bara målordet räcker inte: det ska vara en mening. För kort svar kan högst bli almost (ingen poäng, ingen easy).
+  if ((v === 'correct' || v === 'accent') && reference !== undefined && distinctWordCount(answer) < minTranslateWords(reference)) return 'almost';
+  return v;
+}
+
+/** Nämnaren i kravet på meningens längd (samma konstant som servern: AnswerChecker.MinWordsDivisor). Ändras på ett ställe. */
+export const MIN_WORDS_DIVISOR = 2;
+
+/** Antal olika ord, skiftläges- och accentokänsligt. Upprepningar räknas en gång ("casa casa casa" är ett ord). */
+export function distinctWordCount(text: string | null | undefined): number {
+  return new Set(words(text).map((w) => stripAccents(normalize(w)))).size;
+}
+
+/** Minst så många olika ord ska en översättning ha: ceil(referensens olika ord ÷ 2), aldrig fler än referensen har. */
+export function minTranslateWords(reference: string): number {
+  const n = distinctWordCount(reference);
+  return Math.min(n, Math.ceil(n / MIN_WORDS_DIVISOR));
+}
+
+function gradeTargetWord(answer: string | null | undefined, target: string): Verdict {
   if (answer == null || answer.trim() === '') return 'shown';
   const t = words(target);
   const w = words(answer);
@@ -75,8 +96,9 @@ export function gradeTranslation(answer: string | null | undefined, target: stri
   return best;
 }
 
-export function gradeAnswer(answer: string | null | undefined, correct: string, mode: Mode = 'type'): Verdict {
-  if (mode === 'translate') return gradeTranslation(answer, correct);
+/** `reference` är hela meningen och behövs bara i Översätt (kravet på att skriva en mening). */
+export function gradeAnswer(answer: string | null | undefined, correct: string, mode: Mode = 'type', reference?: string): Verdict {
+  if (mode === 'translate') return gradeTranslation(answer, correct, reference);
   if (answer == null || answer.trim() === '') return 'shown';
   const a = normalize(answer);
   const c = normalize(correct);
