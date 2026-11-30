@@ -10,6 +10,7 @@ import { deriveRating, gradeAnswer } from '../lib/grading';
 import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
+import { useSettings } from '../lib/settings';
 import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
 import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
@@ -44,6 +45,14 @@ function TopBar({ n, total }: { n: number; total: number }) {
       <div className="muted" style={{ fontSize: 13, minWidth: 36, textAlign: 'right' }}>{n}/{total}</div>
     </div>
   );
+}
+
+/** Översättningen under frågan. Är den avstängd i inställningarna får man ändå titta, med ett tryck (E1-08). */
+function Translation({ card }: { card: Card }) {
+  const { showTranslation } = useSettings();
+  const [peek, setPeek] = useState(false);
+  if (showTranslation || peek) return <p className="translation">{card.translation}</p>;
+  return <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setPeek(true)}>Visa översättning</button>;
 }
 
 function Pills({ card, mode }: { card: Card; mode: Mode }) {
@@ -93,7 +102,7 @@ function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
       <Pills card={card} mode="choice" />
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
         <Sentence card={card} reveal={false} minGap={120} />
-        <p className="translation">{card.translation}</p>
+        <Translation card={card} />
         {hasAudio(card) && (
           <button className="btn-chip" style={{ alignSelf: 'flex-start', height: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void play(card.audioUrl)} aria-pressed={playing}>
             <Speaker />Lyssna
@@ -129,7 +138,7 @@ function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null,
       <Pills card={card} mode="type" />
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 40 }}>
         <Sentence card={card} reveal={false} minGap={84} />
-        <p className="translation">{card.translation}</p>
+        <Translation card={card} />
       </div>
       <div className="field" style={{ marginTop: 32 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>

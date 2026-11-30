@@ -249,6 +249,14 @@ export function Settings() {
           <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Av: inget ljud spelas och Lyssna-läget döljs. Flerval och Skriv fungerar som vanligt.</div>
         </div>
         <div className="field">
+          <span className="lab" id="tr-l">Översättning på frågan</span>
+          <div className="seg two" role="group" aria-labelledby="tr-l">
+            <button aria-pressed={s.showTranslation} onClick={() => updateSettings({ showTranslation: true })}>Visa</button>
+            <button aria-pressed={!s.showTranslation} onClick={() => updateSettings({ showTranslation: false })}>Dölj</button>
+          </div>
+          <div className="muted" style={{ fontSize: 13, marginTop: 6 }}>Dölj är svårare övning: du ser bara den spanska meningen, men kan trycka på &quot;Visa översättning&quot;. Efter svaret visas den alltid.</div>
+        </div>
+        <div className="field">
           <span className="lab" id="acc-l">Accentfärg</span>
           <div className="swatches" role="group" aria-labelledby="acc-l">
             {ACCENTS.map((a) => (

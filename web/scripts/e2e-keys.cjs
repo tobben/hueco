@@ -1,5 +1,5 @@
 // Tangentbordsgenvägar i riktig Chromium (mot mocken, desktop-storlek): 1–4 väljer, 0 visar svaret, Enter går vidare,
-// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen.
+// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen. Dölj översättning (E1-08).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-keys.cjs
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -27,7 +27,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await Promise.all([waitFor(`http://127.0.0.1:${MOCK}/healthz`), waitFor(base)]);
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 }, serviceWorkers: 'block' });
-  await ctx.addInitScript(() => localStorage.setItem('hueco.settings', JSON.stringify({ theme: 'dark', sound: false })));
+  await ctx.addInitScript(() => { if (!localStorage.getItem('hueco.settings')) localStorage.setItem('hueco.settings', JSON.stringify({ theme: 'dark', sound: false })); });
   ctx.setDefaultTimeout(8000);
   const p = await ctx.newPage();
   const errors = [];
@@ -88,6 +88,27 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.getByRole('button', { name: 'Ångra' }).waitFor();
     await sleep(10500);
     ok(await p.getByRole('button', { name: 'Ångra' }).count() === 0, 'knappen Ångra försvinner efter 10 sekunder');
+
+    // ---- Dölj översättning
+    await p.goto(base + '/installningar');
+    await p.getByRole('group', { name: 'Översättning på frågan' }).getByRole('button', { name: 'Dölj' }).click();
+    for (const mode of ['choice', 'type']) {
+      await p.goto(base + '/runda/' + mode);
+      await p.waitForSelector('.sentence, [class*=sentence], .options, input');
+      ok(await p.locator('.translation').count() === 0, `${mode}: översättningen är dold på frågan`);
+      await p.getByRole('button', { name: 'Visa översättning' }).click();
+      ok(await p.locator('.translation').count() === 1, `${mode}: "Visa översättning" visar den`);
+    }
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    await p.keyboard.press('1');
+    await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
+    ok(await p.locator('.translation').count() === 1, 'efter svaret visas översättningen alltid');
+    await p.goto(base + '/installningar');
+    await p.getByRole('group', { name: 'Översättning på frågan' }).getByRole('button', { name: 'Visa' }).click();
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    ok(await p.locator('.translation').count() === 1, 'på igen: översättningen visas som vanligt');
   } finally {
     ok(errors.length === 0, 'inga skriptfel i webbläsaren' + (errors.length ? ': ' + errors.join(' | ') : ''));
     await browser.close();

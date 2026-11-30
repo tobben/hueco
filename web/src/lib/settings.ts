@@ -12,6 +12,8 @@ export interface LocalSettings {
   mode: Mode;
   /** Ljud på/av. Av = inget ljud spelas och Lyssna-läget döljs. */
   sound: boolean;
+  /** Visa den engelska översättningen på frågekortet. Av = bara den spanska meningen (svårare övning); efter svaret visas den alltid. */
+  showTranslation: boolean;
   /** Språk för AI-förklaringar. Lokalt val, standard svenska. */
   explainLanguage: 'sv' | 'en';
 }
@@ -32,6 +34,7 @@ const defaults: LocalSettings = {
   accent: ACCENTS[0],
   mode: 'choice',
   sound: true,
+  showTranslation: true,
   explainLanguage: 'sv'
 };
 
