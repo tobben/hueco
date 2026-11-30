@@ -28,8 +28,9 @@ export function AnkiExport() {
       const { blob, disposition } = await api.exportAnki(scope, { collection, tags });
       const name = ankiFilename(disposition);
       const rows = countAnkiRows(await blob.text());
-      files.save(name, blob);
-      setMsg(`Klart: ${rows} kort sparade som ${name}. Följ stegen nedan för att importera dem i Anki.`);
+      const saved = await files.save(name, blob);
+      if (saved === 'cancelled') setMsg('Exporten avbröts. Tryck på knappen igen när du vill spara filen.');
+      else setMsg(`Klart: ${rows} kort ${saved === 'shared' ? 'delade' : 'sparade'} som ${name}. Följ stegen nedan för att importera dem i Anki.`);
     } catch (e) {
       setErr(ankiErrorMessage(e));
     } finally {

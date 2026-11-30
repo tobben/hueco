@@ -25,7 +25,7 @@ const FAKE_SYNTH = () => {
   window.SpeechSynthesisUtterance = function (text) { this.text = text; this.lang = ''; this.rate = 1; this.voice = null; };
   Object.defineProperty(window, 'speechSynthesis', {
     value: {
-      speak(u) { window.__spoken.push({ text: u.text, lang: u.lang, rate: u.rate }); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 20); }, 5); },
+      speak(u) { if (u.text.trim()) window.__spoken.push({ text: u.text, lang: u.lang, rate: u.rate }); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 20); }, 5); },
       cancel() {}, getVoices: () => voices,
     },
   });
@@ -63,9 +63,18 @@ const FAKE_SYNTH = () => {
     let { ctx, p } = await newPage(true);
     await register(p, 1);
     const reqs = []; p.on('request', (r) => { if (/\/session\?/.test(r.url())) reqs.push(r.url()); });
+    // Ingen autouppspelning utan gest (iOS): en sida som öppnas direkt läser inte upp något förrän användaren tryckt.
     await p.goto(base + '/runda/listen');
     await p.getByRole('button', { name: /Spela upp/ }).first().waitFor();
     ok(reqs.some((u) => /mode=listen/.test(u) && /tts=true/.test(u)), 'Lyssna-rundan begär meningar med tts=true när enheten kan läsa upp');
+    await sleep(400);
+    ok((await p.evaluate(() => window.__spoken)).length === 0, 'ingen uppläsning före första trycket (iOS kräver gest)');
+    // Efter ett tryck (här på Hem) och en navigering inne i appen läses meningen upp av sig själv, som innan.
+    await p.goto(base + '/');
+    await p.waitForSelector('text=Starta runda');
+    await p.mouse.click(5, 5);
+    await p.evaluate(() => { history.pushState({}, '', '/runda/listen'); dispatchEvent(new PopStateEvent('popstate')); });
+    await p.getByRole('button', { name: /Spela upp/ }).first().waitFor();
     await sleep(400);
     const spoken = await p.evaluate(() => window.__spoken);
     ok(spoken.length >= 1 && /\S+ \S+/.test(spoken[0].text), 'meningen läses upp automatiskt när kortet visas');

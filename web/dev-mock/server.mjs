@@ -134,6 +134,8 @@ function newState() {
     placements: [],
     placementServed: null,
     startRank: 0,
+    reminder: { enabled: false, minute: 19 * 60, pausedUntil: null },
+    pushSubs: new Map(),       // endpoint -> { kind }
     notes: new Map(),          // clozeId -> { text, updatedAt }
     hidden: new Map(),         // clozeId -> hiddenAt (ISO)
     reports: [],               // { clozeId, reason, comment, createdAt, resolved }
@@ -172,6 +174,8 @@ function pointsFor(verdict, mode, masteryAfter, hint, early) {
 const disabledClozes = new Set();
 const explainCache = new Set();    // `${språk}:${clozeId}`
 /** Styrs via POST /__mock/explain så att tester kan simulera av, fel och dagsgräns. */
+/** Push och påminnelser (ADR 0013). Styrs via POST /__mock/push {available}. Publik VAPID-nyckel: ett giltigt exempel, ingen riktig hemlighet. */
+const pushCtl = { available: process.env.MOCK_PUSH !== 'off', publicKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM' };
 const explainCtl = { enabled: process.env.MOCK_EXPLAIN !== 'off', fail: false, dailyLimit: 30 };
 const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowerCase();
 const REGISTRATION = process.env.MOCK_REGISTRATION ?? 'open';
@@ -735,6 +739,11 @@ const server = http.createServer(async (req, res) => {
     const to = url.searchParams.get('to')?.toLowerCase();
     return send(200, mails.filter((m) => !to || m.to === to));
   }
+  if (path === '/__mock/push' && req.method === 'POST') {
+    const b = await readBody(req);
+    if (typeof b?.available === 'boolean') pushCtl.available = b.available;
+    return send(200, { ...pushCtl });
+  }
   if (path === '/__mock/explain' && req.method === 'POST') {
     const b = await readBody(req);
     if (typeof b?.enabled === 'boolean') explainCtl.enabled = b.enabled;
@@ -964,6 +973,47 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/stats/grammar') return send(200, weakPoints(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
+
+  // ----- påminnelser och push (ADR 0013) -----
+  const reminderDto = () => ({
+    enabled: st.reminder.enabled, time: `${String(Math.floor(st.reminder.minute / 60)).padStart(2, '0')}:${String(st.reminder.minute % 60).padStart(2, '0')}`,
+    timeZone: st.settings.timeZone, pausedUntil: st.reminder.pausedUntil, pushAvailable: pushCtl.available,
+    vapidPublicKey: pushCtl.available ? pushCtl.publicKey : null, devices: st.pushSubs.size
+  });
+  const pushOff = () => send(409, { error: 'Påminnelser är inte påslagna på servern.', code: 'push_unavailable' });
+  if (req.method === 'GET' && p === '/reminders') return send(200, reminderDto());
+  if (req.method === 'PUT' && p === '/reminders') {
+    if (!pushCtl.available) return pushOff();
+    const b = await readBody(req);
+    const m = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(b?.time ?? '');
+    if (!m) return send(400, { error: 'time måste anges som HH:mm.' });
+    let paused = null;
+    if (b.pausedUntil) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(b.pausedUntil) || Number.isNaN(Date.parse(b.pausedUntil))) return send(400, { error: 'pausedUntil måste vara ÅÅÅÅ-MM-DD.' });
+      if (Date.parse(b.pausedUntil) > Date.now() + 365 * 864e5) return send(400, { error: 'pausedUntil får vara högst 365 dagar framåt.' });
+      if (Date.parse(b.pausedUntil) >= new Date().setUTCHours(0, 0, 0, 0)) paused = b.pausedUntil;
+    }
+    st.reminder = { enabled: !!b.enabled, minute: Number(m[1]) * 60 + Number(m[2]), pausedUntil: paused };
+    return send(200, reminderDto());
+  }
+  if (req.method === 'PUT' && p === '/push/subscription') {
+    if (!pushCtl.available) return pushOff();
+    const b = await readBody(req);
+    const kind = b?.kind ?? 'webpush';
+    if (!['webpush', 'apns', 'fcm'].includes(kind)) return send(400, { error: 'kind måste vara webpush, apns eller fcm.' });
+    if (typeof b?.endpoint !== 'string' || !b.endpoint.trim() || b.endpoint.length > 2000) return send(400, { error: 'endpoint saknas eller är för lång.' });
+    if (kind === 'webpush') {
+      if (!b.endpoint.startsWith('https://')) return send(400, { error: 'endpoint måste vara en https-adress.' });
+      if (!b.p256dh || !b.auth) return send(400, { error: 'p256dh och auth krävs för webbpush.' });
+    }
+    st.pushSubs.set(b.endpoint.trim(), { kind });
+    return send(204);
+  }
+  if (req.method === 'POST' && p === '/push/unsubscribe') {
+    const b = await readBody(req);
+    if (typeof b?.endpoint === 'string') st.pushSubs.delete(b.endpoint);
+    return send(204);
+  }
 
   if (req.method === 'PUT' && p === '/settings') {
     const b = await readBody(req);

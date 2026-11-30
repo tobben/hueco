@@ -152,20 +152,20 @@ describe('stubbar', () => {
 });
 
 describe('files.save', () => {
-  it('skapar en nedladdningslänk, klickar och städar', () => {
+  it('skapar en nedladdningslänk, klickar och städar', async () => {
     vi.useFakeTimers();
     const anchor = { href: '', download: '', click: vi.fn(), remove: vi.fn() };
     const body = { appendChild: vi.fn() };
     vi.stubGlobal('document', { createElement: vi.fn(() => anchor), body });
     const revoke = vi.fn();
     vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:abc'), revokeObjectURL: revoke });
-    files.save('data.json', new Blob(['{}']));
+    expect(await files.save('data.json', new Blob(['{}']))).toBe('downloaded');
     expect(anchor.href).toBe('blob:abc');
     expect(anchor.download).toBe('data.json');
     expect(anchor.click).toHaveBeenCalledOnce();
     expect(anchor.remove).toHaveBeenCalledOnce();
     expect(revoke).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(60_000);   // iOS läser filen asynkront: länken lever en minut
     expect(revoke).toHaveBeenCalledWith('blob:abc');
   });
 });

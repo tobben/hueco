@@ -434,6 +434,25 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(learnedRows.length).toBeGreaterThan(0);
     expect(learnedRows.every((r) => r.endsWith('mastery::100'))).toBe(true);
 
+    // --- påminnelser och push (ADR 0013) ---
+    const rem0 = (await call('GET', '/api/v1/reminders', '/api/v1/reminders', { token, expect: 200 })).body as { enabled: boolean; time: string; pushAvailable: boolean; vapidPublicKey: string };
+    expect(rem0).toMatchObject({ enabled: false, time: '19:00', pushAvailable: true });
+    const EP = 'https://web.push.apple.com/contract-test-endpoint';
+    await call('PUT', '/api/v1/push/subscription', '/api/v1/push/subscription', { token, body: { endpoint: 'http://osakert.example/x', p256dh: 'a', auth: 'b' }, expect: 400 });
+    await call('PUT', '/api/v1/push/subscription', '/api/v1/push/subscription', { token, body: { endpoint: EP, p256dh: 'a' }, expect: 400 });
+    await call('PUT', '/api/v1/push/subscription', '/api/v1/push/subscription', { token, body: { endpoint: EP, p256dh: 'a', auth: 'b' }, expect: 204 });
+    await call('PUT', '/api/v1/reminders', '/api/v1/reminders', { token, body: { enabled: true, time: '24:00' }, expect: 400 });
+    const rem1 = (await call('PUT', '/api/v1/reminders', '/api/v1/reminders', { token, body: { enabled: true, time: '07:30' }, expect: 200 })).body as { enabled: boolean; time: string; devices: number };
+    expect(rem1).toMatchObject({ enabled: true, time: '07:30', devices: 1 });
+    await call('POST', '/api/v1/push/unsubscribe', '/api/v1/push/unsubscribe', { token, body: { endpoint: EP }, expect: 204 });
+    expect(((await call('GET', '/api/v1/reminders', '/api/v1/reminders', { token, expect: 200 })).body as { devices: number }).devices).toBe(0);
+    // Servern kan ha push avstängt: då 409 med kod och valet göms av klienten.
+    await fetch(`${BASE}/__mock/push`, { method: 'POST', body: JSON.stringify({ available: false }) });
+    expect(((await call('GET', '/api/v1/reminders', '/api/v1/reminders', { token, expect: 200 })).body as { pushAvailable: boolean; vapidPublicKey: unknown })).toMatchObject({ pushAvailable: false, vapidPublicKey: null });
+    expect((await call('PUT', '/api/v1/push/subscription', '/api/v1/push/subscription', { token, body: { endpoint: EP, p256dh: 'a', auth: 'b' }, expect: 409 })).body).toMatchObject({ code: 'push_unavailable' });
+    await call('PUT', '/api/v1/reminders', '/api/v1/reminders', { token, body: { enabled: true, time: '07:30' }, expect: 409 });
+    await fetch(`${BASE}/__mock/push`, { method: 'POST', body: JSON.stringify({ available: true }) });
+
     // --- hälsa ---
     await call('GET', '/healthz', '/healthz', { expect: 200 });
 

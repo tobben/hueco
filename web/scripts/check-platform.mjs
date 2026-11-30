@@ -14,8 +14,13 @@ const RULES = [
   { name: 'new Audio', re: /\bnew\s+Audio\b/, use: "player från '../platform'" },
   { name: 'Notification', re: /\bNotification\b/, use: "notifications från '../platform'" },
   { name: 'SpeechRecognition', re: /\b(?:webkit)?SpeechRecognition\b/, use: "speech från '../platform'" },
+  { name: 'navigator.share', re: /\bnavigator\s*\.\s*share\b/, use: "share från '../platform'" },
   { name: 'navigator.vibrate', re: /\bnavigator\s*\.\s*vibrate\b/, use: "haptics från '../platform'" },
-  { name: 'navigator.share', re: /\bnavigator\s*\.\s*share\b/, use: "share från '../platform'" }
+  { name: 'speechSynthesis', re: /\bspeechSynthesis\b/, use: "tts från '../platform'" },
+  { name: 'AudioContext', re: /\b(?:webkit)?AudioContext\b/, use: "player/audioGate från '../platform'" },
+  { name: 'navigator.storage', re: /\bnavigator\s*\.\s*storage\b/, use: "persistence från '../platform'" },
+  { name: 'PushManager', re: /\bPushManager\b|\bpushManager\b/, use: "notifications från '../platform'" },
+  { name: 'visibilitychange/pageshow', re: /['"`](?:visibilitychange|pageshow|pagehide)['"`]/, use: "lifecycle från '../platform'" }
 ];
 
 /** Tar bort kommentarer men behåller radnumren, så att träffar pekar rätt. Strängar lämnas orörda. */

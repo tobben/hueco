@@ -3,18 +3,27 @@
  * lagring, ljud, notiser, taligenkänning, delning och filer. `scripts/check-platform.mjs` stoppar direkt användning
  * av webbläsar-API:erna utanför `src/platform/`.
  */
-export { asyncStore, kv } from './storage';
-export type { AsyncStore, KeyValueStore } from './storage';
+export { asyncStore, isQuotaError, kv, storageHealth } from './storage';
+export type { AsyncStore, AsyncStoreOptions, KeyValueStore, StorageHealth } from './storage';
+export { persistence } from './persistence';
+export type { PersistResult } from './persistence';
+export { createLifecycle, lifecycle } from './lifecycle';
+export type { Lifecycle, LifecycleReason } from './lifecycle';
+export { audioGate, createAudioGate } from './audioGate';
+export type { AudioGate } from './audioGate';
+export { createUpdateChannel, updates, UPDATE_CHECK_INTERVAL_MS } from './updates';
+export type { UpdateChannel, UpdateState } from './updates';
 export { createWebAudioPlayer, player } from './audio';
 export type { AudioPlayer } from './audio';
 export { notifications } from './notifications';
-export type { Notifications, PermissionResult } from './notifications';
+export { createNotifications } from './notifications';
+export type { Notifications, PermissionResult, PushSubscriptionData } from './notifications';
 export { speech } from './speech';
 export type { Speech } from './speech';
 export { share } from './share';
 export type { Share, ShareData, ShareResult } from './share';
-export { files } from './files';
-export type { Files } from './files';
+export { createFiles, files } from './files';
+export type { Files, SaveResult } from './files';
 export { createHaptics, haptics } from './haptics';
 export type { Haptics, HapticsEnv, ImpactStyle, NotificationKind } from './haptics';
 export { env, isStandalone, platformName } from './env';

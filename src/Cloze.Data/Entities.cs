@@ -411,3 +411,40 @@ public class SentenceReport
     public DateTime CreatedAt { get; set; }
     public bool Resolved { get; set; }
 }
+
+/// <summary>En enhets push-prenumeration (ADR 0013). Webbpush: endpoint + nycklar. APNs/FCM (Capacitor): endpoint är enhetens token.</summary>
+public class PushSubscription
+{
+    public const string WebPush = "webpush";
+    public const string Apns = "apns";
+    public const string Fcm = "fcm";
+
+    public Guid Id { get; set; }
+    public Guid UserId { get; set; }
+    public string Kind { get; set; } = WebPush;
+    public string Endpoint { get; set; } = "";
+    public string? P256dh { get; set; }
+    public string? Auth { get; set; }
+    public string? UserAgent { get; set; }
+    public DateTime CreatedAt { get; set; }
+    /// <summary>Senast klienten bekräftade prenumerationen (appen förnyar den vid start). Äldst tas bort när gränsen nås.</summary>
+    public DateTime LastSeenAt { get; set; }
+    /// <summary>Misslyckade utskick i följd. Prenumerationen tas bort vid 404/410 från push-tjänsten (utskicket byggs senare).</summary>
+    public int FailureCount { get; set; }
+}
+
+/// <summary>Användarens val av daglig påminnelse. Tidszonen hämtas från <see cref="AppSettings.TimeZone"/>.</summary>
+public class ReminderPreference
+{
+    public const int DefaultMinute = 19 * 60;
+
+    public Guid UserId { get; set; }
+    public bool Enabled { get; set; }
+    /// <summary>Tid på dygnet i användarens tidszon, i minuter efter midnatt (0-1439).</summary>
+    public int LocalMinute { get; set; } = DefaultMinute;
+    /// <summary>Tyst läge: inga påminnelser till och med detta datum (användarens tidszon).</summary>
+    public DateOnly? PausedUntil { get; set; }
+    /// <summary>Lokalt datum då en påminnelse senast skickades. Garanterar högst ett meddelande per dag, även vid omstart eller två servrar.</summary>
+    public DateOnly? LastSentOn { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}

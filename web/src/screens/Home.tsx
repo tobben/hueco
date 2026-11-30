@@ -7,6 +7,7 @@ import { GameStrip } from '../components/GameStrip';
 import { SyncBadge } from '../components/SyncBadge';
 import { EmailBanner } from '../components/EmailBanner';
 import { InstallHint } from '../components/InstallHint';
+import { StorageWarning } from '../components/StorageWarning';
 import { LoadError } from '../components/LoadError';
 import { skipPlacement, usePlacementSkipped } from '../lib/placementSkip';
 import { CollectionProgress } from '../components/CollectionProgress';
@@ -184,6 +185,7 @@ export function Home() {
       )}
 
       <EmailBanner />
+      <StorageWarning />
       <InstallHint />
 
       {goalInfo && (

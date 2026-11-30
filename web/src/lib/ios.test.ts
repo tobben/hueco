@@ -126,6 +126,8 @@ describe('styles.css', () => {
   it('ingen egen horisontell swipe: inga touch-/pekarhanterare i källkoden', () => {
     const walk = (d: string): string[] => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? walk(p) : /\.(tsx?|css)$/.test(n) && !/\.test\./.test(n) ? [p] : []; });
     for (const f of walk(new URL('src/', root).pathname)) {
+      // audioGate låser upp ljud vid första `touchend`/`click` (iOS räknar det som gest). Det är en passiv engångslyssnare utan rörelse, ingen swipe.
+      if (/platform[\\/]audioGate\.ts$/.test(f)) continue;
       const t = readFileSync(f, 'utf8');
       expect(t, f).not.toMatch(/touchstart|touchmove|touchend|onTouch|onPointerMove|pointermove|addEventListener\('pointer(down|move)'/);
       expect(t, f).not.toMatch(/overflow-x:\s*(auto|scroll)|scroll-snap-type/);

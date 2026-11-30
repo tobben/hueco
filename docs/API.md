@@ -549,6 +549,29 @@ Egen endpoint så att `GET /stats`, som Hem anropar, inte får en extra fråga.
 `accents` är `forgiving` (standard) eller `strict` (se *Rättning*); annat värde ger `400`, utelämnat värde i `PUT` lämnar valet oförändrat.
 `weeklyDays` 1–7 (veckomål, standard 4); utanför intervallet ger `400`, och utelämnat värde i `PUT` lämnar det oförändrat (som `accents`), så en äldre klient återställer det inte.
 
+## Dagliga påminnelser och push (E13-06, ADR 0013)
+
+Av som standard (`Push__Enabled=false`). Utskicket är inte byggt än; prenumerationer och val lagras.
+
+### GET /api/v1/reminders · PUT /api/v1/reminders
+
+```json
+{ "enabled": true, "time": "19:00", "timeZone": "Europe/Stockholm", "pausedUntil": null,
+  "pushAvailable": true, "vapidPublicKey": "BNcRdre…", "devices": 1 }
+```
+
+`PUT` tar `{ "enabled": true, "time": "07:30", "pausedUntil": "2026-12-05" }`. `time` är `HH:mm` i användarens tidszon (hämtas från `/settings`; ändras inte här). `pausedUntil` (ÅÅÅÅ-MM-DD, högst 365 dagar fram) är tyst läge;
+utelämnat eller passerat datum betyder ingen paus. `pushAvailable=false` och `vapidPublicKey=null` när servern har push avstängt: klienten döljer valet, och `PUT` svarar `409 push_unavailable`. Ogiltig tid eller datum ger `400`.
+
+### PUT /api/v1/push/subscription
+
+`{ "endpoint": "https://web.push.apple.com/…", "p256dh": "…", "auth": "…", "kind": "webpush" }` → `204`. Upsert på `endpoint` (unik över alla användare; en delad enhet flyttas till senaste användaren). Högst 10 enheter per användare
+(den som setts längst tillbaka tas bort). `kind` är `webpush` (standard, kräver https-endpoint och båda nycklarna), `apns` eller `fcm` (då är `endpoint` enhetens token). `400` vid ogiltig indata, `409 push_unavailable` om push är avstängt.
+
+### POST /api/v1/push/unsubscribe
+
+`{ "endpoint": "…" }` → `204`, alltid (även för en okänd endpoint). Tar bara bort användarens egna prenumerationer.
+
 ## Egna anteckningar, dölj och rapportera mening
 
 * `PUT /api/v1/cards/{clozeId}/note` `{ "text": "…" }` → `204`. Trimmas. Tom text raderar anteckningen. Högst 500 tecken (`400`). `404` om meningen

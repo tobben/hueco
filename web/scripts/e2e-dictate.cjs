@@ -27,7 +27,7 @@ const FAKE_SYNTH = () => {
   window.SpeechSynthesisUtterance = function (text) { this.text = text; this.lang = ''; this.rate = 1; this.voice = null; };
   Object.defineProperty(window, 'speechSynthesis', {
     value: {
-      speak(u) { window.__spoken.push({ text: u.text, lang: u.lang, rate: u.rate }); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 20); }, 5); },
+      speak(u) { if (u.text.trim()) window.__spoken.push({ text: u.text, lang: u.lang, rate: u.rate }); setTimeout(() => { u.onstart?.(); setTimeout(() => u.onend?.(), 20); }, 5); },
       cancel() {}, getVoices: () => voices,
     },
   });
@@ -201,7 +201,11 @@ const noAccents = (t) => t.normalize('NFD').replace(/[́̈]/g, '').normalize('NF
     await p.waitForSelector('#dictation');
     ok((await p.locator('body').innerText()).includes('fortsätter där du slutade') && new URL(p.url()).pathname === '/runda/dictate', 'omladdad runda återupptas i samma läge');
     await sleep(400);
-    ok((await p.evaluate(() => window.__spoken.at(-1)?.text)) === c2.before + c2.answer + c2.after, 'och det återupptagna kortet läses upp');
+    // Efter en omladdning har ingen gest skett (iOS tillåter då ingen uppläsning): kortet läses upp först när man trycker.
+    ok((await p.evaluate(() => window.__spoken.length)) === 0 || (await p.evaluate(() => window.__spoken.at(-1)?.text)) !== c2.before + c2.answer + c2.after, 'det återupptagna kortet läses inte upp av sig självt före första trycket (iOS)');
+    await p.getByRole('button', { name: /Spela (upp|igen)/ }).first().click();
+    await sleep(300);
+    ok((await p.evaluate(() => window.__spoken.at(-1)?.text)) === c2.before + c2.answer + c2.after, 'och det återupptagna kortet läses upp när man trycker spela');
 
     // ================================================================ 6) ett ord fel (almost), accent-fel och Visa text, på de kort som passar
     let idx = 2;

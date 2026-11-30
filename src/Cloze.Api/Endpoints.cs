@@ -129,6 +129,32 @@ public static class Endpoints
                     : Results.NotFound(new ErrorDto("Clozen finns inte.")))
             .WithTags("Övning").RequireRateLimiting(writes).Produces<KnownResponse>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
+        // Push och daglig påminnelse (ADR 0013). Prenumerationer och val är privata; utskicket är en senare etapp.
+        static IResult PushOutcome(PushService.Outcome o) => o switch
+        {
+            PushService.Outcome.Ok => Results.NoContent(),
+            PushService.Outcome.Invalid i => Results.BadRequest(new ErrorDto(i.Error)),
+            _ => Results.Json(new ErrorDto("Påminnelser är inte påslagna på servern.", "push_unavailable"), statusCode: StatusCodes.Status409Conflict),
+        };
+        api.MapGet("/reminders", async (PushService push, CancellationToken ct) => Results.Ok(await push.GetReminderAsync(ct)))
+            .WithTags("Påminnelser").Produces<ReminderDto>();
+        api.MapPut("/reminders", async (ReminderRequest r, PushService push, CancellationToken ct) =>
+            {
+                var (outcome, dto) = await push.SetReminderAsync(r.Enabled, r.Time, r.PausedUntil, ct);
+                return dto is not null ? Results.Ok(dto) : PushOutcome(outcome);
+            }).WithTags("Påminnelser").RequireRateLimiting(writes).RejectDemoAccount()
+            .Produces<ReminderDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(409).Produces<ErrorDto>(429);
+        api.MapPut("/push/subscription", async (PushSubscriptionRequest r, HttpContext http, PushService push, CancellationToken ct) =>
+                PushOutcome(await push.SubscribeAsync(r.Kind, r.Endpoint, r.P256dh, r.Auth, http.Request.Headers.UserAgent.ToString(), ct)))
+            .WithTags("Påminnelser").RequireRateLimiting(writes).RejectDemoAccount()
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(409).Produces<ErrorDto>(429);
+        api.MapPost("/push/unsubscribe", async (PushUnsubscribeRequest r, PushService push, CancellationToken ct) =>
+            {
+                await push.UnsubscribeAsync(r.Endpoint, ct);
+                return Results.NoContent();
+            }).WithTags("Påminnelser").RequireRateLimiting(writes)
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(429);
+
         var explain = api.MapGroup("/explain").WithTags("Förklaringar");
 
         explain.MapGet("/status", async (ExplainService svc, CancellationToken ct) => Results.Ok(await svc.StatusAsync(ct)))

@@ -200,8 +200,9 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     console.log('--- aria-snapshot av arket ---\n' + sheetSnap + '\n---');
     ok(/dialog "vives"/.test(sheetSnap) && /heading "vives"/.test(sheetSnap) && /button "Stäng ordboken"/.test(sheetSnap), 'aria-snapshot: dialog med namnet vives, rubrik och Stäng-knapp');
     const close = p.getByRole('button', { name: 'Stäng ordboken' });
-    const cb = await close.boundingBox();
-    ok(cb.width >= 44 && cb.height >= 44, `stängknappen är minst 44 × 44 px (${Math.round(cb.width)} × ${Math.round(cb.height)})`);
+    // Layoutmått (påverkas inte av arkets in-animation); boundingBox skalas av transformen och kan ge 43,x mitt i rörelsen.
+    const [closeW, closeH] = await close.evaluate((e) => [e.offsetWidth, e.offsetHeight]);
+    ok(closeW >= 44 && closeH >= 44, `stängknappen är minst 44 × 44 px (${closeW} × ${closeH})`);
     const lb = await link.boundingBox();
     ok(lb.height >= 44, `"Visa på Wiktionary" har tryckyta på minst 44 px i höjd (${Math.round(lb.height)})`);
     await sleep(350);

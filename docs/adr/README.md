@@ -16,4 +16,5 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0009](0009-forlatande-rattning.md) | Förlåtande rättning: stavfel, accentläge och alternativ | Beslutad |
 | [0010](0010-streakskydd.md) | Streakskydd, nivåer och prestationer, härledda ur historiken | Beslutad |
 | [0012](0012-ordslagning-och-tackning.md) | Ordslagning (Wiktionary, CC BY-SA 3.0) och ordförrådstäckning (frekvenser ur undertexter) | Beslutad |
+| [0013](0013-dagliga-paminnelser-webbpush-och-apns.md) | Dagliga påminnelser: webbpush nu (prenumerationer och val byggda, utskicket inte), APNs/FCM via Capacitor sedan | Beslutad som design |
 | [0011](0011-grammatikspar.md) | Grammatikspår: morfologi i datat, egna samlingar, distraktorer av samma verb, svagpunkter | Beslutad |

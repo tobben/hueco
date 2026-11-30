@@ -1,6 +1,6 @@
 import { clearRound } from './roundResume';
 import { api, ApiError } from '../api';
-import { asyncStore } from '../platform';
+import { asyncStore, persistence } from '../platform';
 import { getAuth } from './auth';
 import { EMAIL_NOT_VERIFIED } from './gate';
 import type { ReviewRequest } from './types';
@@ -16,8 +16,16 @@ export type QueueItem =
   | { id: string; kind: 'review'; body: ReviewRequest; createdAt: number; userId: string }
   | { id: string; kind: 'known'; clozeId: number; createdAt: number; userId: string };
 
-const queue = asyncStore('hueco', 'queue');
 const cache = asyncStore('hueco-cache', 'kv');
+/**
+ * Offline-kön är det enda som inte får tappas. Blir lagringen full (iOS har snäv kvot) frigörs först de cachade rundorna,
+ * som går att hämta igen; kön rörs aldrig. Går det ändå inte att skriva ligger posten kvar i minnet (`storageHealth` varnar).
+ */
+const queue = asyncStore('hueco', 'queue', {
+  onQuotaExceeded: async () => {
+    for (const k of await cache.keys()) await cache.del(k);
+  }
+});
 
 const EVENT = 'hueco:queue';
 const notify = () => {
@@ -30,9 +38,13 @@ export function newId(): string {
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
-export async function enqueue(item: QueueItem) {
-  await queue.set(item.id, item);
+/** Köar en post. Returnerar true om den lagrats varaktigt, false om den bara ligger i minnet (privat läge, full lagring). */
+export async function enqueue(item: QueueItem): Promise<boolean> {
+  const durable = await queue.set(item.id, item);
   notify();
+  // Nu finns något värt att skydda: be om beständig lagring (iOS rensar annars efter ~7 dagar utan besök, om appen inte är installerad).
+  void persistence.request();
+  return durable;
 }
 
 /** Tar bort en köad post som ännu inte skickats (till exempel när användaren ångrar ett offline-svar). Sant om den fanns. */
@@ -98,16 +110,22 @@ const DEFAULT_RETRY_SECONDS = 5;
 const MAX_RETRY_SECONDS = 65;
 
 let flushing = false;
+let flushStartedAt = 0;
+let flushRun = 0;
+/** En tömning som hängt längre än så här (iOS fryser en pågående fetch när appen suspenderas) får ersättas av en ny. */
+export const FLUSH_STALE_MS = 2 * 60 * 1000;
 /**
  * Skickar kön i ordning. Stannar vid nätverksfel och utloggning; kastar bort objekt som servern nekar (4xx).
  * 429 (för många anrop) är undantaget: svaret är inte fel, så klienten väntar Retry-After och försöker samma post igen.
  * Efter några försök i följd stannar den och lämnar resten i kön till nästa tömning. Inget svar kastas bort på grund av 429.
  */
 export async function flushQueue(): Promise<number> {
-  if (flushing) return 0;
+  if (flushing && Date.now() - flushStartedAt < FLUSH_STALE_MS) return 0;
   const userId = getAuth().user?.id;
   if (!userId) return 0; // utloggad: inget skickas, kön ligger kvar
   flushing = true;
+  flushStartedAt = Date.now();
+  const run = ++flushRun;
   let sent = 0;
   try {
     for (const it of await all()) {
@@ -117,6 +135,7 @@ export async function flushQueue(): Promise<number> {
         continue;
       }
       if (owner !== userId) continue; // någon annans: rör inte
+      if (run !== flushRun) break; // en nyare tömning har tagit över efter en frysning
       if (getAuth().user?.id !== userId) break; // användaren byttes eller loggades ut under tiden
       try {
         for (let attempt = 0; ; attempt++) {
@@ -145,7 +164,7 @@ export async function flushQueue(): Promise<number> {
       }
     }
   } finally {
-    flushing = false;
+    if (run === flushRun) flushing = false;
     notify();
   }
   return sent;

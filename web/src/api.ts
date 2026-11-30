@@ -18,6 +18,8 @@ import type {
   KnownResponse,
   Me,
   Mode,
+  Reminder,
+  ReminderUpdate,
   ReviewRequest,
   ReviewResponse,
   ServerSettings,
@@ -321,6 +323,13 @@ export const api = {
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
   about: () => req<About>(`${V1}/about`),
+  /** Daglig påminnelse (ADR 0013). `pushAvailable` är falskt när servern har push avstängt. */
+  reminders: () => req<Reminder>(`${V1}/reminders`),
+  saveReminder: (r: ReminderUpdate) => req<Reminder>(`${V1}/reminders`, { method: 'PUT', body: JSON.stringify(r) }),
+  subscribePush: (s: { endpoint: string; p256dh: string; auth: string }) =>
+    req<void>(`${V1}/push/subscription`, { method: 'PUT', body: JSON.stringify({ ...s, kind: 'webpush' } satisfies Schemas['PushSubscriptionRequest']) }),
+  unsubscribePush: (endpoint: string) =>
+    req<void>(`${V1}/push/unsubscribe`, { method: 'POST', body: JSON.stringify({ endpoint } satisfies Schemas['PushUnsubscribeRequest']) }),
   /** Ordslagning (E3). Ett okänt ord ger 404 med koden `unknown_word`; gränsen är 60 uppslag per minut. */
   lookup: (word: string) => req<Lookup>(`${V1}/lookup?word=${encodeURIComponent(word)}${course(false)}`),
 
