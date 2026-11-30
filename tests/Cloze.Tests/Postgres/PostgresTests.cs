@@ -62,6 +62,7 @@ public sealed class PgApiFactory(string connectionString, Action<IServiceCollect
             ["Database:MigrateOnStartup"] = "true",
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = "10000",
+            ["Explain:MaxConcurrent"] = "64",
             ["Auth:RefreshReuseGraceSeconds"] = "0",   // strikt stöldupptäckt i dessa tester (marginalen testas separat med styrd klocka)
         }));
         if (configure is not null) builder.ConfigureServices(configure);
@@ -273,6 +274,7 @@ public class PostgresTests
         });
         f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 3));
         var (http, auth) = await f.RegisterAsync("exp@example.se");
+        f.Seed(db => db.Users.Single(u => u.Id == auth.User.Id).EmailVerifiedAt = DateTime.UtcNow);   // förklaringar kräver bekräftad e-post
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => http.PostAsJsonAsync("/api/v1/explain", new { clozeId = 1, language = "sv" })));
 
@@ -280,6 +282,30 @@ public class PostgresTests
         Assert.Equal(1, f.Query(db => db.Explanations.Count(e => e.ClozeId == 1 && e.Language == "sv")));   // exakt en delad förklaring
         // Varje faktiskt LLM-anrop kostade och loggades, även de som förlorade kapplöpningen.
         Assert.Equal(fake.Calls.Count, f.Query(db => db.LlmUsages.IgnoreQueryFilters().Count(u => u.UserId == auth.User.Id)));
+    }
+
+    [SkippableFact]
+    public async Task Parallel_explanations_on_real_postgres_respect_the_daily_limit()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        var fake = new FakeExplainer { EnabledFlag = true };
+        using var f = new PgApiFactory(pg.ConnectionString, s =>
+        {
+            s.RemoveAll<Cloze.Api.Explain.IExplainer>();
+            s.AddSingleton<Cloze.Api.Explain.IExplainer>(fake);
+            s.Configure<Cloze.Api.Explain.ExplainOptions>(o => o.DailyLimitPerUser = 3);
+        });
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 15));
+        var (http, auth) = await f.RegisterAsync("kvot@example.se");
+        f.Seed(db => db.Users.Single(u => u.Id == auth.User.Id).EmailVerifiedAt = DateTime.UtcNow);
+
+        var results = await Task.WhenAll(Enumerable.Range(1, 15).Select(i => http.PostAsJsonAsync("/api/v1/explain", new { clozeId = i, language = "sv" })));
+
+        Assert.Equal(3, results.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(12, results.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
+        Assert.Equal(3, fake.Calls.Count);                                   // bara 3 anrop till leverantören
+        Assert.Equal(3, f.Query(db => db.LlmUsages.IgnoreQueryFilters().Count(u => u.UserId == auth.User.Id)));
     }
 
     [SkippableFact]

@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Minsta möjliga rättigheter för GITHUB_TOKEN: jobben behöver bara läsa koden.
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest

@@ -683,6 +683,8 @@ const server = http.createServer(async (req, res) => {
     const b = await readBody(req);
     const language = b?.language ?? 'sv';
     if (!b || !['sv', 'en'].includes(language)) return send(400, { error: 'Okänt språk.' });
+    // Kostnadsbärande: servern kräver bekräftad e-post för förklaringar oavsett Auth:RequireVerifiedEmail.
+    if (!user.emailVerifiedAt) return send(403, { error: 'Bekräfta din e-postadress först.', code: 'email_not_verified' });
     const c = cloze.find((x) => x.clozeId === b.clozeId);
     if (!c) return send(404, { error: 'Okänd cloze.' });
     const key = `${language}:${c.clozeId}`;

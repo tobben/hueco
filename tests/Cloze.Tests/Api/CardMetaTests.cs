@@ -255,7 +255,7 @@ public class CardMetaTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true };
         f.Init(db => Seed.Clozes(db, 6));
-        var u = await f.RegisterAsync();
+        var u = await f.RegisterVerifiedAsync();
         await u.Http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = 1, mode = "type", answer = "ord1", elapsedMs = 2000 });
         await Note(u.Http, 1, "anteckning");
         await u.Http.PostAsync("/api/v1/cards/2/hide", null);

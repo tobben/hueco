@@ -67,6 +67,7 @@ describe('dagligt mål', () => {
 describe('AI-förklaring', () => {
   it('felmeddelandena är tydliga för 429, 501, 502 och offline', () => {
     expect(L.explainErrorMessage(new ApiError('x', 429, false, 'limit_reached'))).toMatch(/gräns är nådd.*redan hämtade/i);
+    expect(L.explainErrorMessage(new ApiError('Många förklaringar skapas just nu.', 429, false, 'busy'))).toBe('Många förklaringar skapas just nu.');
     expect(L.explainErrorMessage(new ApiError('x', 501, false, 'feature_disabled'))).toMatch(/avstängda/);
     expect(L.explainErrorMessage(new ApiError('x', 502, false, 'explain_failed'))).toMatch(/inte skapas/);
     expect(L.explainErrorMessage(new ApiError('x', 0, true))).toBe(L.NEEDS_NETWORK);

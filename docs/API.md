@@ -50,9 +50,14 @@ Den första registreringen på en databas med data från före konton **övertar
 ```
 
 ### PUT /api/v1/me
-`{ "displayName": "Tobias" }` → `200` samma som GET.
+`{ "displayName": "Tobias" }` → `200` samma som GET. Visningsnamn: högst 50 tecken, inga radbrytningar, styrtecken eller osynliga tecken (`400`), blanksteg normaliseras.
+Samma regler gäller `displayName` vid registrering. Namnet läggs aldrig i mejl.
+
+**Hastighetsgränser.** `POST /reviews`, `POST /reviews/{id}/undo` och `/cards/{id}/note|hide|report|known` delar en gräns per användare (standard 120 per minut,
+`Security:UserRateLimitPerMinute`). Över gränsen svarar servern `429 { "code": "rate_limited" }` med rubriken `Retry-After` (sekunder). Klientens offlinekö väntar och försöker igen.
 
 ### GET /api/v1/me/export
+Högst en per minut och användare: `429` med `Retry-After` därefter.
 → `200` en JSON-fil med **allt** som hör till användaren: profil, inställningar, kort, alla repetitioner, anteckningar (`notes`), dolda meningar
 (`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) och användning av kostnadsbärande funktioner (`llmUsage`).
 
@@ -322,8 +327,10 @@ och visa den som ett hjälpmedel, inte som facit. Förklaringen innehåller aldr
 `{ "text": "…", "language": "sv", "cached": false, "aiGenerated": true, "remainingToday": 27 }`
 
 * `400` okänt språk. `404` okänd mening eller kurs användaren inte är inskriven i.
+* `403 { "code": "email_not_verified" }` om e-posten inte är bekräftad. Gäller alltid för förklaringar, även när `Auth:RequireVerifiedEmail` är av.
 * `501 { "code": "feature_disabled" }` när funktionen är avstängd och förklaringen inte redan är cachad.
 * `429 { "code": "limit_reached" }` när dagens gräns är nådd (cachade förklaringar går fortfarande att hämta).
+* `429 { "code": "global_limit_reached" }` när den globala dygnsgränsen (alla användare) är nådd, och `429 { "code": "busy" }` när för många förklaringar skapas just nu. Försök igen senare.
 * `502 { "code": "explain_failed" }` om modellen inte svarade. Misslyckade försök räknas inte mot gränsen och inga detaljer läcker ut.
 
 ## Placeringstest

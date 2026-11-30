@@ -28,7 +28,9 @@ export class ApiError extends Error {
     public status: number,
     public network = false,
     /** Maskinläsbar felkod från servern, till exempel `invalid_token` eller `email_not_verified`. */
-    public code: string | null = null
+    public code: string | null = null,
+    /** Sekunder att vänta enligt serverns Retry-After (vid 429), annars null. */
+    public retryAfter: number | null = null
   ) {
     super(message);
   }
@@ -73,7 +75,14 @@ async function detail(res: Response): Promise<string> {
 /** Bygger ett ApiError ur ett felsvar och behåller serverns felkod. */
 async function toError(res: Response, overrides: Record<number, string> = {}): Promise<ApiError> {
   const b = await errorBody(res);
-  return new ApiError(overrides[res.status] ?? (b.error || `Servern svarade ${res.status}.`), res.status, false, b.code);
+  const retry = Number(res.headers.get('Retry-After'));
+  return new ApiError(
+    overrides[res.status] ?? (b.error || `Servern svarade ${res.status}.`),
+    res.status,
+    false,
+    b.code,
+    Number.isFinite(retry) && retry > 0 ? retry : null
+  );
 }
 
 /** Sätter spärren om servern kräver bekräftad e-post. Läser en kopia, så att svaret fortfarande går att läsa. */

@@ -209,13 +209,18 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | `Auth__RequireVerifiedEmail` | `false` | Kräv bekräftad e-post. **Slå på innan registrering öppnas för andra.** |
 | `Auth__RateLimitPerMinute` | `10` | Inloggningsförsök per minut och IP |
 | `Auth__AdoptLegacyData` | `true` | Första kontot övertar data från före konton |
-| `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion** (`log` skriver länkar i loggen). |
+| `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion, och där startar bara `smtp`** (`log` skriver länkar för verifiering och återställning i loggen). |
+| `Email__AllowLogProviderInProduction` | `false` | Tillåter `log` i produktion, uttryckligen och bara för prov |
 | `Email__SmtpHost/Port/User/Password`, `Email__From` | | SMTP |
 | `Security__TrustForwardedHeaders` | `false` | Använd klient-IP från `X-Forwarded-For`. Bara bakom en proxy du kontrollerar. |
 | `Security__ConnectSources`, `Security__MediaSources` | tomt | Extra källor i CSP (API på annan adress, ljud-CDN) |
 | `Explain__Provider` | tomt (av) | `anthropic` slår på AI-förklaringar |
 | `Explain__ApiKey` | | Anthropic-nyckel. Sätt aldrig i koden. |
 | `Explain__DailyLimitPerUser` | `30` | Nya förklaringar per användare och dygn |
+| `Explain__GlobalDailyLimit` | `1000` | Nya förklaringar totalt för alla användare per 24 timmar (kostnadstak) |
+| `Explain__MaxConcurrent` | `4` | Samtidiga anrop till leverantören totalt (fler får `429 busy`) |
+| `Security__UserRateLimitPerMinute` | `120` | Skrivande anrop per minut och inloggad användare (svar, anteckning, dölj, rapportera, ångra) |
+| `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare |
 | `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
 
 ## Konton och säkerhet
@@ -235,8 +240,15 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 * **Säkerhetsrubriker:** `nosniff`, `X-Frame-Options`, strikt CSP på PWA:n, `Cache-Control: no-store` på API:t, HSTS i produktion, begränsad body-storlek.
 * **Samtidighet:** kort har optimistisk versionskontroll, så samtidiga repetitioner (offline-kön, dubbeltryck) aldrig skriver över varandra.
 * **Inte byggt än** (se backloggen): extern inloggningsleverantör (E11-12) och kvoter för TTS.
-* **AI-förklaringar** (valfria, `Explain__Provider=anthropic`): cachas per mening, delas av alla, har dagsgräns per användare och skickar aldrig något om användaren till modellen.
-  Anropet mot Anthropic är bara testat mot ett fejkat svar, inte mot riktiga API:t.
+* **AI-förklaringar** (valfria, `Explain__Provider=anthropic`): cachas per mening, delas av alla och skickar aldrig något om användaren till modellen.
+  Kostnaden är skyddad i flera led (ADR 0006): kvoten **reserveras före anropet** (samtidiga anrop kan inte köra om gränsen), dagsgräns per användare,
+  global gräns över alla användare, tak för samtidiga leverantörsanrop, och funktionen **kräver bekräftad e-post** även när `Auth__RequireVerifiedEmail=false`.
+  Misslyckade anrop frigör sin reservation. Anropet mot Anthropic är bara testat mot ett fejkat svar, inte mot riktiga API:t.
+* **Mejl innehåller aldrig visningsnamnet** (hälsningen är "Hej!"), eftersom de går till en adress som kan tillhöra någon annan. Visningsnamn får vara högst 50
+  tecken utan radbrytningar, styrtecken eller osynliga tecken, och blanksteg normaliseras.
+* **Hastighetsgränser:** `/auth/*` per IP, skrivande endpoints per användare (generös gräns, offlinekön väntar `Retry-After` vid 429 och tappar inget svar) och
+  `/me/export` högst en per minut och användare. Alla 429 har `Retry-After` och en svensk text.
+* **Container:** körs som icke-privilegierad användare (`app`), inte root. OpenAPI-specen (`/openapi/v1.json`) serveras bara i utveckling. Okända `/api/*`-vägar ger JSON-404.
 
 ## Teknikval och prestanda
 

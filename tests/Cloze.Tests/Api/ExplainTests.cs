@@ -20,7 +20,7 @@ public class ExplainTests
     {
         using var f = new ApiFactory();
         f.Init(db => Seed.Clozes(db, 3));
-        var http = (await f.RegisterAsync()).Http;
+        var http = (await f.RegisterVerifiedAsync()).Http;
 
         Assert.False(J(await http.GetAsync("/api/v1/explain/status")).GetProperty("enabled").GetBoolean());
         var r = await Ask(http, 1);
@@ -34,8 +34,8 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true };
         f.Init(db => Seed.Clozes(db, 3));
-        var a = await f.RegisterAsync("a@example.se", name: "Alva Andersson");
-        var b = await f.RegisterAsync("b@example.se");
+        var a = await f.RegisterVerifiedAsync("a@example.se", name: "Alva Andersson");
+        var b = await f.RegisterVerifiedAsync("b@example.se");
 
         var first = J(await Ask(a.Http, 1));
         Assert.False(first.GetProperty("cached").GetBoolean());
@@ -59,7 +59,7 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true };
         f.Init(db => Seed.Clozes(db, 2));
-        var u = await f.RegisterAsync("hemlig.person@example.se", name: "Hemlig Person");
+        var u = await f.RegisterVerifiedAsync("hemlig.person@example.se", name: "Hemlig Person");
         await Ask(u.Http, 1);
 
         var call = Assert.Single(f.Explainer.Calls);
@@ -78,7 +78,7 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true };
         f.Init(db => Seed.Clozes(db, 2));
-        var http = (await f.RegisterAsync()).Http;
+        var http = (await f.RegisterVerifiedAsync()).Http;
 
         Assert.Contains("(sv)", J(await Ask(http, 1, "sv")).GetProperty("text").GetString());
         Assert.Contains("(en)", J(await Ask(http, 1, "EN")).GetProperty("text").GetString());   // skiftlägesokänsligt
@@ -99,7 +99,7 @@ public class ExplainTests
             db.Words.Add(new Word { Id = 9100, CourseId = 2, Lemma = "pain", Form = "pain", FrequencyRank = 5, PartOfSpeech = "NOUN" });
             db.Clozes.Add(new Cloze.Data.Cloze { Id = 9100, SentenceId = 9100, WordId = 9100, CharStart = 11, CharLength = 4, Answer = "pain", Collection = "t", Rank = 1, Distractors = ["a", "b", "c"] });
         });
-        var http = (await f.RegisterAsync()).Http;
+        var http = (await f.RegisterVerifiedAsync()).Http;
 
         Assert.Equal(HttpStatusCode.NotFound, (await Ask(http, 424242)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await Ask(http, 9100)).StatusCode);   // franska: inte inskriven
@@ -111,7 +111,7 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true, ExplainDailyLimit = 2 };
         f.Init(db => Seed.Clozes(db, 6));
-        var http = (await f.RegisterAsync()).Http;
+        var http = (await f.RegisterVerifiedAsync()).Http;
 
         Assert.Equal(2, J(await http.GetAsync("/api/v1/explain/status")).GetProperty("remainingToday").GetInt32());
         Assert.Equal(1, J(await Ask(http, 1)).GetProperty("remainingToday").GetInt32());
@@ -136,8 +136,8 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true, ExplainDailyLimit = 1 };
         f.Init(db => Seed.Clozes(db, 4));
-        var a = await f.RegisterAsync("a@example.se");
-        var b = await f.RegisterAsync("b@example.se");
+        var a = await f.RegisterVerifiedAsync("a@example.se");
+        var b = await f.RegisterVerifiedAsync("b@example.se");
 
         Assert.Equal(HttpStatusCode.OK, (await Ask(a.Http, 1)).StatusCode);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await Ask(a.Http, 2)).StatusCode);
@@ -150,7 +150,7 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true, ExplainDailyLimit = 3 };
         f.Init(db => Seed.Clozes(db, 2));
-        var http = (await f.RegisterAsync()).Http;
+        var http = (await f.RegisterVerifiedAsync()).Http;
         f.Explainer.Throw = new HttpRequestException("Anthropic API svarade 529.");
 
         var r = await Ask(http, 1);
@@ -170,7 +170,7 @@ public class ExplainTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true };
         f.Init(db => Seed.Clozes(db, 3));
-        var a = await f.RegisterAsync("a@example.se");
+        var a = await f.RegisterVerifiedAsync("a@example.se");
         await Ask(a.Http, 1);
         await Ask(a.Http, 2);
 

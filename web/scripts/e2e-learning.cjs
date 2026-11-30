@@ -95,6 +95,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // ---------------------------------------------------------------- 1) placeringstest
   await register('lars@example.com', 'Lars');
+  // Förklaringar kräver bekräftad e-post (kostnadsskydd, även när sajten inte kräver det): bekräfta via mockens mejl.
+  const larsMail = (await (await fetch(`http://127.0.0.1:${MOCK}/__mock/mails?to=lars%40example.com`)).json()).filter((m) => m.purpose === 'verify-email').at(-1);
+  await fetch(`${api}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: larsMail.token }) });
   ok(await p.getByTestId('placement-card').isVisible(), 'Hem: kortet "Hitta din nivå" visas när inget test är gjort');
   ok((await bodyText()).includes('Dagens mål: 0 av 100 poäng'), 'Hem: dagens mål visas som "0 av 100 poäng"');
   ok(await p.getByRole('button', { name: 'Träna mina svåra ord' }).isVisible(), 'Hem: "Träna mina svåra ord" visas när det finns svåra ord');

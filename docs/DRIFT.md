@@ -7,13 +7,20 @@ Praktisk handbok för att köra Hueco. Allt här är provat där det står, anna
 ```bash
 cp .env.example .env
 # Redigera .env: POSTGRES_PASSWORD, HUECO_SIGNING_KEY (openssl rand -base64 48), HUECO_PUBLIC_URL,
-# och e-post (EMAIL_PROVIDER=smtp + EMAIL_SMTP_HOST m.fl.)
+# och e-post: EMAIL_PROVIDER måste väljas (smtp + EMAIL_SMTP_HOST m.fl.), compose startar inte med tomt värde
 docker compose up -d --build
 ```
 
+* **E-postleverantör:** i Production startar API:t bara med `smtp`. `log` (länkar för verifiering och återställning hamnar i API-loggen) nekas med ett felmeddelande,
+  om du inte uttryckligen sätter `EMAIL_ALLOW_LOG_IN_PRODUCTION=true` (bara för prov).
+* **Containern körs som användaren `app` (uid 1654), inte root.** Ljudmappen `./work/audio` monteras skrivskyddad och måste vara läsbar för andra än ägaren på värden
+  (`chmod -R a+rX work/audio`). Annars saknas ljudet utan att något fel visas.
+
 * Databasen migreras automatiskt vid uppstart. API:t och PWA:n svarar på porten `8080`. `GET /healthz` ger `{"status":"ok"}`.
 * **Provat:** API:t, migrationer från tom databas och från äldre schema, PWA:n via API:t, mot riktig Postgres 16.
-  **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server.
+  **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server. Det gäller även
+  ändringen till icke-root i `Dockerfile`: den är granskad och `dotnet publish`-utdata är kontrollerat läsbart för alla, men själva bygget och starten som `app` är **inte provkörda**.
+  Prova `docker compose up -d --build` och `docker compose logs api` innan du litar på den.
 * Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se` och registrera dig med den adressen. Rollen ligger i inloggningen, så logga ut och in igen om du ändrar den.
 
 ## 2. Innehåll (import)
@@ -65,17 +72,31 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 | Någon ber om sin data / radering | Användaren gör det själv i appen (Inställningar → Konto). Export och radering är fullständiga och testade |
 | Dålig mening rapporterad | `/admin/rapporter` (roll admin): stäng av meningen för alla |
 
-## 7. Felsökning
+## 7. Kostnadsskydd och gränser
+
+* **AI-förklaringar:** `EXPLAIN_DAILY_LIMIT` (per användare och dygn, standard 30), `EXPLAIN_GLOBAL_DAILY_LIMIT` (alla användare, rullande 24 timmar, standard 1000)
+  och `EXPLAIN_MAX_CONCURRENT` (samtidiga leverantörsanrop, standard 4). Den globala gränsen är ditt tak för kostnaden: sänk den om du öppnar registreringen.
+  Användarna måste ha bekräftat sin e-post för att kunna skapa nya förklaringar. Kvoten reserveras före anropet som en rad i `LlmUsages`; en rad som blev kvar
+  efter en krasch räknas som använd (försiktigt). Kostnad per dygn: `select count(*), sum("InputTokens"), sum("OutputTokens") from "LlmUsages" where "Kind"='explain' and "At" > now() - interval '24 hours';`
+* **Skrivande anrop:** `HUECO_USER_RATE_LIMIT` (standard 120 per minut och användare). Appens offlinekö väntar `Retry-After` och försöker igen, så en gräns
+  som sätts för lågt ger bara långsammare synk, inte tappade svar. `/me/export` är begränsad till en per minut och användare.
+* **OpenAPI** (`/openapi/v1.json`) serveras bara i Development. `scripts/gen-openapi.sh` kör Development och påverkas inte.
+
+## 8. Felsökning
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true`) så att alla ser ut att komma från proxyn.
-* **Återställningsmejl kommer inte:** `EMAIL_PROVIDER` står kvar på `log` (länkarna hamnar i API-loggen, `docker compose logs api`), eller SMTP-uppgifterna är fel. Fel vid sändning loggas men visas aldrig för användaren.
-* **`API:t startar inte i produktion`:** `Auth__SigningKey` (minst 32 tecken) eller `Email__Provider` saknas, med avsikt.
+* **Återställningsmejl kommer inte:** SMTP-uppgifterna är fel (eller `EMAIL_ALLOW_LOG_IN_PRODUCTION=true` med `log`: länkarna hamnar då i API-loggen, `docker compose logs api`). Fel vid sändning loggas men visas aldrig för användaren.
+* **`API:t startar inte i produktion`:** `Auth__SigningKey` (minst 32 tecken) eller `Email__Provider` saknas, eller `Email__Provider` är `log` utan `Email__AllowLogProviderInProduction=true`, med avsikt.
+* **Användare får 429 på svar:** `Security__UserRateLimitPerMinute` är satt för lågt. Svaret har `Retry-After`.
+* **Förklaring ger 403 `email_not_verified`:** användaren har inte bekräftat sin e-post (krävs för förklaringar). `429 busy` / `global_limit_reached`: se avsnitt 7.
 * **Alla loggas ut efter omstart:** signeringsnyckeln är inte satt, och en tillfällig används (bara tillåtet i utveckling).
 * **Tomt i appen:** databasen har inget innehåll ännu, kör importen (avsnitt 2).
 
-## 8. Checklista innan registreringen öppnas för andra
+## 9. Checklista innan registreringen öppnas för andra
 
 - [ ] E-postleverans provad mot en riktig SMTP-server, `Auth__RequireVerifiedEmail=true`.
+- [ ] `EXPLAIN_GLOBAL_DAILY_LIMIT` satt till ett tak du är beredd att betala för.
+- [ ] `docker compose up -d --build` provat så att containern startar som icke-root och når ljudmappen.
 - [ ] TLS och `HUECO_TRUST_PROXY=true` bakom en proxy du kontrollerar, port 8080 inte exponerad.
 - [ ] Backup schemalagd **och** återställning provad med `--verify`.
 - [ ] Licenser granskade: Tatoeba CC BY 2.0 FR (attribution finns i appen), frekvenslistan, ev. TTS-ljud (backlog D9, E7-06).
