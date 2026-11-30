@@ -71,7 +71,7 @@ Samma regler gäller `displayName` vid registrering. Namnet läggs aldrig i mejl
 ### GET /api/v1/me/export
 Högst en per minut och användare: `429` med `Retry-After` därefter.
 → `200` en JSON-fil med **allt** som hör till användaren: profil, inställningar, kort, alla repetitioner, anteckningar (`notes`), dolda meningar
-(`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) och användning av kostnadsbärande funktioner (`llmUsage`).
+(`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) användning av kostnadsbärande funktioner (`llmUsage`) och sparade ord (`words`, se Mina ord nedan).
 
 ### GET /api/v1/me/export/anki
 Dina kort som en textfil för Ankis import (E2-12). Kräver token. Delar exportgränsen med `GET /me/export` (en per minut och användare, `429` med `Retry-After`) och
@@ -690,3 +690,24 @@ Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får bety
 ## Fel
 
 `401` utan giltig token, `403` med `code` (`email_not_verified`) eller vid fel lösenord för en känslig åtgärd, `400` med `{ "error": "..." }` vid ogiltig indata, `404` om cloze saknas.
+
+## Mina ord (ADR 0014)
+
+Sparade ord ur ordboken, en personlig lista per användare och kurs. Alla vägar kräver token och tar `?course=<id>`. Orden är användarens egna data: de ingår i `GET /me/export` (`words`) och raderas med kontot.
+Ett sparat ord är ett **lemma**: `PUT /me/words/vives` sparar `vivir`, och `vive`, `vives` och `vivir` är samma rad.
+
+### GET /api/v1/me/words
+`200 { "words": [ { "lemma": "vivir", "form": "vives", "partOfSpeech": "verb", "glosses": ["(intransitive) to live; to be alive"], "savedAt": "...", "sentences": 2, "sourceClozeId": 6 } ], "max": 500 }`, nyast först.
+`sentences` = antal meningar i samlingen `mina-ord` där ordet är luckan (0 = inga än). `partOfSpeech` är en ordboksnyckel som i `/lookup`.
+
+### PUT /api/v1/me/words/{word}?clozeId=<id>
+Sparar ordet (en form eller grundformen). **Ingen kropp.** `clozeId` (valfri) är meningen ordet slogs upp i; en okänd lucka ignoreras. Idempotent: ett redan sparat ord ger `200` med den befintliga raden.
+→ `200` ordet (samma form som i listan); `400 { "code": "invalid_word" }` (tomt eller över 64 tecken); `404 { "code": "unknown_word" }` (finns inte i ordboken); `409 { "code": "words_limit" }` (högst 500 ord);
+`429` (skrivgränsen, 120 per minut och användare).
+
+### DELETE /api/v1/me/words/{lemma}
+`204`, även om ordet inte var sparat (idempotent). Ordet tas bort om det matchar lemmat exakt eller i gemener.
+
+### Samlingen `mina-ord`
+Visas först i `GET /collections` (`kind: "personal"`) när minst ett ord är sparat, och tränas med `GET /session?collection=mina-ord`: luckor i frekvenssamlingarna (inte grammatikspåren) vars `Word.Lemma` är ett sparat lemma,
+korta meningar först, ett kort per ord i taget, utan placeringstestets startrang. Utan matchande meningar blir kortlistan tom (`200`). `GET /me/export/anki?scope=collection&collection=mina-ord` exporterar samma urval.

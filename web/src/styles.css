@@ -455,3 +455,18 @@ dl.version dd { margin: 0; }
 }
 /* Liggande läge på iPhone: innehåll får inte hamna under hacket (viewport-fit=cover). */
 .sheet-backdrop { padding-left: var(--sal); padding-right: var(--sar); }
+
+/* Mina ord (ADR 0014) */
+.save-word { display: flex; flex-direction: column; gap: 6px; padding-top: 6px; }
+.save-word-msg { min-height: 1.2em; font-size: 0.8235rem; color: var(--muted); }
+.how-list { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; line-height: 1.45; }
+.word-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.word-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+.word-main { min-width: 0; flex: 1 1 auto; display: flex; flex-direction: column; gap: 2px; }
+.word-open { align-self: flex-start; min-height: 44px; padding: 0 2px; border: 0; background: transparent; color: var(--text); font-family: 'Source Serif 4 Variable', serif; font-size: 1.2941rem; font-weight: 600; text-align: left; text-decoration: underline dotted; text-underline-offset: 4px; overflow-wrap: anywhere; }
+.word-open:focus-visible, .word-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.word-meta { font-size: 0.8235rem; line-height: 1.4; overflow-wrap: anywhere; }
+.word-count { font-size: 0.7647rem; color: var(--muted); }
+.word-count[data-zero='true'] { color: var(--warn); }
+.word-remove { flex: none; min-width: 44px; padding: 0 14px; }
+

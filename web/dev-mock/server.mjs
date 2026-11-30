@@ -75,7 +75,9 @@ const DATA = [
   ['Ellos ', 'son', ' de Argentina.', 'They are from Argentina.', 'ser', 'VERB', 4, ['están', 'eran', 'estaban'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Plur'],
   ['Gracias ', 'por', ' tu ayuda.', 'Thanks for your help.', 'por', 'ADP', 10, ['para', 'en', 'de'], 'gram-por-para', 'por-para', null],
   ['Necesito dinero ', 'para', ' comprar un regalo.', 'I need money to buy a present.', 'para', 'ADP', 11, ['por', 'con', 'en'], 'gram-por-para', 'por-para', null],
-  ['Este regalo es ', 'para', ' ti.', 'This present is for you.', 'para', 'ADP', 11, ['por', 'de', 'con'], 'gram-por-para', 'por-para', null]
+  ['Este regalo es ', 'para', ' ti.', 'This present is for you.', 'para', 'ADP', 11, ['por', 'de', 'con'], 'gram-por-para', 'por-para', null],
+  // Ett andra uppslagsord för vivir (långt ner i rangen, så att vanliga rundor inte berörs): Mina ord kan då träna en mening som inte redan är besvarad.
+  ['Mi tío ', 'vive', ' en Madrid.', 'My uncle lives in Madrid.', 'vivir', 'VERB', 9500, ['viva', 'vivió', 'vivía'], 'top-2000']
 ];
 
 const COLLECTION_NAMES = { 'top-1000': 'Topp 1 000 ord', 'top-2000': 'Topp 2 000 ord' };
@@ -137,6 +139,7 @@ function newState() {
     reminder: { enabled: false, minute: 19 * 60, pausedUntil: null },
     pushSubs: new Map(),       // endpoint -> { kind }
     notes: new Map(),          // clozeId -> { text, updatedAt }
+    words: new Map(),          // Mina ord (ADR 0014): lemma -> { lemma, form, savedAt, sourceClozeId }
     hidden: new Map(),         // clozeId -> hiddenAt (ISO)
     reports: [],               // { clozeId, reason, comment, createdAt, resolved }
     explainLog: []             // { at: ms } nya (inte cachade) förklaringar
@@ -217,13 +220,25 @@ function session(url, state) {
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
   if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 }, accents: state.settings.accents }];
   // Som servern: nya grammatikkort bara när ett spår är valt (och startrangen gäller inte grammatik); förfallna grammatikkort repeteras överallt.
-  const pool = cloze.filter((c) => (!col || c.collection === col) && visible(c, state));
+  // "mina-ord" är virtuell (ADR 0014): frekvensluckor vars lemma är sparat; startrangen gäller inte; korta meningar först, en runda över orden.
+  const mine = col === MY_WORDS;
+  const pool = cloze.filter((c) => (mine ? !c.grammarTag && state.words.has(c.lemma) : !col || c.collection === col) && visible(c, state));
   const now = Date.now();
   if (focus === 'hard') {
     const hard = pool.filter((c) => (cards.get(c.clozeId)?.seen ?? 0) >= 2)
       .sort((a, b) => (cards.get(b.clozeId).difficulty ?? 0) - (cards.get(a.clozeId).difficulty ?? 0) || (cards.get(b.clozeId).lapses ?? 0) - (cards.get(a.clozeId).lapses ?? 0))
       .slice(0, size).map((c) => toCard(c, mode, false, state));
     return [200, { cards: hard, today: remaining(state), accents: state.settings.accents }];
+  }
+  if (mine) {
+    const dueMine = pool.filter((c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now).slice(0, Math.min(size, state.settings.maxReviewsPerRound));
+    const byLemma = new Map();
+    for (const c of pool.filter((x) => !cards.has(x.clozeId)).sort((a, b) => (a.before + a.answer + a.after).length - (b.before + b.answer + b.after).length || a.frequencyRank - b.frequencyRank)) {
+      byLemma.set(c.lemma, [...(byLemma.get(c.lemma) ?? []), c]);
+    }
+    const picks = [];
+    for (let i = 0; picks.length < size && [...byLemma.values()].some((l) => i < l.length); i++) for (const l of byLemma.values()) if (i < l.length) picks.push(l[i]);
+    return [200, { cards: [...dueMine.map((c) => toCard(c, mode, false, state)), ...picks.map((c) => toCard(c, mode, true, state))].slice(0, size), today: remaining(state), accents: state.settings.accents }];
   }
   const due = pool.filter((c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now)
     .sort((a, b) => cards.get(a.clozeId).due - cards.get(b.clozeId).due).map((c) => toCard(c, mode, false, state));
@@ -452,7 +467,7 @@ const DICT = new Map(DICT_ENTRIES.map(([lemma, pos, gender, glosses, rank, extra
 const DICT_FORMS = new Map([
   ['está', ['estar', null, 'verb']], ['es', ['ser', null, 'verb']], ['tengo', ['tener', null, 'verb']], ['hace', ['hacer', null, 'verb']], ['sabes', ['saber', null, 'verb']],
   ['quiero', ['querer', null, 'verb']], ['iremos', ['ir', null, 'verb']], ['vamos', ['ir', null, 'verb']], ['levantarme', ['levantar', null, 'verb']], ['trabaja', ['trabajar', null, 'verb']],
-  ['vives', ['vivir', null, 'verb']], ['suele', ['soler', null, 'verb']], ['quedarnos', ['quedar', null, 'verb']], ['sale', ['salir', null, 'verb']], ['compré', ['comprar', null, 'verb']],
+  ['vives', ['vivir', null, 'verb']], ['vive', ['vivir', null, 'verb']], ['suele', ['soler', null, 'verb']], ['quedarnos', ['quedar', null, 'verb']], ['sale', ['salir', null, 'verb']], ['compré', ['comprar', null, 'verb']],
   ['ayudarme', ['ayudar', null, 'verb']], ['visto', ['ver', 'perfekt particip av ver', 'verb']], ['lloviendo', ['llover', null, 'verb']], ['llueva', ['llover', null, 'verb']], ['juegan', ['jugar', null, 'verb']],
   ['necesito', ['necesitar', null, 'verb']], ['puedes', ['poder', null, 'verb']], ['gusta', ['gustar', null, 'verb']],
   ['niños', ['niño', 'plural av niño', 'noun']], ['limpia', ['limpio', 'femininum singular av limpio', 'adj']], ['esta', ['este', 'femininum singular av este', 'det']]
@@ -528,7 +543,24 @@ function collections(state) {
     const own = cloze.filter((c) => c.grammarTag === tag);
     return { slug: `gram-${tag}`, name, total: own.length, seen: own.filter((c) => cards.has(c.clozeId)).length, learned: own.filter((c) => mastery(cards.get(c.clozeId)) === 100).length, kind: 'grammar', description };
   }).filter((c) => c.total > 0);
-  return [...frequency, ...grammar];
+  const mine = state.words.size > 0 ? [myWordsCollection(state)] : [];
+  return [...mine, ...frequency, ...grammar];
+}
+
+const MY_WORDS = 'mina-ord';
+const MY_WORDS_MAX = 500;
+const mineClozes = (st) => cloze.filter((c) => !c.grammarTag && st.words.has(c.lemma) && visible(c, st));
+function myWordsCollection(st) {
+  const own = mineClozes(st);
+  return {
+    slug: MY_WORDS, name: 'Mina ord', total: own.length, seen: own.filter((c) => st.cards.has(c.clozeId)).length, learned: own.filter((c) => mastery(st.cards.get(c.clozeId)) === 100).length,
+    kind: 'personal', description: `${st.words.size} sparade ord. Tränar meningar där just de orden är luckan.`
+  };
+}
+function wordDto(st, w) {
+  const entry = DICT.get(w.lemma.toLowerCase());
+  const first = entry?.senses[0];
+  return { lemma: w.lemma, form: w.form, partOfSpeech: first?.pos ?? '', glosses: first?.glosses ?? [], savedAt: w.savedAt, sentences: mineClozes(st).filter((c) => c.lemma === w.lemma).length, sourceClozeId: w.sourceClozeId };
 }
 
 /** Svagpunkter (GET /stats/grammar): träffsäkerhet per spår de senaste 30 dagarna ur svarsloggen, som servern. Träff = correct, alternative eller almost. */
@@ -639,7 +671,7 @@ const ankiField = (s) => (s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s);
 const ankiTag = (s) => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}_-]/gu, '-') || 'okand';
 function ankiRows(state, scope, collection, tags) {
   let list;
-  if (scope === 'collection') list = cloze.filter((c) => c.collection === collection);
+  if (scope === 'collection') list = collection === MY_WORDS ? mineClozes(state) : cloze.filter((c) => c.collection === collection);
   else {
     const have = cloze.filter((c) => state.cards.has(c.clozeId));
     if (scope === 'learned') list = have.filter((c) => mastery(state.cards.get(c.clozeId)) === 100);
@@ -925,7 +957,8 @@ const server = http.createServer(async (req, res) => {
       reports: st.reports.map((r) => ({ clozeId: r.clozeId, reason: r.reason, comment: r.comment, createdAt: r.createdAt, resolved: r.resolved })),
       hiddenClozeIds: [...st.hidden.keys()],
       llmUsage: st.explainLog.map((e) => ({ at: iso(new Date(e.at)), kind: 'explain', inputTokens: 120, outputTokens: 180 })),
-      placementResults: st.placements
+      placementResults: st.placements,
+      words: [...st.words.values()].map((w) => ({ courseId: 1, lemma: w.lemma, form: w.form, savedAt: w.savedAt, sourceClozeId: w.sourceClozeId }))
     },
       { 'Content-Disposition': 'attachment; filename="hueco-min-data.json"' });
   }
@@ -968,6 +1001,27 @@ const server = http.createServer(async (req, res) => {
     }
     const [code, out] = lookup(url.searchParams.get('word'));
     return send(code, out);
+  }
+  // Mina ord (ADR 0014)
+  if (req.method === 'GET' && p === '/me/words') {
+    return send(200, { words: [...st.words.values()].sort((a, b) => b.savedAt.localeCompare(a.savedAt) || a.lemma.localeCompare(b.lemma)).map((w) => wordDto(st, w)), max: MY_WORDS_MAX });
+  }
+  const wordPath = /^\/me\/words\/([^/]+)$/.exec(p);
+  if (req.method === 'PUT' && wordPath) {
+    const [code, found] = lookup(decodeURIComponent(wordPath[1]));
+    if (code !== 200) return send(code, found);
+    const existing = st.words.get(found.lemma);
+    if (!existing) {
+      if (st.words.size >= MY_WORDS_MAX) return send(409, { error: `Du kan spara högst ${MY_WORDS_MAX} ord. Ta bort några först.`, code: 'words_limit' });
+      const src = Number(url.searchParams.get('clozeId'));
+      st.words.set(found.lemma, { lemma: found.lemma, form: found.word, savedAt: iso(new Date()), sourceClozeId: cloze.some((c) => c.clozeId === src) ? src : null });
+    }
+    return send(200, wordDto(st, st.words.get(found.lemma)));
+  }
+  if (req.method === 'DELETE' && wordPath) {
+    const k = decodeURIComponent(wordPath[1]).normalize('NFC');
+    st.words.delete(k); st.words.delete(k.toLowerCase());
+    return send(204);
   }
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));

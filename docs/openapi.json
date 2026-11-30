@@ -659,6 +659,12 @@
           },
           "settings": {
             "$ref": "#/components/schemas/SettingsDto"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/ExportWordDto"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -758,6 +764,31 @@
           },
           "outputTokens": {
             "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ExportWordDto": {
+        "additionalProperties": false,
+        "properties": {
+          "courseId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "form": {
+            "type": "string"
+          },
+          "lemma": {
+            "type": "string"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sourceClozeId": {
+            "format": "int64",
+            "nullable": true,
             "type": "integer"
           }
         },
@@ -1660,6 +1691,56 @@
           },
           "role": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UserWordDto": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "glosses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "lemma": {
+            "type": "string"
+          },
+          "partOfSpeech": {
+            "type": "string"
+          },
+          "savedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sentences": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "sourceClozeId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "UserWordsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "max": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "words": {
+            "items": {
+              "$ref": "#/components/schemas/UserWordDto"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -3162,6 +3243,180 @@
         },
         "tags": [
           "Konto"
+        ]
+      }
+    },
+    "/api/v1/me/words": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserWordsDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Mina ord"
+        ]
+      }
+    },
+    "/api/v1/me/words/{lemma}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "lemma",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "tags": [
+          "Mina ord"
+        ]
+      }
+    },
+    "/api/v1/me/words/{word}": {
+      "put": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "word",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "clozeId",
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserWordDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "tags": [
+          "Mina ord"
         ]
       }
     },

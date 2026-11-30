@@ -7,7 +7,7 @@ import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/act
 import { thousands } from '../lib/format';
 import { splitName } from '../lib/grammar';
 import type { CollectionInfo } from '../lib/types';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useSettings } from '../lib/settings';
 
@@ -19,7 +19,8 @@ export function Collections() {
   const { mode } = useSettings();
   const courseId = useAuth().me?.activeCourseId;
   const active = useActiveCollection();
-  const vocabulary = (cols ?? []).filter((c) => c.kind !== 'grammar');
+  const mine = (cols ?? []).find((c) => c.kind === 'personal');
+  const vocabulary = (cols ?? []).filter((c) => c.kind !== 'grammar' && c.kind !== 'personal');
   const grammar = (cols ?? []).filter((c) => c.kind === 'grammar');
   const train = (slug: string) => { setActiveCollection(slug); nav(`/runda/${mode}${roundQuery(slug)}`); };
   useEffect(() => {
@@ -36,6 +37,17 @@ export function Collections() {
         </div>
       )}
       {error && !cols && <LoadError message="Kunde inte hämta samlingarna. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
+      {cols && (
+        <section className="coll-section" data-testid="mywords-section" aria-label="Mina ord">
+          {mine ? <CollectionCard c={mine} active={active === mine.slug} onTrain={train} manage /> : (
+            <div className="card" data-testid="coll-mina-ord-empty" style={{ gap: 8, padding: 16 }}>
+              <h3 style={{ fontSize: '0.9412rem', fontWeight: 600 }}>Mina ord</h3>
+              <div className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>Spara ord från ordboken (tryck på ett ord efter ett svar) och träna just de orden här.</div>
+              <Link className="btn-ghost" to="/mina-ord" style={{ minHeight: 44 }}>Så sparar du ord</Link>
+            </div>
+          )}
+        </section>
+      )}
       {vocabulary.length > 0 && (
         <section aria-labelledby={grammar.length > 0 ? 'vocab-h' : undefined} data-testid="vocabulary-section" className="coll-section">
           {grammar.length > 0 && <h2 className="sec-title" id="vocab-h">Ordförråd</h2>}
@@ -54,7 +66,7 @@ export function Collections() {
   );
 }
 
-function CollectionCard({ c, active, onTrain }: { c: CollectionInfo; active: boolean; onTrain: (slug: string) => void }) {
+function CollectionCard({ c, active, onTrain, manage }: { c: CollectionInfo; active: boolean; onTrain: (slug: string) => void; manage?: boolean }) {
   const pct = c.total ? Math.round((c.learned / c.total) * 100) : 0;
   const grammar = c.kind === 'grammar';
   return (
@@ -71,7 +83,9 @@ function CollectionCard({ c, active, onTrain }: { c: CollectionInfo; active: boo
       </div>
       <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
       <div className="muted" style={{ fontSize: '0.7647rem' }}>Sedda {thousands(c.seen)}</div>
-      <button className="btn-ghost" style={{ minHeight: 44 }} onClick={() => onTrain(c.slug)}>Träna bara den här</button>
+      <button className="btn-ghost" style={{ minHeight: 44 }} onClick={() => onTrain(c.slug)} disabled={manage && c.total === 0}>{manage ? 'Träna dessa ord' : 'Träna bara den här'}</button>
+      {manage && c.total === 0 && <div className="muted" style={{ fontSize: '0.7647rem' }}>Inga meningar med dina ord än.</div>}
+      {manage && <Link className="btn-text" to="/mina-ord" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>Visa och ta bort ord</Link>}
     </div>
   );
 }

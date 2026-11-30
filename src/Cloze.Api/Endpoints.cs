@@ -52,6 +52,31 @@ public static class Endpoints
                     : NoCourse())
             .WithTags("Statistik").Produces<AchievementsDto>().Produces<ErrorDto>(404);
 
+        // Mina ord (ADR 0014): sparade ord ur ordboken. Samlingen "mina-ord" syns i /collections och tränas via /session?collection=mina-ord.
+        api.MapGet("/me/words", async (int? course, MyWordsService words, CourseContext courses, CancellationToken ct) =>
+                await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await words.ListAsync(courseId, ct)) : NoCourse())
+            .WithTags("Mina ord").Produces<UserWordsDto>().Produces<ErrorDto>(404);
+        api.MapPut("/me/words/{word}", async (string word, long? clozeId, int? course, MyWordsService words, CourseContext courses, CancellationToken ct) =>
+            {
+                if (LookupService.Normalize(word) is null) return Results.BadRequest(new ErrorDto($"Skriv ett ord på högst {LookupService.MaxWordLength} tecken.", "invalid_word"));
+                if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                return await words.SaveAsync(courseId, word, clozeId, ct) switch
+                {
+                    MyWordsService.SaveOutcome.Saved s => Results.Ok(s.Word),
+                    MyWordsService.SaveOutcome.LimitReached => Results.Json(new ErrorDto($"Du kan spara högst {MyWordsService.MaxWords} ord. Ta bort några först.", "words_limit"), statusCode: StatusCodes.Status409Conflict),
+                    MyWordsService.SaveOutcome.Invalid => Results.BadRequest(new ErrorDto($"Skriv ett ord på högst {LookupService.MaxWordLength} tecken.", "invalid_word")),
+                    _ => Results.NotFound(new ErrorDto("Ordet finns inte i ordboken.", "unknown_word")),
+                };
+            }).WithTags("Mina ord").RequireRateLimiting(Policies.UserWrites)
+            .Produces<UserWordDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(409).Produces<ErrorDto>(429);
+        api.MapDelete("/me/words/{lemma}", async (string lemma, int? course, MyWordsService words, CourseContext courses, CancellationToken ct) =>
+            {
+                if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                await words.RemoveAsync(courseId, lemma, ct);
+                return Results.NoContent();
+            }).WithTags("Mina ord").RequireRateLimiting(Policies.UserWrites)
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
+
         api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, int? course, bool? tts,
                 SessionService sessions, CourseContext courses, CancellationToken ct) =>
             {
@@ -225,7 +250,7 @@ public static class Endpoints
                 await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await stats.WeakPointsAsync(courseId, ct)) : NoCourse())
             .WithTags("Statistik").Produces<List<WeakPointDto>>().Produces<ErrorDto>(404);
 
-        api.MapGet("/collections", async (int? course, ClozeDb db, CourseContext courses, CancellationToken ct) =>
+        api.MapGet("/collections", async (int? course, ClozeDb db, MyWordsService myWords, CourseContext courses, CancellationToken ct) =>
             {
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
                 var totals = await db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId)
@@ -243,12 +268,15 @@ public static class Endpoints
                     .ToDictionaryAsync(x => x.Slug, x => x.N, ct);
 
                 // Frekvenssamlingarna efter lägsta rang, därefter grammatikspåren i fast ordning (se GrammarTracks).
-                return Results.Ok(totals
+                var mine = await myWords.CollectionAsync(courseId, ct);
+                var list = totals
                     .OrderBy(t => GrammarTracks.Find(t.Slug) is null ? 0 : 1).ThenBy(t => GrammarTracks.OrderOf(t.Slug) is var o and >= 0 ? o : 0)
                     .ThenBy(t => t.MinRank).ThenBy(t => t.Slug)
                     .Select(t => GrammarTracks.Find(t.Slug) is { } g
                         ? new CollectionDto(t.Slug, g.Name, t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug), "grammar", g.Description)
-                        : new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList());
+                        : new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList();
+                if (mine is not null) list.Insert(0, mine);
+                return Results.Ok(list);
             }).WithTags("Samlingar").Produces<List<CollectionDto>>().Produces<ErrorDto>(404);
 
         api.MapGet("/settings", async (SettingsService settings, CancellationToken ct) =>
@@ -406,7 +434,7 @@ public static class Endpoints
             Acc(await accounts.ChangeEmailAsync(user.Required(), r.NewEmail, r.Password, ct)))
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(403).Produces<ErrorDto>(409).RequireRateLimiting("auth").RejectDemoAccount();
 
-        g.MapGet("/export", async (ICurrentUser user, ClozeDb db, IOptions<AuthOptions> authOptions, SettingsService settings, PlacementService placementSvc, TimeProvider clock, CancellationToken ct) =>
+        g.MapGet("/export", async (ICurrentUser user, ClozeDb db, IOptions<AuthOptions> authOptions, SettingsService settings, PlacementService placementSvc, MyWordsService myWords, TimeProvider clock, CancellationToken ct) =>
         {
             var id = user.Required();
             var u = await db.Users.AsNoTracking().FirstAsync(x => x.Id == id, ct);
@@ -423,7 +451,7 @@ public static class Endpoints
             var placements = await placementSvc.ListAllAsync(ct);
             var usage = await db.LlmUsages.AsNoTracking().OrderBy(x => x.At).Select(x => new ExportUsageDto(x.Kind, x.At, x.InputTokens, x.OutputTokens)).ToListAsync(ct);
             var export = new ExportDto(clock.GetUtcNow().UtcDateTime, new UserDto(u.Id, u.Email, u.DisplayName, RoleResolver.For(u, authOptions.Value)),
-                SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage);
+                SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage, await myWords.ExportAsync(ct));
             return Results.File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }),
                 "application/json", "hueco-data.json");
         }).RequireRateLimiting(Policies.Export).Produces<ExportDto>().Produces<ErrorDto>(429);

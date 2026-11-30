@@ -80,6 +80,7 @@ builder.Services.AddScoped<SettingsService>();
 builder.Services.AddSingleton<WordLists>();
 builder.Services.AddSingleton<CoverageService>();
 builder.Services.AddScoped<LookupService>();
+builder.Services.AddScoped<MyWordsService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();

@@ -608,7 +608,7 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
       <div className="sticky-next">
         <button className="btn-primary" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
       </div>
-      {picked && <WordSheet word={picked} onClose={() => setPicked(null)} />}
+      {picked && <WordSheet word={picked} clozeId={card.clozeId} onClose={() => setPicked(null)} />}
     </>
   );
 }

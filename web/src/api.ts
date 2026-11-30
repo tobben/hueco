@@ -25,7 +25,9 @@ import type {
   ServerSettings,
   SessionResponse,
   Lookup,
-  Stats
+  Stats,
+  UserWords,
+  UserWord
 } from './lib/types';
 
 export class ApiError extends Error {
@@ -332,6 +334,18 @@ export const api = {
     req<void>(`${V1}/push/unsubscribe`, { method: 'POST', body: JSON.stringify({ endpoint } satisfies Schemas['PushUnsubscribeRequest']) }),
   /** Ordslagning (E3). Ett okänt ord ger 404 med koden `unknown_word`; gränsen är 60 uppslag per minut. */
   lookup: (word: string) => req<Lookup>(`${V1}/lookup?word=${encodeURIComponent(word)}${course(false)}`),
+  /** Mina ord (ADR 0014): sparade ord, nyast först. Kräver nät (köas aldrig). */
+  myWords: () => req<UserWords>(`${V1}/me/words${course(true)}`),
+  /** Sparar ordet (en form eller grundformen) som grundformen. Idempotent. `clozeId` är meningen ordet slogs upp i. 409 `words_limit` vid taket. */
+  saveWord: (word: string, clozeId?: number) => {
+    const q = new URLSearchParams();
+    if (clozeId) q.set('clozeId', String(clozeId));
+    const id = getActiveCourseId();
+    if (id !== undefined) q.set('course', String(id));
+    const qs = q.toString();
+    return req<UserWord>(`${V1}/me/words/${encodeURIComponent(word)}${qs ? `?${qs}` : ''}`, { method: 'PUT' });
+  },
+  removeWord: (lemma: string) => req<void>(`${V1}/me/words/${encodeURIComponent(lemma)}${course(true)}`, { method: 'DELETE' }),
 
   // --- placeringstest och startrang ---
   placement: () => req<PlacementStart>(`${V1}/placement${course(true)}`),

@@ -1754,6 +1754,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserWordsDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/words/{lemma}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: {
+                    course?: number;
+                };
+                header?: never;
+                path: {
+                    lemma: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/words/{word}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: {
+                    clozeId?: number;
+                    course?: number;
+                };
+                header?: never;
+                path: {
+                    word: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserWordDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/placement": {
         parameters: {
             query?: never;
@@ -2694,6 +2871,7 @@ export interface components {
             reports: components["schemas"]["ExportReportDto"][];
             reviews: components["schemas"]["ExportReviewDto"][];
             settings: components["schemas"]["SettingsDto"];
+            words: components["schemas"]["ExportWordDto"][];
         };
         ExportNoteDto: {
             /** Format: int64 */
@@ -2734,6 +2912,16 @@ export interface components {
             kind: string;
             /** Format: int32 */
             outputTokens: number;
+        };
+        ExportWordDto: {
+            /** Format: int32 */
+            courseId: number;
+            form: string;
+            lemma: string;
+            /** Format: date-time */
+            savedAt: string;
+            /** Format: int64 */
+            sourceClozeId: number | null;
         };
         ForgotPasswordRequest: {
             email: string | null;
@@ -3051,6 +3239,23 @@ export interface components {
             /** Format: uuid */
             id: string;
             role: string;
+        };
+        UserWordDto: {
+            form: string;
+            glosses: string[];
+            lemma: string;
+            partOfSpeech: string;
+            /** Format: date-time */
+            savedAt: string;
+            /** Format: int32 */
+            sentences: number;
+            /** Format: int64 */
+            sourceClozeId: number | null;
+        };
+        UserWordsDto: {
+            /** Format: int32 */
+            max: number;
+            words: components["schemas"]["UserWordDto"][];
         };
         VerifyEmailRequest: {
             token: string | null;

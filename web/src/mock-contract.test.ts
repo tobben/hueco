@@ -164,6 +164,29 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=', { token, expect: 400 })).body as { code: string }).code).toBe('invalid_word');
     await call('GET', '/api/v1/lookup', `/api/v1/lookup?word=${'a'.repeat(65)}`, { token, expect: 400 });
     await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=a&course=999', { token, expect: 404 });
+
+    // --- mina ord (ADR 0014) ---
+    type Mine = { words: { lemma: string; form: string; sentences: number; glosses: string[] }[]; max: number };
+    expect(((await call('GET', '/api/v1/me/words', '/api/v1/me/words', { token, expect: 200 })).body as Mine).words).toEqual([]);
+    expect(((await call('GET', '/api/v1/collections', '/api/v1/collections', { token, expect: 200 })).body as { slug: string }[]).some((c) => c.slug === 'mina-ord')).toBe(false);
+    const saved = (await call('PUT', '/api/v1/me/words/{word}', '/api/v1/me/words/Vives?clozeId=6', { token, expect: 200 })).body as { lemma: string; form: string; sentences: number; sourceClozeId: number };
+    expect(saved).toMatchObject({ lemma: 'vivir', form: 'vives', sentences: 2, sourceClozeId: 6 });
+    await call('PUT', '/api/v1/me/words/{word}', '/api/v1/me/words/vivir', { token, expect: 200 });   // idempotent
+    await call('PUT', '/api/v1/me/words/{word}', '/api/v1/me/words/sed', { token, expect: 404 });
+    await call('PUT', '/api/v1/me/words/{word}', `/api/v1/me/words/${'a'.repeat(65)}`, { token, expect: 400 });
+    await call('PUT', '/api/v1/me/words/{word}', '/api/v1/me/words/madrid', { token, expect: 200 });   // egennamn utan meningar
+    const mine = (await call('GET', '/api/v1/me/words', '/api/v1/me/words', { token, expect: 200 })).body as Mine;
+    expect(mine.words.map((w) => w.lemma).sort()).toEqual(['madrid', 'vivir']);
+    expect(mine.words.find((w) => w.lemma === 'madrid')!.sentences).toBe(0);
+    const col = ((await call('GET', '/api/v1/collections', '/api/v1/collections', { token, expect: 200 })).body as { slug: string; total: number; kind: string }[])[0];
+    expect(col).toMatchObject({ slug: 'mina-ord', total: 2, kind: 'personal' });
+    const mineRound = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&collection=mina-ord', { token, expect: 200 })).body as { cards: { lemma: string }[] };
+    expect(mineRound.cards.map((c) => c.lemma)).toEqual(['vivir', 'vivir']);   // den förfallna meningen och en ny
+    expect(((await call('GET', '/api/v1/me/export', '/api/v1/me/export', { token, expect: 200 })).body as { words: { lemma: string }[] }).words.map((w) => w.lemma).sort()).toEqual(['madrid', 'vivir']);
+    await call('DELETE', '/api/v1/me/words/{lemma}', '/api/v1/me/words/madrid', { token, expect: 204 });
+    await call('DELETE', '/api/v1/me/words/{lemma}', '/api/v1/me/words/madrid', { token, expect: 204 });   // idempotent
+    await call('DELETE', '/api/v1/me/words/{lemma}', '/api/v1/me/words/vivir', { token, expect: 204 });
+    expect(((await call('GET', '/api/v1/me/words', '/api/v1/me/words', { token, expect: 200 })).body as Mine).words).toEqual([]);
     // Spelkänsla (E6): löften som schemat inte uttrycker. Nivån följer livstidspoängen, skydden är 0–max och prestationerna är de femton.
     const game = st as unknown as { points: { total: number }; level: { level: number; points: number; pointsToNext: number; nextLevelAt: number }; shields: { count: number; max: number } };
     expect(game.level.points).toBe(game.points.total);

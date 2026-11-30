@@ -28,6 +28,8 @@ export type Reminder = Schemas['ReminderDto'];
 export type ReminderUpdate = Schemas['ReminderRequest'];
 export type About = Schemas['AboutDto'];
 export type Lookup = Schemas['LookupDto'];
+export type UserWords = Schemas['UserWordsDto'];
+export type UserWord = Schemas['UserWordDto'];
 export type LookupSense = Schemas['LookupSenseDto'];
 
 export type User = Schemas['UserDto'];

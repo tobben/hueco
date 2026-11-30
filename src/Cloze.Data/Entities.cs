@@ -448,3 +448,20 @@ public class ReminderPreference
     public DateOnly? LastSentOn { get; set; }
     public DateTime UpdatedAt { get; set; }
 }
+
+/// <summary>
+/// Ett ord användaren sparat ur ordboken ("Spara ord", ADR 0014). Nyckel: användare, kurs och <see cref="Lemma"/> (grundformen, med ordbokens skrivning),
+/// så att <c>vive</c> och <c>vivir</c> blir samma rad. Ordet är användarens egna data: det ingår i dataexporten och raderas med kontot.
+/// </summary>
+public class UserWord
+{
+    public Guid UserId { get; set; }
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
+    /// <summary>Grundformen som <c>Word.Lemma</c> matchas mot när samlingen "Mina ord" väljer meningar.</summary>
+    public string Lemma { get; set; } = "";
+    /// <summary>Formen användaren tryckte på (gemener, NFC); bara för visning ("sparat som vive").</summary>
+    public string Form { get; set; } = "";
+    public DateTime SavedAt { get; set; }
+    /// <summary>Meningen ordet slogs upp i, om klienten angav den. Ingen främmande nyckel: en importerad lucka som byts ut ska inte stoppa något.</summary>
+    public long? SourceClozeId { get; set; }
+}
