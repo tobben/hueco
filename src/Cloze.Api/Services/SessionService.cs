@@ -40,30 +40,32 @@ public class SessionService(ClozeDb db, SettingsService settingsService, ICurren
     /// Extra övning på det som är svårast just nu: kort man sett minst två gånger, med högst FSRS-svårighet först och därefter flest
     /// missar. Ignorerar förfallodatum och dagens gränser (det är frivillig extra övning), men repetitionerna räknas som vanliga.
     /// </summary>
-    private async Task<List<Row>> HardCardsAsync(PlayMode mode, string? collection, int courseId, int size, CancellationToken ct)
+    private async Task<List<Row>> HardCardsAsync(PlayMode mode, string? collection, int courseId, int size, bool needAudio, CancellationToken ct)
     {
         var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2 && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
-        if (mode == PlayMode.Listen) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
+        if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return await q.OrderByDescending(c => c.Difficulty).ThenByDescending(c => c.Lapses).ThenBy(c => c.ClozeId)
             .Take(size)
             .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability, db.CardNotes.Where(n => n.ClozeId == c.ClozeId).Select(n => n.Text).FirstOrDefault()))
             .ToListAsync(ct);
     }
 
-    public async Task<SessionDto> BuildAsync(PlayMode mode, int? requestedSize, string? collection, int courseId, CancellationToken ct, bool hardOnly = false)
+    /// <param name="clientSpeech">Klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver lyssningsläget inte
+    /// att meningen har en förgenererad ljudfil.</param>
+    public async Task<SessionDto> BuildAsync(PlayMode mode, int? requestedSize, string? collection, int courseId, CancellationToken ct, bool hardOnly = false, bool clientSpeech = false)
     {
         var settings = await settingsService.GetAsync(ct);
         var size = Math.Clamp(requestedSize ?? settings.RoundSize, 1, MaxRoundSize);
         var now = clock.GetUtcNow().UtcDateTime;
         var window = DayWindow.For(settings.TimeZone, now);
-        var needAudio = mode == PlayMode.Listen;
+        var needAudio = mode == PlayMode.Listen && !clientSpeech;
 
         var startRank = await GetStartRankAsync(courseId, ct);
         var counts = await TodayCountsAsync(settings, window, collection, needAudio, courseId, startRank, ct);
 
         if (hardOnly)
-            return new SessionDto((await HardCardsAsync(mode, collection, courseId, size, ct)).Select(r => ToDto(r, mode)).ToList(), counts);
+            return new SessionDto((await HardCardsAsync(mode, collection, courseId, size, needAudio, ct)).Select(r => ToDto(r, mode)).ToList(), counts);
 
         // Förfallna kort först, de mest försenade först.
         // Högst så många repetitioner per runda som användaren ställt in (0 = bara nya meningar).

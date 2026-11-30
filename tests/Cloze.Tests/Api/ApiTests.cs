@@ -173,6 +173,30 @@ public sealed class ApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Listen_mode_serves_sentences_without_audio_when_the_client_can_speak_them_itself()
+    {
+        _f.Init(db => Seed.Clozes(db, 5, collection: "silent", withAudio: false, firstId: 700));
+        var spoken = Json(await _http.GetAsync("/api/v1/session?mode=listen&size=50&collection=silent&tts=true")).GetProperty("cards");
+        Assert.Equal(5, spoken.GetArrayLength());
+        Assert.All(spoken.EnumerateArray(), c => Assert.Equal(JsonValueKind.Null, c.GetProperty("audioUrl").ValueKind));
+        // utan flaggan är beteendet oförändrat
+        Assert.Equal(0, Json(await _http.GetAsync("/api/v1/session?mode=listen&size=50&collection=silent")).GetProperty("cards").GetArrayLength());
+        Assert.Equal(0, Json(await _http.GetAsync("/api/v1/session?mode=listen&size=50&collection=silent&tts=false")).GetProperty("cards").GetArrayLength());
+    }
+
+    [Fact]
+    public async Task Hard_practice_in_listen_mode_also_honors_client_speech()
+    {
+        _f.Init(db => Seed.Clozes(db, 3, collection: "silent2", withAudio: false, firstId: 800));
+        // gör korten "svåra": minst två repetitioner
+        foreach (var c in Json(await _http.GetAsync("/api/v1/session?mode=type&size=3&collection=silent2")).GetProperty("cards").EnumerateArray().ToList())
+            for (var i = 0; i < 2; i++)
+                await _http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = c.GetProperty("clozeId").GetInt64(), mode = "type", answer = "fel", elapsedMs = 1000, clientId = Guid.NewGuid().ToString() });
+        Assert.Equal(0, Json(await _http.GetAsync("/api/v1/session?mode=listen&focus=hard&collection=silent2")).GetProperty("cards").GetArrayLength());
+        Assert.Equal(3, Json(await _http.GetAsync("/api/v1/session?mode=listen&focus=hard&collection=silent2&tts=true")).GetProperty("cards").GetArrayLength());
+    }
+
+    [Fact]
     public async Task Collections_report_totals_and_seen()
     {
         var list = Json(await _http.GetAsync("/api/v1/collections"));

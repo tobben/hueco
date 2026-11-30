@@ -1622,6 +1622,7 @@ export interface paths {
                     collection?: string;
                     focus?: string;
                     course?: number;
+                    tts?: boolean;
                 };
                 header?: never;
                 path?: never;

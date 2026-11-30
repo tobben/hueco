@@ -107,6 +107,10 @@ Högst `maxReviewsPerRound` förfallna kort tas med (0 = bara nya meningar).
 (därefter flest missar), oavsett förfallodatum och utan hänsyn till dagens gränser. Respekterar `size`, `collection` och läge. Repetitionerna
 räknas som vanliga (de påverkar schemat och ger poäng, men halva poängen om de sker långt före förfallodagen). Okänt `focus` ger `400`.
 
+**`tts=true`** betyder att klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver `mode=listen` inte att meningen har en
+förgenererad ljudfil (`audioUrl` är `null` för de utan, och klienten läser upp `before + answer + after`). Utan flaggan serveras lyssningsrundor bara
+med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`.
+
 ```json
 {
   "cards": [

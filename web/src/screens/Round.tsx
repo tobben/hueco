@@ -7,7 +7,7 @@ import { MasteryMeter } from '../components/MasteryMeter';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
 import { deriveRating, gradeAnswer } from '../lib/grading';
-import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
+import { canSpeak, hasAudio, onPlayingChange, playCard, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
 import { clearRound, loadRound, saveRound } from '../lib/roundResume';
@@ -94,7 +94,7 @@ function ChoiceView({ card, onAnswer, onSwitch }: { card: Card; onAnswer: (a: st
       if (!a) return;
       e.preventDefault();
       if (a.type === 'pick') onAnswer(opts[a.index], false);
-      else if (a.type === 'play') void play(card.audioUrl);
+      else if (a.type === 'play') void playCard(card);
       else onAnswer(null, false);
     };
     window.addEventListener('keydown', onKey);
@@ -107,7 +107,7 @@ function ChoiceView({ card, onAnswer, onSwitch }: { card: Card; onAnswer: (a: st
         <Sentence card={card} reveal={false} minGap={120} />
         <Translation card={card} />
         {hasAudio(card) && (
-          <button className="btn-chip" style={{ alignSelf: 'flex-start', height: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void play(card.audioUrl)} aria-pressed={playing}>
+          <button className="btn-chip" style={{ alignSelf: 'flex-start', height: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void playCard(card)} aria-pressed={playing}>
             <Speaker />Lyssna
           </button>
         )}
@@ -176,9 +176,9 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => onPlayingChange(setPlaying), []);
   useEffect(() => {
-    void play(card.audioUrl, 1).then((ok) => { if (!ok && card.audioUrl) setFailed(true); });
+    void playCard(card, 1).then((ok) => { if (!ok) setFailed(true); });
     return () => stop();
-  }, [card.audioUrl]);
+  }, [card.clozeId, card.audioUrl]);
   const wave = useMemo(() => {
     const hs = [10,18,26,14,30,38,22,12,28,34,20,16,36,40,24,14,10,22,32,26,18,12,30,36,28,16,22,34,20,12,26,18,14,24,16,10];
     return hs;
@@ -187,7 +187,7 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
     const w = (t: string) => t.split(/\s+/).filter(Boolean).map((x) => Math.max(24, x.length * 9));
     return { before: w(card.before), after: w(card.after) };
   }, [card]);
-  const replay = () => { setFailed(false); void play(card.audioUrl, rate); };
+  const replay = () => { setFailed(false); void playCard(card, rate); };
   const submit = () => onAnswer(val, shown);
   return (
     <>
@@ -198,8 +198,8 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
           {wave.map((h, i) => <div key={i} className={playing && i < 13 ? 'on' : ''} style={{ height: h }} />)}
         </div>
         <div className="seg two" role="group" aria-label="Hastighet" style={{ width: 200 }}>
-          <button aria-pressed={rate === 1} onClick={() => { setRate(1); void play(card.audioUrl, 1); }}>1×</button>
-          <button aria-pressed={rate === 0.75} onClick={() => { setRate(0.75); void play(card.audioUrl, 0.75); }}>0,75×</button>
+          <button aria-pressed={rate === 1} onClick={() => { setRate(1); void playCard(card, 1); }}>1×</button>
+          <button aria-pressed={rate === 0.75} onClick={() => { setRate(0.75); void playCard(card, 0.75); }}>0,75×</button>
         </div>
         {shown ? (
           <div style={{ maxWidth: 320 }}><Sentence card={card} reveal={false} minGap={90} /></div>
@@ -210,7 +210,7 @@ function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
               <span className="gapmark" style={{ width: 72 }} />
               {words.after.map((w, i) => <span key={`a${i}`} style={{ width: w }} />)}
             </div>
-            <div className="muted" style={{ fontSize: 13, marginTop: -16 }}>{failed ? 'Tryck på knappen för att höra meningen.' : card.audioUrl ? 'Texten visas när du svarat' : 'Det här kortet saknar ljud – tryck Visa texten.'}</div>
+            <div className="muted" style={{ fontSize: 13, marginTop: -16 }}>{failed ? 'Tryck på knappen för att höra meningen.' : hasAudio(card) ? 'Texten visas när du svarat' : 'Det här kortet saknar ljud – tryck Visa texten.'}</div>
           </>
         )}
       </div>
@@ -287,8 +287,8 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: hasAudio(card) ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8, marginTop: 22 }}>
-        {hasAudio(card) && <button className="btn-chip" onClick={() => void play(card.audioUrl, slow ? 0.75 : 1)}><Replay />Spela igen</button>}
-        {hasAudio(card) && <button className="btn-chip" aria-pressed={slow} onClick={() => { setSlow(!slow); void play(card.audioUrl, !slow ? 0.75 : 1); }}>0,75×</button>}
+        {hasAudio(card) && <button className="btn-chip" onClick={() => void playCard(card, slow ? 0.75 : 1)}><Replay />Spela igen</button>}
+        {hasAudio(card) && <button className="btn-chip" aria-pressed={slow} onClick={() => { setSlow(!slow); void playCard(card, !slow ? 0.75 : 1); }}>0,75×</button>}
         <button className="btn-chip" aria-pressed={res.known} disabled={res.known} onClick={onKnown}>{res.known ? 'Markerad' : 'Kan redan'}</button>
       </div>
 
@@ -351,6 +351,9 @@ export function Round() {
   const [typeInstead, setTypeInstead] = useState(false);
   const cardMode: Mode = mode === 'choice' && typeInstead ? 'type' : mode;
 
+  /** Lyssningsrundor får meningar utan ljudfil när enheten kan läsa upp dem själv. */
+  const speech = mode === 'listen' && canSpeak();
+
   const load = useCallback(async () => {
     setPhase('loading'); setTypeInstead(false); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
     // Avbruten runda (E1-09): fortsätt med samma kort i stället för att hämta en ny runda.
@@ -365,11 +368,11 @@ export function Round() {
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
-      r = await api.session(mode, undefined, collection, focus);
-      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, focus), r);
+      r = await api.session(mode, undefined, collection, focus, speech);
+      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, focus, speech), r);
     } catch (e) {
       if (e instanceof ApiError && e.network) {
-        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, focus));
+        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, focus, speech));
         if (r) setOfflineNote(true);
       }
       if (!r) { setError((e as Error).message); setPhase('error'); return; }
@@ -379,7 +382,7 @@ export function Round() {
     setCards(list);
     shownAt.current = Date.now();
     setPhase(list.length ? 'question' : 'empty');
-  }, [mode, collection, focus]);
+  }, [mode, collection, focus, speech]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -408,7 +411,7 @@ export function Round() {
     setRes(result);
     setOutcomes((o) => { const n = [...o]; n[at] = result.outcome; return n; });
     setPhase('feedback');
-    void play(card.audioUrl);
+    if (card.audioUrl) void playCard(card);   // efter svaret spelas bara riktiga ljudfiler automatiskt; talsyntes bara på begäran
     const body = { clozeId: card.clozeId, mode: cardMode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
     const userId = getAuth().user?.id ?? '';
     setTally((t) => [...t, rating]);

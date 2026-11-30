@@ -125,6 +125,9 @@ const explainLeft = (state) => {
   return Math.max(0, explainCtl.dailyLimit - state.explainLog.filter((e) => e.at >= sod.getTime()).length);
 };
 
+/** MOCK_NO_AUDIO=1: inga meningar har ljudfil (som en import utan TTS). Lyssningsläget kräver då ?tts=true, som på servern. */
+const NO_AUDIO = process.env.MOCK_NO_AUDIO === '1';
+
 function toCard(c, mode, isNew, state) {
   const { cards, settings } = state;
   const st = cards.get(c.clozeId);
@@ -132,7 +135,7 @@ function toCard(c, mode, isNew, state) {
     clozeId: c.clozeId, sentenceId: c.sentenceId, mode, collection: c.collection, isNew,
     before: c.before, answer: c.answer, after: c.after, translation: c.translation,
     options: mode === 'choice' ? shuffle([c.answer, ...c.distractors]) : null,
-    audioUrl: `/audio/${c.sentenceId}.wav`, voice: settings.preferredVoice,
+    audioUrl: NO_AUDIO ? null : `/audio/${c.sentenceId}.wav`, voice: settings.preferredVoice,
     lemma: c.lemma, partOfSpeech: c.partOfSpeech, frequencyRank: c.frequencyRank,
     seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: state.notes.get(c.clozeId)?.text ?? null
   };
@@ -145,6 +148,7 @@ function session(url, state) {
   const col = url.searchParams.get('collection');
   const focus = url.searchParams.get('focus');
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
+  if (mode === 'listen' && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 } }];
   const pool = cloze.filter((c) => (!col || c.collection === col) && visible(c, state));
   const now = Date.now();
   if (focus === 'hard') {

@@ -2551,6 +2551,13 @@
               "format": "int32",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "tts",
+            "schema": {
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

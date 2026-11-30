@@ -38,7 +38,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 |---|---|---|---|
 | Cloze-meningar med översättning | ✔ | ✅ | |
 | Flerval och skriv | ✔ | ✅ | |
-| Lyssna | ✔ | 🟡 kod klar men **valfri**: ljud kan stängas av. Aldrig provad med riktigt ljud | E3-01, E3-07 |
+| Lyssna | ✔ | ✅ fungerar för **alla** meningar utan ljudfiler genom enhetens talsyntes (gratis, spanska röster på iOS/Android); förgenererat ljud används om det finns. Provad med låtsassyntes i Chromium, **inte med riktiga röster**. Kan stängas av | E3-01, E3-07 |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
 | Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 5–50 ✅, oändligt läge saknas | E1-01, E1-02 |
@@ -72,7 +72,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 * **Flera användare:** ja, från början. Användarmodell, bearer-auth och språkneutral modell görs **före** riktig data (epic 11).
 * **Mobil:** PWA nu, **Capacitor** runt samma kod sedan (D4, epic 13).
 * **Betalning:** förbereds (entitlements, användningsmätning), byggs inte (D5, epic 12).
-* **Ljud är valfritt** och skjuts upp (D12). Appen fungerar fullt ut utan det: **Inställningar → Ljud → Av** döljer Lyssna-läget och alla ljudknappar. `audio`-steget i importen körs först när du vill ha lyssning.
+* **Ljud är valfritt** (D12). **Inställningar → Ljud → Av** döljer Lyssna-läget och alla ljudknappar. Med ljud på läser enhetens egen talsyntes upp meningar som saknar ljudfil, så Lyssna fungerar utan någon TTS-tjänst; `audio`-steget i importen ger bättre och jämnare röster när du vill ha det.
 * **Poäng** byggs nu, **leaderboards** efter konton (D2).
 
 **Öppna** (se backloggen): inloggningsleverantör (D7), betalmodell och leverantörer (D8), **innehållsrättigheter vid kommersiell

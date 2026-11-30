@@ -17,4 +17,6 @@ export { files } from './files';
 export type { Files } from './files';
 export { env, isStandalone, platformName } from './env';
 export { install, isTouchMac, userAgent } from './install';
+export { createWebTts, pickSpanishVoice, tts } from './tts';
+export type { Tts } from './tts';
 export type { PlatformName } from './env';
