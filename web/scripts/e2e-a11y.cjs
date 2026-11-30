@@ -50,14 +50,20 @@ let uid = 0;
     p.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|ERR_INTERNET_DISCONNECTED/.test(m.text())) errors.push('console: ' + m.text()); });
     return { ctx, p };
   }
-  async function register(p, name = 'Tobias') {
+  /** `verify`: bekräfta e-posten via mockens mejl (AI-förklaringar kräver bekräftad e-post; då försvinner också e-postbannern). */
+  async function register(p, name = 'Tobias', verify = true) {
+    const email = `a11y${++uid}-${Date.now()}@example.com`;
     await p.goto(base + '/logga-in');
     await p.getByRole('tab', { name: 'Skapa konto' }).click();
     await p.getByLabel('Visningsnamn').fill(name);
-    await p.getByLabel('E-postadress').fill(`a11y${++uid}-${Date.now()}@example.com`);
+    await p.getByLabel('E-postadress').fill(email);
     await p.getByLabel('Lösenord').fill(PW);
     await p.getByRole('button', { name: 'Skapa konto' }).click();
     await p.waitForSelector('text=Starta runda');
+    if (verify) {
+      const mail = (await (await fetch(`http://127.0.0.1:${MOCK}/__mock/mails?to=${encodeURIComponent(email)}`)).json()).filter((m) => m.purpose === 'verify-email').at(-1);
+      await fetch(`${api}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: mail.token }) });
+    }
   }
   async function freshRound(p, url) {
     await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')).forEach((k) => localStorage.removeItem(k)));
@@ -68,6 +74,7 @@ let uid = 0;
     return { tag: a?.tagName, id: a?.id, cls: a?.className?.toString?.() ?? '', inStatus: !!a?.closest?.('[role=status]'), focusTarget: a?.hasAttribute?.('data-focus-target'), label: a?.getAttribute?.('aria-label') };
   });
   const wrongWord = 'xyzzy';
+  const re_ok = (snap, re) => !!re && re.test(snap) && !/lucka/.test(snap);
 
   // ================================================================ 1) facit läcker inte till tillgänglighetsträdet
   {
@@ -318,7 +325,7 @@ let uid = 0;
   // ================================================================ 6) Hem: förstagångsflöde och liten skärm
   {
     const { ctx, p } = await newPage({ w: 375, h: 667, ua: IPHONE_UA });
-    await register(p);
+    await register(p, 'Tobias', false);
     await p.waitForSelector('[data-testid=placement-card]');
     const ys = await p.evaluate(() => ({
       placement: document.querySelector('[data-testid=placement-card]').getBoundingClientRect().top,
@@ -428,6 +435,94 @@ let uid = 0;
     await p.waitForSelector('.ext-link');
     const hs = await p.locator('.ext-link').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     ok(hs.length >= 2 && hs.every((x) => x >= 43), `Källänkarna på Om-sidan har ~44 px tryckyta (${hs.join(', ')} px)`);
+    await ctx.close();
+  }
+
+  // ================================================================ 9) Översätt-vyn, Statistik-diagram och fyra lägessegment (efter sammanslagningen)
+  const LONGSENT = 'donde vives ahora mismo con tu familia y tus amigos cuando hace buen tiempo en la ciudad grande de madrid o barcelona siempre';
+  for (const theme of ['dark', 'light']) {
+    const { ctx, p } = await newPage({ w: 320, h: 568, theme });
+    await register(p);
+    // Hem: fyra lägen ryms med tillräcklig tryckyta och oklippt text
+    const seg = await p.evaluate(() => [...document.querySelectorAll('.seg button')].map((x) => { const r = x.getBoundingClientRect(); return { t: x.textContent, w: r.width, h: r.height, clipped: x.scrollWidth > x.clientWidth }; }));
+    ok(seg.length === 4 && seg.every((x) => x.h >= 44 && x.w >= 44 && !x.clipped), `320 px ${theme}: fyra lägessegment, alla ≥ 44 px och oklippta (${seg.map((x) => `${x.t} ${Math.round(x.w)}×${Math.round(x.h)}`).join(', ')})`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `320 px ${theme}: Hem utan horisontell scroll`);
+
+    // Översätt, frågefas: referensmeningen och facit finns inte i trädet
+    await freshRound(p, base + '/runda/translate');
+    await p.waitForSelector('#answer');
+    const trT = (await p.locator('[data-testid=translate-prompt]').innerText()).trim();
+    const wantT = facit.get(trT);
+    const reT = wantT ? new RegExp(`(^|[^\\p{L}])${esc(wantT)}([^\\p{L}]|$)`, 'iu') : null;
+    const snapT = await p.locator('body').ariaSnapshot();
+    ok(!!wantT && !reT.test(snapT) && !(await p.locator('body').innerText()).match(reT) && !(await p.locator('.diff').count()), `Översätt ${theme}, frågefas: facit "${wantT}" och diffen finns inte i trädet/DOM:en`);
+    ok((await p.locator('#answer').getAttribute('lang')) === 'es' && (await p.locator('[data-testid=translate-prompt]').getAttribute('lang')) === 'en', 'Översätt: textarean har lang="es" och den engelska frågan lang="en"');
+    ok((await p.locator('#answer').getAttribute('enterkeyhint')) === 'send', 'Översätt: enterkeyhint="send"');
+    const keys = await p.evaluate(() => [...document.querySelectorAll('.accent-keys button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+    ok(keys.length === 9 && keys.every(([w, h]) => w >= 44 && h >= 44), `Översätt 320 px ${theme}: nio specialtecken, alla ≥ 44×44 (${keys.length} st, min ${Math.round(Math.min(...keys.map((k) => k[0])))}×${Math.round(Math.min(...keys.map((k) => k[1])))})`);
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Översätt 320 px ${theme}: ingen horisontell scroll`);
+    // feedback med lång diff
+    await p.fill('#answer', LONGSENT);
+    await p.press('#answer', 'Enter');
+    await p.waitForSelector('[data-testid=translate-diff]');
+    await p.waitForTimeout(450);
+    let a = await active(p);
+    ok(a.inStatus && a.focusTarget, `Översätt ${theme}: efter svar ligger fokus i svarsbanderollen`);
+    ok(await p.locator('.diff-text[lang=es]').count() === 2, 'Översätt: båda diffraderna har lang="es"');
+    ok(re_ok(await p.locator('.sentence').ariaSnapshot(), reT), 'Översätt, feedbackfas: facit finns i meningen');
+    const m = await p.evaluate(() => {
+      const b = [...document.querySelectorAll('button')].find((x) => /^Fortsätt/.test(x.textContent.trim())); const r = b.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom, vh: innerHeight, scrolls: document.documentElement.scrollHeight > innerHeight };
+    });
+    ok(m.scrolls && m.top >= 0 && m.bottom <= m.vh, `Översätt ${theme}: med lång diff scrollar sidan men "Fortsätt" syns (y ${Math.round(m.top)}–${Math.round(m.bottom)} av ${m.vh})`);
+    await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    const ov = await p.evaluate(() => {
+      const bar = document.querySelector('.sticky-next').getBoundingClientRect();
+      const kids = [...document.querySelectorAll('.screen > *')].filter((e) => !e.classList.contains('sticky-next') && e.getBoundingClientRect().height > 1);
+      return { lowest: Math.max(...kids.map((e) => e.getBoundingClientRect().bottom)), barTop: bar.top };
+    });
+    ok(ov.lowest <= ov.barTop + 1, `Översätt ${theme}: längst ner döljs inget av diffen bakom knappen (${Math.round(ov.lowest)} <= ${Math.round(ov.barTop)})`);
+    await p.evaluate(() => window.scrollTo(0, 0));
+    await p.getByRole('button', { name: 'Ångra', exact: true }).waitFor();
+    await p.getByRole('button', { name: 'Ångra', exact: true }).click();
+    await p.waitForSelector('#answer');
+    a = await active(p);
+    ok(a.id === 'answer', `Översätt ${theme}: efter Ångra ligger fokus i textarean`);
+    await p.fill('#answer', LONGSENT);
+    await p.press('#answer', 'Enter');
+    await p.waitForSelector('.banner');
+    await p.waitForTimeout(450);
+    await p.getByRole('button', { name: /Fortsätt/ }).click();
+    await p.waitForSelector('#answer');
+    a = await active(p);
+    ok(a.id === 'answer', `Översätt ${theme}: efter Fortsätt ligger fokus i textarean`);
+    // textareans ram 3:1
+    const tr = await p.evaluate(() => {
+      const parse = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ratio = (x, y) => { const [h, l] = [lum(x), lum(y)].sort((u, v) => v - u); return (h + 0.05) / (l + 0.05); };
+      const el = document.querySelector('#answer');
+      return ratio(parse(getComputedStyle(el).borderTopColor), parse(getComputedStyle(document.body).backgroundColor));
+    });
+    ok(tr >= 3, `Översätt ${theme}: textareans ram ${tr.toFixed(2)}:1 mot bakgrunden`);
+
+    // Statistik
+    await p.goto(base + '/statistik');
+    await p.waitForSelector('.bars');
+    await p.waitForTimeout(300);
+    ok(await p.getByRole('heading', { level: 2, name: 'Framsteg', exact: true }).count() === 1, `Statistik ${theme}: "Framsteg" är en h2`);
+    ok(await p.getByRole('heading', { level: 3 }).count() === 2, 'Statistik: diagramrubrikerna är h3 under Framsteg');
+    ok(await p.getByTestId('chart-learned').getAttribute('role') === 'img' && /./.test(await p.getByTestId('chart-learned').getAttribute('aria-label') ?? '') && /./.test(await p.getByTestId('chart-points').getAttribute('aria-label') ?? ''), 'Statistik: diagrammen har textalternativ (role=img + aria-label)');
+    ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Statistik 320 px ${theme}: ingen horisontell scroll`);
+    const gc = await p.evaluate(() => {
+      const parse = (c) => c.match(/[\d.]+/g).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+      const ratio = (x, y) => { const [h, l] = [lum(x), lum(y)].sort((u, v) => v - u); return (h + 0.05) / (l + 0.05); };
+      const surface = parse(getComputedStyle(document.querySelector('[data-testid=progress]')).backgroundColor);
+      const q = (sel, prop) => parse(getComputedStyle(document.querySelector(sel))[prop]);
+      return { linje: ratio(q('.chart .line', 'stroke'), surface), staplar: ratio(q('.chart .chart-bar', 'fill'), surface), axel: ratio(q('.chart .grid', 'stroke'), surface), dagsstaplar: ratio(q('.bars div', 'backgroundColor'), parse(getComputedStyle(document.body).backgroundColor)) };
+    });
+    for (const [k, v] of Object.entries(gc)) ok(v >= 3, `Statistik ${theme}: ${k} har ${v.toFixed(2)}:1 mot ytan (grafik, krav 3:1)`);
     await ctx.close();
   }
 

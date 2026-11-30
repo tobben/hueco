@@ -5,7 +5,9 @@ using System.Text.Json.Nodes;
 
 namespace Cloze.Importer.Steps;
 
-public record ScoreItem(long SentenceId, string Spanish, string Gap, string Answer, string English, IReadOnlyList<string> Distractors);
+/// <param name="Tokens">spaCy-tokens för meningen när de finns (används av <see cref="HeuristicScorer"/>).</param>
+public record ScoreItem(long SentenceId, string Spanish, string Gap, string Answer, string English, IReadOnlyList<string> Distractors,
+    IReadOnlyList<TokenRecord>? Tokens = null);
 
 public interface IQualityScorer
 {
@@ -97,7 +99,14 @@ public static class FilterStep
                 c.Answer, pairs[c.SentenceId].Translation, c.Distractors))
             .ToList();
 
-        Console.WriteLine($"LLM-filter: {todo.Count} meningar att bedöma ({existing.Count} redan bedömda)");
+        if (scorer is HeuristicScorer { NeedsTokens: true } && todo.Count > 0 && File.Exists(work.Tokens))
+        {
+            var wanted = todo.Select(t => t.SentenceId).ToHashSet();
+            var tokens = Jsonl.Read<SentenceTokens>(work.Tokens).Where(s => wanted.Contains(s.Id)).ToDictionary(s => s.Id, s => s.Tokens);
+            todo = todo.Select(t => tokens.TryGetValue(t.SentenceId, out var tk) ? t with { Tokens = tk } : t).ToList();
+        }
+
+        Console.WriteLine($"Filter: {todo.Count} meningar att bedöma ({existing.Count} redan bedömda)");
         if (todo.Count > GuardThreshold && !force && scorer is not ConstantScorer)
             throw new InvalidOperationException(
                 $"{todo.Count} meningar skulle skickas till en betald LLM. Kör steget cloze med ett lägre --max, ange --limit, eller bekräfta med --force.");

@@ -28,7 +28,9 @@ export class ApiError extends Error {
     public status: number,
     public network = false,
     /** Maskinläsbar felkod från servern, till exempel `invalid_token` eller `email_not_verified`. */
-    public code: string | null = null
+    public code: string | null = null,
+    /** Sekunder att vänta enligt serverns Retry-After (vid 429), annars null. */
+    public retryAfter: number | null = null
   ) {
     super(message);
   }
@@ -77,7 +79,14 @@ async function detail(res: Response): Promise<string> {
 /** Bygger ett ApiError ur ett felsvar och behåller serverns felkod. */
 async function toError(res: Response, overrides: Record<number, string> = {}): Promise<ApiError> {
   const b = await errorBody(res);
-  return new ApiError(overrides[res.status] ?? (b.error || statusMessage(res.status)), res.status, false, b.code);
+  const retry = Number(res.headers.get('Retry-After'));
+  return new ApiError(
+    overrides[res.status] ?? (b.error || statusMessage(res.status)),
+    res.status,
+    false,
+    b.code,
+    Number.isFinite(retry) && retry > 0 ? retry : null
+  );
 }
 
 /** Sätter spärren om servern kräver bekräftad e-post. Läser en kopia, så att svaret fortfarande går att läsa. */
@@ -257,7 +266,8 @@ export const api = {
   /** Ångra ett svar (E1-07). 204 = återställt; 409 = för sent eller kortet har ändrats; 404 = okänt. */
   undoReview: (clientId: string) => req<void>(`${V1}/reviews/${encodeURIComponent(clientId)}/undo`, { method: 'POST' }),
   known: (clozeId: number) => req<KnownResponse>(`${V1}/cards/${clozeId}/known`, { method: 'POST' }),
-  stats: () => req<Stats>(`${V1}/stats${course(true)}`),
+  /** `progress: true` ger också veckoserierna (`perWeek`); utan den är listan tom och anropet billigare. */
+  stats: (progress = false) => req<Stats>(`${V1}/stats${progress ? `${course(true) || '?'}${course(true) ? '&' : ''}progress=true` : course(true)}`),
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),

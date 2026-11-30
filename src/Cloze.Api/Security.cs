@@ -10,11 +10,27 @@ public class SecurityOptions
     /// </summary>
     public bool TrustForwardedHeaders { get; set; }
 
+    /// <summary>
+    /// Högst så många skrivande anrop per minut och inloggad användare (/reviews, /cards/*/note|hide|report|known, ångra). Generös:
+    /// offlinekön kan skicka många svar i följd. Klienten väntar på Retry-After vid 429 och kastar inte bort något.
+    /// </summary>
+    public int UserRateLimitPerMinute { get; set; } = 120;
+
+    /// <summary>Högst så många dataexporter (GET /me/export) per minut och användare.</summary>
+    public int ExportRateLimitPerMinute { get; set; } = 1;
+
     /// <summary>Extra källor för <c>connect-src</c> i CSP, till exempel en annan API-adress. Standard: bara samma ursprung.</summary>
     public string[] ConnectSources { get; set; } = [];
 
     /// <summary>Källor för ljud (<c>media-src</c>), till exempel en CDN för förgenererat ljud.</summary>
     public string[] MediaSources { get; set; } = [];
+}
+
+/// <summary>Namn på hastighetsgränserna (utöver "auth", som gäller /auth/* per IP).</summary>
+public static class Policies
+{
+    public const string UserWrites = "user-writes";
+    public const string Export = "export";
 }
 
 /// <summary>Säkerhetsrubriker på alla svar, och en strikt Content-Security-Policy på HTML-sidor (PWA:n).</summary>

@@ -23,8 +23,10 @@ public sealed class TokenService(IOptions<AuthOptions> options, TimeProvider clo
             [
                 new System.Security.Claims.Claim("sub", user.Id.ToString()),
                 new System.Security.Claims.Claim("email", user.Email),
-                new System.Security.Claims.Claim("role", user.Role),
+                // Rollen ligger MEDVETET inte i token: den läses från databasen och konfigurationen vid varje anrop (se RoleResolver).
                 new System.Security.Claims.Claim("jti", Guid.NewGuid().ToString("N")),
+                // Utfärdad-tid i hela sekunder. Jämförs mot User.SessionsValidFrom så att logout-all och lösenordsbyte slår igenom direkt.
+                new System.Security.Claims.Claim("iat", new DateTimeOffset(now, TimeSpan.Zero).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture), System.Security.Claims.ClaimValueTypes.Integer64),
             ],
             notBefore: null, // bara exp behövs; en nbf skulle avvisa tokens vid klockskillnader
             expires: expires,

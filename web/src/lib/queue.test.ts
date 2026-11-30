@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { asyncStore } = await import('../platform');
 const { clearAuth, setTokens } = await import('./auth');
-const { cacheGet, cacheSet, enqueue, flushQueue, purgeUser, queueSize, sessionCacheKey } = await import('./queue');
+const { cacheGet, cacheSet, enqueue, flushQueue, purgeUser, queueSize, queueTimers, sessionCacheKey } = await import('./queue');
 
 const tokens = (id: string) => ({
   accessToken: `access-${id}`,
@@ -137,6 +137,70 @@ describe('offline-kö', () => {
     expect(await queueSize()).toBe(1);
     expect(await queueSize('u2')).toBe(2);
     expect(await queueSize('ingen')).toBe(0);
+  });
+
+  describe('429 (för många anrop)', () => {
+    const limited = (retryAfter?: string) =>
+      new Response(JSON.stringify({ error: 'För många anrop.', code: 'rate_limited' }), {
+        status: 429,
+        headers: retryAfter ? { 'Retry-After': retryAfter } : {}
+      });
+
+    it('väntar Retry-After och skickar samma svar igen i stället för att kasta det', async () => {
+      const waits: number[] = [];
+      vi.spyOn(queueTimers, 'wait').mockImplementation(async (ms) => { waits.push(ms); });
+      let n = 0;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => (++n === 1 ? limited('2') : ok()));
+      await enqueue(review(60, 'u1'));
+
+      expect(await flushQueue()).toBe(1);
+      expect(waits).toEqual([2000]);
+      expect(n).toBe(2);
+      expect(await queueSize()).toBe(0);
+    });
+
+    it('en kö på 100 svar töms helt och i ordning även när servern bromsar var 40:e anrop', async () => {
+      const waits: number[] = [];
+      vi.spyOn(queueTimers, 'wait').mockImplementation(async (ms) => { waits.push(ms); });
+      const accepted: string[] = [];
+      let inWindow = 0;
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (_u, init) => {
+        if (inWindow >= 40) { inWindow = 0; return limited('3'); } // nytt fönster efter väntan
+        inWindow++;
+        accepted.push(JSON.parse(String(init?.body)).clientId);
+        return ok();
+      });
+      for (let i = 1; i <= 100; i++) await enqueue(review(1000 + i, 'u1', i));
+
+      expect(await flushQueue()).toBe(100);
+      expect(accepted).toEqual(Array.from({ length: 100 }, (_, i) => `c${1001 + i}`)); // inget tappat, ingen dubblett, i ordning
+      expect(waits).toEqual([3000, 3000]);
+      expect(await queueSize()).toBe(0);
+    });
+
+    it('saknas Retry-After används en rimlig standard, och för långa värden kapas', async () => {
+      const waits: number[] = [];
+      vi.spyOn(queueTimers, 'wait').mockImplementation(async (ms) => { waits.push(ms); });
+      const answers = [limited(), limited('9999'), ok()];
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => answers.shift()!);
+      await enqueue(review(70, 'u1'));
+      expect(await flushQueue()).toBe(1);
+      expect(waits).toEqual([5000, 65000]);
+    });
+
+    it('ger upp för den här gången om servern fortsätter bromsa, men behåller svaret i kön', async () => {
+      vi.spyOn(queueTimers, 'wait').mockImplementation(async () => undefined);
+      const f = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => limited('1'));
+      await enqueue(review(80, 'u1'));
+      await enqueue(review(81, 'u1'));
+
+      expect(await flushQueue()).toBe(0);
+      expect(f).toHaveBeenCalledTimes(6); // första försöket och fem omförsök, sedan stopp (rör inte nästa post)
+      expect(await queueSize()).toBe(2);  // ingenting bortkastat
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok());
+      expect(await flushQueue()).toBe(2);
+    });
   });
 
   it('kastar poster utan användare (från före konton) i stället för att gissa ägare', async () => {

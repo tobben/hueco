@@ -55,7 +55,7 @@ describe('UI-kontrast (3:1)', () => {
       expect(i, sel).toBeGreaterThanOrEqual(0);
       return css.slice(i, css.indexOf('}', i));
     };
-    for (const sel of ['.text-input', '.option', '.seg', '.tabs', '.bar', '.cprog', '.bandbar', '.field input, .field select']) {
+    for (const sel of ['.text-input', '.option', '.seg', '.tabs', '.bar', '.cprog', '.bandbar', '.field input, .field select', '.chart .chart-bar', '.bars div']) {
       expect(rule(sel), sel).toMatch(/var\(--ctl-border\)/);
     }
   });

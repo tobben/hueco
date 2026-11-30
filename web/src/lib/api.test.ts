@@ -54,17 +54,21 @@ describe('v1-anrop', () => {
   it('skickar ?course= när aktiv kurs är känd, annars inte', async () => {
     const s = fakeServer();
     await api.stats();
+    await api.stats(true);
     await api.session('type', 5, 'top-1000');
     setMe({ ...user, courses: [{ id: 7, name: 'Spanska', targetLanguage: 'es', supportLanguage: 'en', startRank: 0, estimatedVocabulary: null, cefr: null, placementAt: null }], activeCourseId: 7, emailVerified: true });
     expect(getActiveCourseId()).toBe(7);
     await api.stats();
+    await api.stats(true);
     await api.collections();
     await api.session('choice', 10);
     await api.session('choice', 10, 'a b');
     expect(s.calls.map((c) => c.url)).toEqual([
       '/api/v1/stats',
+      '/api/v1/stats?progress=true',
       '/api/v1/session?mode=type&size=5&collection=top-1000',
       '/api/v1/stats?course=7',
+      '/api/v1/stats?course=7&progress=true',
       '/api/v1/collections?course=7',
       '/api/v1/session?mode=choice&size=10&course=7',
       '/api/v1/session?mode=choice&size=10&collection=a%20b&course=7'

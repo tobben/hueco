@@ -1,0 +1,67 @@
+using System.Data.Common;
+
+namespace Cloze.Api.Auth;
+
+/// <summary>
+/// Kontroller av hemligheter vid uppstart. Platshållare som följt med exempelfiler (.env.example, dokumentation, tester) är
+/// publikt kända: den som kör med en sådan nyckel kan signera en admin-token åt sig själv. Utanför Development vägras de.
+/// </summary>
+public static class SecretPolicy
+{
+    public const string HowToGenerate = "Skapa en med:  openssl rand -base64 48";
+
+    private static readonly string[] PlaceholderParts =
+    [
+        "byt-mig", "bytmig", "change-me", "changeme", "change_me", "test-signing-key", "signing-key", "your-key", "your_key",
+        "secret", "password", "losenord", "lösenord", "placeholder", "example", "exempel", "insecure", "dev-key",
+        "minst-32", "slumpad", "replace",
+    ];
+
+    private static readonly string[] PlaceholderPasswords = ["byt-mig", "change-me", "changeme", "cloze", "postgres", "password", "secret", "admin", "test"];
+
+    /// <summary>Null om nyckeln duger, annars ett felmeddelande som säger vad som är fel och hur man skapar en bra nyckel.</summary>
+    public static string? CheckSigningKey(string key, bool development)
+    {
+        if (key.Length < 32) return "Auth:SigningKey måste vara minst 32 tecken. " + HowToGenerate;
+        if (development) return null;
+
+        var lower = key.ToLowerInvariant();
+        if (PlaceholderParts.Any(lower.Contains))
+            return "Auth:SigningKey är en känd platshållare (den står i en exempelfil eller dokumentation) och kan därför inte vara hemlig. " + HowToGenerate;
+        if (LowEntropy(key))
+            return "Auth:SigningKey har för låg entropi (för få olika tecken eller ett upprepat mönster). " + HowToGenerate;
+        return null;
+    }
+
+    /// <summary>Kontrollerar lösenordet i anslutningssträngen mot kända platshållare och standardvärden. Null om det duger eller inte går att läsa.</summary>
+    public static string? CheckDatabasePassword(string? connectionString, bool development)
+    {
+        if (development || string.IsNullOrWhiteSpace(connectionString)) return null;
+        string? password;
+        try
+        {
+            var b = new DbConnectionStringBuilder { ConnectionString = connectionString };
+            password = b.TryGetValue("Password", out var p) ? p?.ToString() : b.TryGetValue("Pwd", out var q) ? q?.ToString() : null;
+        }
+        catch (ArgumentException) { return null; }
+        if (string.IsNullOrEmpty(password)) return null;
+
+        var lower = password.ToLowerInvariant();
+        if (PlaceholderPasswords.Contains(lower) || lower.Contains("byt-mig") || lower.Contains("change-me"))
+            return "Databasens lösenord är en känd platshållare eller ett standardvärde. Sätt POSTGRES_PASSWORD i .env till ett eget, slumpat lösenord (till exempel: openssl rand -base64 24).";
+        return null;
+    }
+
+    private static bool LowEntropy(string key)
+    {
+        if (key.Distinct().Count() < 16) return true;
+        // Ett kort block som upprepas (abcabcabc..., 0123456789 0123456789 ...) ger bara skenbar längd.
+        for (var period = 1; period <= key.Length / 2; period++)
+        {
+            var repeats = true;
+            for (var i = period; i < key.Length && repeats; i++) repeats = key[i] == key[i - period];
+            if (repeats) return true;
+        }
+        return false;
+    }
+}

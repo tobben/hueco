@@ -92,6 +92,7 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   // --- aktiv samling ---
   await p.goto(BASE + '/'); await p.waitForSelector('text=Starta runda');
   const col = p.getByRole('button', { name: /Topp 1 000 ord: inlärda/ });
+  await col.first().waitFor({ timeout: 8000 }).catch(() => {});   // samlingarna hämtas efter att Hem visats (långsammast mot en kall server)
   if (await col.count()) { await col.click(); await p.waitForTimeout(400); ok('vald samling visas som "Övar: …"', /Övar: Topp 1 000 ord/.test(await body())); }
   else ok('samlingar visas på Hem', false);
 

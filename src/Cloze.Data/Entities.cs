@@ -192,6 +192,11 @@ public class User
     public int? ActiveCourseId { get; set; }
     /// <summary>När e-postadressen bekräftades via länk. Null = ej bekräftad.</summary>
     public DateTime? EmailVerifiedAt { get; set; }
+    /// <summary>
+    /// Access-tokens utfärdade före detta klockslag (<c>iat</c>) gäller inte längre. Sätts vid logout-all, lösenordsbyte och lösenordsåterställning,
+    /// så att en stulen access-token slutar fungera direkt och inte först när den går ut.
+    /// </summary>
+    public DateTime SessionsValidFrom { get; set; } = DateTime.UnixEpoch;
     public List<UserCourse> Courses { get; set; } = [];
 }
 

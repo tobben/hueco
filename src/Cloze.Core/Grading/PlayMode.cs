@@ -5,6 +5,8 @@ public enum PlayMode
     Choice,
     Type,
     Listen,
+    /// <summary>Användaren skriver hela meningen på spanska utifrån den engelska översättningen (E14-06).</summary>
+    Translate,
 }
 
 public enum Verdict
@@ -26,6 +28,7 @@ public static class PlayModeExtensions
         PlayMode.Choice => "choice",
         PlayMode.Type => "type",
         PlayMode.Listen => "listen",
+        PlayMode.Translate => "translate",
         _ => throw new ArgumentOutOfRangeException(nameof(mode)),
     };
 
@@ -36,6 +39,7 @@ public static class PlayModeExtensions
             case "choice": mode = PlayMode.Choice; return true;
             case "type": mode = PlayMode.Type; return true;
             case "listen": mode = PlayMode.Listen; return true;
+            case "translate": mode = PlayMode.Translate; return true;
             default: mode = default; return false;
         }
     }

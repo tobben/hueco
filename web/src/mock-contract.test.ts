@@ -122,7 +122,13 @@ describe('mock-servern följer docs/openapi.json', () => {
     const course = `course=${me.activeCourseId}`;
     await call('GET', '/api/v1/collections', `/api/v1/collections?${course}`, { token, expect: 200 });
     await call('GET', '/api/v1/collections', '/api/v1/collections?course=999', { token, expect: 404 });
-    await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 });
+    const st = (await call('GET', '/api/v1/stats', `/api/v1/stats?${course}&progress=true`, { token, expect: 200 })).body as { learnedLemmas: number; perWeek: { weekStart: string; learnedLemmas: number }[] };
+    // Kontraktets löften om perWeek som schemat inte kan uttrycka: 12 måndagar i följd, och sista veckan är dagens total.
+    expect(st.perWeek).toHaveLength(12);
+    expect(st.perWeek.every((w) => new Date(`${w.weekStart}T12:00:00Z`).getUTCDay() === 1)).toBe(true);
+    expect(st.perWeek.at(-1)!.learnedLemmas).toBe(st.learnedLemmas);
+    // Utan progress=true är listan tom (Hem betalar inte för veckoserierna).
+    expect(((await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 })).body as { perWeek: unknown[] }).perWeek).toEqual([]);
     await call('GET', '/api/v1/stats', '/api/v1/stats?course=999', { token, expect: 404 });
     const choice = (await call('GET', '/api/v1/session', `/api/v1/session?mode=choice&size=10&${course}`, { token, expect: 200 })).body as { cards: { clozeId: number; options: string[] | null; answer: string; isNew: boolean; masteryPct: number }[] };
     expect(choice.cards[0].options).toContain(choice.cards[0].answer);
@@ -130,6 +136,23 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(typed.cards[0].options).toBeNull();
     await call('GET', '/api/v1/session', '/api/v1/session?mode=listen&size=2', { token, expect: 200 });
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&course=999', { token, expect: 404 });
+    // Översätt (E14-06): som Skriv (inga alternativ), okänt läge är 400, och bara målordet i meningen avgör svaret.
+    const translated = (await call('GET', '/api/v1/session', '/api/v1/session?mode=translate&size=3', { token, expect: 200 })).body as { cards: { clozeId: number; mode: string; options: string[] | null; answer: string }[] };
+    expect(translated.cards[0]).toMatchObject({ mode: 'translate', options: null });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=oversatt', { token, expect: 400 });
+    const tr = translated.cards[0];
+    const trRev = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: `¡Mi casa es ${tr.answer.toUpperCase()}, sí!`, elapsedMs: 9000, hintUsed: false, clientId: 'tr1' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(trRev.verdict).toBe('correct');
+    expect(trRev.points).toBeGreaterThan(0);
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr1/undo', { token, expect: 204 });
+    const trWrong = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'una frase sin el ordet', elapsedMs: 9000, hintUsed: false, clientId: 'tr2' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(trWrong).toMatchObject({ verdict: 'wrong', points: 0 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr2/undo', { token, expect: 204 });
+    // Bara ordet är för kort för en mening: almost och inga poäng.
+    const trBare = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: tr.answer, elapsedMs: 1000, hintUsed: false, clientId: 'tr3' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(trBare).toMatchObject({ verdict: 'almost', points: 0 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr3/undo', { token, expect: 204 });
+    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'x'.repeat(201), elapsedMs: 1, hintUsed: false }, expect: 400 });
 
     // Ett NYTT kort: 0 % före, och rätt i flerval (Good) ger 25 % och 4 poäng.
     const first = choice.cards.find((c) => c.isNew)!;
@@ -200,6 +223,11 @@ describe('mock-servern följer docs/openapi.json', () => {
     const exStatus = (await call('GET', '/api/v1/explain/status', '/api/v1/explain/status', { token, expect: 200 })).body as { enabled: boolean; remainingToday: number };
     expect(exStatus.enabled).toBe(true);
     const target = hard.cards[0].clozeId;
+    // Förklaringar kräver bekräftad e-post, även när sajten inte gör det (kostnadsskydd): först nekas, sedan bekräftas adressen.
+    const noVerify = (await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'sv' }, expect: 403 })).body as { code: string };
+    expect(noVerify.code).toBe('email_not_verified');
+    const vm = ((await (await fetch(`${BASE}/__mock/mails?to=${encodeURIComponent(email)}`)).json()) as { token: string; purpose: string }[]).filter((m) => m.purpose === 'verify-email').at(-1)!;
+    await call('POST', '/api/v1/auth/verify-email', '/api/v1/auth/verify-email', { body: { token: vm.token }, expect: 204 });
     await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'xx' }, expect: 400 });
     await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: 424242, language: 'sv' }, expect: 404 });
     const ex1 = (await call('POST', '/api/v1/explain', '/api/v1/explain', { token, body: { clozeId: target, language: 'sv' }, expect: 200 })).body as { cached: boolean; aiGenerated: boolean; remainingToday: number };

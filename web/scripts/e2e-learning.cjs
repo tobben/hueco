@@ -95,6 +95,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // ---------------------------------------------------------------- 1) placeringstest
   await register('lars@example.com', 'Lars');
+  // Förklaringar kräver bekräftad e-post (kostnadsskydd, även när sajten inte kräver det): bekräfta via mockens mejl.
+  const larsMail = (await (await fetch(`http://127.0.0.1:${MOCK}/__mock/mails?to=lars%40example.com`)).json()).filter((m) => m.purpose === 'verify-email').at(-1);
+  await fetch(`${api}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: larsMail.token }) });
   ok(await p.getByTestId('placement-card').isVisible(), 'Hem: kortet "Hitta din nivå" visas när inget test är gjort');
   ok((await bodyText()).includes('Dagens mål: 0 av 100 poäng'), 'Hem: dagens mål visas som "0 av 100 poäng"');
   ok(await p.getByRole('button', { name: 'Träna mina svåra ord' }).isVisible(), 'Hem: "Träna mina svåra ord" visas när det finns svåra ord');
@@ -180,6 +183,37 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await p.waitForSelector('[data-testid=placement-history]');
   ok((await p.locator('[data-testid=placement-history] li').count()) === 2, 'Statistik: historiken listar båda placeringstesten');
   await shot('28-statistik-placering');
+
+  // statistik: framsteg över tid (E14-03)
+  await p.waitForSelector('[data-testid=progress]');
+  for (const id of ['chart-learned', 'chart-points']) {
+    const svg = p.getByTestId(id);
+    const label = (await svg.getAttribute('aria-label')) || '';
+    ok(label.length > 40 && /tabellen/.test(label), `Framsteg: ${id} har textalternativ (aria-label: "${label.slice(0, 60)}...")`);
+    const box = await svg.boundingBox();
+    ok(!!box && box.x >= 0 && box.x + box.width <= 390, `Framsteg: ${id} ryms på 390 px (x ${box && Math.round(box.x)}, bredd ${box && Math.round(box.width)})`);
+  }
+  ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Framsteg: ingen horisontell scroll på 390 px');
+  ok((await p.locator('[data-testid=chart-learned] circle').count()) === 12 && (await p.locator('[data-testid=chart-points] rect').count()) === 12, 'Framsteg: 12 punkter och 12 staplar');
+  const how = await p.getByTestId('progress-how').innerText();
+  ok(/Så räknar vi/.test(how) && /60 dagar/.test(how), 'Framsteg: "Så räknar vi"-förklaring finns');
+  await p.locator('.progress-table summary').click();
+  const rows = p.locator('[data-testid=progress-table] tbody tr');
+  ok((await rows.count()) === 12, 'Framsteg: tabellen för skärmläsare har 12 veckor');
+  const lastLearned = (await rows.last().locator('td').first().innerText()).replace(/\s/g, '');
+  const tileLearned = (await p.locator('.tiles .tile').nth(1).locator('b').innerText()).replace(/\s/g, '');
+  ok(lastLearned === tileLearned, `Framsteg: sista veckan (${lastLearned}) stämmer med rutan "inlärda ord" (${tileLearned})`);
+  ok(/\+\d+ på 11 veckor/.test((await p.getByTestId('progress-change').innerText()).replace(/\s/g, ' ')), 'Framsteg: förändring över perioden visas');
+  await p.getByTestId('progress').scrollIntoViewIfNeeded();
+  await shot('28b-statistik-framsteg');
+  const strokeOf = () => p.evaluate(() => getComputedStyle(document.querySelector('[data-testid=chart-learned] .line')).stroke);
+  const darkStroke = await strokeOf();
+  await light(async () => {
+    await p.waitForSelector('[data-testid=chart-learned]');
+    const lightStroke = await strokeOf();
+    ok(lightStroke !== darkStroke && lightStroke !== 'none', `Framsteg: linjens färg följer temat (mörkt ${darkStroke}, ljust ${lightStroke})`);
+    await shot('28c-statistik-framsteg-ljust');
+  });
 
   // inställningar: startrang och återställning
   await p.goto(base + '/installningar');

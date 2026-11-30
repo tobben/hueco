@@ -4,6 +4,7 @@ import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { LoadError } from '../components/LoadError';
 import { Calendar } from '../components/Icons';
+import { ProgressCharts } from '../components/ProgressCharts';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
@@ -19,7 +20,7 @@ export function Stats() {
   const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
     setError(false);
-    api.stats().then(setS).catch(() => setError(true));
+    api.stats(true).then(setS).catch(() => setError(true));
     api.placementResults().then(setHistory).catch(() => setHistory([]));
   }, [courseId, attempt]);
 
@@ -64,6 +65,8 @@ export function Stats() {
               <span>Idag · <b style={{ color: 'var(--text)' }}>{todayCount}</b></span>
             </div>
           </div>
+
+          <ProgressCharts weeks={s.perWeek} />
 
           <div className="row" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, border: '1px solid var(--border)' }}>
             <span className="muted"><Calendar /></span>

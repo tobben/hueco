@@ -20,7 +20,8 @@ import type { CollectionInfo, Mode, Stats } from '../lib/types';
 const MODES: { id: Mode; label: string }[] = [
   { id: 'choice', label: 'Flerval' },
   { id: 'type', label: 'Skriv' },
-  { id: 'listen', label: 'Lyssna' }
+  { id: 'listen', label: 'Lyssna' },
+  { id: 'translate', label: 'Översätt' }
 ];
 
 /**
@@ -128,7 +129,7 @@ export function Home() {
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
           </div>
         </div>
-        <div className="seg" role="group" aria-label="Spelläge" style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
+        <div className={modes.length === 4 ? 'seg four' : 'seg'} role="group" aria-label="Spelläge" style={modes.length === 4 ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
           ))}

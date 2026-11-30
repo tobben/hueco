@@ -607,6 +607,9 @@ namespace Cloze.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
+                    b.Property<DateTime>("SessionsValidFrom")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("Id");
 
                     b.HasIndex("Email")
@@ -622,7 +625,8 @@ namespace Cloze.Data.Migrations
                             CreatedAt = new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Utc),
                             DisplayName = "",
                             Email = "legacy@hueco.invalid",
-                            Role = "user"
+                            Role = "user",
+                            SessionsValidFrom = new DateTime(2026, 11, 29, 0, 0, 0, 0, DateTimeKind.Utc)
                         });
                 });
 

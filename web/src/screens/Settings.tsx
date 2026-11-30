@@ -7,6 +7,7 @@ import { HiddenList } from '../components/HiddenList';
 import { NumberStepper } from '../components/NumberStepper';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
+import { keptNotice, leaveAccount } from '../lib/leaveAccount';
 import { flushQueue, purgeUser } from '../lib/queue';
 import { files } from '../platform';
 import { actionErrorMessage, estimateText } from '../lib/learning';
@@ -121,19 +122,16 @@ export function Settings() {
     finally { setEmBusy(false); }
   }
 
-  async function logout() {
-    await api.logout(getAuth().refreshToken);
-    signOut();
-    nav('/logga-in', { replace: true, state: { from: '/' } });
-  }
-  async function logoutAll() {
+  // Utloggning rensar cache, sparad runda och vald samling, men behåller osynkade svar (se lib/leaveAccount.ts).
+  async function leave(everywhere: boolean) {
     setAccErr('');
     try {
-      await api.logoutAll();
-      signOut();
-      nav('/logga-in', { replace: true, state: { from: '/' } });
+      const { kept } = await leaveAccount(everywhere);
+      nav('/logga-in', { replace: true, state: { from: '/', notice: keptNotice(kept) } });
     } catch (e) { setAccErr((e as Error).message); }
   }
+  const logout = () => leave(false);
+  const logoutAll = () => leave(true);
   async function exportData() {
     setAccMsg(''); setAccErr('');
     try {
