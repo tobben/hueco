@@ -5,6 +5,7 @@ import { Shell } from '../components/Shell';
 import { Arrow, Flame, Gear } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
 import { EmailBanner } from '../components/EmailBanner';
+import { InstallHint } from '../components/InstallHint';
 import { CollectionProgress } from '../components/CollectionProgress';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
@@ -75,6 +76,7 @@ export function Home() {
 
       <SyncBadge />
       <EmailBanner />
+      <InstallHint />
       {error && <div className="notice" role="alert">{error}</div>}
 
       <div className="card">

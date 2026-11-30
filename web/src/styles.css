@@ -184,6 +184,8 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .verify svg { flex: none; margin-top: 2px; }
 .verify .t { font-size: 14px; font-weight: 600; }
 .verify .d { font-size: 13px; line-height: 1.45; margin-top: 2px; color: var(--text); }
+/* Lugn variant för tips (inte varningar): neutral yta, accentfärgad ikon och rubrik. */
+.verify.calm { border-color: var(--border); background: var(--surface); color: var(--accent-ink); }
 .verify-btn { align-self: center; flex: none; padding: 0 8px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 .stepper { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 8px; }

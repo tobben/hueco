@@ -16,4 +16,5 @@ export type { Share, ShareData, ShareResult } from './share';
 export { files } from './files';
 export type { Files } from './files';
 export { env, isStandalone, platformName } from './env';
+export { install, isTouchMac, userAgent } from './install';
 export type { PlatformName } from './env';
