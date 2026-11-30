@@ -65,6 +65,11 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   p.on('request', (r) => { if (r.url().includes('/api/v1/')) requests.push({ url: r.url(), method: r.method(), body: r.postData() }); });
   const seen = (re, method) => requests.filter((r) => re.test(r.url) && (!method || r.method === method));
 
+  /** Starta en NY runda: rensa en ev. sparad (återupptagbar) runda först. Utan det fortsätter en avbruten runda (E1-09). */
+  async function freshRound(url) {
+    await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')).forEach((k) => localStorage.removeItem(k)));
+    await p.goto(url);
+  }
   async function register(email, name) {
     await p.goto(base + '/logga-in');
     await p.getByRole('tab', { name: 'Skapa konto' }).click();
@@ -253,12 +258,12 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await p.waitForSelector('[data-testid=round-summary]');
   ok((await bodyText()).includes('Extra övning'), `Sammanfattningen säger "Extra övning" (${n} kort)`);
   await shot('31-extra-ovning-klar');
-  await p.goto(base + '/runda/choice?focus=hard&collection=top-2000');
+  await freshRound(base + '/runda/choice?focus=hard&collection=top-2000');
   await p.waitForSelector('text=Inga svåra ord än');
   ok((await bodyText()).includes('Du har inga svåra ord just nu'), 'Tom lista: vänligt meddelande');
 
   // ---------------------------------------------------------------- 4) AI-förklaring
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.waitForSelector('text=Fortsätt');
   await explainBtn().waitFor();
@@ -276,7 +281,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   // engelska + 429 + 502 + offline
   await p.goto(base + '/installningar');
   await p.getByRole('button', { name: 'English' }).click();
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await ctl({ dailyLimit: 0 });
   await pickAnswer(true);
   await explainBtn().click();
@@ -296,7 +301,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await p.goto(base + '/installningar');
   await p.getByRole('button', { name: 'Svenska' }).click();
   await ctl({ enabled: false });
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.waitForSelector('text=Fortsätt');
   await p.waitForTimeout(400);
@@ -304,7 +309,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await ctl({ enabled: true });
 
   // ---------------------------------------------------------------- 5) anteckning
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.waitForSelector('[data-testid=note-editor]');
   const noteBox = p.getByLabel('Min anteckning');
@@ -320,7 +325,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await shot('34-anteckning');
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).click();
   // samma kort visas i nästa hårda runda med anteckningen
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await p.waitForSelector('.option');
   let found = false;
   for (let i = 0; i < 8 && !found; i++) {
@@ -345,7 +350,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await ctx.setOffline(false);
 
   // ---------------------------------------------------------------- 6) dölj
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.waitForSelector('[data-testid=more-menu]');
   await p.getByRole('button', { name: 'Mer', exact: true }).click();
@@ -364,7 +369,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(seen(new RegExp(`/cards/${hiddenId}/hide`), 'DELETE').length === 1, '"Visa igen" ångrar döljningen (DELETE)');
 
   // ---------------------------------------------------------------- 7) rapportera
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.getByRole('button', { name: 'Mer', exact: true }).click();
   await p.getByRole('button', { name: 'Rapportera meningen…' }).click();
@@ -381,7 +386,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok((await p.getByTestId('round-toast').innerText()).includes('rapporten är skickad'), 'Bekräftelse efter rapport, rundan fortsätter');
   const reportedId = rep.url.match(/cards\/(\d+)\/report/)[1];
   // offline
-  await p.goto(base + '/runda/choice?focus=hard');
+  await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.getByRole('button', { name: 'Mer', exact: true }).click();
   await p.getByRole('button', { name: 'Dölj den här meningen' }).waitFor();

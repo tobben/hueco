@@ -43,7 +43,7 @@ function collectionLabel(slug: string): string {
 function TopBar({ n, total }: { n: number; total: number }) {
   return (
     <div className="row" style={{ gap: 12 }}>
-      <Link to="/" className="icon-btn plain" aria-label="Avsluta rundan"><Close /></Link>
+      <Link to="/" className="icon-btn plain" aria-label="Avsluta rundan" onClick={() => clearRound(getAuth().user?.id)}><Close /></Link>
       <div className="bar" style={{ flex: 1 }} role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(n / total) * 100}%` }} /></div>
       <div className="muted" style={{ fontSize: 13, minWidth: 36, textAlign: 'right' }}>{n}/{total}</div>
     </div>

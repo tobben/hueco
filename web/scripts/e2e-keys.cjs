@@ -69,7 +69,14 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     ok((await p.locator('.translation').first().innerText()).trim() === fourth, 'och det är samma kort som före omladdningen');
     ok((await p.locator('body').innerText()).includes('fortsätter där du slutade'), 'med ett meddelande om att rundan återupptas');
     ok(reviewsDelivered === nResume, 'inga nya svar skickas av att återuppta');
-    // avsluta via kryssknappen ska inte radera rundan, men en färdig runda ska göra det
+    // Ett medvetet avslut (kryssknappen) ska ge en ny runda nästa gång, inte återuppta
+    await p.reload();
+    await p.waitForSelector('.option');
+    await p.getByRole('link', { name: 'Avsluta rundan' }).click();
+    await p.waitForURL((u) => new URL(u).pathname === '/');
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    ok(!(await p.locator('body').innerText()).includes('fortsätter där du slutade'), 'efter kryssknappen börjar nästa runda om från början');
     await p.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')).forEach((k) => localStorage.removeItem(k)));
     reviews.length = 0;   // de följande kontrollerna räknar från noll
 
