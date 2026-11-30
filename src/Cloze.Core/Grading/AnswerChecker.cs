@@ -40,7 +40,7 @@ public static partial class AnswerChecker
         var es = StripAccents(e);
         if (gs == es)
         {
-            var meaning = AccentPairs.IsMeaningPair(e);
+            var meaning = context.AccentsMatter || AccentPairs.IsMeaningPair(e);
             return new Grading(Verdict.Accent, Lenient: !meaning && context.Accents == AccentMode.Forgiving, MeaningChanged: meaning);
         }
 

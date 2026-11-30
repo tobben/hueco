@@ -21,6 +21,7 @@ public class ForgivingGradingTests
         public string Accents { get; set; } = "forgiving";
         public List<string> Known { get; set; } = [];
         public List<string> Alternatives { get; set; } = [];
+        public bool AccentsMatter { get; set; }
         public long ElapsedMs { get; set; }
         public bool Hint { get; set; }
         public string Verdict { get; set; } = "";
@@ -50,7 +51,7 @@ public class ForgivingGradingTests
     {
         Assert.True(PlayModeExtensions.TryParse(c.Mode, out var mode));
         Assert.True(AccentModeExtensions.TryParse(c.Accents, out var accents));
-        var context = new GradingContext(accents, new SetWordList(c.Known), mode == PlayMode.Choice ? [] : c.Alternatives);
+        var context = new GradingContext(accents, new SetWordList(c.Known), mode == PlayMode.Choice ? [] : c.Alternatives, c.AccentsMatter);
 
         Grading g;
         Rating rating;

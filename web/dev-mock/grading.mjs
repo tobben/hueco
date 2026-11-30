@@ -38,12 +38,12 @@ export const isMeaningPair = (w) => PAIR_BASES.has(strip(norm(w)));
 
 const plain = (verdict) => ({ verdict, lenient: false, meaningChanged: false, alternative: null });
 
-/** ctx: { accents: 'forgiving'|'strict', known: Set<string>, alternatives: string[] } */
+/** ctx: { accents: 'forgiving'|'strict', known: Set<string>, alternatives: string[], accentsMatter: boolean (grammatiklucka) } */
 export function gradeWord(a0, c0, ctx = {}) {
   const a = norm(a0), c = norm(c0);
   if (a === c) return plain('correct');
   if (strip(a) === strip(c)) {
-    const meaningChanged = isMeaningPair(c);
+    const meaningChanged = ctx.accentsMatter === true || isMeaningPair(c);
     return { verdict: 'accent', lenient: !meaningChanged && (ctx.accents ?? 'forgiving') === 'forgiving', meaningChanged, alternative: null };
   }
   if ((ctx.alternatives ?? []).some((x) => norm(x) === a)) return { verdict: 'alternative', lenient: false, meaningChanged: false, alternative: a };

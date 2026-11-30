@@ -22,6 +22,7 @@ export type ReviewResponse = Omit<Schemas['ReviewResponse'], 'verdict' | 'rating
 export type KnownResponse = Schemas['KnownResponse'];
 export type Stats = Schemas['StatsDto'];
 export type CollectionInfo = Schemas['CollectionDto'];
+export type WeakPoint = Schemas['WeakPointDto'];
 export type ServerSettings = Schemas['SettingsDto'];
 export type About = Schemas['AboutDto'];
 

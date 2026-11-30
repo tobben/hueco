@@ -183,6 +183,10 @@ public static class Endpoints
                     : NoCourse())
             .WithTags("Statistik").Produces<StatsDto>().Produces<ErrorDto>(404);
 
+        api.MapGet("/stats/grammar", async (int? course, StatsService stats, CourseContext courses, CancellationToken ct) =>
+                await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await stats.WeakPointsAsync(courseId, ct)) : NoCourse())
+            .WithTags("Statistik").Produces<List<WeakPointDto>>().Produces<ErrorDto>(404);
+
         api.MapGet("/collections", async (int? course, ClozeDb db, CourseContext courses, CancellationToken ct) =>
             {
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
@@ -200,8 +204,13 @@ public static class Endpoints
                     .Select(g => new { Slug = g.Key, N = g.Count() })
                     .ToDictionaryAsync(x => x.Slug, x => x.N, ct);
 
-                return Results.Ok(totals.OrderBy(t => t.MinRank).ThenBy(t => t.Slug)
-                    .Select(t => new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList());
+                // Frekvenssamlingarna efter lägsta rang, därefter grammatikspåren i fast ordning (se GrammarTracks).
+                return Results.Ok(totals
+                    .OrderBy(t => GrammarTracks.Find(t.Slug) is null ? 0 : 1).ThenBy(t => GrammarTracks.OrderOf(t.Slug) is var o and >= 0 ? o : 0)
+                    .ThenBy(t => t.MinRank).ThenBy(t => t.Slug)
+                    .Select(t => GrammarTracks.Find(t.Slug) is { } g
+                        ? new CollectionDto(t.Slug, g.Name, t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug), "grammar", g.Description)
+                        : new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList());
             }).WithTags("Samlingar").Produces<List<CollectionDto>>().Produces<ErrorDto>(404);
 
         api.MapGet("/settings", async (SettingsService settings, CancellationToken ct) =>

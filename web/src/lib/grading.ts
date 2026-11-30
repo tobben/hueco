@@ -89,6 +89,8 @@ export function isMeaningPair(word: string): boolean {
  */
 export interface GradingContext {
   accents?: AccentMode;
+  /** Grammatiklucka (ADR 0011): en saknad accent förlåts aldrig, i något accentläge (entro/entró är olika personer). */
+  accentsMatter?: boolean;
   known?: Iterable<string>;
   alternatives?: Iterable<string>;
 }
@@ -133,7 +135,7 @@ function gradeWord(candidate: string, expected: string, ctx: GradingContext): Gr
   const as = stripAccents(a);
   const cs = stripAccents(c);
   if (as === cs) {
-    const meaningChanged = isMeaningPair(c);
+    const meaningChanged = ctx.accentsMatter === true || isMeaningPair(c);
     return { verdict: 'accent', lenient: !meaningChanged && (ctx.accents ?? 'forgiving') === 'forgiving', meaningChanged, alternative: null };
   }
   if (ctx.alternatives && [...ctx.alternatives].some((x) => normalize(x) === a)) return { verdict: 'alternative', lenient: false, meaningChanged: false, alternative: a };

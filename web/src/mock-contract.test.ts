@@ -125,6 +125,8 @@ describe('mock-servern följer docs/openapi.json', () => {
     const course = `course=${me.activeCourseId}`;
     await call('GET', '/api/v1/collections', `/api/v1/collections?${course}`, { token, expect: 200 });
     await call('GET', '/api/v1/collections', '/api/v1/collections?course=999', { token, expect: 404 });
+    await call('GET', '/api/v1/stats/grammar', `/api/v1/stats/grammar?${course}`, { token, expect: 200 });
+    await call('GET', '/api/v1/stats/grammar', '/api/v1/stats/grammar?course=999', { token, expect: 404 });
     const st = (await call('GET', '/api/v1/stats', `/api/v1/stats?${course}&progress=true`, { token, expect: 200 })).body as { learnedLemmas: number; perWeek: { weekStart: string; learnedLemmas: number }[] };
     // Kontraktets löften om perWeek som schemat inte kan uttrycka: 12 måndagar i följd, och sista veckan är dagens total.
     expect(st.perWeek).toHaveLength(12);
@@ -552,11 +554,12 @@ describe('mock-servern följer docs/openapi.json', () => {
 
   it('validatorn fångar avvikelser (så testet inte är verkningslöst)', () => {
     const card = spec.components.schemas.CollectionDto;
-    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0 }, '$')).toEqual([]);
-    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1 }, '$')).toEqual(['$.learned: saknas']);
-    expect(validate(card, { slug: 'a', name: 'b', total: 1.5, seen: 1, learned: 0 }, '$')[0]).toMatch(/heltal/);
-    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0, extra: 1 }, '$')).toEqual(['$.extra: finns inte i schemat']);
-    expect(validate(card, { slug: null, name: 'b', total: 1, seen: 1, learned: 0 }, '$')[0]).toMatch(/nullable/);
+    const rest = { kind: 'frequency', description: null };
+    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0, ...rest }, '$')).toEqual([]);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, ...rest }, '$')).toEqual(['$.learned: saknas']);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1.5, seen: 1, learned: 0, ...rest }, '$')[0]).toMatch(/heltal/);
+    expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0, extra: 1, ...rest }, '$')).toEqual(['$.extra: finns inte i schemat']);
+    expect(validate(card, { slug: null, name: 'b', total: 1, seen: 1, learned: 0, ...rest }, '$')[0]).toMatch(/nullable/);
     expect(validate(spec.components.schemas.CardDto, { audioUrl: null }, '$').some((e) => e.includes('audioUrl'))).toBe(false);
   });
 });

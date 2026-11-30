@@ -358,3 +358,14 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .reward .r-ach p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
 .game-below { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); }
 .game-below .game-strip { border-top: 0; padding-top: 0; }
+
+/* Grammatikspår (ADR 0011) */
+.coll-section { display: flex; flex-direction: column; gap: 12px; }
+.gram-note { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.gram-form { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.gram-rule { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.gram-rule i { font-style: italic; color: var(--text); }
+.weak-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.weak-list li { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--border); }
+.weak-list li:first-child { border-top: 0; padding-top: 0; }
+.weak-list li > div { display: flex; flex-direction: column; gap: 6px; }

@@ -91,7 +91,10 @@ public static class LoadStep
             cloze.CharLength = c.CharLength;
             cloze.Answer = c.Answer;
             cloze.Distractors = c.Distractors;
-            cloze.Rank = c.FrequencyRank;
+            cloze.Rank = c.Order ?? c.FrequencyRank;
+            // Grammatikspåret och böjningen skrivs om vid varje körning (en ändrad regel ska kunna rätta en gammal tagg); kort rörs inte.
+            cloze.GrammarTag = c.GrammarTag;
+            cloze.Morph = c.Morph;
             if (c.Alternatives is not null) withAlternatives.Add((cloze, c.Alternatives));
         }
 

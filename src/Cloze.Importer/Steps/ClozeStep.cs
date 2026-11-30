@@ -17,18 +17,15 @@ public static class ClozeStep
         _ => "top-20000",
     };
 
-    private sealed record PoolEntry(string Form, string Lemma, int Rank);
+    internal sealed record PoolEntry(string Form, string Lemma, int Rank);
 
-    /// <summary>
-    /// Kandidater för luckor, och en pool av ordformer att hämta distraktorer ur. Med <paramref name="distractorFilter"/> hoppas
-    /// distraktorer över som korpusen visar passar lika bra som svaret (nästa kandidat i frekvensordning tar då platsen), och en
-    /// lucka som inte får tre distraktorer faller bort.
-    /// </summary>
-    public static List<ClozeRecord> Select(
-        IReadOnlyList<SentenceTokens> sentences,
-        IReadOnlyDictionary<string, int> lemmaRanks,
-        DistractorFilter? distractorFilter = null,
-        AlternativeFinder? alternativeFinder = null)
+    /// <summary>Distraktorpoolerna och ordformernas kända böjningar, byggda en gång över hela korpusen (delas med <see cref="GrammarStep"/>).</summary>
+    internal sealed record Pools(
+        Dictionary<(string Pos, string Morph), List<PoolEntry>> ByMorph,
+        Dictionary<string, List<PoolEntry>> ByPos,
+        Dictionary<string, HashSet<(string Pos, string Morph)>> MorphsOfForm);
+
+    internal static Pools BuildPools(IReadOnlyList<SentenceTokens> sentences, IReadOnlyDictionary<string, int> lemmaRanks)
     {
         // Pool per (ordklass, morfologi) och per ordklass, sorterad på rang, så att distraktorer kan väljas
         // med samma böjning och närliggande frekvens.
@@ -56,6 +53,25 @@ public static class ClozeStep
             }
         foreach (var l in byMorph.Values.Concat(byPos.Values))
             l.Sort((a, b) => a.Rank != b.Rank ? a.Rank.CompareTo(b.Rank) : string.CompareOrdinal(a.Form, b.Form));
+
+        return new Pools(byMorph, byPos, morphsOfForm);
+    }
+
+    /// <summary>
+    /// Kandidater för luckor, och en pool av ordformer att hämta distraktorer ur. Med <paramref name="distractorFilter"/> hoppas
+    /// distraktorer över som korpusen visar passar lika bra som svaret (nästa kandidat i frekvensordning tar då platsen), och en
+    /// lucka som inte får tre distraktorer faller bort.
+    /// </summary>
+    public static List<ClozeRecord> Select(
+        IReadOnlyList<SentenceTokens> sentences,
+        IReadOnlyDictionary<string, int> lemmaRanks,
+        DistractorFilter? distractorFilter = null,
+        AlternativeFinder? alternativeFinder = null)
+    {
+        var pools = BuildPools(sentences, lemmaRanks);
+        var byMorph = pools.ByMorph;
+        var byPos = pools.ByPos;
+        var morphsOfForm = pools.MorphsOfForm;
 
         var result = new List<ClozeRecord>();
         foreach (var s in sentences)
@@ -92,7 +108,7 @@ public static class ClozeStep
                 s.Id, token.Lemma, token.Text.ToLowerInvariant(), token.Pos, best,
                 token.Start, token.End - token.Start, token.Text,
                 distractors.Select(d => MatchCase(d, token.Text)).ToList(),
-                bestRank, CollectionFor(bestRank), alternatives));
+                bestRank, CollectionFor(bestRank), alternatives, GrammarTag: null, Morph: GrammarTagger.MorphOf(s.Tokens, best)));
         }
         return result;
     }
@@ -106,7 +122,7 @@ public static class ClozeStep
     /// från svaret på accent (verdict <c>accent</c>) och distraktorerna räknas bort; det senare är en säkerhetsspärr, eftersom syskonord
     /// redan hålls utanför distraktorerna.
     /// </summary>
-    private static List<string> AcceptableAlternatives(
+    internal static List<string> AcceptableAlternatives(
         TokenRecord answer, IReadOnlyList<string> siblings, IReadOnlyList<string> distractors,
         IReadOnlyDictionary<string, HashSet<(string Pos, string Morph)>> morphsOfForm)
     {
@@ -120,7 +136,7 @@ public static class ClozeStep
     }
 
     /// <summary>Inget egennamn, ingen siffra, bara riktiga innehållsord inom topp 20 000.</summary>
-    private static bool IsCandidateToken(TokenRecord t, IReadOnlyDictionary<string, int> ranks, out int rank)
+    internal static bool IsCandidateToken(TokenRecord t, IReadOnlyDictionary<string, int> ranks, out int rank)
     {
         rank = 0;
         if (!t.IsAlpha || t.Text.Length < MinAnswerLength) return false;
@@ -131,7 +147,7 @@ public static class ClozeStep
     }
 
     /// <summary>Tre ord med samma ordklass och närliggande frekvensrang, helst samma böjning.</summary>
-    private static List<string> PickDistractors(
+    internal static List<string> PickDistractors(
         TokenRecord answer, int rank,
         Dictionary<(string Pos, string Morph), List<PoolEntry>> byMorph,
         Dictionary<string, List<PoolEntry>> byPos,
@@ -158,7 +174,7 @@ public static class ClozeStep
         return picked.Select(p => p.Form).ToList();
     }
 
-    private static string MatchCase(string distractor, string answer) =>
+    internal static string MatchCase(string distractor, string answer) =>
         answer.Length > 0 && char.IsUpper(answer[0]) && distractor.Length > 0
             ? char.ToUpperInvariant(distractor[0]) + distractor[1..]
             : distractor;

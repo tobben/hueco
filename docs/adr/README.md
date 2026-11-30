@@ -15,3 +15,4 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0008](0008-registrering-och-inbjudningskoder.md) | Registrering: öppen, inbjudningskod eller stängd | Beslutad |
 | [0009](0009-forlatande-rattning.md) | Förlåtande rättning: stavfel, accentläge och alternativ | Beslutad |
 | [0010](0010-streakskydd.md) | Streakskydd, nivåer och prestationer, härledda ur historiken | Beslutad |
+| [0011](0011-grammatikspar.md) | Grammatikspår: morfologi i datat, egna samlingar, distraktorer av samma verb, svagpunkter | Beslutad |

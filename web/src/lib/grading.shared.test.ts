@@ -17,7 +17,7 @@ export function gradeCase(c: Case): { verdict: Verdict; lenient: boolean; meanin
     const g = gradeDictation(c.given, c.reference!, 0, 0, c.accents);
     return { verdict: g.verdict, lenient: g.lenient, meaningChanged: g.accentChangesMeaning, alternative: null, rating: deriveRating(g.verdict, 'dictate', c.elapsedMs, c.hint, Math.max(1, g.refWords), g.lenient) };
   }
-  const g = gradeAnswerFull(c.given, c.expected, c.mode, c.reference ?? undefined, { accents: c.accents, known: c.known, alternatives: c.mode === 'choice' ? [] : c.alternatives });
+  const g = gradeAnswerFull(c.given, c.expected, c.mode, c.reference ?? undefined, { accents: c.accents, known: c.known, alternatives: c.mode === 'choice' ? [] : c.alternatives, accentsMatter: c.accentsMatter === true });
   return { verdict: g.verdict, lenient: g.lenient, meaningChanged: g.meaningChanged, alternative: g.alternative, rating: deriveRating(g.verdict, c.mode, c.elapsedMs, c.hint, Math.max(1, words(c.given).length), g.lenient) };
 }
 

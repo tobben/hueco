@@ -49,7 +49,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Ledtråd | ✔ | ✅ | E1-05 |
 | Fluency Fast Track (nivåer om 1 000) | ✔ | 🟡 frekvensband | E2-01 |
 | Most Common Words | ✔ | ⬜ | E2-02 |
-| Grammar Challenges | ✔ | ⬜ | E2-03 |
+| Grammar Challenges | ✔ (Pro) | 🟡 Tio grammatikspår som egna samlingar `gram-*` (pretérito indefinido, imperfecto, perfecto, futuro, condicional, presente de subjuntivo, imperativo, gerundio, ser/estar, por/para) med 7 700 luckor ur Tatoeba, **bedömd** taggprecision 38–40 av 40 per spår på stickprov (min egen bedömning, se ADR 0011; ingen LLM-granskning), distraktorer som är andra former av *samma verb*, förklaring av formen ur morfologin på feedbackkortet och en kort regel för ser/estar och por/para, svagpunkter i Statistik. Provat i Chromium (mock och riktig backend/Postgres), inte med riktiga användare | E2-03, E14-07 (ADR 0011) |
 | Egna samlingar, uppladdning, delning | ✔ | ⬜ | E2-06 – E2-08 |
 | Spaced repetition | ✔ fasta intervall | ✅ **FSRS** (annan motor, medvetet) | D1, E5 |
 | % mastered per mening | ✔ | ✅ | E5-02 |
@@ -171,6 +171,7 @@ dotnet run --project src/Cloze.Importer -- --help
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
 | `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. **Alternativ:** ord som också passar i luckan (`alternatives` i `clozes.jsonl`): en annan mening i korpusen som är identisk utom i luckan och har samma engelska översättning, med samma ordklass och böjning (`AlternativeFinder`, ADR 0009); ett alternativ är aldrig en distraktor. | |
+| `grammar` | Grammatikspår (ADR 0011): luckor för pretérito, imperfecto, perfecto (participio), futuro, condicional, presente de subjuntivo, imperativo, gerundio, ser/estar och por/para i egna samlingar `gram-*`, lagda till `clozes.jsonl` (gamla `gram-`-luckor ersätts; frekvenssamlingarna rörs inte). Taggen kräver både spaCys morfologi och en ändelsekontroll mot lemmat; distraktorerna är andra former av samma verb. `--max-per-collection 1500`, `--per-lemma 3`. Alla möjliga luckor före urvalet i `clozes.grammar.jsonl`. Körs efter `cloze` (och ingår i `all`). | |
 | `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. `--no-llm` ger i stället betyg 0–2 med enkla regler (se nedan). **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id. Läser också in alternativen (`ClozeAlternatives`, bara importens egna rader ersätts, nollställer inga kort) och ordlistan `KnownForms` (former ur korpusen och frekvenslistan, för att skilja stavfel från andra ord) | `ConnectionStrings__Cloze` eller `--connection` |
@@ -195,7 +196,7 @@ med `--source doozan`; resten av kedjan är densamma:
 imp() { dotnet run --project src/Cloze.Importer -c Release -- "$@" --work work; }
 imp fetch --source doozan    # sentences.tsv och frekvenslistan från raw.githubusercontent.com (bara den värden, https, max 200 MB)
 imp pair --source doozan     # behåller spanska författare med nivå >= 5 (--min-level), 3–20 ord, utan dubbletter
-imp lemmatize && imp rank && imp cloze && imp filter --no-llm
+imp lemmatize && imp rank && imp cloze && imp grammar && imp filter --no-llm
 imp load --connection "..."
 ```
 
