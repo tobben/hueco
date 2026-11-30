@@ -8,8 +8,10 @@ const string Usage = """
     Användning: Cloze.Importer <steg> [flaggor]
 
     Steg (i ordning):
-      fetch        1  Hämta Tatoeba-exporter och frekvenslista (kräver bzip2 och tar)       [--force]
-      pair         2  Para spanska meningar med den kortaste engelska översättningen
+      fetch        1  Hämta Tatoeba-exporter och frekvenslista (kräver bzip2 och tar)       [--force] [--source tatoeba|doozan]
+                      --source doozan hämtar i stället doozan/spanish_data från GitHub (när tatoeba.org inte går att nå)
+      pair         2  Para spanska meningar med den kortaste engelska översättningen          [--source tatoeba|doozan] [--min-level 5]
+                      --source doozan konverterar doozans sentences.tsv (spansk författarnivå >= --min-level)
       lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
       rank         4  Ranka lemman mot frekvenslistan (topp 20 000)
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
@@ -40,8 +42,11 @@ try
 {
     switch (command)
     {
-        case "fetch": await FetchStep.RunAsync(work, opts.Has("force")); break;
-        case "pair": PairStep.Run(work); break;
+        case "fetch":
+            if (Source() == "doozan") await DoozanStep.FetchAsync(work, opts.Has("force"), ct: cts.Token);
+            else await FetchStep.RunAsync(work, opts.Has("force"));
+            break;
+        case "pair": Pair(); break;
         case "lemmatize": await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script")); break;
         case "rank": RankStep.Run(work); break;
         case "cloze": ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma); break;
@@ -49,7 +54,7 @@ try
         case "audio": await Audio(); break;
         case "load": await Load(); break;
         case "all":
-            PairStep.Run(work);
+            Pair();
             await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
             RankStep.Run(work);
             ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma);
@@ -67,6 +72,16 @@ catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationExcept
 {
     Console.Error.WriteLine($"Fel: {ex.Message}");
     return 1;
+}
+
+string Source() => (opts.Get("source") ?? "tatoeba").ToLowerInvariant() is var s and ("tatoeba" or "doozan")
+    ? s
+    : throw new ArgumentException("--source måste vara tatoeba eller doozan.");
+
+void Pair()
+{
+    if (Source() == "doozan") DoozanStep.Run(work, opts.GetInt("min-level") ?? DoozanStep.DefaultMinLevel);
+    else PairStep.Run(work);
 }
 
 async Task Filter()

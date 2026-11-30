@@ -150,8 +150,8 @@ dotnet run --project src/Cloze.Importer -- --help
 
 | Steg | Gör | Behöver |
 |---|---|---|
-| `fetch` | Hämtar Tatoebas exporter och frekvenslista | nätåtkomst, `bzip2`, `tar` |
-| `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord | |
+| `fetch` | Hämtar Tatoebas exporter och frekvenslista (`--source doozan`: se nedan) | nätåtkomst, `bzip2`, `tar` |
+| `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord (`--source doozan`: se nedan) | |
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
 | `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. | |
@@ -172,15 +172,19 @@ en CDN: sätt `AZURE_STORAGE_CONNECTION_STRING` och ange `--blob-container` och 
 betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalitetskontroll.
 
 **Riktiga meningar när tatoeba.org inte går att nå:** [doozan/spanish_data](https://github.com/doozan/spanish_data) på GitHub har ett
-utdrag av Tatoeba (cirka 160 000 engelska–spanska par, CC BY 2.0 FR, med Tatoeba-id och författare). Konvertera det och kör resten av kedjan:
+utdrag av Tatoeba (cirka 160 000 engelska–spanska par, CC BY 2.0 FR, med Tatoeba-id och författare). Importern kan hämta och konvertera det själv
+med `--source doozan`; resten av kedjan är densamma:
 
 ```bash
-mkdir -p work/raw && cd work
-curl -L -o sentences.tsv https://raw.githubusercontent.com/doozan/spanish_data/master/sentences.tsv
-curl -L -o raw/es_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt
-python3 -I ../scripts/pairs-from-doozan.py sentences.tsv pairs.jsonl     # behåller spanska författare med nivå 5–6
-cd .. && for step in lemmatize rank cloze "filter --no-llm" load; do dotnet run --project src/Cloze.Importer -c Release -- $step --work work --connection "..."; done
+imp() { dotnet run --project src/Cloze.Importer -c Release -- "$@" --work work; }
+imp fetch --source doozan    # sentences.tsv och frekvenslistan från raw.githubusercontent.com (bara den värden, https, max 200 MB)
+imp pair --source doozan     # behåller spanska författare med nivå >= 5 (--min-level), 3–20 ord, utan dubbletter
+imp lemmatize && imp rank && imp cloze && imp filter --no-llm
+imp load --connection "..."
 ```
+
+`fetch --source doozan` följer inga omdirigeringar till andra värdar och avbryter vid storleksgränsen. `pair --source doozan` skriver ut hur många rader
+som föll bort och varför (trasiga, saknad attribution, för låg nivå, fel längd, dubbletter). På hela filen (160 945 rader) blir det 133 861 par.
 
 `cloze` väljer ut de bästa 10 000 luckorna (högst två per ord, korta meningar, vanligaste orden först). Utan LLM-granskning (`--no-llm`)
 är kvaliteten sämre än med den; kör `filter` med en Anthropic-nyckel när du vill ha granskade luckor.
