@@ -1,0 +1,9 @@
+# TILLFÄLLIG tilläggsfil för import. Publicerar Postgres på serverns egen loopback (127.0.0.1:5432), alltså INTE ut på internet,
+# så att importern på din dator kan nå databasen via en SSH-tunnel (ssh -L). Ta bort den när importen är klar. Se docs/DEPLOY.md.
+#
+#   docker compose -f docker-compose.prod.yml -f deploy/docker-compose.import.yml up -d db     # öppna
+#   docker compose up -d db                                                                     # stäng igen (COMPOSE_FILE=docker-compose.prod.yml)
+services:
+  db:
+    ports:
+      - "127.0.0.1:5432:5432"

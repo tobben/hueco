@@ -13,3 +13,4 @@ work-*/
 
 # Claude Code: lokala inställningar och utvecklarnas isolerade arbetsträd (ska aldrig committas)
 .claude/
+backups/

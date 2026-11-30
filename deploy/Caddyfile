@@ -1,0 +1,26 @@
+# Caddy: HTTPS (Let's Encrypt, automatiskt) framför API:t. Allt annat är avsiktligt minimalt.
+#
+# HUECO_DOMAIN sätts i .env (docker-compose.prod.yml skickar in den). HUECO_UPSTREAM finns bara för lokala prov.
+# HSTS och säkerhetshuvuden (CSP m.m.) sätter API:t självt: gör det inte en gång till här, då blir de dubbla.
+{
+	# Ta bort kommentaren och fyll i en adress för att få mejl från Let's Encrypt om ett certifikat inte går att förnya:
+	# email du@example.com
+}
+
+{$HUECO_DOMAIN} {
+	# Komprimera PWA:ns filer. Inte /api: svar med inloggningsuppgifter ska inte komprimeras (BREACH).
+	@static not path /api/*
+	encode @static zstd gzip
+
+	reverse_proxy {$HUECO_UPSTREAM:api:8080} {
+		# Kestrel skickar "Server: Kestrel". Ta bort det.
+		header_down -Server
+		# Caddy skriver över X-Forwarded-For/-Proto med klientens riktiga värden (inga trusted_proxies är satta, så ett
+		# X-Forwarded-For från internet litas inte på). API:t läser sista värdet.
+	}
+
+	header {
+		-Server
+		-X-Powered-By
+	}
+}

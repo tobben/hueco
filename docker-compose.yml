@@ -32,7 +32,7 @@ services:
       Auth__RequireVerifiedEmail: ${HUECO_REQUIRE_VERIFIED_EMAIL:-false}
       # E-post: välj uttryckligen. "smtp" (med EMAIL_SMTP_HOST m.fl.) är det enda som startar i Production. "log" lägger länkar för
       # verifiering och lösenordsåterställning i API-loggen och nekas, om du inte också sätter EMAIL_ALLOW_LOG_IN_PRODUCTION=true.
-      Email__Provider: ${EMAIL_PROVIDER:?välj e-postleverantör i .env: EMAIL_PROVIDER=smtp (och EMAIL_SMTP_HOST m.fl.)}
+      Email__Provider: ${EMAIL_PROVIDER:?välj e-postleverantör i .env, till exempel EMAIL_PROVIDER=smtp (och EMAIL_SMTP_HOST m.fl.)}
       Email__AllowLogProviderInProduction: ${EMAIL_ALLOW_LOG_IN_PRODUCTION:-false}
       Email__From: ${EMAIL_FROM:-Hueco <no-reply@localhost>}
       Email__SmtpHost: ${EMAIL_SMTP_HOST:-}
