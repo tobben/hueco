@@ -1,5 +1,5 @@
 // Tangentbordsgenvägar i riktig Chromium (mot mocken, desktop-storlek): 1–4 väljer, 0 visar svaret, Enter går vidare,
-// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen. Dölj översättning (E1-08).
+// siffror i skrivläget hamnar i textfältet i stället för att välja något. Ångra (E1-07): svar, ångra, samma kort igen. Dölj översättning (E1-08). Byt till Skriv på ett kort (E1-04).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-keys.cjs
 const { chromium } = require('playwright');
 const { spawn } = require('child_process');
@@ -104,6 +104,22 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await ctx.setOffline(false);
     await sleep(2500);
     ok(reviewsDelivered === nOff, 'ett ångrat offline-svar skickas aldrig till servern när nätet kommer tillbaka');
+
+    // ---- Byt från Flerval till Skriv på ett enskilt kort
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    const nSw = reviews.length;
+    await p.getByRole('button', { name: 'Skriv i stället' }).click();
+    await p.waitForSelector('input');
+    ok(await p.locator('.option').count() === 0, 'efter bytet finns inga svarsalternativ, bara skrivfältet');
+    await p.locator('input').first().fill('felsvar');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('text=/Du skrev/');
+    await sleep(300);
+    ok(reviews.length === nSw + 1 && JSON.parse(reviews[nSw]).mode === 'type', 'svaret skickades med läget "type"');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.option');
+    ok(await p.getByRole('button', { name: 'Skriv i stället' }).count() === 1, 'nästa kort är Flerval igen');
 
     // ---- Dölj översättning
     await p.goto(base + '/installningar');

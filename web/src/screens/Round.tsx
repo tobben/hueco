@@ -16,6 +16,8 @@ import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKe
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 
 interface Result {
+  /** Läget svaret gavs i. Kan skilja från rundans läge när man bytte från Flerval till Skriv på kortet (E1-04). */
+  mode: Mode;
   /** Klientens id för svaret; används för att ångra det (E1-07). */
   clientId: string;
   given: string | null;
@@ -80,7 +82,7 @@ function Sentence({ card, reveal, minGap }: { card: Card; reveal: boolean; minGa
 
 /* ---------- frågevyer ---------- */
 
-function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
+function ChoiceView({ card, onAnswer, onSwitch }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void; onSwitch: () => void }) {
   const opts = card.options ?? [card.answer];
   const [playing, setPlaying] = useState(false);
   useEffect(() => onPlayingChange(setPlaying), []);
@@ -112,7 +114,10 @@ function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
       <div className="options">
         {opts.map((o, i) => <button key={o} className="option" data-key={i + 1} onClick={() => onAnswer(o, false)}>{o}</button>)}
       </div>
-      <button className="btn-text" style={{ marginTop: 14 }} onClick={() => onAnswer(null, false)}>Visa svaret</button>
+      <div className="row" style={{ justifyContent: 'center', gap: 20, marginTop: 14 }}>
+        <button className="btn-text" onClick={onSwitch}>Skriv i stället</button>
+        <button className="btn-text" onClick={() => onAnswer(null, false)}>Visa svaret</button>
+      </div>
     </>
   );
 }
@@ -245,7 +250,7 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       break;
     case 'wrong':
       tone = 'bad'; title = 'Inte riktigt';
-      detail = <>Du {card.mode === 'choice' ? 'valde' : 'skrev'} <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
+      detail = <>Du {res.mode === 'choice' ? 'valde' : 'skrev'} <span className="w">{given}</span> – rätt är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>.</>;
       break;
     case 'shown':
       tone = 'bad'; title = 'Här är svaret';
@@ -341,9 +346,12 @@ export function Round() {
   const [offlineNote, setOfflineNote] = useState(false);
   /** Kort besked på nästa kort, till exempel att en mening dolts. */
   const [toast, setToast] = useState('');
+  /** Bytte från Flerval till Skriv på det här kortet (E1-04). Nollställs vid nästa kort. */
+  const [typeInstead, setTypeInstead] = useState(false);
+  const cardMode: Mode = mode === 'choice' && typeInstead ? 'type' : mode;
 
   const load = useCallback(async () => {
-    setPhase('loading'); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
+    setPhase('loading'); setTypeInstead(false); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
@@ -372,16 +380,16 @@ export function Round() {
     if (!card) return;
     const elapsedMs = Date.now() - shownAt.current;
     const verdict = gradeAnswer(given, card.answer);
-    const rating = deriveRating(verdict, mode, elapsedMs, hint);
+    const rating = deriveRating(verdict, cardMode, elapsedMs, hint);
     const at = idx;
     const before = card.masteryPct;
     const clientId = newId();
-    const result: Result = { clientId, given, verdict, rating, pending: false, known: false, outcome: { masteryBefore: before } };
+    const result: Result = { clientId, mode: cardMode, given, verdict, rating, pending: false, known: false, outcome: { masteryBefore: before } };
     setRes(result);
     setOutcomes((o) => { const n = [...o]; n[at] = result.outcome; return n; });
     setPhase('feedback');
     void play(card.audioUrl);
-    const body = { clozeId: card.clozeId, mode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
+    const body = { clozeId: card.clozeId, mode: cardMode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
     const userId = getAuth().user?.id ?? '';
     setTally((t) => [...t, rating]);
     try {
@@ -446,7 +454,7 @@ export function Round() {
   const next = useCallback(() => {
     stop();
     if (idx + 1 >= cards.length) { setPhase('done'); return; }
-    setIdx(idx + 1); setRes(null);
+    setIdx(idx + 1); setRes(null); setTypeInstead(false);
     setToast('');
     shownAt.current = Date.now();
     setPhase('question');
@@ -505,9 +513,9 @@ export function Round() {
           {toast && <div className="toast" role="status" style={{ marginTop: 12 }} data-testid="round-toast">{toast}</div>}
           {card.note && <div className="note-line" data-testid="card-note">Din anteckning: {card.note}</div>}
           <SyncBadge />
-          {mode === 'choice' && <ChoiceView card={card} onAnswer={answer} />}
-          {mode === 'type' && <TypeView card={card} onAnswer={answer} />}
-          {mode === 'listen' && <ListenView card={card} onAnswer={answer} />}
+          {cardMode === 'choice' && <ChoiceView card={card} onAnswer={answer} onSwitch={() => setTypeInstead(true)} />}
+          {cardMode === 'type' && <TypeView card={card} onAnswer={answer} />}
+          {cardMode === 'listen' && <ListenView card={card} onAnswer={answer} />}
         </>
       )}
     </div>
