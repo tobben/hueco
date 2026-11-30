@@ -403,8 +403,13 @@ export function Round() {
     if (!res || res.known) return;
     const { clientId } = res;
     try {
-      // Ett svar som ännu ligger i offline-kön har aldrig nått servern: ta bara bort det därifrån.
-      if (!(res.pending && await dequeue(clientId))) await api.undoReview(clientId);
+      if (res.pending && await dequeue(clientId)) {
+        // Köat svar: oftast har servern aldrig sett det. Men ett nätverksfel kan komma efter att servern hunnit behandla det,
+        // så vi ber också servern ångra. 404 (den såg det aldrig) och nätverksfel är väntade och ignoreras.
+        await api.undoReview(clientId).catch(() => undefined);
+      } else {
+        await api.undoReview(clientId);
+      }
     } catch (e) {
       setToast(e instanceof ApiError && !e.network ? e.message : 'Det gick inte att ångra just nu.');
       setRes((r) => (r ? { ...r, nextDueAt: undefined, pending: false } : r)); // knappen försvinner; svaret står kvar

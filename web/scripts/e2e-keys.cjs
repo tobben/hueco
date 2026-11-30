@@ -34,6 +34,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   p.on('pageerror', (e) => errors.push(e.message));
   const reviews = [];
   const undos = [];
+  let reviewsDelivered = 0;   // bara anrop som faktiskt nådde servern (försök offline räknas inte)
+  p.on('response', (r) => { if (/\/api\/v1\/reviews$/.test(r.url()) && r.request().method() === 'POST') reviewsDelivered++; });
   p.on('response', (r) => { if (/\/undo$/.test(r.url())) undos.push(r.status()); });
   p.on('request', (r) => { if (/\/api\/v1\/reviews/.test(r.url()) && r.method() === 'POST') reviews.push(r.postData()); });
   try {
@@ -89,6 +91,19 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.getByRole('button', { name: 'Ångra' }).waitFor();
     await sleep(10500);
     ok(await p.getByRole('button', { name: 'Ångra' }).count() === 0, 'knappen Ångra försvinner efter 10 sekunder');
+
+    // ---- Ångra ett svar som ligger i offline-kön: det ska aldrig nå servern
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    const nOff = reviewsDelivered;
+    await ctx.setOffline(true);
+    await p.keyboard.press('2');
+    await p.waitForSelector('text=Synkas när nätet är tillbaka');
+    await p.getByRole('button', { name: 'Ångra' }).click();
+    await p.waitForSelector('text=Svaret ångrades.');
+    await ctx.setOffline(false);
+    await sleep(2500);
+    ok(reviewsDelivered === nOff, 'ett ångrat offline-svar skickas aldrig till servern när nätet kommer tillbaka');
 
     // ---- Dölj översättning
     await p.goto(base + '/installningar');
