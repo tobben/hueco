@@ -50,7 +50,9 @@ const verifyTokenFor = (to) => {
 /** Registrerar och bekräftar e-posten (krävs för AI-förklaringar och admin-rollen). Returnerar en inloggad session med rätt roll. */
 const register = async (email, name) => {
   const reg = (await api('/auth/register', { method: 'POST', body: { email, password: PW, displayName: name } })).json;
-  const token = verifyTokenFor(email);
+  // Mejlet skickas i bakgrunden (svaret väntar inte in det), så länken kan dyka upp i loggen en stund efter registreringen.
+  let token = null;
+  for (let i = 0; i < 50 && !token; i++) { token = verifyTokenFor(email); if (!token) await new Promise((r) => setTimeout(r, 200)); }
   if (token) await api('/auth/verify-email', { method: 'POST', body: { token } });
   // roll och verifieringsstatus räknas på nytt vid inloggning
   return token ? (await api('/auth/login', { method: 'POST', body: { email, password: PW } })).json : reg;
@@ -143,6 +145,8 @@ const register = async (email, name) => {
   await p.locator('.option').first().click();
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
   const stBefore = (await api('/explain/status', { token: tok })).json;
+  // Knappen visas först när förklaringsstatusen hämtats, så vänta på den i stället för att läsa direkt.
+  await p.getByRole('button', { name: 'Förklara', exact: true }).waitFor({ timeout: 8000 }).catch(() => {});
   ok('förklaringar är påslagna på servern och knappen "Förklara" visas', stBefore.enabled === true && await p.getByRole('button', { name: 'Förklara', exact: true }).isVisible());
   await p.getByRole('button', { name: 'Förklara', exact: true }).click();
   await p.waitForSelector('[data-testid=explain-card]', { timeout: 10000 });
