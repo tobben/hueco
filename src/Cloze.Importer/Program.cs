@@ -15,6 +15,8 @@ const string Usage = """
       lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
       rank         4  Ranka lemman mot frekvenslistan (topp 20 000)
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
+                      [--distractor-check trigram|bigrams|sentence|off] [--distractor-min-count 1]
+                      avvisar distraktorer vars sammanhang finns i korpusen (standard trigram)
       filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
       load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
@@ -49,7 +51,7 @@ try
         case "pair": Pair(); break;
         case "lemmatize": await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script")); break;
         case "rank": RankStep.Run(work); break;
-        case "cloze": ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma); break;
+        case "cloze": RunCloze(); break;
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
         case "load": await Load(); break;
@@ -57,7 +59,7 @@ try
             Pair();
             await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
             RankStep.Run(work);
-            ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma);
+            RunCloze();
             await Filter();
             await Audio();
             await Load();
@@ -82,6 +84,15 @@ void Pair()
 {
     if (Source() == "doozan") DoozanStep.Run(work, opts.GetInt("min-level") ?? DoozanStep.DefaultMinLevel);
     else PairStep.Run(work);
+}
+
+void RunCloze()
+{
+    var mode = DistractorCheckMode.Trigram;
+    if (opts.Get("distractor-check") is { } m && !DistractorCheckOptions.TryParseMode(m, out mode))
+        throw new ArgumentException("--distractor-check måste vara trigram, bigrams, sentence eller off.");
+    var check = new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1);
+    ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma, check);
 }
 
 async Task Filter()
