@@ -49,3 +49,6 @@ jobs:
       - run: npm run check:api
       - run: npm run build
       - run: npm test
+      # Helhetstester i riktig Chromium mot mock-servern (rundor, genvägar, ångra, återuppta, konto, lärfunktioner).
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e
