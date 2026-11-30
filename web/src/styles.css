@@ -470,3 +470,19 @@ dl.version dd { margin: 0; }
 .word-count[data-zero='true'] { color: var(--warn); }
 .word-remove { flex: none; min-width: 44px; padding: 0 14px; }
 
+
+/* Dina vanligaste fel (ADR 0015). Ingen hover; tryckytor minst 44 px; text bryts så att 320 px inte får sidscroll. */
+.err-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.err-days { min-width: 0; flex: 0 1 220px; }
+.err-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 16px; }
+.err-list > li { display: flex; flex-direction: column; gap: 8px; padding-top: 14px; border-top: 1px solid var(--border); min-width: 0; }
+.err-list > li:first-child { border-top: 0; padding-top: 0; }
+.err-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
+.err-num { font-size: 0.7647rem; color: var(--text); font-variant-numeric: tabular-nums; }
+.err-ex { border: 1px solid var(--border); border-radius: 12px; padding: 0 12px; }
+.err-ex summary { min-height: 44px; display: flex; align-items: center; font-size: 0.8235rem; cursor: pointer; padding-right: var(--sar, 0); }
+.err-ex ul { list-style: none; margin: 0; padding: 0 0 10px; display: flex; flex-direction: column; gap: 10px; }
+.err-ex li { display: flex; flex-direction: column; gap: 2px; font-size: 0.8235rem; line-height: 1.45; overflow-wrap: anywhere; }
+.err-line { color: var(--muted); font-size: 0.7647rem; }
+.err-line b { color: var(--text); font-weight: 600; }
+.err-train { min-height: 44px; align-self: flex-start; }

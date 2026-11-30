@@ -19,3 +19,4 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0013](0013-dagliga-paminnelser-webbpush-och-apns.md) | Dagliga påminnelser: webbpush nu (prenumerationer och val byggda, utskicket inte), APNs/FCM via Capacitor sedan | Beslutad som design |
 | [0011](0011-grammatikspar.md) | Grammatikspår: morfologi i datat, egna samlingar, distraktorer av samma verb, svagpunkter | Beslutad |
 | [0014](0014-mina-ord.md) | Mina ord: sparade ord ur ordboken som en virtuell samling per användare (lemma, tak 500, export, radering med kontot) | Beslutad |
+| [0015](0015-dina-vanligaste-fel.md) | Dina vanligaste fel: deterministisk felklass per svar, lagrad vid rättning, `GET /stats/errors` och `/session?errorKind=` | Beslutad |

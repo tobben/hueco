@@ -14,6 +14,8 @@ export interface RoundKey {
   mode: string;
   collection: string | null;
   focus: 'hard' | null;
+  /** Träna ett felmönster (`?errorKind=`, ADR 0015). Saknas i rundor sparade före felanalysen: då null. */
+  errorKind?: string | null;
 }
 
 export interface SavedRound extends RoundKey {
@@ -71,6 +73,7 @@ export function loadRound(userId: string | undefined, key: RoundKey, now = Date.
       r.mode === key.mode &&
       (r.collection ?? null) === key.collection &&
       (r.focus ?? null) === key.focus &&
+      (r.errorKind ?? null) === (key.errorKind ?? null) &&
       Array.isArray(r.cards) &&
       Array.isArray(r.tally) &&
       Array.isArray(r.outcomes) &&

@@ -56,11 +56,12 @@ export function useActiveCollection(): string | null {
   return useSyncExternalStore(subscribe, () => getActiveCollection(), () => null);
 }
 
-/** Söksträng för en runda: `?collection=slug` och/eller `focus=hard` (extra övning på svåra ord), eller tom. */
-export function roundQuery(collection: string | null | undefined, extra?: { focus?: 'hard' }): string {
+/** Söksträng för en runda: `?collection=slug`, `focus=hard` (extra övning på svåra ord) eller `errorKind=slug` (träna ett felmönster, ADR 0015), eller tom. */
+export function roundQuery(collection: string | null | undefined, extra?: { focus?: 'hard'; errorKind?: string }): string {
   const parts: string[] = [];
   if (collection) parts.push(`collection=${encodeURIComponent(collection)}`);
   if (extra?.focus) parts.push(`focus=${extra.focus}`);
+  if (extra?.errorKind) parts.push(`errorKind=${encodeURIComponent(extra.errorKind)}`);
   const s = parts.join('&');
   return s ? `?${s}` : '';
 }

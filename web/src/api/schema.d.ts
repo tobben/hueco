@@ -2405,6 +2405,7 @@ export interface paths {
                     focus?: string;
                     course?: number;
                     tts?: boolean;
+                    errorKind?: string;
                 };
                 header?: never;
                 path?: never;
@@ -2542,6 +2543,62 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["StatsDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stats/errors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorStatsDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
                     };
                 };
                 /** @description Not Found */
@@ -2820,6 +2877,32 @@ export interface components {
         ErrorDto: {
             code: string | null;
             error: string;
+        };
+        ErrorExampleDto: {
+            after: string;
+            before: string;
+            expected: string;
+            given: string;
+        };
+        ErrorKindDto: {
+            /** Format: int32 */
+            count: number;
+            description: string;
+            examples: components["schemas"]["ErrorExampleDto"][];
+            kind: string;
+            name: string;
+            /** Format: int32 */
+            sharePct: number;
+        };
+        ErrorStatsDto: {
+            /** Format: int32 */
+            days: number;
+            enough: boolean;
+            kinds: components["schemas"]["ErrorKindDto"][];
+            /** Format: int32 */
+            minErrors: number;
+            /** Format: int32 */
+            total: number;
         };
         ExplainRequest: {
             /** Format: int64 */

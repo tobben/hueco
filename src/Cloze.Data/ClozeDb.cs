@@ -194,6 +194,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasIndex(x => new { x.UserId, x.ReviewedAt });
             e.HasIndex(x => new { x.UserId, x.ClientId }).IsUnique();
             e.HasIndex(x => x.ClozeId);
+            e.Property(x => x.ErrorKind).HasMaxLength(16);
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
 

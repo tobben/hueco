@@ -627,6 +627,8 @@ export function Round() {
   const collection = sp.get('collection') ?? undefined;
   /** Extra övning på svåra ord (`?focus=hard`). */
   const focus: 'hard' | null = sp.get('focus') === 'hard' ? 'hard' : null;
+  /** Träna ett felmönster (`?errorKind=accent`, ADR 0015). Servern avvisar okända värden; här släpps bara enkla slugs igenom. */
+  const errorKind: string | null = /^[a-z-]{1,16}$/.test(sp.get('errorKind') ?? '') ? sp.get('errorKind') : null;
 
   const [cards, setCards] = useState<Card[]>([]);
   /** Användarens accentläge (följer med rundan från servern, så att rättningen offline är som servern). */
@@ -655,7 +657,7 @@ export function Round() {
   const load = useCallback(async () => {
     setPhase('loading'); setTypeInstead(false); setError(''); setIdx(0); setTally([]); setOutcomes([]); setRes(null); setToast('');
     // Avbruten runda (E1-09): fortsätt med samma kort i stället för att hämta en ny runda.
-    const saved = loadRound(getAuth().user?.id, { mode, collection: collection ?? null, focus });
+    const saved = loadRound(getAuth().user?.id, { mode, collection: collection ?? null, focus, errorKind });
     if (saved) {
       setBaseline(saved.baseline ?? null);
       setCards(saved.cards); setIdx(saved.idx); setTally(saved.tally); setOutcomes(saved.outcomes); setAccents(saved.accents === 'strict' ? 'strict' : 'forgiving');
@@ -669,11 +671,11 @@ export function Round() {
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
-      r = await api.session(mode, undefined, collection, focus, speech);
-      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, focus, speech), r);
+      r = await api.session(mode, undefined, collection, focus, speech, errorKind);
+      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, focus, speech, errorKind), r);
     } catch (e) {
       if (e instanceof ApiError && e.network) {
-        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, focus, speech));
+        r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, focus, speech, errorKind));
         if (r) setOfflineNote(true);
       }
       if (!r) { setError((e as Error).message); setPhase('error'); return; }
@@ -684,7 +686,7 @@ export function Round() {
     setAccents(r.accents === 'strict' ? 'strict' : 'forgiving');
     shownAt.current = Date.now();
     setPhase(list.length ? 'question' : 'empty');
-  }, [mode, collection, focus, speech]);
+  }, [mode, collection, focus, speech, errorKind]);
 
   useEffect(() => { void load(); }, [load]);
   // Prestationer (E6): baslinjen (vad som var uppnått före rundan) sparas med rundan, så att en återupptagen runda firar det som uppnåddes före omladdningen.
@@ -698,8 +700,8 @@ export function Round() {
     if (phase !== 'question' && phase !== 'feedback') { if (phase === 'done' || phase === 'empty') clearRound(userId); return; }
     const resumeIdx = phase === 'feedback' ? idx + 1 : idx;
     if (resumeIdx <= 0 || resumeIdx >= cards.length) { if (resumeIdx >= cards.length && cards.length > 0) clearRound(userId); return; }
-    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, cards, idx: resumeIdx, tally, outcomes, accents, savedAt: Date.now(), ...(baseline ? { baseline } : {}) });
-  }, [phase, idx, cards, tally, outcomes, accents, mode, collection, focus, baseline]);
+    saveRound({ v: 1, userId, mode, collection: collection ?? null, focus, errorKind, cards, idx: resumeIdx, tally, outcomes, accents, savedAt: Date.now(), ...(baseline ? { baseline } : {}) });
+  }, [phase, idx, cards, tally, outcomes, accents, mode, collection, focus, errorKind, baseline]);
   useEffect(() => { void flushQueue(); }, []);
 
   const card = cards[idx];
@@ -824,7 +826,7 @@ export function Round() {
   if (phase === 'empty') return (
     <div className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
-      <div className="center"><h1 className="title">{focus === 'hard' ? 'Inga svåra ord än' : 'Klart för idag'}</h1><p className="muted">{focus === 'hard' ? 'Du har inga svåra ord just nu. Ord du ofta missar dyker upp här, så kom tillbaka efter några fler rundor.' : mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : mode === 'dictate' ? 'Inga meningar att skriva ner just nu. Diktamen behöver ljud eller en enhet som kan läsa upp spanska, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
+      <div className="center"><h1 className="title">{errorKind ? 'Inget att träna just nu' : focus === 'hard' ? 'Inga svåra ord än' : 'Klart för idag'}</h1><p className="muted">{errorKind ? 'Det finns inga luckor kvar där just det här felet hänt de senaste 90 dagarna, eller så har de dolts. Kom tillbaka när det dykt upp fler.' : focus === 'hard' ? 'Du har inga svåra ord just nu. Ord du ofta missar dyker upp här, så kom tillbaka efter några fler rundor.' : mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : mode === 'dictate' ? 'Inga meningar att skriva ner just nu. Diktamen behöver ljud eller en enhet som kan läsa upp spanska, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}</p><Link className="btn-primary" style={{ maxWidth: 240 }} to="/">Till startsidan</Link></div>
     </div>
   );
   if (phase === 'done') {
@@ -836,7 +838,7 @@ export function Round() {
       <div className="screen">
         <div className="center">
           <h1 className="title" style={{ fontSize: '2rem' }} tabIndex={-1} data-focus-target="">Bra jobbat!</h1>
-          <p className="muted">{focus === 'hard' ? 'Extra övning' : null}{focus === 'hard' ? ' · ' : ''}{tally.length} kort i rundan</p>
+          <p className="muted">{focus === 'hard' ? 'Extra övning' : errorKind ? 'Träna dina vanligaste fel' : null}{focus === 'hard' || errorKind ? ' · ' : ''}{tally.length} kort i rundan</p>
           <div className="tiles" style={{ width: '100%' }}>
             <div className="tile"><b style={{ color: 'var(--good)' }}>{good}</b><span>rätt</span></div>
             <div className="tile"><b style={{ color: 'var(--warn)' }}>{hard}</b><span>svåra</span></div>
@@ -851,7 +853,7 @@ export function Round() {
           <SyncBadge />
         </div>
         <div className="sticky-next done-actions">
-          <button className="btn-primary" onClick={() => void load()}>{focus === 'hard' ? 'Mer extra övning' : 'En runda till'}</button>
+          <button className="btn-primary" onClick={() => void load()}>{focus === 'hard' ? 'Mer extra övning' : errorKind ? 'Mer träning på det här' : 'En runda till'}</button>
           <Link to="/" className="btn-ghost" onClick={() => nav('/')}>Till startsidan</Link>
         </div>
       </div>

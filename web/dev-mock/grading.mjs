@@ -140,3 +140,52 @@ export function confusableFor(answer, known) {
   if (max === 0) return [];
   return [...known].filter((w) => strip(w) !== ep && dl(strip(w), ep) <= max).sort().slice(0, 60);
 }
+
+// ----- felklasser (ADR 0015): samma regler som src/Cloze.Core/Grading/ErrorClassifier.cs; delade fall i tests/shared/error-cases.json -----
+
+/** Slug, namn och förklaring, i samma ordning som ErrorKinds.All på servern. */
+export const ERROR_KINDS = [
+  ['accent', 'Accent', 'Rätt ord, men accenten saknas eller är fel (está/esta, habló/hablo).'],
+  ['typo', 'Stavfel', 'Nästan rätt ord: en bokstav för mycket, för lite eller ombytt.'],
+  ['tense', 'Fel tempus eller modus', 'Rätt verb men en annan tid eller sätt (hablaba i stället för habló).'],
+  ['person', 'Fel person eller tal', 'Rätt verb och tempus men en annan person (hablo i stället för habla).'],
+  ['inflection', 'Fel böjning av rätt ord', 'Samma ord i en annan form, till exempel singular för plural eller en annan genus.'],
+  ['ser-estar', 'Ser eller estar', 'Ser i stället för estar, eller tvärtom.'],
+  ['por-para', 'Por eller para', 'Por i stället för para, eller tvärtom.'],
+  ['other-word', 'Ett annat ord', 'Ett riktigt spanskt ord, men ett annat än det som passar.'],
+  ['wrong', 'Helt fel', 'Svaret liknar inte något ord som passar.']
+];
+export const isErrorKind = (k) => typeof k === 'string' && ERROR_KINDS.some((e) => e[0] === k);
+
+const parseMorph = (m) => Object.fromEntries((m ?? '').split('|').map((p) => { const i = p.indexOf('='); return i > 0 ? [p.slice(0, i), p.slice(i + 1)] : null; }).filter(Boolean));
+
+/** Annat tempus/modus/verbform = 'tense'; annars annan person eller annat tal = 'person'; annars (eller saknad böjning) null. */
+export function compareMorph(expected, given) {
+  if (!expected || !given) return null;
+  const e = parseMorph(expected), g = parseMorph(given);
+  for (const k of ['VerbForm', 'Mood', 'Tense']) if ((e[k] ?? '') !== (g[k] ?? '')) return 'tense';
+  const ep = e.Person ?? '', gp = g.Person ?? '';
+  if (ep && gp && !ep.split('/').some((x) => gp.split('/').includes(x))) return 'person';
+  if ((e.Number ?? '') && (g.Number ?? '') && e.Number !== g.Number) return 'person';
+  return null;
+}
+
+/**
+ * facts: { lemma, morph, grammarTag, givenKnown: boolean, forms: [{ lemma, morph }] }. Översätt och Diktamen klassificeras inte;
+ * rätt, alternativ och "visa svaret" är inga fel.
+ */
+export function classifyError(mode, verdict, given, expected, facts = {}) {
+  if (mode === 'translate' || mode === 'dictate') return null;
+  if (verdict === 'accent') return 'accent';
+  if (verdict === 'almost') return 'typo';
+  if (verdict !== 'wrong' || !given || !given.trim()) return null;
+  const g = norm(given), gPlain = strip(g);
+  if (facts.grammarTag === 'por-para' && (gPlain === 'por' || gPlain === 'para') && gPlain !== strip(norm(expected))) return 'por-para';
+  const forms = facts.forms ?? [];
+  if (facts.lemma && forms.length > 0) {
+    const same = forms.filter((f) => f.lemma === facts.lemma);
+    if (same.length > 0) return same.map((f) => compareMorph(facts.morph, f.morph)).find((k) => k) ?? 'inflection';
+    if (facts.grammarTag === 'ser-estar' && forms.some((f) => f.lemma === 'ser' || f.lemma === 'estar')) return 'ser-estar';
+  }
+  return facts.givenKnown || forms.length > 0 ? 'other-word' : 'wrong';
+}

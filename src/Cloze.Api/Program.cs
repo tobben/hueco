@@ -107,6 +107,7 @@ else
     builder.Services.AddSingleton<IExplainer, DisabledExplainer>();
 builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<StatsService>();
+builder.Services.AddScoped<ErrorStatsService>();
 builder.Services.AddScoped<AchievementService>();
 builder.Services.AddScoped<AnkiExportService>();
 

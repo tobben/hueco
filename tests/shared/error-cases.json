@@ -1,0 +1,858 @@
+[
+ {
+  "name": "saknad accent",
+  "mode": "type",
+  "given": "cancion",
+  "expected": "canción",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "fel accent åt andra hållet, versaler",
+  "mode": "type",
+  "given": "ESTÁ",
+  "expected": "esta",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "betydelsepar är ändå accent",
+  "mode": "type",
+  "given": "esta",
+  "expected": "está",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "tre bokstäver med accent",
+  "mode": "type",
+  "given": "mas",
+  "expected": "más",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "accent i strikt läge",
+  "mode": "type",
+  "given": "cancion",
+  "expected": "canción",
+  "accents": "strict",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "accent i grammatikluckan förlåts aldrig",
+  "mode": "type",
+  "given": "entro",
+  "expected": "entró",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "entrar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": "preteritum",
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "NFD-svar är rätt",
+  "mode": "type",
+  "given": "está",
+  "expected": "está",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ },
+ {
+  "name": "tangent för mycket är stavfel",
+  "mode": "type",
+  "given": "pperro",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "typo"
+ },
+ {
+  "name": "ombytta grannbokstäver är stavfel",
+  "mode": "type",
+  "given": "hbalar",
+  "expected": "hablar",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "typo"
+ },
+ {
+  "name": "saknad ñ är stavfel, inte accent",
+  "mode": "type",
+  "given": "nino",
+  "expected": "niño",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "typo"
+ },
+ {
+  "name": "stavfel + saknad accent",
+  "mode": "type",
+  "given": "pelicla",
+  "expected": "película",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "typo"
+ },
+ {
+  "name": "tolerans två fel i långt ord",
+  "mode": "type",
+  "given": "conosco",
+  "expected": "conozco",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "typo"
+ },
+ {
+  "name": "pero för perro utan lista är stavfel",
+  "mode": "type",
+  "given": "pero",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "typo"
+ },
+ {
+  "name": "pero för perro med lista är ett annat ord",
+  "mode": "type",
+  "given": "pero",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [
+   "pero"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "tre bokstäver ett fel är fel, okänt",
+  "mode": "type",
+  "given": "cas",
+  "expected": "las",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "wrong"
+ },
+ {
+  "name": "ano för año: känt ord",
+  "mode": "type",
+  "given": "ano",
+  "expected": "año",
+  "accents": "forgiving",
+  "known": [
+   "ano"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "ano för año: okänt",
+  "mode": "type",
+  "given": "ano",
+  "expected": "año",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "wrong"
+ },
+ {
+  "name": "svenska ord är helt fel",
+  "mode": "type",
+  "given": "hund",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "wrong"
+ },
+ {
+  "name": "siffror är helt fel",
+  "mode": "type",
+  "given": "12345",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "wrong"
+ },
+ {
+  "name": "känt ord, annat ord",
+  "mode": "type",
+  "given": "gato",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [
+   "gato"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "känt ord med versaler",
+  "mode": "type",
+  "given": "GATO",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [
+   "gato"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "samma ord, annan böjning, ingen skillnad i morf",
+  "mode": "type",
+  "given": "perros",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [
+   "perros"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": "perro",
+  "morph": null,
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "perro",
+    "morph": null
+   }
+  ],
+  "kind": "inflection"
+ },
+ {
+  "name": "annat tempus: imperfekt för pretéritum",
+  "mode": "type",
+  "given": "hablaba",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hablaba"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": "preteritum",
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Ind|Tense=Imp|Person=1/3|Number=Sing"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "annat modus: konjunktiv för indikativ",
+  "mode": "type",
+  "given": "hable",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hable"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Sub|Tense=Pres|Person=3|Number=Sing"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "participio för pretéritum",
+  "mode": "type",
+  "given": "hablado",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hablado"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "VerbForm=Part"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "annan person, samma tempus",
+  "mode": "type",
+  "given": "hablaste",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hablaste"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Ind|Tense=Past|Person=2|Number=Sing"
+   }
+  ],
+  "kind": "person"
+ },
+ {
+  "name": "annat tal, samma tempus",
+  "mode": "type",
+  "given": "hablaron",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hablaron"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Ind|Tense=Past|Person=3|Number=Plur"
+   }
+  ],
+  "kind": "person"
+ },
+ {
+  "name": "tempus går före person",
+  "mode": "type",
+  "given": "hablábamos",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hablábamos"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Ind|Tense=Imp|Person=1|Number=Plur"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "1/3 överlappar 3: bara tempus skiljer",
+  "mode": "type",
+  "given": "hablaba",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [
+   "hablaba"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Ind|Tense=Imp|Person=1/3|Number=Sing"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "ser för estar",
+  "mode": "type",
+  "given": "es",
+  "expected": "está",
+  "accents": "forgiving",
+  "known": [
+   "es"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "estar",
+  "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing",
+  "grammarTag": "ser-estar",
+  "forms": [
+   {
+    "lemma": "ser",
+    "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing"
+   }
+  ],
+  "kind": "ser-estar"
+ },
+ {
+  "name": "estar för ser",
+  "mode": "type",
+  "given": "está",
+  "expected": "es",
+  "accents": "forgiving",
+  "known": [
+   "está"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "ser",
+  "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing",
+  "grammarTag": "ser-estar",
+  "forms": [
+   {
+    "lemma": "estar",
+    "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing"
+   }
+  ],
+  "kind": "ser-estar"
+ },
+ {
+  "name": "samma verb i annat tempus i ser/estar-spåret",
+  "mode": "type",
+  "given": "era",
+  "expected": "es",
+  "accents": "forgiving",
+  "known": [
+   "era"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "ser",
+  "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing",
+  "grammarTag": "ser-estar",
+  "forms": [
+   {
+    "lemma": "ser",
+    "morph": "Mood=Ind|Tense=Imp|Person=3|Number=Sing"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "fue är både ir och ser: samma lemma vinner",
+  "mode": "type",
+  "given": "fue",
+  "expected": "es",
+  "accents": "forgiving",
+  "known": [
+   "fue"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "ser",
+  "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing",
+  "grammarTag": "ser-estar",
+  "forms": [
+   {
+    "lemma": "ir",
+    "morph": null
+   },
+   {
+    "lemma": "ser",
+    "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "estar-form utanför spåret är bara ett annat ord",
+  "mode": "type",
+  "given": "está",
+  "expected": "come",
+  "accents": "forgiving",
+  "known": [
+   "está"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": "comer",
+  "morph": null,
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "estar",
+    "morph": "Mood=Ind|Tense=Pres|Person=3|Number=Sing"
+   }
+  ],
+  "kind": "other-word"
+ },
+ {
+  "name": "por för para",
+  "mode": "type",
+  "given": "por",
+  "expected": "para",
+  "accents": "forgiving",
+  "known": [
+   "por",
+   "para"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "para",
+  "morph": null,
+  "grammarTag": "por-para",
+  "forms": [],
+  "kind": "por-para"
+ },
+ {
+  "name": "Para för por, versaler och blanksteg",
+  "mode": "type",
+  "given": "  PARA ",
+  "expected": "por",
+  "accents": "forgiving",
+  "known": [
+   "por",
+   "para"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "por",
+  "morph": null,
+  "grammarTag": "por-para",
+  "forms": [],
+  "kind": "por-para"
+ },
+ {
+  "name": "por-para i Flerval",
+  "mode": "choice",
+  "given": "por",
+  "expected": "para",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "para",
+  "morph": null,
+  "grammarTag": "por-para",
+  "forms": [],
+  "kind": "por-para"
+ },
+ {
+  "name": "por för para utan spåret är ett annat ord",
+  "mode": "type",
+  "given": "para",
+  "expected": "por",
+  "accents": "forgiving",
+  "known": [
+   "por",
+   "para"
+  ],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": "por",
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "annan preposition i por/para-spåret",
+  "mode": "type",
+  "given": "de",
+  "expected": "por",
+  "accents": "forgiving",
+  "known": [
+   "de"
+  ],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "por",
+  "morph": null,
+  "grammarTag": "por-para",
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "Flerval: felval är annat ord",
+  "mode": "choice",
+  "given": "uno",
+  "expected": "canción",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "Flerval: felval av samma verb i annat tempus",
+  "mode": "choice",
+  "given": "hablaba",
+  "expected": "habló",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": true,
+  "lemma": "hablar",
+  "morph": "Mood=Ind|Tense=Past|Person=3|Number=Sing",
+  "grammarTag": null,
+  "forms": [
+   {
+    "lemma": "hablar",
+    "morph": "Mood=Ind|Tense=Imp|Person=1/3|Number=Sing"
+   }
+  ],
+  "kind": "tense"
+ },
+ {
+  "name": "Flerval: nära svar är ändå fel (inget stavfel)",
+  "mode": "choice",
+  "given": "cancion",
+  "expected": "canción",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "other-word"
+ },
+ {
+  "name": "Lyssna klassificeras som Skriv",
+  "mode": "listen",
+  "given": "cancion",
+  "expected": "canción",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": "accent"
+ },
+ {
+  "name": "rätt svar",
+  "mode": "type",
+  "given": "perro",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ },
+ {
+  "name": "rätt med versaler och blanksteg",
+  "mode": "type",
+  "given": " PERRO ",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ },
+ {
+  "name": "tomt svar är 'visa svaret'",
+  "mode": "type",
+  "given": "",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ },
+ {
+  "name": "bara blanksteg",
+  "mode": "type",
+  "given": "   ",
+  "expected": "perro",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ },
+ {
+  "name": "alternativ är inget fel",
+  "mode": "type",
+  "given": "necesito",
+  "expected": "tengo",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [
+   "necesito"
+  ],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ },
+ {
+  "name": "Översätt klassificeras inte",
+  "mode": "translate",
+  "given": "una frase distinta",
+  "expected": "una frase",
+  "accents": "forgiving",
+  "known": [],
+  "alternatives": [],
+  "accentsMatter": false,
+  "lemma": null,
+  "morph": null,
+  "grammarTag": null,
+  "forms": [],
+  "kind": null
+ }
+]
