@@ -6,6 +6,10 @@ Praktisk handbok för att köra Hueco. Allt här är provat där det står, anna
 > import via SSH-tunnel, uppdatering och rullning tillbaka, steg för steg för VPS och NAS, och vad som är provat respektive inte. Den här filen är kortare och kompletterar den:
 > avsnitt 1–2 gäller **utveckling** med `docker-compose.yml` (port 8080 utan HTTPS), resten gäller båda.
 
+> **hueco.tillim.xyz:** körs från `deploy/tillim/docker-compose.yml` (Postgres, API och dagliga kopior i `~/apps/hueco/backups`).
+> Varje push till `main` bygger imagen och skriver över compose-filen och backup-skripten på servern. Ändra alltså i repot, inte på servern.
+> Konfiguration och hemligheter ligger i `~/apps/hueco/.env` på servern.
+
 ## 1. Första uppsättningen lokalt (docker compose, utan HTTPS)
 
 ```bash
