@@ -32,7 +32,51 @@ export function levenshtein(a: string, b: string): number {
   return prev[b.length];
 }
 
-export function gradeAnswer(answer: string | null | undefined, correct: string): Verdict {
+/** Ett ord: bokstäver och siffror med enstaka bindestreck eller apostrof inuti. Skiljetecken (¿?¡!.,;:-) räknas inte. Samma regel som servern. */
+const WORD = /[\p{L}\p{M}\p{N}]+(?:['’-][\p{L}\p{M}\p{N}]+)*/gu;
+
+/** Delar en text i ord (NFC). Skiljetecken och mellanrum försvinner. */
+export function words(text: string | null | undefined): string[] {
+  if (!text || !text.trim()) return [];
+  return text.normalize('NFC').match(WORD) ?? [];
+}
+
+const ORDER: Verdict[] = ['correct', 'accent', 'almost', 'wrong'];
+
+/** Ett enskilt ord mot facit. Som servern: korta ord (≤ 3 tecken) tillåter ingen felstavning. */
+function gradeWord(candidate: string, expected: string): Verdict {
+  const a = normalize(candidate);
+  const c = normalize(expected);
+  if (a === c) return 'correct';
+  const as = stripAccents(a);
+  const cs = stripAccents(c);
+  if (as === cs) return 'accent';
+  if (cs.length >= 4 && levenshtein(as, cs) === 1) return 'almost';
+  return 'wrong';
+}
+
+/**
+ * Översätt (E14-06): betyget gäller bara om målordet skrevs som ett helt ord i meningen. Resten av meningen räknas inte,
+ * eftersom en mening ofta har flera riktiga översättningar. Bäst utfall över alla ord (eller ordföljder, för ett frasmål) gäller.
+ * Klienten räknar för snabb återkoppling; servern bestämmer.
+ */
+export function gradeTranslation(answer: string | null | undefined, target: string): Verdict {
+  if (answer == null || answer.trim() === '') return 'shown';
+  const t = words(target);
+  const w = words(answer);
+  if (t.length === 0 || w.length < t.length) return 'wrong';
+  const targetText = t.join(' ');
+  let best: Verdict = 'wrong';
+  for (let i = 0; i + t.length <= w.length; i++) {
+    const v = gradeWord(w.slice(i, i + t.length).join(' '), targetText);
+    if (ORDER.indexOf(v) < ORDER.indexOf(best)) best = v;
+    if (best === 'correct') break;
+  }
+  return best;
+}
+
+export function gradeAnswer(answer: string | null | undefined, correct: string, mode: Mode = 'type'): Verdict {
+  if (mode === 'translate') return gradeTranslation(answer, correct);
   if (answer == null || answer.trim() === '') return 'shown';
   const a = normalize(answer);
   const c = normalize(correct);
@@ -44,15 +88,24 @@ export function gradeAnswer(answer: string | null | undefined, correct: string):
   return 'wrong';
 }
 
+/** Tidsgränser. Översätt skalar med antalet ord som skrevs: easy under 4 s + 1,5 s per extra ord, svårt över 15 s + 4 s per extra ord. */
+export function slowAfterMs(mode: Mode, wordCount: number): number {
+  return mode === 'translate' ? 15000 + 4000 * Math.max(0, wordCount - 1) : 15000;
+}
+export function fastBelowMs(mode: Mode, wordCount: number): number {
+  return mode === 'translate' ? 4000 + 1500 * Math.max(0, wordCount - 1) : 4000;
+}
+
 export function deriveRating(
   verdict: Verdict,
   mode: Mode,
   elapsedMs: number,
-  hintUsed: boolean
+  hintUsed: boolean,
+  wordCount = 1
 ): Rating {
   if (verdict === 'wrong' || verdict === 'shown') return 'again';
   if (verdict === 'accent' || verdict === 'almost') return 'hard';
-  if (hintUsed || elapsedMs > 15000) return 'hard';
-  if (mode !== 'choice' && elapsedMs < 4000) return 'easy';
+  if (hintUsed || elapsedMs > slowAfterMs(mode, wordCount)) return 'hard';
+  if (mode !== 'choice' && elapsedMs < fastBelowMs(mode, wordCount)) return 'easy';
   return 'good';
 }

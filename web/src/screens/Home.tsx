@@ -18,7 +18,8 @@ import type { CollectionInfo, Mode, Stats } from '../lib/types';
 const MODES: { id: Mode; label: string }[] = [
   { id: 'choice', label: 'Flerval' },
   { id: 'type', label: 'Skriv' },
-  { id: 'listen', label: 'Lyssna' }
+  { id: 'listen', label: 'Lyssna' },
+  { id: 'translate', label: 'Översätt' }
 ];
 
 export function Home() {

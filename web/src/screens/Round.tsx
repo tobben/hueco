@@ -6,7 +6,8 @@ import { SyncBadge } from '../components/SyncBadge';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
-import { deriveRating, gradeAnswer } from '../lib/grading';
+import { deriveRating, gradeAnswer, words as wordsOf } from '../lib/grading';
+import { diffTranslation, type DiffToken } from '../lib/translateDiff';
 import { canSpeak, hasAudio, onPlayingChange, playCard, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
@@ -32,7 +33,7 @@ interface Result {
   outcome: ServerOutcome;
 }
 
-const MODES: Mode[] = ['choice', 'type', 'listen'];
+const MODES: Mode[] = ['choice', 'type', 'listen', 'translate'];
 
 function collectionLabel(slug: string): string {
   const top = /^top-(\d+)$/.exec(slug);
@@ -61,7 +62,7 @@ function Translation({ card }: { card: Card }) {
 function Pills({ card, mode }: { card: Card; mode: Mode }) {
   return (
     <div className="row" style={{ gap: 8, marginTop: 28 }}>
-      {mode === 'listen' ? <span className="pill">Lyssna</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
+      {mode === 'listen' ? <span className="pill">Lyssna</span> : mode === 'translate' ? <span className="pill">Översätt</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
       <span className="pill">{card.isNew ? 'Ny mening' : 'Repetition'}</span>
     </div>
   );
@@ -167,6 +168,84 @@ function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null,
   );
 }
 
+/** Specialtecken för hela meningar: accenter och ñ, samt ¿ och ¡ som inleder frågor och utrop. */
+const SENTENCE_KEYS = [...ACCENT_KEYS, '¿', '¡'];
+
+/**
+ * Översätt (E14-06): den engelska meningen visas och användaren skriver hela meningen på spanska.
+ * Kortets ord (luckan) är det som bedöms: ordet visas som lemma ("Använd ordet"), men själva formen ska användaren komma på.
+ */
+function TranslateView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
+  const [val, setVal] = useState('');
+  const [hint, setHint] = useState(false);
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  function insert(ch: string) {
+    const el = ref.current;
+    const s = el?.selectionStart ?? val.length;
+    const e = el?.selectionEnd ?? val.length;
+    if (val.length - (e - s) + ch.length > 200) return;
+    setVal(val.slice(0, s) + ch + val.slice(e));
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(s + ch.length, s + ch.length); });
+  }
+  const submit = () => onAnswer(val, hint);
+  return (
+    <>
+      <Pills card={card} mode="translate" />
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 32 }}>
+        <div className="eyebrow">Översätt till spanska</div>
+        <p className="sentence" data-testid="translate-prompt" lang="en">{card.translation}</p>
+        <div className="muted" style={{ fontSize: 14 }} data-testid="translate-lemma">Använd ordet <b style={{ color: 'var(--text)' }}>{card.lemma}</b>{card.partOfSpeech ? <> ({posLabel(card.partOfSpeech).toLowerCase()})</> : null}, i rätt form.</div>
+      </div>
+      <div className="field" style={{ marginTop: 24 }}>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <label htmlFor="answer">Din mening på spanska</label>
+          {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
+        </div>
+        <textarea id="answer" ref={ref} className="text-input active area" rows={3} maxLength={200} value={val} lang="es" autoComplete="off" autoCapitalize="sentences" autoCorrect="off" spellCheck={false}
+          onChange={(e) => setVal(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); submit(); } }} />
+        {hint && <div className="muted" style={{ fontSize: 13 }}>Ledtråd: ordet börjar på <b style={{ color: 'var(--text)' }}>{card.answer[0]}</b>, {card.answer.length} bokstäver</div>}
+      </div>
+      <div style={{ flex: 1 }} />
+      <div className="accent-keys nine" role="group" aria-label="Specialtecken">
+        {SENTENCE_KEYS.map((k) => <button key={k} onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} aria-label={`Infoga ${k}`}>{k}</button>)}
+      </div>
+      <div className="row" style={{ gap: 10, marginTop: 14 }}>
+        <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa svaret</button>
+        <button className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+      </div>
+    </>
+  );
+}
+
+/** Din mening mot Tatoebas exempel, ord för ord. Bara information: betyget bygger på målordet, inte på den här jämförelsen. */
+function TranslateDiffView({ given, reference }: { given: string; reference: string }) {
+  const d = useMemo(() => diffTranslation(given, reference), [given, reference]);
+  const tok = (t: DiffToken, i: number) => (
+    <span key={i} className={`dw ${t.status}`} data-status={t.status}>{t.text}</span>
+  );
+  const list = (ts: DiffToken[]) => ts.map((t, i) => <span key={i}>{i > 0 ? ' ' : ''}{tok(t, i)}</span>);
+  return (
+    <div className="diff" data-testid="translate-diff">
+      <div className="diff-row">
+        <div className="eyebrow">Din mening</div>
+        <p className="diff-text" data-testid="diff-given">{d.given.length ? list(d.given) : <span className="muted">(inga ord)</span>}</p>
+      </div>
+      <div className="diff-row">
+        <div className="eyebrow">Exempel</div>
+        <p className="diff-text" data-testid="diff-reference">{list(d.reference)}</p>
+      </div>
+      <div className="diff-legend muted">
+        <span><span className="dw hit">ord</span> finns i båda</span>
+        <span><span className="dw extra">ord</span> bara hos dig</span>
+        <span><span className="dw missing">ord</span> saknas hos dig</span>
+      </div>
+      <p className="muted" style={{ fontSize: 13, lineHeight: 1.45 }}>Det finns flera sätt att översätta; jämför med exemplet. Jämförelsen påverkar inte betyget, bara ordet i luckan gör det.</p>
+    </div>
+  );
+}
+
 function ListenView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null, hint: boolean) => void }) {
   const [val, setVal] = useState('');
   const [rate, setRate] = useState(1);
@@ -258,6 +337,16 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       detail = <>Rätt svar är <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>. Du får se kortet snart igen.</>;
       break;
   }
+  if (res.mode === 'translate') {
+    // Översätt: svaret är en hel mening, så texterna talar om ordet i luckan i stället för att citera hela meningen.
+    const target = <span className="w" style={{ fontWeight: 600 }}>{card.answer}</span>;
+    switch (res.verdict) {
+      case 'correct': detail = <>Du använde ordet {target}.</>; break;
+      case 'accent': detail = <>Du skrev ordet utan rätt accent – rätt är {target}. Accenten kan ändra betydelsen.</>; break;
+      case 'almost': detail = <>Nästan: ordet ska vara {target}.</>; break;
+      case 'wrong': detail = <>Ordet {target} fanns inte i din mening.</>; break;
+    }
+  }
   useEffect(() => {
     // Fördröjd, så att Enter som skickade svaret inte även går vidare till nästa kort.
     const onKey = (e: KeyboardEvent) => {
@@ -284,6 +373,7 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
         <Sentence card={card} reveal />
         <p className="translation">{card.translation}</p>
+        {res.mode === 'translate' && res.verdict !== 'shown' && given && <TranslateDiffView given={given} reference={card.before + card.answer + card.after} />}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: hasAudio(card) ? 'repeat(3, minmax(0, 1fr))' : 'minmax(0, 1fr)', gap: 8, marginTop: 22 }}>
@@ -402,8 +492,8 @@ export function Round() {
   async function answer(given: string | null, hint: boolean) {
     if (!card) return;
     const elapsedMs = Date.now() - shownAt.current;
-    const verdict = gradeAnswer(given, card.answer);
-    const rating = deriveRating(verdict, cardMode, elapsedMs, hint);
+    const verdict = gradeAnswer(given, card.answer, cardMode);
+    const rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length));
     const at = idx;
     const before = card.masteryPct;
     const clientId = newId();
@@ -539,6 +629,7 @@ export function Round() {
           {cardMode === 'choice' && <ChoiceView card={card} onAnswer={answer} onSwitch={() => setTypeInstead(true)} />}
           {cardMode === 'type' && <TypeView card={card} onAnswer={answer} />}
           {cardMode === 'listen' && <ListenView card={card} onAnswer={answer} />}
+          {cardMode === 'translate' && <TranslateView card={card} onAnswer={answer} />}
         </>
       )}
     </div>

@@ -1,14 +1,16 @@
 using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 namespace Cloze.Core.Grading;
 
 /// <summary>Rättar ett svar mot facit enligt specens regler.</summary>
-public static class AnswerChecker
+public static partial class AnswerChecker
 {
     public static Verdict Check(PlayMode mode, string? given, string expected)
     {
         if (string.IsNullOrWhiteSpace(given)) return Verdict.Shown;
+        if (mode == PlayMode.Translate) return CheckTranslation(given, expected);
 
         var g = Normalize(given);
         var e = Normalize(expected);
@@ -26,6 +28,42 @@ public static class AnswerChecker
         if (es.Length >= 4 && Levenshtein(gs, es) == 1) return Verdict.Almost;
 
         return Verdict.Wrong;
+    }
+
+    /// <summary>Ett ord: bokstäver och siffror, med enstaka bindestreck eller apostrof inuti. Skiljetecken som ¿?¡!.,;:- räknas inte.</summary>
+    [GeneratedRegex(@"[\p{L}\p{M}\p{N}]+(?:['’\-][\p{L}\p{M}\p{N}]+)*")]
+    private static partial Regex WordPattern();
+
+    /// <summary>Delar en text i ord (NFC). Skiljetecken och mellanrum försvinner.</summary>
+    public static List<string> Words(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return [];
+        return WordPattern().Matches(text.Normalize(NormalizationForm.FormC)).Select(m => m.Value).ToList();
+    }
+
+    /// <summary>
+    /// Rättning i Översätt (E14-06): betyget gäller bara om användaren skrev <b>målordet</b> som ett helt ord i sin mening.
+    /// Resten av meningen påverkar inte betyget, eftersom en engelsk mening ofta har flera riktiga översättningar.
+    /// Varje ord (eller ordföljd, om målet är en fras) jämförs med samma regler som i Skriv; det bästa utfallet gäller.
+    /// "casa" i "casas" är alltså inte en träff utan högst <see cref="Verdict.Almost"/> (Levenshtein 1), och "casa" inuti ett längre ord räknas aldrig.
+    /// </summary>
+    public static Verdict CheckTranslation(string? given, string expected)
+    {
+        if (string.IsNullOrWhiteSpace(given)) return Verdict.Shown;
+        var target = Words(expected);
+        var words = Words(given);
+        if (target.Count == 0 || words.Count < target.Count) return Verdict.Wrong;
+
+        var targetText = string.Join(' ', target);
+        var best = Verdict.Wrong;
+        for (var i = 0; i + target.Count <= words.Count; i++)
+        {
+            var candidate = string.Join(' ', words.Skip(i).Take(target.Count));
+            var v = Check(PlayMode.Type, candidate, targetText);
+            if (v < best) best = v;           // Correct < Accent < Almost < Wrong i enum-ordningen
+            if (best == Verdict.Correct) break;
+        }
+        return best;
     }
 
     /// <summary>NFC, trimmat, enkla mellanrum och skiftlägesokänsligt.</summary>

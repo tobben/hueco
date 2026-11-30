@@ -97,7 +97,7 @@ tar `?course=<id>`. Utelämnas den används `activeCourseId`. Okänd eller icke-
 * `GET /healthz` → `200 { "status": "ok" }` (ingen token). Kontrollerar databasen.
 * `GET /openapi/v1.json` → OpenAPI 3-spec (ingen token). Checkas in som `docs/openapi.json`.
 
-## GET /api/v1/session?mode=choice|type|listen&size=10&collection=<slug>
+## GET /api/v1/session?mode=choice|type|listen|translate&size=10&collection=<slug>
 
 Nästa runda. Förfallna kort först (mest försenade först), sedan nya kort efter `rank`,
 inom dagens gränser. `collection` är valfri. `size` är valfri: utelämnas den används `roundSize` ur inställningarna (standard 10).
@@ -142,6 +142,9 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`.
 ```
 
 * `options` är bara satt när `mode == "choice"` (4 alternativ, blandade, inklusive `answer`), annars `null`.
+* **`mode=translate` (Översätt, E14-06)** serveras som `type`: `options` är `null` och ljudfil krävs inte. Klienten visar `translation` (den engelska
+  meningen) och användaren skriver hela meningen på spanska. Kortet (luckan) är fortfarande det som schemaläggs; se *Översätt* under reviews.
+  Inga extra fält skickas: klienten har redan `before + answer + after` (exemplet) för jämförelsen efter svaret.
 * `answer` skickas med så att PWA:n kan ge direkt återkoppling och fungera offline.
   Servern rättar ändå om vid `POST /api/reviews`, och `ReviewLog` är sanningen.
 * `audioUrl` kan vara `null`.
@@ -179,6 +182,26 @@ sträng för "Visa svaret".
 Betyg: `wrong`/`shown` → again. `accent`/`almost` → hard. `correct` → hard om ledtråd användes eller
 `elapsedMs > 15000`, easy om läge `type`/`listen`, utan ledtråd och `elapsedMs < 4000`, annars good.
 `choice` ger aldrig easy.
+
+### Översätt (`mode: "translate"`, E14-06)
+
+`answer` är hela meningen användaren skrev (högst 200 tecken, annars `400`). **Bara målordet (`cloze.answer`) avgör betyget**: servern delar
+meningen i ord (bokstäver och siffror, med enstaka bindestreck/apostrof inuti; `¿?¡!.,;:-` och andra skiljetecken räknas inte) och jämför varje ord
+(eller ordföljd, om målet är en fras) med målordet enligt samma regler som i Skriv. Bästa utfallet gäller:
+
+* exakt (skiftläges- och NFC-okänsligt) → `correct`
+* samma ord utan rätt accent → `accent` (ñ räknas inte som accent)
+* ett helt ord på Levenshtein-avstånd 1 från ett mål på minst 4 tecken → `almost`. "casa" i "casas" är alltså `almost`, aldrig `correct`,
+  och målordet inuti ett längre ord (till exempel "casa" i "casaca") räknas inte alls.
+* annars `wrong`; tom text eller "Visa svaret" → `shown`.
+
+Resten av meningen påverkar aldrig betyget (en engelsk mening har ofta flera riktiga översättningar). Klienten visar en ordvis jämförelse mot
+exemplet, men den är bara information och skickas aldrig till servern.
+
+Tidsgränserna för betyget skalar med antalet ord (n) i `answer`, eftersom en hel mening tar längre tid att skriva:
+`hard` om `elapsedMs > 15000 + 4000 × (n − 1)`, `easy` om `elapsedMs < 4000 + 1500 × (n − 1)` (utan ledtråd). Med ett ord är gränserna som i Skriv,
+med sex ord är det easy under 11,5 s och hard över 35 s. Poäng som i övriga skrivlägen (8 × nivå ÷ 25; ledtråd och för tidig repetition halverar).
+Ledtråden är första bokstaven i målordet. `ReviewLog.mode` är `translate`. Ångra fungerar som vanligt.
 
 ## POST /api/v1/reviews/{clientId}/undo
 

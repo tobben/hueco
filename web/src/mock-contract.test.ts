@@ -130,6 +130,19 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(typed.cards[0].options).toBeNull();
     await call('GET', '/api/v1/session', '/api/v1/session?mode=listen&size=2', { token, expect: 200 });
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&course=999', { token, expect: 404 });
+    // Översätt (E14-06): som Skriv (inga alternativ), okänt läge är 400, och bara målordet i meningen avgör svaret.
+    const translated = (await call('GET', '/api/v1/session', '/api/v1/session?mode=translate&size=3', { token, expect: 200 })).body as { cards: { clozeId: number; mode: string; options: string[] | null; answer: string }[] };
+    expect(translated.cards[0]).toMatchObject({ mode: 'translate', options: null });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=oversatt', { token, expect: 400 });
+    const tr = translated.cards[0];
+    const trRev = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: `¡Mi casa es ${tr.answer.toUpperCase()}, sí!`, elapsedMs: 9000, hintUsed: false, clientId: 'tr1' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(trRev.verdict).toBe('correct');
+    expect(trRev.points).toBeGreaterThan(0);
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr1/undo', { token, expect: 204 });
+    const trWrong = (await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'una frase sin el ordet', elapsedMs: 9000, hintUsed: false, clientId: 'tr2' }, expect: 200 })).body as { verdict: string; points: number };
+    expect(trWrong).toMatchObject({ verdict: 'wrong', points: 0 });
+    await call('POST', '/api/v1/reviews/{clientId}/undo', '/api/v1/reviews/tr2/undo', { token, expect: 204 });
+    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: tr.clozeId, mode: 'translate', answer: 'x'.repeat(201), elapsedMs: 1, hintUsed: false }, expect: 400 });
 
     // Ett NYTT kort: 0 % före, och rätt i flerval (Good) ger 25 % och 4 poäng.
     const first = choice.cards.find((c) => c.isNew)!;

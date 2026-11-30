@@ -41,7 +41,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
     private async Task<Outcome> SubmitOnceAsync(ReviewRequest req, CancellationToken ct)
     {
         if (!PlayModeExtensions.TryParse(req.Mode, out var mode))
-            return new Outcome.Invalid("mode måste vara choice, type eller listen.");
+            return new Outcome.Invalid("mode måste vara choice, type, listen eller translate.");
         if (req.ElapsedMs < 0) return new Outcome.Invalid("elapsedMs får inte vara negativ.");
         if (req.ClientId is { Length: > 64 }) return new Outcome.Invalid("clientId är för långt.");
         if (req.Answer is { Length: > 200 }) return new Outcome.Invalid("answer är för långt.");
@@ -81,7 +81,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         var scheduler = new FsrsScheduler(new FsrsParameters { RequestRetention = settings.TargetRetention });
 
         var verdict = AnswerChecker.Check(mode, req.Answer, cloze.Answer);
-        var rating = RatingDeriver.Derive(verdict, mode, req.ElapsedMs, req.HintUsed);
+        var rating = RatingDeriver.Derive(verdict, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
 
         var wasNew = card is null;
         if (card is null)
