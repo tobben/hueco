@@ -43,6 +43,8 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Översätt till spanska (skriv hela meningen) | ? (ej verifierat) | 🟡 Läget `translate`, deterministiskt utan LLM: du ser den engelska meningen och skriver hela meningen på spanska. Betyget gäller målordet (minst hälften av referensens olika ord måste skrivas, annars högst "nästan"); resten är en ordvis jämförelse mot exemplet. Provat i Chromium mot mocken, ingen LLM-feedback på grammatik | E14-06 |
 | Diktamen (lyssna och skriv hela meningen) | ? (ej verifierat) | 🟡 Läget `dictate`: meningen läses upp (ljudfil eller enhetens talsyntes), du skriver ner den, rättning ordvis med accentmarkering. Provat i Chromium med låtsassyntes, **inte med riktiga röster eller på riktig iOS** | E14-05 |
 | Förlåtande rättning | ? (ej verifierat) | 🟡 Stavfel (Damerau-Levenshtein, tolerans efter ordets längd) ger "nästan" och Svårt, aldrig missad, men ett annat riktigt ord är fel; saknad accent förlåts (inställningen Accenter, utom när den ändrar betydelsen: esta/está); andra ord som passar (alternativ) räknas som rätt; "Mitt svar borde ha godkänts" skickar svaret till en administratör. Importen hittar alternativ för **0,74 %** av luckorna (hög precision, låg täckning); resten växer via rapporterna. Provat i Chromium mot mocken, inte på riktig enhet | E15 (ADR 0009) |
+| Ordslagning (tryck på ett ord) | ✔ | 🟡 Efter svaret kan varje ord i meningen tryckas: grundform, ordklass, genus, upp till tre engelska översättningar per ordklass, "vanligaste ord nr N" och länk till Wiktionary, ur en inbyggd ordbok (Wiktionary via doozan/spanish_data, **CC BY-SA 3.0**) som bara har de ord som behövs. Böjda former slås upp via grundformen (`vive` → `vivir`). **Före svaret är inget ord tryckbart.** Läget "Slå upp ord" ger tryckytor på minst 44 px. Kräver nät. Provat i Chromium mot mocken och mot riktig backend (direkt API-prov på riktig data); **luckans ord ger gloss i 90,7 %, orden i luckornas meningar i 95,0 %**, stickprov 74 av 80 användbara. Svagheter: spaCys lemmafel (böjda verbformer), namn, ett lemma per form. Share-alike för ordbokdatat ska granskas i E11-06 | E3-08 (ADR 0012) |
+| Ordförrådstäckning ("du känner igen ca 62 % av orden") | ✔ (flytprocent) | 🟡 Statistik: andel av orden i vanlig talad spanska som tillhör dina inlärda ord (frekvenser ur undertexter, topp 20 000 lemman), kurva, avstånd till 80/90/95 %. **En uppskattning, inte ett test**, och det står så i appen. Provad mot riktig data (täckningen ökar med inlärda ord och stämmer med en oberoende uträkning). Inget på Hem | E3-09, E14-03 (ADR 0012) |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
 | Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 5–50 ✅, oändligt läge saknas | E1-01, E1-02 |
@@ -158,7 +160,7 @@ Filerna är **inte provkörda med Docker** (ingen Docker-daemon fanns där de sk
 
 ## Importera
 
-Importen är sju steg och varje steg läser och skriver filer i `--work`, så du kan köra om ett enskilt steg.
+Importen är sju steg (plus `gloss` för ordslagningen) och varje steg läser och skriver filer i `--work`, så du kan köra om ett enskilt steg.
 
 ```bash
 dotnet run --project src/Cloze.Importer -- --help
@@ -169,11 +171,12 @@ dotnet run --project src/Cloze.Importer -- --help
 | `fetch` | Hämtar Tatoebas exporter och frekvenslista (`--source doozan`: se nedan) | nätåtkomst, `bzip2`, `tar` |
 | `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord (`--source doozan`: se nedan) | |
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
-| `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
+| `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles). Skriver också `lemma_counts.json` (antal förekomster per lemma, summerat över formerna): nämnaren i ordförrådstäckningen | |
+| `gloss` | **Ordboken för ordslagning (E3).** Läser `raw/es-en.data` (hämtas med `fetch --source wiktionary`: doozan/spanish_data, Wiktionary, CC BY-SA 3.0; bara https och `raw.githubusercontent.com`, max 30 MB) och bygger `glosses.jsonl`, **begränsad till ord som behövs** (frekvenslistans 50 000 vanligaste former, orden i luckornas meningar och de grundformer de pekar på): ordklass, genus, högst tre korta översättningar per ordklass (wikimarkup rensat), och för böjda former en pekare till grundformen (lemmat enligt lemmatiseringen, eller ordbokens egen "plural av …"). Se ADR 0012 | `raw/es-en.data` |
 | `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. **Alternativ:** ord som också passar i luckan (`alternatives` i `clozes.jsonl`): en annan mening i korpusen som är identisk utom i luckan och har samma engelska översättning, med samma ordklass och böjning (`AlternativeFinder`, ADR 0009); ett alternativ är aldrig en distraktor. | |
 | `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. `--no-llm` ger i stället betyg 0–2 med enkla regler (se nedan). **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
-| `load` | Skriver till Postgres, matchar på Tatoeba-id. Läser också in alternativen (`ClozeAlternatives`, bara importens egna rader ersätts, nollställer inga kort) och ordlistan `KnownForms` (former ur korpusen och frekvenslistan, för att skilja stavfel från andra ord) | `ConnectionStrings__Cloze` eller `--connection` |
+| `load` | Skriver till Postgres, matchar på Tatoeba-id. Läser också in `Word.FrequencyCount` och `LemmaFrequencies` (täckningen) samt `WordGlosses` (ordboken), alla idempotenta och valfria (en arbetskatalog från före E3 laddas som förut). Läser också in alternativen (`ClozeAlternatives`, bara importens egna rader ersätts, nollställer inga kort) och ordlistan `KnownForms` (former ur korpusen och frekvenslistan, för att skilja stavfel från andra ord) | `ConnectionStrings__Cloze` eller `--connection` |
 
 Börja litet: `filter --limit 2000` och `audio --limit 2000` ger de första 2 000 meningarna.
 
@@ -196,6 +199,7 @@ imp() { dotnet run --project src/Cloze.Importer -c Release -- "$@" --work work; 
 imp fetch --source doozan    # sentences.tsv och frekvenslistan från raw.githubusercontent.com (bara den värden, https, max 200 MB)
 imp pair --source doozan     # behåller spanska författare med nivå >= 5 (--min-level), 3–20 ord, utan dubbletter
 imp lemmatize && imp rank && imp cloze && imp filter --no-llm
+imp fetch --source wiktionary && imp gloss    # ordboken för ordslagning (valfri; utan den ger /lookup 404 för alla ord)
 imp load --connection "..."
 ```
 
@@ -240,6 +244,7 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | `Explain__GlobalDailyLimit` | `1000` | Nya förklaringar totalt för alla användare per 24 timmar (kostnadstak) |
 | `Explain__MaxConcurrent` | `4` | Samtidiga anrop till leverantören totalt (fler får `429 busy`) |
 | `Security__UserRateLimitPerMinute` | `120` | Skrivande anrop per minut och inloggad användare (svar, anteckning, dölj, rapportera, ångra) |
+| `Security__LookupRateLimitPerMinute` | `60` | Ordslagningar (`GET /lookup`) per minut och användare (okända ord räknas också; `429` med `Retry-After`) |
 | `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare (gäller både `/me/export` och Anki-exporten, som delar gränsen) |
 | `Security__AnkiExportMaxRows` | `20000` | Högst så många rader i en Anki-export (fler ger `422 export_too_large`) |
 | `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
@@ -422,8 +427,9 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 ## Tester
 
 ```bash
-dotnet test                 # 893 tester (en hoppas över utan Anki): FSRS, rättning, konton, isolering mellan användare, API, importsteg
-cd web && npm test          # 485 klienttester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen och delade rättningsfall)
+dotnet test                 # 1076 tester (med Postgres och Anki): FSRS, rättning, konton, isolering mellan användare, API, importsteg, ordslagning och täckning
+cd web && npm test          # 549 klienttester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen, ordslagning och täckning)
+node web/scripts/e2e-lookup.cjs         # ordslagning och täckning i Chromium mot mocken (tangentbord, fokus, tryckytor på 320 px, offline, aria-snapshot); ingår i `npm run e2e`
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
 node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
 DEMO_E2E_EMAIL=… DEMO_E2E_PASSWORD=… node web/scripts/e2e-demo.cjs   # demokontot i Chromium mot RIKTIG backend i Production-läge (se huvudet)
@@ -441,6 +447,10 @@ Körts på riktigt i utvecklingsmiljön:
 * Importkedjan steg 2–5 och `load` på fixturen med **riktiga** spaCy `es_core_news_md`, den riktiga frekvenslistan och **riktig Postgres 16**.
 * API:t mot Postgres (migrationen från tom databas, en runda över HTTP, idempotent omsändning, statistik).
 * PWA:n i en riktig Chromium mot det riktiga API:t: en runda i skrivläget, rätt, fel och statistik, utan konsolfel.
+* **Ordslagning och täckning (E3):** ordboken byggd av den riktiga `es-en.data` (hämtad från GitHub, 17,8 MB, 115 892 poster) och inläst i riktig Postgres; uppslag av `vive`, `casas`, `fue`,
+  `hablo`, ett okänt ord, versaler och accenter direkt mot API:t i Production-läge; täckningen ökade med inlärda ord och stämde med en oberoende uträkning; `GET /stats` mätt före och efter på den stora
+  databasen. `e2e-lookup.cjs` (mock), `e2e-real.cjs` och `e2e-real-learning.cjs` (riktig backend) gröna. **Sabotagekontroll** (åtta ändringar som skulle fällas gjorde det): bland annat ett tryckbart ord i
+  frågefasen, nämnaren utan gräns, ett lemma som räknas flera gånger, ordslagning utan normalisering och glosser som inte kortas.
 
 **Inte** verifierat, eftersom det kräver nycklar, nätverk eller verktyg som saknades:
 
@@ -450,11 +460,13 @@ Körts på riktigt i utvecklingsmiljön:
 * Offline-läget i en riktig webbläsare med service worker.
 * LLM-granskning av luckorna (`filter` med Anthropic-nyckel) och ljud. Kedjan är körd på riktiga data utan dessa: stickprov på 16 kort såg bra ut, ordklassfördelningen är naturlig (Topp 1 000: 47 % substantiv, 28 % verb, 16 % adjektiv, 7 % adverb).
 * Clozemasters funktionslista mot Clozemaster själv (epic V i backloggen).
+* **Ordslagning på en riktig enhet och med en riktig skärmläsare** (bara aria-snapshot och mätningar i Chromium), och ordbokens kvalitet i stort (stickprov om 80 uppslag, 74 användbara; spaCys lemmafel
+  på böjda verbformer och namn ger luckor). Share-alike för ordbokdatat (Wiktionary, CC BY-SA 3.0) är inte juridiskt bedömt (E11-06).
 
 ## Avvikelser från specen
 
 * **Autentisering:** egen e-post/lösenord med JWT, inte Entra ID (extern leverantör: E11-12).
-* **Lång tryckning på ett ord** för lemma och frekvensrang är inte gjort (E4-02).
+* **Ordslagning** är ett tryck på ett ord *efter* svaret (E3-08), inte en lång tryckning, och inte före svaret (då skulle facit kunna slås upp). Översättningarna är engelska.
 * **Extra fält** utöver specens datamodell: `Cloze.CharStart/CharLength`, `ReviewLog.Verdict/HintUsed/WasNew/ClientId` och en
   enradstabell `AppSettings`.
 * **Samlingar** är icke överlappande frekvensband (`top-1000` …), inte Clozemasters nivåer (E2-01).
@@ -470,3 +482,9 @@ per mening (feedbackkortet och Om-sidan), och varje kort i en Anki-export har de
 distribueras inte med appen, och den står som källa på Om-sidan. Share-alike kan i teorin sträcka sig till härledd data
 (rangtalen i databasen); det är ingen juridisk bedömning utan något som ska granskas i E11-06 innan appen släpps offentligt. Vill du
 slippa frågan kan en annan frekvenslista användas (byt `raw/es_50k.txt`). Se avsnittet *Licenser och attribution* i specen.
+
+**Ordboken för ordslagning** ([doozan/spanish_data](https://github.com/doozan/spanish_data) `es-en.data`, som är **Wiktionary**) har licensen **CC BY-SA 3.0**. Appen visar källan i arket som öppnas när
+man trycker på ett ord ("Wiktionary via doozan/spanish_data, CC BY-SA 3.0", båda länkade), har en länk "Visa på Wiktionary" till originalet, och listar den på Om-sidan (`/api/v1/about`). Tabellen
+`WordGlosses` är ett urval, en omformning och en förkortning av Wiktionarys text. **Share-alike för härledd ordbokdata är en juridisk fråga** som inte är bedömd: vi påstår inte att den är
+löst, och den ska granskas i E11-06 innan appen släpps offentligt. Det som gäller idag är att datat **inte distribueras som fil**: det ligger bara i databasen och når användaren som enskilda uppslag via API:t.
+Det lilla tillägget för ord som saknas i källan (`GlossStep.Supplement`, idag bara `a`) är vår egen text. Se ADR 0012.

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cloze.Api.Auth;
+using Cloze.Core.Fsrs;
 using Cloze.Data;
 using Cloze.Tests.Api;
 using Microsoft.AspNetCore.Hosting;
@@ -366,6 +367,66 @@ public class PostgresTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = auth.RefreshToken })).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await http.PostAsJsonAsync("/api/v1/auth/refresh", new { refreshToken = newToken })).StatusCode);
+    }
+
+    [SkippableFact]
+    public async Task Migration_keeps_existing_words_and_lookup_and_coverage_work_on_real_postgres()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+
+        // 1. Databas på schemat före E3 med ett ord, en mening och en lucka.
+        var options = new DbContextOptionsBuilder<ClozeDb>().UseNpgsql(pg.ConnectionString).Options;
+        await using (var db = new ClozeDb(options))
+            await db.GetService<IMigrator>().MigrateAsync("WeeklyDays");
+        PgDatabase.Exec(pg.ConnectionString, """
+            INSERT INTO "Sentences" ("Id","Text","Translation","TranslationId","AuthorEs","AuthorEn","License","QualityScore","AudioUrl","Voice","CourseId")
+              VALUES (1001,'Yo quiero pan, por favor.','I want bread, please.',5001,'a','b','CC BY 2.0 FR',3,NULL,NULL,1);
+            INSERT INTO "Words" ("Id","Lemma","Form","FrequencyRank","PartOfSpeech","CourseId") VALUES (1,'pan','pan',300,'NOUN',1);
+            INSERT INTO "Clozes" ("Id","SentenceId","WordId","TokenIndex","CharStart","CharLength","Answer","Distractors","Collection","Rank","Disabled")
+              VALUES (1,1001,1,2,10,3,'pan','["vino","agua","sal"]','top-1000',300,false);
+            """);
+
+        // 2. Uppgradera. Ordet finns kvar med standardvärdet 0, och de nya tabellerna är tomma.
+        await using (var db = new ClozeDb(options))
+            await db.Database.MigrateAsync();
+        await using (var db = new ClozeDb(options))
+        {
+            var w = await db.Words.SingleAsync();
+            Assert.Equal(("pan", 300, 0L), (w.Lemma, w.FrequencyRank, w.FrequencyCount));
+            Assert.Equal(0, await db.WordGlosses.CountAsync());
+            Assert.Equal(0, await db.LemmaFrequencies.CountAsync());
+        }
+
+        // 3. Importerad data: frekvenser (pan är nr 2 av tre), ordbok med en pekare, och användaren har lärt sig pan.
+        using var f = new PgApiFactory(pg.ConnectionString);
+        var (http, auth) = await f.RegisterAsync("e3@example.se");
+        f.Seed(db =>
+        {
+            db.LemmaFrequencies.AddRange(
+                new LemmaFrequency { Lemma = "de", Rank = 1, Count = 700 },
+                new LemmaFrequency { Lemma = "pan", Rank = 2, Count = 200 },
+                new LemmaFrequency { Lemma = "casa", Rank = 3, Count = 100 });
+            db.Words.Single().FrequencyCount = 200;
+            db.WordGlosses.AddRange(
+                new WordGloss { Form = "pan", Sense = 0, Lemma = "pan", PartOfSpeech = "noun", Gender = "m", Glosses = ["bread", "loaf"] },
+                new WordGloss { Form = "panes", Sense = 0, Lemma = "pan", PartOfSpeech = "noun", Glosses = [], Relation = "plural av pan" });
+            db.Cards.Add(new Card { UserId = auth.User.Id, ClozeId = 1, State = CardState.Review, Stability = 90, Difficulty = 4, Due = DateTime.UtcNow.AddDays(30), LastReview = DateTime.UtcNow, Reps = 5 });
+        });
+
+        var panes = J(await http.GetAsync("/api/v1/lookup?word=PANES"));
+        Assert.Equal(("pan", "pan", "plural av pan", 2), (panes.GetProperty("lemma").GetString(), panes.GetProperty("inflectedFrom").GetString(), panes.GetProperty("relation").GetString(), panes.GetProperty("frequencyRank").GetInt32()));
+        Assert.Equal(["bread", "loaf"], panes.GetProperty("glosses").EnumerateArray().Select(g => g.GetString()).ToArray());
+        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/api/v1/lookup?word=nada")).StatusCode);
+
+        var coverage = J(await http.GetAsync("/api/v1/stats?progress=true")).GetProperty("coverage");
+        Assert.Equal(20.0, coverage.GetProperty("pct").GetDouble());      // 200 av 1 000
+        Assert.Equal((1, 3), (coverage.GetProperty("learnedLemmas").GetInt32(), coverage.GetProperty("ofTop").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, J(await http.GetAsync("/api/v1/stats")).GetProperty("coverage").ValueKind);
+
+        // 4. En annan användare ser ingenting av den förras täckning.
+        var (other, _) = await f.RegisterAsync("e3b@example.se");
+        Assert.Equal(0.0, J(await other.GetAsync("/api/v1/stats?progress=true")).GetProperty("coverage").GetProperty("pct").GetDouble());
     }
 }
 

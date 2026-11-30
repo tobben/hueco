@@ -375,6 +375,71 @@
         },
         "type": "object"
       },
+      "CoverageDto": {
+        "additionalProperties": false,
+        "properties": {
+          "curve": {
+            "items": {
+              "$ref": "#/components/schemas/CoveragePointDto"
+            },
+            "type": "array"
+          },
+          "goals": {
+            "items": {
+              "$ref": "#/components/schemas/CoverageGoalDto"
+            },
+            "type": "array"
+          },
+          "learnedLemmas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ofTop": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pct": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
+      "CoverageGoalDto": {
+        "additionalProperties": false,
+        "properties": {
+          "missing": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reached": {
+            "type": "boolean"
+          },
+          "targetPct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "words": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CoveragePointDto": {
+        "additionalProperties": false,
+        "properties": {
+          "pct": {
+            "format": "double",
+            "type": "number"
+          },
+          "words": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "DayCountDto": {
         "additionalProperties": false,
         "properties": {
@@ -803,6 +868,90 @@
         "properties": {
           "refreshToken": {
             "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LookupDto": {
+        "additionalProperties": false,
+        "properties": {
+          "frequencyRank": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "gender": {
+            "nullable": true,
+            "type": "string"
+          },
+          "glosses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "inflectedFrom": {
+            "nullable": true,
+            "type": "string"
+          },
+          "lemma": {
+            "type": "string"
+          },
+          "otherSenses": {
+            "items": {
+              "$ref": "#/components/schemas/LookupSenseDto"
+            },
+            "type": "array"
+          },
+          "partOfSpeech": {
+            "type": "string"
+          },
+          "relation": {
+            "nullable": true,
+            "type": "string"
+          },
+          "source": {
+            "$ref": "#/components/schemas/LookupSourceDto"
+          },
+          "word": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LookupSenseDto": {
+        "additionalProperties": false,
+        "properties": {
+          "gender": {
+            "nullable": true,
+            "type": "string"
+          },
+          "glosses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "partOfSpeech": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LookupSourceDto": {
+        "additionalProperties": false,
+        "properties": {
+          "license": {
+            "type": "string"
+          },
+          "licenseUrl": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
             "type": "string"
           }
         },
@@ -1262,6 +1411,14 @@
       "StatsDto": {
         "additionalProperties": false,
         "properties": {
+          "coverage": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CoverageDto"
+              }
+            ],
+            "nullable": true
+          },
           "goal": {
             "$ref": "#/components/schemas/GoalDto"
           },
@@ -2457,6 +2614,72 @@
         },
         "tags": [
           "Förklaringar"
+        ]
+      }
+    },
+    "/api/v1/lookup": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "word",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LookupDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "tags": [
+          "Ordbok"
         ]
       }
     },

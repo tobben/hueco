@@ -56,6 +56,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Gränser för skrivande anrop och export: höga som standard så att inga andra tester märker dem.</summary>
     public int UserRateLimitPerMinute { get; init; } = 100_000;
     public int ExportRateLimitPerMinute { get; init; } = 100_000;
+    /// <summary>Ordslagning: högt som standard; gränsen (60) provas i LookupTests.</summary>
+    public int LookupRateLimitPerMinute { get; init; } = 100_000;
     /// <summary>Miljö (Development som standard). Production provas i tester av startkrav och stängda vägar.</summary>
     public string Environment { get; init; } = "Development";
     public Dictionary<string, string?> ExtraSettings { get; } = [];
@@ -120,6 +122,7 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
             ["Explain:MaxConcurrent"] = ExplainMaxConcurrent.ToString(),
             ["Security:UserRateLimitPerMinute"] = UserRateLimitPerMinute.ToString(),
             ["Security:ExportRateLimitPerMinute"] = ExportRateLimitPerMinute.ToString(),
+            ["Security:LookupRateLimitPerMinute"] = LookupRateLimitPerMinute.ToString(),
             ["Web:Directory"] = WebDirectory ?? "",
             ["Database:MigrateOnStartup"] = "false",
         }));

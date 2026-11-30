@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
  * och `additionalProperties: false` förbjuder extra fält.
  */
 type Schema = {
-  $ref?: string; type?: string; format?: string; nullable?: boolean; items?: Schema;
+  $ref?: string; allOf?: Schema[]; type?: string; format?: string; nullable?: boolean; items?: Schema;
   properties?: Record<string, Schema>; additionalProperties?: boolean | Schema; required?: string[];
 };
 interface Op { responses: Record<string, { content?: Record<string, { schema: Schema }> }>; }
@@ -25,6 +25,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 function validate(schema: Schema, value: unknown, at: string): string[] {
   if (schema.$ref) return validate(spec.components.schemas[schema.$ref.split('/').pop()!], value, at);
   if (value === null) return schema.nullable ? [] : [`${at}: null men inte nullable`];
+  // En nullable objektegenskap skrivs allOf: [$ref] + nullable (se NullableObjectSchemaFilter på servern).
+  if (schema.allOf) return schema.allOf.flatMap((s) => validate(s, value, at));
   const t = schema.type;
   if (t === 'string') {
     if (typeof value !== 'string') return [`${at}: väntade string, fick ${typeof value}`];
@@ -133,6 +135,33 @@ describe('mock-servern följer docs/openapi.json', () => {
     // Utan progress=true är listan tom (Hem betalar inte för veckoserierna).
     expect(((await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 })).body as { perWeek: unknown[] }).perWeek).toEqual([]);
     await call('GET', '/api/v1/stats', '/api/v1/stats?course=999', { token, expect: 404 });
+    // Täckning (E3): löften som schemat inte uttrycker. Bara med progress=true; målen stiger; kurvan växer och slutar på alla ord och 100 %; reached följer pct.
+    const withCov = st as unknown as { coverage: { pct: number; learnedLemmas: number; ofTop: number; goals: { targetPct: number; words: number; missing: number; reached: boolean }[]; curve: { words: number; pct: number }[] } };
+    const cov = withCov.coverage;
+    expect(cov.pct).toBeGreaterThan(0);
+    expect(cov.pct).toBeLessThanOrEqual(100);
+    expect(cov.goals.map((g) => g.targetPct)).toEqual([80, 90, 95]);
+    expect(cov.goals.map((g) => g.words)).toEqual([...cov.goals.map((g) => g.words)].sort((a, b) => a - b));
+    expect(cov.goals.every((g) => g.reached === cov.pct >= g.targetPct && g.missing >= 0 && g.words <= cov.ofTop)).toBe(true);
+    expect(cov.curve.at(-1)).toEqual({ words: cov.ofTop, pct: 100 });
+    expect(cov.curve.map((p) => p.pct)).toEqual([...cov.curve.map((p) => p.pct)].sort((a, b) => a - b));
+    expect(cov.curve.map((p) => p.words)).toEqual([...cov.curve.map((p) => p.words)].sort((a, b) => a - b));
+    expect(((await call('GET', '/api/v1/stats', `/api/v1/stats?${course}`, { token, expect: 200 })).body as { coverage: unknown }).coverage).toBeNull();
+
+    // --- ordslagning (E3) ---
+    await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=vives', { expect: 401 });
+    const lk = (await call('GET', '/api/v1/lookup', `/api/v1/lookup?word=VIVES&${course}`, { token, expect: 200 })).body as { word: string; lemma: string; inflectedFrom: string | null; partOfSpeech: string; glosses: string[]; frequencyRank: number | null; otherSenses: unknown[]; source: { license: string } };
+    expect(lk).toMatchObject({ word: 'vives', lemma: 'vivir', inflectedFrom: 'vivir', partOfSpeech: 'verb', source: { license: 'CC BY-SA 3.0' } });
+    expect(lk.glosses.length).toBeGreaterThan(0);
+    expect(lk.otherSenses).toHaveLength(1);
+    const direct = (await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=Cocina', { token, expect: 200 })).body as { inflectedFrom: string | null; relation: string | null; gender: string | null };
+    expect(direct).toMatchObject({ inflectedFrom: null, relation: null, gender: 'f' });
+    expect(((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=niños', { token, expect: 200 })).body as { relation: string }).relation).toBe('plural av niño');
+    const unknown = await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=sed', { token, expect: 404 });
+    expect(unknown.body).toEqual({ error: 'Ordet finns inte i ordboken.', code: 'unknown_word' });
+    expect(((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=', { token, expect: 400 })).body as { code: string }).code).toBe('invalid_word');
+    await call('GET', '/api/v1/lookup', `/api/v1/lookup?word=${'a'.repeat(65)}`, { token, expect: 400 });
+    await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=a&course=999', { token, expect: 404 });
     // Spelkänsla (E6): löften som schemat inte uttrycker. Nivån följer livstidspoängen, skydden är 0–max och prestationerna är de femton.
     const game = st as unknown as { points: { total: number }; level: { level: number; points: number; pointsToNext: number; nextLevelAt: number }; shields: { count: number; max: number } };
     expect(game.level.points).toBe(game.points.total);
@@ -496,6 +525,30 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('POST', '/api/v1/auth/confirm-email-change', '/api/v1/auth/confirm-email-change', { body: { token: takenToken }, expect: 409 });
   }, 20000);
 
+  it('ordslagningen stoppas av hastighetsgränsen med 429, Retry-After och koden rate_limited, per användare', async () => {
+    const port = PORT + 3;
+    const c = spawn(process.execPath, [mockPath], { env: { ...process.env, PORT: String(port), MOCK_LOOKUP_LIMIT: '3' }, stdio: ['ignore', 'pipe', 'inherit'] });
+    await new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('mocken startade inte')), 8000);
+      c.stdout!.on('data', (d: Buffer) => { if (String(d).includes('Hueco-mock')) { clearTimeout(t); resolve(); } });
+      c.on('error', reject);
+    });
+    try {
+      const base = `http://127.0.0.1:${port}`;
+      const pw = 'ett-langt-losenord';
+      const tokenFor = async (email: string) => ((await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { base, body: { email, password: pw, displayName: 'G' }, expect: 201 })).body as { accessToken: string }).accessToken;
+      const a = await tokenFor('gr1@example.com');
+      const b = await tokenFor('gr2@example.com');
+      for (let i = 0; i < 3; i++) await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: a, expect: 404 });   // "casa" finns inte i mockens lilla ordbok: 404 räknas också
+      const limited = await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: a, expect: 429 });
+      expect((limited.body as { code: string }).code).toBe('rate_limited');
+      expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+      await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: b, expect: 404 });   // den andra användarens budget är orörd
+    } finally {
+      c.kill();
+    }
+  }, 20000);
+
   it('registreringslägen invite och closed ger 403 med felkoderna i schemat, och administratörens adress får alltid registrera sig', async () => {
     const code = 'kontraktskod-12345';
     const spawnMock = async (port: number, env: Record<string, string>) => {
@@ -558,5 +611,9 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0, extra: 1 }, '$')).toEqual(['$.extra: finns inte i schemat']);
     expect(validate(card, { slug: null, name: 'b', total: 1, seen: 1, learned: 0 }, '$')[0]).toMatch(/nullable/);
     expect(validate(spec.components.schemas.CardDto, { audioUrl: null }, '$').some((e) => e.includes('audioUrl'))).toBe(false);
+    // Nullable objektegenskap (allOf + nullable): null är tillåtet, men ett objekt med saknade fält fälls.
+    const covSchema = spec.components.schemas.StatsDto.properties!.coverage;
+    expect(validate(covSchema, null, '$')).toEqual([]);
+    expect(validate(covSchema, { pct: 1 }, '$').some((e) => e.includes('learnedLemmas: saknas'))).toBe(true);
   });
 });

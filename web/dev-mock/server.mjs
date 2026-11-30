@@ -316,6 +316,139 @@ function achievements(state) {
   return { items, earned: items.filter((i) => i.earned).length, total: items.length };
 }
 
+// ---------- ordslagning och täckning (E3) ----------
+// En liten ordbok för meningarna ovan: grundform -> ordklasser med översättningar (som WordGlosses på servern), och böjda former -> grundform.
+// Ord som saknas ger 404 unknown_word (t.ex. "sed", "aunque"), så att klienten kan visa det läget.
+const DICT_ENTRIES = [
+  ['estar', 'verb', null, ['to be (located; a temporary state)', 'to be (feeling)'], 14],
+  ['ser', 'verb', null, ['(copulative) to be (essentially)', 'to exist; to occur'], 4],
+  ['tener', 'verb', null, ['to have', 'to be (age)'], 22],
+  ['hacer', 'verb', null, ['to do; to make', '(of weather) to be'], 20],
+  ['saber', 'verb', null, ['to know (a fact)', 'to taste'], 33],
+  ['querer', 'verb', null, ['to want', 'to love'], 31],
+  ['ir', 'verb', null, ['(intransitive) to go (away from speaker and listener)', 'to be suitable'], 18],
+  ['levantar', 'verb', null, ['to lift; to raise', '(reflexive) to get up'], 812],
+  ['caminar', 'verb', null, ['to walk'], 905],
+  ['trabajar', 'verb', null, ['to work'], 410],
+  ['vivir', 'verb', null, ['(intransitive) to live; to be alive', 'to make a living, to live on'], 190, ['noun', 'm', ['life; lifestyle']]],
+  ['soler', 'verb', null, ['to be accustomed to; to usually (+ infinitive)'], 1802],
+  ['quedar', 'verb', null, ['to remain; to be left', '(reflexive) to stay'], 540],
+  ['salir', 'verb', null, ['to leave; to go out', 'to appear'], 160],
+  ['aprender', 'verb', null, ['to learn'], 770],
+  ['comprar', 'verb', null, ['to buy'], 630],
+  ['ayudar', 'verb', null, ['to help'], 520],
+  ['ver', 'verb', null, ['to see', 'to watch'], 40],
+  ['llover', 'verb', null, ['to rain'], 2100],
+  ['jugar', 'verb', null, ['to play'], 980],
+  ['cocinar', 'verb', null, ['to cook'], 1900],
+  ['necesitar', 'verb', null, ['to need'], 130],
+  ['poder', 'verb', null, ['to be able to; can', 'may'], 28],
+  ['comer', 'verb', null, ['to eat'], 330],
+  ['gustar', 'verb', null, ['to please; to be liked', '(to like, with an indirect object)'], 300],
+  ['frío', 'noun', 'm', ['cold (low temperature)'], 1312, ['adj', null, ['cold']]],
+  ['billete', 'noun', 'm', ['ticket', 'banknote'], 1650],
+  ['cocina', 'noun', 'f', ['kitchen', 'cuisine'], 1120],
+  ['hambre', 'noun', 'f', ['hunger'], 2300],
+  ['playa', 'noun', 'f', ['beach'], 1500],
+  ['tren', 'noun', 'm', ['train'], 900],
+  ['estación', 'noun', 'f', ['station', 'season'], 850],
+  ['metro', 'noun', 'm', ['subway; metro', 'metre'], 1900],
+  ['hospital', 'noun', 'm', ['hospital'], 1700],
+  ['parque', 'noun', 'm', ['park'], 1800],
+  ['patio', 'noun', 'm', ['yard; courtyard'], 3400],
+  ['niño', 'noun', 'm', ['boy; child'], 280],
+  ['hermano', 'noun', 'm', ['brother'], 700],
+  ['abuela', 'noun', 'f', ['grandmother'], 2600],
+  ['pan', 'noun', 'm', ['bread'], 1400],
+  ['leche', 'noun', 'f', ['milk'], 2200],
+  ['mar', 'noun', 'mf', ['sea'], 1100],
+  ['café', 'noun', 'm', ['coffee', 'cafe'], 1200],
+  ['azúcar', 'noun', 'mf', ['sugar'], 3000],
+  ['español', 'noun', 'm', ['Spanish (language)'], 600, ['adj', null, ['Spanish']]],
+  ['importante', 'adj', null, ['important'], 450],
+  ['limpio', 'adj', null, ['clean'], 2400],
+  ['mañana', 'adv', null, ['tomorrow'], 260, ['noun', 'f', ['morning']]],
+  ['hoy', 'adv', null, ['today'], 120],
+  ['ahora', 'adv', null, ['now'], 100],
+  ['tarde', 'adv', null, ['late'], 380, ['noun', 'f', ['afternoon; evening']]],
+  ['más', 'adv', null, ['more'], 27],
+  ['muy', 'adv', null, ['very'], 30],
+  ['mucho', 'adv', null, ['a lot; much'], 60],
+  ['no', 'adv', null, ['no; not'], 3],
+  ['bien', 'adv', null, ['well'], 50],
+  ['siempre', 'adv', null, ['always'], 90],
+  ['nunca', 'adv', null, ['never'], 110],
+  ['ayer', 'adv', null, ['yesterday'], 400],
+  ['el', 'art', 'm', ['the (masculine singular)'], 1],
+  ['la', 'art', 'f', ['the (feminine singular)'], 1],
+  ['los', 'art', 'm', ['the (masculine plural)'], 1],
+  ['un', 'art', 'm', ['a; an (masculine)'], 8],
+  ['una', 'art', 'f', ['a; an (feminine)'], 8],
+  ['de', 'prep', null, ['of; from', 'about'], 2],
+  ['en', 'prep', null, ['in; on; at'], 11],
+  ['a', 'prep', null, ['to; at', '(personal a, untranslated)'], 8],
+  ['por', 'prep', null, ['for; by; through', 'because of'], 16],
+  ['para', 'prep', null, ['for; in order to'], 15],
+  ['con', 'prep', null, ['with'], 25],
+  ['sin', 'prep', null, ['without'], 70],
+  ['desde', 'prep', null, ['from; since'], 150],
+  ['que', 'conj', null, ['that', 'than', 'because'], 2, ['pron', null, ['who; that', 'which']]],
+  ['y', 'conj', null, ['and'], 9],
+  ['me', 'pron', null, ['me; to me', 'myself'], 40],
+  ['ella', 'pron', null, ['she; her'], 90],
+  ['mi', 'det', null, ['my'], 45],
+  ['esto', 'pron', null, ['this (neuter)'], 60],
+  ['este', 'det', null, ['this (masculine)'], 19],
+  ['dónde', 'adv', null, ['where'], 100],
+  ['madrid', 'prop', 'm', ['Madrid (capital of Spain)'], 5248]
+];
+const DICT = new Map(DICT_ENTRIES.map(([lemma, pos, gender, glosses, rank, extra]) => [lemma, { lemma, rank, senses: [{ pos, gender, glosses }, ...(extra ? [{ pos: extra[0], gender: extra[1], glosses: extra[2] }] : [])] }]));
+// Böjda former -> [grundform, relation som ordboken säger själv (eller null), ordklassen formen oftast har]
+const DICT_FORMS = new Map([
+  ['está', ['estar', null, 'verb']], ['es', ['ser', null, 'verb']], ['tengo', ['tener', null, 'verb']], ['hace', ['hacer', null, 'verb']], ['sabes', ['saber', null, 'verb']],
+  ['quiero', ['querer', null, 'verb']], ['iremos', ['ir', null, 'verb']], ['vamos', ['ir', null, 'verb']], ['levantarme', ['levantar', null, 'verb']], ['trabaja', ['trabajar', null, 'verb']],
+  ['vives', ['vivir', null, 'verb']], ['suele', ['soler', null, 'verb']], ['quedarnos', ['quedar', null, 'verb']], ['sale', ['salir', null, 'verb']], ['compré', ['comprar', null, 'verb']],
+  ['ayudarme', ['ayudar', null, 'verb']], ['visto', ['ver', 'perfekt particip av ver', 'verb']], ['lloviendo', ['llover', null, 'verb']], ['llueva', ['llover', null, 'verb']], ['juegan', ['jugar', null, 'verb']],
+  ['necesito', ['necesitar', null, 'verb']], ['puedes', ['poder', null, 'verb']], ['gusta', ['gustar', null, 'verb']],
+  ['niños', ['niño', 'plural av niño', 'noun']], ['limpia', ['limpio', 'femininum singular av limpio', 'adj']], ['esta', ['este', 'femininum singular av este', 'det']]
+]);
+const LOOKUP_LIMIT = Number(process.env.MOCK_LOOKUP_LIMIT ?? 60);
+const MOCK_SOURCE = { name: 'Wiktionary via doozan/spanish_data', license: 'CC BY-SA 3.0', url: 'https://github.com/doozan/spanish_data', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/' };
+
+/** [status, body]: som GET /lookup på servern (400 invalid_word, 404 unknown_word). */
+function lookup(rawWord) {
+  const word = String(rawWord ?? '').trim();
+  if (word.length === 0 || word.length > 64) return [400, { error: 'Skriv ett ord på högst 64 tecken.', code: 'invalid_word' }];
+  const w = word.normalize('NFC').toLowerCase();
+  const form = DICT_FORMS.get(w);
+  const entry = DICT.get(form ? form[0] : w);
+  if (!entry) return [404, { error: 'Ordet finns inte i ordboken.', code: 'unknown_word' }];
+  const pref = form?.[2];
+  const senses = [...entry.senses].sort((a, b) => (b.pos === pref) - (a.pos === pref));
+  const [first, ...rest] = senses;
+  const inflected = form && form[0] !== w;
+  return [200, {
+    word: w, lemma: entry.lemma, partOfSpeech: first.pos, glosses: first.glosses, gender: first.gender,
+    frequencyRank: entry.rank <= 20000 ? entry.rank : null,
+    inflectedFrom: inflected ? entry.lemma : null, relation: inflected ? form[1] : null,
+    otherSenses: rest.map((s) => ({ partOfSpeech: s.pos, gender: s.gender, glosses: s.glosses })),
+    source: MOCK_SOURCE
+  }];
+}
+
+// Täckning: en Zipf-lik frekvenskurva över 20 000 lemman (antal ∝ 1/rang). De vanligaste orden ger mest, som på riktigt.
+const COVERAGE_TOP = 20000;
+const ZIPF = (() => { const c = new Float64Array(COVERAGE_TOP); let s = 0; for (let i = 0; i < COVERAGE_TOP; i++) c[i] = s += 1 / (i + 1); return c; })();
+const zipfPct = (n) => Math.round((ZIPF[Math.min(Math.max(n, 1), COVERAGE_TOP) - 1] / ZIPF[COVERAGE_TOP - 1]) * 1000) / 10;
+const zipfWordsFor = (pct) => ZIPF.findIndex((c) => c * 100 >= ZIPF[COVERAGE_TOP - 1] * pct) + 1;
+function coverage(learnedLemmas) {
+  // En tänkt användare lär sig inte exakt de vanligaste orden: dra av lite så att pricken ligger under kurvan.
+  const pct = learnedLemmas === 0 ? 0 : Math.round(zipfPct(learnedLemmas) * 0.93 * 10) / 10;
+  const goals = [80, 90, 95].map((t) => { const words = zipfWordsFor(t); return { targetPct: t, words, missing: Math.max(0, words - learnedLemmas), reached: pct >= t }; });
+  const curve = [50, 100, 250, 500, 1000, 2000, 3000, 5000, 8000, 12000, 16000, 20000].map((words) => ({ words, pct: zipfPct(words) }));
+  return { pct, learnedLemmas, ofTop: COVERAGE_TOP, goals, curve };
+}
+
 function stats(state, withProgress = false) {
   const { cards, reviewsToday, settings } = state;
   const perDay = [];
@@ -333,7 +466,8 @@ function stats(state, withProgress = false) {
     goal: goalOf(state),
     perWeek: withProgress ? perWeek(state, state.game.learned + cards.size) : [],
     shields: state.game.shields,
-    level: levelOf(pointsStats(state).total)
+    level: levelOf(pointsStats(state).total),
+    coverage: withProgress ? coverage(state.game.learned + cards.size) : null
   };
 }
 
@@ -654,7 +788,8 @@ const server = http.createServer(async (req, res) => {
   // Källor och licenser är publik information (Om-sidan visas även utloggad).
   if (req.method === 'GET' && p === '/about') return send(200, { sources: [
     { name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' },
-    { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är; själva listan delas inte vidare.' },
+    { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare.' },
+    { name: 'Wiktionary via doozan/spanish_data', url: 'https://github.com/doozan/spanish_data', license: 'CC BY-SA 3.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/', description: 'Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare.' },
   ] });
 
   // ----- allt annat kräver bearer -----
@@ -736,6 +871,17 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method === 'GET' && p === '/session') { const [code, out] = session(url, st); return send(code, out); }
   if (req.method === 'GET' && p === '/stats') return send(200, stats(st, url.searchParams.get('progress') === 'true'));
+  if (req.method === 'GET' && p === '/lookup') {
+    // 60 uppslag per minut och användare, som servern (MOCK_LOOKUP_LIMIT för att prova gränsen).
+    const now = Date.now();
+    const w = (user.lookupWindow = user.lookupWindow && now - user.lookupWindow.start < 60000 ? user.lookupWindow : { start: now, n: 0 });
+    if (++w.n > LOOKUP_LIMIT) {
+      const wait = Math.max(1, Math.ceil((w.start + 60000 - now) / 1000));
+      return send(429, { error: `För många anrop. Försök igen om ${wait} sekunder.`, code: 'rate_limited' }, { 'Retry-After': String(wait) });
+    }
+    const [code, out] = lookup(url.searchParams.get('word'));
+    return send(code, out);
+  }
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);

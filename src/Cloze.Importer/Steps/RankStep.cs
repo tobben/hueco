@@ -12,7 +12,14 @@ public static class RankStep
 
     /// <param name="frequencyLines">Rader som "ord antal".</param>
     /// <param name="formLemmas">Ordform -> lemma. Former som saknas räknas som sitt eget lemma.</param>
-    public static Dictionary<string, int> Rank(IEnumerable<string> frequencyLines, IReadOnlyDictionary<string, string> formLemmas)
+    public static Dictionary<string, int> Rank(IEnumerable<string> frequencyLines, IReadOnlyDictionary<string, string> formLemmas) =>
+        RankWithCounts(frequencyLines, formLemmas).Ranks;
+
+    /// <summary>
+    /// Som <see cref="Rank"/>, men ger också antalet förekomster per lemma (summerat över lemmats former i listan). Antalen är
+    /// nämnaren och täljaren i ordförrådstäckningen: andel av löpande text som ett lemma står för.
+    /// </summary>
+    public static (Dictionary<string, int> Ranks, Dictionary<string, long> Counts) RankWithCounts(IEnumerable<string> frequencyLines, IReadOnlyDictionary<string, string> formLemmas)
     {
         var entries = new List<(string Form, long Count)>();
         foreach (var line in frequencyLines)
@@ -35,10 +42,11 @@ public static class RankStep
             counts[lemma] = counts.GetValueOrDefault(lemma) + n;
         }
 
-        return counts
+        var ranks = counts
             .OrderByDescending(kv => kv.Value).ThenBy(kv => kv.Key, StringComparer.Ordinal)
             .Select((kv, i) => (kv.Key, Rank: i + 1))
             .ToDictionary(x => x.Key, x => x.Rank);
+        return (ranks, counts);
     }
 
     public static void Run(WorkDir work)
@@ -49,8 +57,9 @@ public static class RankStep
         if (forms.Count == 0)
             Console.WriteLine("Varning: form_lemmas.json saknas eller är tom; ranken räknas på ordformer, inte lemman.");
 
-        var ranks = Rank(File.ReadLines(work.FrequencyList), forms);
+        var (ranks, counts) = RankWithCounts(File.ReadLines(work.FrequencyList), forms);
         File.WriteAllText(work.LemmaRanks, JsonSerializer.Serialize(ranks, Jsonl.Options));
-        Console.WriteLine($"Rank: {ranks.Count} lemman -> {work.LemmaRanks}");
+        File.WriteAllText(work.LemmaCounts, JsonSerializer.Serialize(counts.OrderBy(kv => ranks[kv.Key]).ToDictionary(kv => kv.Key, kv => kv.Value), Jsonl.Options));
+        Console.WriteLine($"Rank: {ranks.Count} lemman -> {work.LemmaRanks}, {work.LemmaCounts}");
     }
 }

@@ -93,10 +93,16 @@ public sealed class WorkDir(string root)
     public string DoozanSentences => Path.Combine(Raw, "doozan_sentences.tsv");
     public string AudioIndex => Path.Combine(Raw, "sentences_with_audio.csv");
     public string FrequencyList => Path.Combine(Raw, "es_50k.txt");
+    /// <summary>Källa <c>wiktionary</c>: <c>es-en.data</c> ur doozan/spanish_data (<c>fetch --source wiktionary</c>), underlag för ordslagningen.</summary>
+    public string Dictionary => Path.Combine(Raw, "es-en.data");
     public string Pairs => Path.Combine(Root, "pairs.jsonl");
     public string Tokens => Path.Combine(Root, "tokens.jsonl");
     public string FormLemmas => Path.Combine(Root, "form_lemmas.json");
     public string LemmaRanks => Path.Combine(Root, "lemma_ranks.json");
+    /// <summary>Lemma -> antal förekomster i frekvenslistan (summerat över formerna), skrivs av <c>rank</c> och ger ordförrådstäckningen dess nämnare.</summary>
+    public string LemmaCounts => Path.Combine(Root, "lemma_counts.json");
+    /// <summary>Ordbok för ordslagning, byggd av steget <c>gloss</c>, begränsad till ord som behövs.</summary>
+    public string Glosses => Path.Combine(Root, "glosses.jsonl");
     public string Clozes => Path.Combine(Root, "clozes.jsonl");
     /// <summary>Alla luckor före urvalet, så att urvalet kan göras om utan att köra om spaCy.</summary>
     public string ClozesAll => Path.Combine(Root, "clozes.all.jsonl");

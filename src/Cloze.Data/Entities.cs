@@ -30,6 +30,11 @@ public class Word
     public string Form { get; set; } = "";
     public int FrequencyRank { get; set; }
     public string PartOfSpeech { get; set; } = "";
+    /// <summary>
+    /// Antal förekomster av lemmat i frekvenslistan (summerat över dess former, som <c>RankStep</c> räknar fram); samma värde på alla
+    /// former av lemmat. Underlag för ordförrådstäckningen. 0 = okänt (importerat före E3-täckningen).
+    /// </summary>
+    public long FrequencyCount { get; set; }
 }
 
 /// <summary>En lucka i en mening. <see cref="Rank"/> styr ordningen inom en samling.</summary>
@@ -79,6 +84,52 @@ public class KnownForm
 {
     public int CourseId { get; set; } = Course.SpanishFromEnglishId;
     public string Form { get; set; } = "";
+}
+
+/// <summary>
+/// Frekvensen för ett lemma i frekvenslistan (de vanligaste lemmana, högst <see cref="MaxRank"/>): underlag för täckningen ("andel av
+/// löpande text") och för "vanligaste ord nr N" i ordslagningen. Lemman som inte är luckor finns här också, till skillnad från <see cref="Word"/>.
+/// </summary>
+public class LemmaFrequency
+{
+    /// <summary>Nämnaren i täckningen begränsas till så här många lemman, så att den långa svansen av sällsynta ord inte späder ut siffran.</summary>
+    public const int MaxRank = 20_000;
+
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
+    public string Lemma { get; set; } = "";
+    public int Rank { get; set; }
+    public long Count { get; set; }
+}
+
+/// <summary>
+/// En rad i ordboken för ordslagning (E3). Nyckel: kursen, ordformen (gemener, NFC) och <see cref="Sense"/> (ordningen mellan ordklasser;
+/// 0 är den man visar först). Två slag av rader:
+/// <list type="bullet">
+/// <item>Egen post: <see cref="Glosses"/> har innehåll och <see cref="Lemma"/> är ordet självt (<c>casa</c>).</item>
+/// <item>Pekare: <see cref="Glosses"/> är tom och <see cref="Lemma"/> är grundformen vars poster ska visas (<c>vive</c> pekar på <c>vivir</c>).
+/// <see cref="Relation"/> är hur formen hänger ihop med grundformen, på svenska ("plural av"), eller null om pekaren kommer från lemmatiseringen.</item>
+/// </list>
+/// Datat härleds ur doozan/spanish_data (Wiktionary, CC BY-SA 3.0) och delas inte som fil, bara som uppslag via API:t (ADR 0012).
+/// </summary>
+public class WordGloss
+{
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
+    public string Form { get; set; } = "";
+    public int Sense { get; set; }
+    /// <summary>Grundformen med sin egen skrivning (versaler kan ingå, "Madrid").</summary>
+    public string Lemma { get; set; } = "";
+    /// <summary>Ordklass som nyckel: noun, verb, adj, adv, prep, pron, conj, det, interj, num, art, contraction, phrase, prop, other. Tom på pekare.</summary>
+    public string PartOfSpeech { get; set; } = "";
+    /// <summary>m, f, mf eller n; null om ordet inte har genus.</summary>
+    public string? Gender { get; set; }
+    /// <summary>Högst tre korta översättningar (engelska), rensade från wikimarkup. Tom på pekare.</summary>
+    public List<string> Glosses { get; set; } = [];
+    public string? Relation { get; set; }
+    /// <summary>
+    /// Ordets plats bland de vanligaste orden (1 = vanligast, högst 20 000), bara på sense 0; null = inte med. Importen tar det bästa av grundformens,
+    /// lemmatiseringens och formens egen rang, så att <c>un</c> (lemma <c>uno</c>) inte visas som ovanligt.
+    /// </summary>
+    public int? Rank { get; set; }
 }
 
 /// <summary>FSRS-tillståndet för en cloze. Skapas första gången du ser den.</summary>

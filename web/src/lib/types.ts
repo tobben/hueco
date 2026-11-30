@@ -24,6 +24,8 @@ export type Stats = Schemas['StatsDto'];
 export type CollectionInfo = Schemas['CollectionDto'];
 export type ServerSettings = Schemas['SettingsDto'];
 export type About = Schemas['AboutDto'];
+export type Lookup = Schemas['LookupDto'];
+export type LookupSense = Schemas['LookupSenseDto'];
 
 export type User = Schemas['UserDto'];
 export type AuthResponse = Schemas['AuthResponse'];

@@ -1,0 +1,605 @@
+_____
+'tamo'
+pos: v
+  meta: {{head|es|verb form}}
+  gloss: pronunciation spelling of "estamos"
+_____
+-a
+pos: suffix
+  meta: {{es-noun|f}}
+  g: f
+  etymology: Inherited from Old Spanish "-a", from Latin "-a".
+  gloss: forms feminine singular nouns (roughly equivalent to -ess or she-)
+pos: suffix
+  etymology: Inherited from Old Spanish "-a", from Latin "-a".
+  gloss: forms feminine singular adjectives, pronouns, determiners and articles
+pos: suffix
+  etymology: Inherited from Latin "-at", the third-person singular present active indicative ending of first conjugation verbs. Cognate with French "-e", Romanian "-ă".
+  gloss: forms the third-person singular (also used with usted) present indicative mood of regular -ar verbs
+pos: suffix
+  etymology: Inherited from Latin "-eam", Latin "-am", and Latin "-iam" the first-person singular present active subjunctive endings of second, third, and fourth conjugation verbs, respectively; and from Latin "-eat", Latin "-at", and Latin "-iat", the third-person singular present active subjunctive ending of second, third, and fourth conjugation verbs, respectively.
+  gloss: forms the first- and third-person singular (also used with usted) singular present subjunctive mood of -er and -ir verbs, also used for the imperative mood of usted
+pos: suffix
+  etymology: Inherited from Latin "-ā".
+  gloss: forms the second-person singular imperative mood of -ar verbs
+_____
+AL
+pos: prop
+  meta: {{es-proper noun|f}}
+  g: f
+  gloss: initialism of "América Latina"
+_____
+al
+pos: contraction
+  meta: {{head|es|contraction}}
+  gloss: contraction of "el"
+  gloss: upon
+    q: followed by a verb
+_____
+casa
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  etymology: Inherited from Old Spanish casa, from Latin casa (“cottage”).
+  gloss: house
+    syn: (Peru, colloquial) jato
+_____
+Casas
+pos: prop
+  meta: {{es-proper noun|mfbysense}}
+  g: mfbysense
+  etymology: From casas (plural of casa).
+  gloss: surname
+_____
+vivir
+pos: v
+  meta: {{es-verb}} {{es-conj}}
+  usage: Like many intransitive verbs in both Spanish and English, including English live, the verb vivir can take a cognate object; hence vivir la vida loca "to live the crazy life", which is roughly synonymous with vivir locamente "to live crazily".
+  etymology: From Old Spanish "bevir", bivir, vevir, viver, inherited from Latin "vīvere". Compare Ladino "bivir", Portuguese "viver".
+  gloss: to live; to be alive
+    q: intransitive
+  gloss: to make a living, to live on
+    q: intransitive
+  gloss: to live in, reside, inhabit
+    q: intransitive
+    syn: residir; habitar; morar
+  gloss: to experience, to live through
+    q: transitive
+    syn: experienciar; experimentar
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: From Old Spanish "bevir", bivir, vevir, viver, inherited from Latin "vīvere". Compare Ladino "bivir", Portuguese "viver".
+  gloss: life; lifestyle
+_____
+vivir al día
+pos: v
+  meta: {{es-verb}}
+  gloss: to live from day to day; to scrape a living
+    q: idiomatic
+_____
+esta
+pos: pron
+  meta: {{head|es|pronoun form|g=f-s}}
+  g: f-s
+  usage: The unaccented form can function as a pronoun if it can be unambiguously deduced as such from context.
+  etymology: From Latin "ista", feminine of iste.
+  gloss: alternative spelling of "ésta" (“this one”)
+    q: demonstrative
+_____
+ésta
+pos: pron
+  meta: {{head|es|pronoun form}}
+  gloss: feminine singular of "éste"
+_____
+éste
+pos: pron
+  meta: {{head|es|pronoun|g=m|demonstrative, feminine|ésta|neuter|esto|masculine plural|éstos|feminine plural|éstas}}
+  g: m
+  etymology: Inherited from Latin iste.
+  gloss: this one
+  gloss: substitutes a noun one can't remember or can't remember the name of
+    q: Spain, with an article
+    syn: (either gender) esto
+_____
+que
+pos: conj
+  meta: {{head|es|conjunction}}
+  etymology: Inherited from Latin "quid" (“what”), but usurping all the roles of quod and quia. Cognate with English "who".
+  gloss: that
+  gloss: than
+  gloss: indicates reason; because, for
+  gloss: used to form sentences with an optative meaning; may [+subjunctive]
+  gloss: indicates emphasis or repetitive answer
+pos: pron
+  meta: {{head|es|pronoun}}
+  etymology: Inherited from Latin "quid" (“what”), but usurping all the roles of quod and quia. Cognate with English "who".
+  gloss: who; that
+  gloss: that; whom; which
+_____
+cuál
+pos: determiner
+  meta: {{es-det|pl=cuáles}}
+  etymology: Inherited from Old Spanish "qual", from Latin "quālis" (“which”).
+  gloss: what; which
+    q: chiefly Latin America
+    syn: qué
+pos: pron
+  meta: {{es-pronoun|pl=cuáles}}
+  usage: * Qué and cuál are used in interrogative sentences and should not be confused with que and cual.\n* Usually, qué and cuál are translated into English as what and which, respectively. There are a few exceptions to this general rule that often trip up learners.\n*: In questions with the verb ser (“to be”), qué is used to ask about definitions of things:\n*:: ¿Qué es un nombre? ― What is a name? (What does "name" mean?)\n*: If the question with ser is not about a definition, cuál is used:\n*:: ¿Cuál es tu nombre? ― What is your name?\n*: If qué was used here, the question would be understood to be about the literal definition of the name, like asking "What does your name mean?". More examples:\n*:: ¿Cuál es la capital de Francia? ― What is the capital of France?\n*:: ¿Cuál es el problema aquí? ― What is the problem here?\n*: Before a noun, qué and cuál are interchangeable and synonymous (except in exclamations, such as "¡Qué lástima!" (What a pity!), where only qué is used).\n*:: ¿Qué/cuál libro estás leyendo? ― What book are you reading?\n*:: ¿Qué/cuál respuesta crees que es la correcta? ― Which answer do you think is correct?\n*:: Dime a qué/cuáles países te gustaría viajar. ― Tell me which countries you would like to visit.\n:: In Spain, however, cuál is rarely used before a noun, and qué is typically used instead.
+  etymology: Inherited from Old Spanish "qual", from Latin "quālis" (“which”).
+  gloss: (see usage notes) which one, what, which
+_____
+te
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  gloss: letter: t
+pos: pron
+  meta: {{head|es|pronouns}}
+  etymology: From Latin "tē" (accusative of tū), from Proto-Indo-European "*twé", *te, accusative of *túh₂ (“you”).
+  gloss: inflection of "tú,vos": to you, for you
+  gloss: inflection of "tú,vos": you
+  gloss: yourself
+    q: reflexive pronoun
+_____
+vino
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: Inherited from Old Spanish "vino,bino" (“wine”), from Latin "vīnum". Cognate with Catalan "vi", English "wine", French "vin", Italian "vino", Portuguese "vinho" and Romanian "vin".
+  gloss: wine (An alcoholic beverage made by fermenting grape juice, with an ABV ranging from 5.5-16%.)
+_____
+perro
+pos: n
+  meta: {{es-noun|m|f=+|dim=perrillo,perrito}}
+  g: m
+  etymology: Inherited from Old Spanish "perro" (“cur”) (ca. 1200), of uncertain origin. Originally had a pejorative connotation, but soon began to supplant the Latin word can. Perhaps from a call used for dogs; compare Galician "apurrar" (“set the dogs on”). Another theory derives it from Iberian; compare Asturian "perru". If so, it may be related to Spanish "zorro".
+  gloss: dog (# Any member of the subspecies Canis lupus familiaris (sometimes designated as species Canis familiaris), domesticated for thousands of years and of highly variable appearance because of human breeding.)
+    syn: (formal) can; (colloquial) chucho
+  gloss: clothes peg, clothespin
+    q: Chile
+  gloss: asshole (despicable person)
+    q: derogatory
+  gloss: lazy person
+pos: adj
+  meta: {{es-adj}}
+  etymology: Inherited from Old Spanish "perro" (“cur”) (ca. 1200), of uncertain origin. Originally had a pejorative connotation, but soon began to supplant the Latin word can. Perhaps from a call used for dogs; compare Galician "apurrar" (“set the dogs on”). Another theory derives it from Iberian; compare Asturian "perru". If so, it may be related to Spanish "zorro".
+  gloss: doggy or doggish
+  gloss: awful
+  gloss: wicked; mean
+_____
+perrito
+pos: n
+  meta: {{es-noun|m|f=+}}
+  g: m
+  etymology: From perro + -ito.
+  gloss: doggy, diminutive of "perro"
+  gloss: puppy
+  gloss: hot dog
+  gloss: clothes peg, clothespin
+    q: Chile
+  gloss: Black-necked stilt (Himantopus mexicanus)
+    q: Chile
+    syn: cigüeñela de cuello negro
+_____
+estar
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|estarse|nocomb=1}}
+  usage: See ser#Spanish. Contrast also with quedar. The usage of the second-person singular affirmative imperative must always be used pronominally.
+  etymology: Inherited from Old Spanish estar, from Latin stāre.\n\n\nThe preterite's origin is unclear, most likely generalized from the preterite of haber (“to have”), hub- (note that b and v are pronounced identically; compare the same development in andar and tener and Portuguese "estar"). Preterite, imperfect subjunctive and future subjunctive forms are derived from tener. Related to English "state", stand.
+  gloss: to be (have a temporary or permanent location in space)
+    q: copulative, intransitive
+  gloss: to be present
+    q: intransitive
+  gloss: to be (denotes a copula, in a transient fashion)
+    q: copulative, intransitive
+  gloss: to be (auxiliary verb for the progressive/continuous aspect, preceding the gerund of the verb)
+    q: auxiliary
+  gloss: to be in a state (in a passive voice sense)
+    q: intransitive, auxiliary
+  gloss: to be, stay (denotes a copula, in a transient fashion)
+    q: reflexive, followed by adjective
+  gloss: to be (still) [+por (+ infinitive) (to be done)]
+    q: intransitive
+  gloss: to be in a long-term state (in specific idioms)
+    q: intransitive
+_____
+alguna
+pos: determiner
+  meta: {{head|es|determiner form|g=f-s}}
+  g: f-s
+  gloss: feminine singular of "alguno"
+_____
+alguno
+pos: determiner
+  meta: {{es-det|f=alguna|mpl=algunos|fpl=algunas}}
+  usage: When used before a singular masculine noun as part of the noun phrase, the apocopate form algún is used instead of alguno.
+  etymology: Inherited from Vulgar Latin "*alicunus", from Latin "alĭquis" (“someone”) + unus (“one”).\n\nCognate with French "aucun", Italian "alcuno", Galician "algún", Portuguese "algum".
+  gloss: some, any
+  gloss: any (used for emphasis)
+    syn: ninguno
+  gloss: various
+pos: pron
+  meta: {{head|es|pronoun|g=m|feminine|alguna|masculine plural|algunos|feminine plural|algunas}}
+  g: m
+  usage: In older texts, the pronoun is often written with a stress mark, i.e: "algúnos" to distinguish it from the determiner form.
+  etymology: Inherited from Vulgar Latin "*alicunus", from Latin "alĭquis" (“someone”) + unus (“one”).\n\nCognate with French "aucun", Italian "alcuno", Galician "algún", Portuguese "algum".
+  gloss: someone
+    syn: alguien
+  gloss: some, some people
+  gloss: one (thing); a few
+_____
+Madrid
+pos: prop
+  meta: {{es-proper noun|m}}
+  g: m
+  etymology: Formerly Magerit; etymology uncertain, but probably derived from one or more of the following:\n* Latin "matrix" (“mother or womb [of rivers]”),\n* Arabic "مَجْرًى" (“channel”)\n* hypothetical cel *Magyo-ɸritus (“great ford”)
+  gloss: Madrid (a capital city of Spain)
+  gloss: Madrid, Community of Madrid (an autonomous community, Spain)
+  gloss: Madrid (a province, Community of Madrid, Spain)
+  gloss: the letter M in the Spanish spelling alphabet
+  gloss: surname
+_____
+hablar
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|hablarse}}
+  etymology: From Old Spanish "fablar", from Latin "fābulārī" (“chat, converse”). Doublet of fabular, which was borrowed from Latin.
+  gloss: to talk; to speak; to communicate using words [+con (with), along with de or sobre (about), along with en (in (a language)), along with dative (person spoken to), along with accusative (what is said)]
+  gloss: to speak (a language)
+    q: transitive
+  gloss: to talk or speak regularly with someone, sometimes online [+con (with)]
+    q: reflexive, informal
+_____
+casar
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|casarse}}
+  etymology: Probably from casa + -ar (lit. "to become a member of the house"). Compare also Italian accasare, Romanian căsători.
+  gloss: to marry, wed someone to (unite two others in wedlock)
+    q: transitive
+    syn: desposar
+  gloss: to marry off
+    q: transitive
+  gloss: to match (up), fit (together)
+    q: intransitive
+  gloss: to get married, marry (each other, one another)
+    q: reciprocal
+  gloss: to wed, marry, get married [+con]
+    q: reflexive
+pos: v
+  meta: {{es-verb}} {{es-conj}}
+  etymology: Derived from Latin cassāre.
+  gloss: to overturn
+    q: law
+    syn: anular; abrogar; derogar
+_____
+ser
+pos: v
+  meta: {{es-verb}} {{es-conj}}
+  usage: Spanish has two different verbs that are usually translated to English as "to be": ser, which relates to essence, and estar, which relates to state; these verbs are generally not interchangeable. Contrast the following:\n* El hombre está feliz. ― The man is happy [i.e., in a good mood].\n* El hombre es feliz. ― The man is happy [i.e., a joyous person].\n* ¿Estás loco? ― Are you crazy [i.e., out of your mind]?\n* ¿Eres loco? ― Are you crazy [i.e., an insane person]?\n* El hombre está en España. ― The man is [currently located] in Spain.\n* El hombre es de España. ― The man is [originally] from Spain.\n* ¿Cómo estás? ― How are you?\n* ¿Cómo eres? ― What are you like?\n\nThe "essence/state" distinction between the two verbs is often misinterpreted as a "permanent/temporary" distinction. In most contexts these distinctions are practically synonymous (including all of the above examples) but there exist cases in which they are not, and using the latter distinction can lead one to choosing the incorrect verb. For example:\n* Mi abuelito está muerto. ― My grandad is dead.\n* ¡Todavía somos jóvenes! ― We are still young!\n\nAlso, when stating the location of an object (but not an event), estar is used, regardless of whether the location is permanent or not:\n* Madrid está en el centro de España. ― Madrid is in central Spain.\n\nThe participle of this verb is usually invariable and used exclusively after the auxiliar verb haber, being sido. The inflections sida, sidos and sidas are strictly theoretical and practically never used in standard Spanish.
+  etymology: From la-eme "essere", from Latin "esse". The form sois (“you are”) derives from a Vulgar Latin "*sutis".\n\nAlong the way, the verb absorbed seer < sedēre (“sit”). The present subjunctive may either be from the latter verb (Latin sedeām > Old Spanish *seya > modern Spanish sea) or from esse's present subjunctive extended with the Latin third conjugation present subjunctive endings (Latin sī- + -ām = *sīām > modern Spanish sea).
+  gloss: to be (essentially or identified as)
+    q: copulative
+  gloss: to be (in the passive voice sense)
+    q: auxiliary
+  gloss: to exist; to occur
+    q: impersonal
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: From la-eme "essere", from Latin "esse". The form sois (“you are”) derives from a Vulgar Latin "*sutis".\n\nAlong the way, the verb absorbed seer < sedēre (“sit”). The present subjunctive may either be from the latter verb (Latin sedeām > Old Spanish *seya > modern Spanish sea) or from esse's present subjunctive extended with the Latin third conjugation present subjunctive endings (Latin sī- + -ām = *sīām > modern Spanish sea).
+  gloss: a being, organism
+    syn: organismo
+  gloss: nature, essence
+    syn: naturaleza; esencia
+  gloss: value, worth
+    syn: valor; precio
+_____
+tamo
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  gloss: fluff; dust
+_____
+  pos: n
+  gloss: post utan ord
+_____
+trasig1
+  gloss: gloss före pos hoppas över
+  okänd: nyckel
+_____
+tomgloss
+pos: n
+  g: m
+  gloss:
+  gloss: riktig översättning
+  skräp utan nyckel
+    q: efter tom gloss
+_____
+saknarpos
+  gloss: ingen pos-rad
+_____
+
+_____
+mallgloss
+pos: n
+  gloss: {{tcl|es|bara en mall}}
+  gloss: [[länk|text]] med ''kursiv'' och <b>html</b> &amp; mer
+_____
+ARYM
+pos: prop
+  meta: {{es-proper noun|f}}
+  g: f
+  etymology: Acronym of Antigua República Yugoslava de Macedonia.
+  gloss: {{tcl|es|FYROM|place_acronym_of=Antigua República Yugoslava de Macedonia<eq:former Yugoslav Republic of Macedonia>}}
+_____
+Alsacia
+pos: prop
+  meta: {{es-proper noun|f}}
+  g: f
+  etymology: Borrowed from Medieval Latin "Alsatia", from Old High German "ali sazzo" (“inhabitant of the other”) (referring to the opposite bank of the Rhine), from Proto-West Germanic "*alljas" (“other”) + *sittjan (“inhabitant”).
+  gloss: Alsace (A cultural region former adr and historic province France, located on the west bank of the upper Rhine Grand Est>> since 2016, part of the <<adr. It has changed hands between France and Germany several times throughout history.)
+_____
+mi
+pos: determiner
+  meta: {{head|es|determiners|first-person singular possessive singular||plural|mis|g=s}}
+  g: s
+  usage: * The forms mi and mis are only used before and within the noun phrase of the modified noun. In other positions, a form of mío is used instead.\n: Son mis libros. ― They are my books.\n: Los libros son míos. ― The books are mine.\n\nBesides being a pronoun, because mi occurs in a noun phrase and expresses reference, it also grammatically classifies as a determiner (specifically a possessive/genitive determiner).
+  etymology: From Latin "meus", when it was eliding before a vowel-initial word in speech.
+  gloss: apocopic form of "mío", my
+    q: before the noun
+pos: n
+  meta: {{es-noun|f|míes}}
+  g: f
+  gloss: mu; the Greek letter Μ, μ
+    syn: mu
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  gloss: mi
+    q: music
+_____
+lo
+pos: pron
+  meta: {{head|es|pronoun}}
+  usage: * See the usage notes at le.\n* See Spanish object pronouns\n* Examples to show los position in sentences:\n: (no) hacerlo con, (no) haciéndolo con, hazlo con, no lo hagas con, (no) lo hago con, (no) hacer lo de, (no) haciendo lo de, haz lo de, no hagas lo de, (no) hago lo de, (no) estar haciéndolo con, (no) haberlo hecho con, (no) haber estado haciéndolo con, (no) haberlo estado haciendo con, (no) estar haciendo lo de, (no) haber hecho lo de, (no) haber estado haciendo lo de, (no) hacerlo de nuevo, (no) hacerlo de una vez por todas, etc. ― (not) do it with, (not) doing it with, do it with...!, don't do it with...!, I (don't) do it with, (not) do the things of (someone/something e.g. "tomar/agarrar/coger lo del cajón" "to get/grab what's in the drawer" ("that which is of/the things of the drawer"), see the article sense) (not) doing the things of, do the things of...!, don't do the things of...!, I (don't) do the things of, (not) be doing it with, (not) have done it with, (not) have been doing it with, (not) have been doing it with (alternative word order), (not) be doing the things of, (not) have done the things of, (not) have been doing the things of, (not) do it again, (not) do it once and for all, etc.\n* In sentences with se lo or se la where se is actually les (see etymology 2 of se), speakers will often add -s to lo or la, mistakenly thinking that los and las refer to plural indirect objects. This is probably because se is the same whether it's equivalent to le or les.\n::Esta es Susana. Le di la llave. Se la di. ― This is Susana. I gave her the key. I gave it to her.\n::Esta es Susana. Le di las llaves. Se las di. ― This is Susana. I gave her the keys. I gave them to her.\n::Estas son mis amigas. Les di la llave. Se las di. (nonstandard) ― These are my friends (feminine). I gave them the key. I gave it to them. (Reanalyzed by speakers as "I gave it to them.")\n:Many speakers would add -s to the la independently of which object is pluralized, because they analyze las as referring to the indirect object (friends) instead of the direct object (key) in instances where only the former is plural (the third example). In standard language, -s is only added when the direct object becomes plural:\n::Estas son mis amigas. Les di la llave. Se la di. ― These are my friends (feminine). I gave them the key. I gave it to them.\n:Here it's la and not las because the direct object (key) is singular.\n\n:A nonstandard example with ustedes would be:\n::Gracias por haber venido, de verdad se los agradezco. ― Thank you all for coming, I really appreciate it.\n:where it should be lo and not los.\n\n:The phenomenon is much less likely to happen when the two objects have different genders, so something like:\n::Estos son Juan y Antonio. Les di la llave. Se las di. ― These are Juan and Antonio. I gave them the key. I gave it' to them.\n:would sound strange to most people.
+  etymology: Inherited from Old Spanish "lo" (“the; him; it”). As a masculine pronoun, from Latin "illum", the accusative masculine singular of ille (“that, that one”). As an article or impersonal neuter pronoun, from Latin "illud", the neuter singular of ille. Compare Portuguese "o".
+  gloss: inflection of "él" and usted (when referring to a man), and a variant of ello in many constructions; him, you (formal), it, that
+pos: art
+  meta: {{head|es|article|cat2=determiner forms}}
+  usage: Lo usually gives the adjective an abstract quality (as above). It can also refer to a thing, but el is more common in this case, e.g. el&#8201;/&#8201;lo blanco de los ojos (“the white of the eye”). Lo can never be used when the adjective refers back to a noun, e.g. el barco grande y el pequeño (“the big boat and the small one”).
+  etymology: Inherited from Old Spanish "lo" (“the; him; it”). As a masculine pronoun, from Latin "illum", the accusative masculine singular of ille (“that, that one”). As an article or impersonal neuter pronoun, from Latin "illud", the neuter singular of ille. Compare Portuguese "o".
+  gloss: neuter definite article used only before nominalized adjectives: the, that which is
+_____
+había
+pos: v
+  meta: {{head|es|verb form}}
+  gloss: smart inflection of "haber"
+  gloss: makes pluperfect to verbs as part of the auxiliary verb haber
+_____
+sé
+pos: v
+  meta: {{head|es|verb form}}
+  gloss: smart inflection of "saber"
+  gloss: smart inflection of "ser"
+  gloss: inflection of "saber"
+    q: obsolete, archaic
+pos: interj
+  meta: {{head|es|interjection}}
+  etymology: See sí.
+  gloss: yes
+    q: colloquial, Chile, Mexico
+_____
+era
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  etymology: Learned borrowing from Late Latin aera.
+  gloss: era, age
+  gloss: era
+    q: geology
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  etymology: Inherited from Latin "ārea". Compare the borrowed doublet área.
+  gloss: threshing floor
+  gloss: tipple
+_____
+cuarta
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  etymology: From cuerda (“cord”).
+  gloss: synonym of "disciplina" (a hemp whip resembling a cat-o'-nine-tails)
+    q: Cuba, Puerto Rico
+  gloss: synonym of "látigo" (a short horse whip)
+    q: Mexico
+pos: n
+  meta: {{es-noun|f}}
+  g: f
+  etymology: From cuarto (“one-fourth, a fourth, a quarter”). Doublet of cuarto. As a Galician measure, partially from Galician "cuarta". Cognate with Galician "cuarta".
+  gloss: fourth, quarter (one of four equal divisions of some whole)
+    _gloss: quatorze (set of four similar cards in piquet)
+      q: card games
+    _gloss: synonym of "cuarta funeral" (the right of a church to part of the payment for its parishioners' funeral and mass services when held elsewhere)
+      q: Catholicism
+    _gloss: battalion (particularly a battalion forming exactly one-fourth of a company)
+      q: military
+    _gloss: quadrant (an astronomical tool)
+      q: historical
+    _gloss: cuarta, quarter-ferrado (a Galician unit of dry measure equivalent to about 3–4.5 L depending on the substance measured)
+      q: historical
+    _gloss: synonym of "palmo", quarter-vara (a traditional unit of length equivalent to about 20.8 cm)
+      q: historical
+    _gloss: cuarta (a former measure of lumber, indicating a 9×9 inch beam varying in length from 11-25 pies (“feet”) at different places and times)
+      q: historical
+    _gloss: synonym of "cuartera" (a former measure of lumber, indicating an 8×8 inch beam 15 feet long)
+      q: historical
+    _gloss: synonym of "encuarte" (a former form of emergency assistance, the additional fee for irregularly shaped stone or wood)
+      q: historical
+  gloss: fourth (the fourth in position)
+    _gloss: fourth (a musical interval of five semitones or four degrees of the diatonic scale)
+      q: music
+    _gloss: fourth (the string fourth across from another)
+      q: music
+    _gloss: fourth (the fourth gear of a transmission)
+      q: automotive
+  gloss: compass point (particularly in a 32-part division)
+  gloss: money
+    q: Philippines
+  gloss: guide mule (for horsedrawn vehicles)
+    q: Andalucia
+_____
+cuarto
+pos: adj
+  meta: {{es-adj}}
+  etymology: From Latin "quartus". Doublet of cuarta. The sense of room is after a common division of houses (4 or 5 sections). As a unit of English measure, calque of English "quart". Compare English "quarter".
+  gloss: fourth
+    q: ordinal number
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: From Latin "quartus". Doublet of cuarta. The sense of room is after a common division of houses (4 or 5 sections). As a unit of English measure, calque of English "quart". Compare English "quarter".
+  gloss: fourth (in a series)
+  gloss: fourth, quarter (one of four equal divisions of a whole)
+    _gloss: quarter-hour (one of four equal divisions of an hour)
+    _gloss: watch (one of the four approximately equal divisions of the night, especially for shifts of watchmen)
+      q: historical
+    _gloss: watch (one of the four equal divisions of soldiers, guards, police, &c. for routine patrols)
+      q: military
+    _gloss: English or American quart (a unit of liquid measure equal to 1/4 galón, equivalent to about 0.95 L)
+    _gloss: cuarto, quarter-sack (a traditional unit of dry measure equal to 1/4 saco, equivalent to about 27.8 L)
+      q: historical
+    _gloss: quarter (one of the four main divisions of the body of quadrapeds and birds)
+    _gloss: quarter (one of the four main divisions of the body of criminals for public display)
+      q: historical
+      syn: media fanega; media
+    _gloss: quarter (one of four main pieces of cloth used to tailor a garment)
+      q: sewing
+    _gloss: quarter (one of the four main phases of a heavenly body as it waxes and wanes in the sky)
+      q: astronomy
+    _gloss: line, lineage (any of the four main lines of ancestry through one's various grandparents)
+      q: genealogy
+  gloss: quarters (various structures used for dwelling)
+    syn: synonym of "sala" (“room”); synonym of "habitación" (“bedroom”); synonym of "piso" (“apartment”)
+    _gloss: synonym of "sala" (“room”)
+    _gloss: synonym of "habitación" (“bedroom”)
+    _gloss: synonym of "piso" (“apartment”)
+  gloss: watch, shift (the time that a soldier, guard, police, etc. spends on patrol)
+  gloss: lot (a piece of real estate, especially one of the divisions of a large piece of land being put to sale)
+  gloss: service (particularly to a king or queen)
+  gloss: well-proportioned limbs (especially in discussion of art and horses)
+    q: chiefly in the plural
+  gloss: cuarto (a former copper Spanish coin)
+    q: historical
+  gloss: synonym of "dinero" (“money”)
+    q: Andalusian, Dominican Republic, slang, in the plural
+  gloss: synonym of "dinero" (“a fortune”)
+    q: slang, in the plural
+_____
+haber
+pos: v
+  meta: {{es-verb}} {{es-conj}} {{es-conj|haberse}}
+  usage: * (to have) haber is no longer used with the sense of ownership, except in some idioms. The modern term to express ownership is tener (“to have”).\n* (there is/are) In standard usage, the verb is always conjugated in the third-person singular when used in this sense, even if the subject itself is plural:\n:: En esta tienda hay tres tipos de champú; en la otra solo hay uno. ― In this shop there are three types of shampoo; in the other one there is only one.\n:: El año pasado había ocho personas en mi fiesta de cumple; este año espero que haya al menos diez. ― Last year, there were eight people at my birthday party; this year, I expect there to be at least ten.\n* The first and second persons are rarely attested in the preterite; their respective forms are an extrapolation.\n* (past obligation) haber is used to make what is known as the imperativo retrospectivo, signifying a failed past obligation. It is used in the form infinitive + past participle, and only applies to the second person (singular or plural).
+  etymology: Latinised respelling of Old Spanish "aver", from Latin "habēre, habeō" (“have, hold”), probably from Proto-Italic "*habēō" or *haβēō, ultimately from Proto-Indo-European "*gʰeh₁bʰ-" (“to grab, take”). Cognate with French "avoir", Italian "avere", Occitan "aver", Portuguese "haver", Romanian "avea", avere, and Sardinian (Campidanese "airi", Logudorese "àere").\n\nThe preterite is from metathesis of the Latin perfect habuī > *haubī.
+  gloss: to have; forms the perfect aspect [+masculine singular past participle]
+    q: auxiliary
+  gloss: to hold, to possess
+    q: obsolete
+  gloss: to exist; there be; “there is”, “there are” (hay); “there was”, “there were” (hubo​/​había)
+    q: impersonal, in third-person singular existential only
+  gloss: to have to [+de (+ infinitive) (do something)]
+    q: dated or formal
+  gloss: to be necessary [+que (+ infinitive) (to do something)]
+    q: used only in the third-person existential form
+  gloss: used to denote a past obligation
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: Latinised respelling of Old Spanish "aver", from Latin "habēre, habeō" (“have, hold”), probably from Proto-Italic "*habēō" or *haβēō, ultimately from Proto-Indo-European "*gʰeh₁bʰ-" (“to grab, take”). Cognate with French "avoir", Italian "avere", Occitan "aver", Portuguese "haver", Romanian "avea", avere, and Sardinian (Campidanese "airi", Logudorese "àere").\n\nThe preterite is from metathesis of the Latin perfect habuī > *haubī.
+  gloss: asset
+  gloss: history
+  gloss: credit side
+_____
+saber
+pos: v
+  meta: {{es-verb}} {{es-conj}}
+  etymology: Inherited from Latin sapiō, sapere (“taste, know”). Compare English "savvy", savor.\n\nThe 1SG reflects an original */ˈsajo/, in common with other Romance languages, of uncertain origin. The present subjunctive forms show consonant metathesis (sapiām > */ˈsajpa/ > Sp. sepa).
+  gloss: to know, to understand (a fact)
+  gloss: to know how to do something
+  gloss: to find out, to learn
+    q: in the preterite tense
+  gloss: to taste (i.e. have a flavour) [+a (something)]
+  gloss: to realize, to know (i.e. recognize)
+  gloss: to tell, to know (i.e. to discern or distinguish if something is the case)
+  gloss: to figure out
+    q: informal
+  gloss: to hear from [+de (someone)]
+  gloss: to hear of, to hear about [+de (something)]
+  gloss: to learn, to find out, to know [+de (about something)]
+  gloss: to know about, to be good at [+dative] le
+    q: Internet slang, colloquial
+  gloss: to be known
+    q: reflexive
+  gloss: to know (extremely well)
+    q: reflexive
+  gloss: synonym of "soler" (in several senses: (auxiliary) to be accustomed to; (imperfect) to used to)
+    q: colloquial, Honduras, El Salvador, Nicaragua, Argentina, Ecuador, Peru
+    syn: soler; acostumbrar
+pos: n
+  meta: {{es-noun|m}}
+  g: m
+  etymology: Inherited from Latin sapiō, sapere (“taste, know”). Compare English "savvy", savor.\n\nThe 1SG reflects an original */ˈsajo/, in common with other Romance languages, of uncertain origin. The present subjunctive forms show consonant metathesis (sapiām > */ˈsajpa/ > Sp. sepa).
+  gloss: knowledge
+    syn: conocimiento
+_____
+A
+pos: letter
+  gloss: letter
+pos: n
+  meta: {{es-noun|m|-}}
+  g: m
+  etymology: Abbreviation of "alfil".
+  gloss: bishop
+    q: chess
+_____
+este
+pos: determiner
+  meta: {{head|es|determiner|feminine|esta|masculine plural|estos|feminine plural|estas|g=m-s}}
+  g: m-s
+  etymology: Inherited from Latin iste.
+  gloss: this
+    q: demonstrative, also postpositive
+pos: pron
+  meta: {{head|es|pronoun|demonstrative||feminine|esta|neuter|esto|feminine plural|estas|masculine plural|estos|neuter plural|estos|g=m-s}}
+  g: m-s
+  usage: The unaccented form can function as a pronoun if it can be unambiguously deduced as such from context.
+  etymology: Inherited from Latin iste.
+  gloss: alternative spelling of "éste"
+pos: interj
+  meta: {{head|es|interjection}}
+  etymology: Inherited from Latin iste.
+  gloss: uh, well (space filler in a conversation)
+    syn: eh
+pos: n
+  meta: {{es-noun|m|-}}
+  g: m
+  etymology: Borrowed from French "est", from Old English "ēast", from Proto-Germanic "*austrą" (“east”), from Proto-Indo-European "*aus-" (“eastern”), therefore related to modern English "east" and Spanish "Austria".
+  gloss: east
+    syn: oriente; levante
+_____
+leche
+pos: n
+  meta: {{es-noun|f|dim=lechita}}
+  g: f
+  etymology: Inherited from Old Spanish "leche", from an earlier *leite < *laite, from Late Latin "lactis", from la-cla "lactis". Compare gl,pt "leite" and French "lait".
+  gloss: milk
+  gloss: cum, semen
+    q: slang, vulgar
+    syn: semen; cum
+pos: interj
+  meta: {{head|es|interjection}}
+  etymology: Inherited from Old Spanish "leche", from an earlier *leite < *laite, from Late Latin "lactis", from la-cla "lactis". Compare gl,pt "leite" and French "lait".
+  gloss: shit
+    q: vulgar, Philippines, Spain
+_____

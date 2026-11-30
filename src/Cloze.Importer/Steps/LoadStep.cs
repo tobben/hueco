@@ -3,7 +3,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Importer.Steps;
 
-public record LoadSummary(int Sentences, int NewClozes, int UpdatedClozes, int ResetCards, int SkippedLowQuality, int AlternativesAdded = 0, int AlternativesRemoved = 0, int KnownForms = 0);
+public record LoadSummary(int Sentences, int NewClozes, int UpdatedClozes, int ResetCards, int SkippedLowQuality, int AlternativesAdded = 0, int AlternativesRemoved = 0, int KnownForms = 0,
+    int LemmaFrequencies = 0, int GlossRows = 0, int WordCounts = 0);
 
 /// <summary>
 /// Steg 8: skriv till Postgres. Matchar på Tatoeba-id (och samling) så att en ny import kan köras om utan att
@@ -12,6 +13,11 @@ public record LoadSummary(int Sentences, int NewClozes, int UpdatedClozes, int R
 /// Alternativ per lucka (<c>ClozeAlternatives</c>) ersätts vid varje körning, men bara de som importen själv skrivit (<c>Source = import</c>):
 /// de en administratör godkänt ("Godkänn som alternativ") lever kvar, och inga kort nollställs av att alternativen ändras.
 /// Ett alternativ som blivit lika med svaret eller en distraktor tas bort. Kända ordformer (<c>KnownForms</c>) synkas som en mängd.
+/// </para>
+/// <para>
+/// Ordförrådstäckningen (E3): <c>Word.FrequencyCount</c> sätts ur <c>lemma_counts.json</c> på alla kursens ord (nya och gamla), och
+/// <c>LemmaFrequencies</c> (de 20 000 vanligaste lemmana, nämnaren) synkas som en mängd. Ordboken för ordslagning (<c>WordGlosses</c>) synkas
+/// per ordform: oförändrade former rörs inte, ändrade byts och former som försvunnit tas bort.
 /// </para>
 /// </summary>
 public static class LoadStep
@@ -24,7 +30,10 @@ public static class LoadStep
         IReadOnlyDictionary<long, AudioRecord> audio,
         int courseId = Course.SpanishFromEnglishId,
         CancellationToken ct = default,
-        IReadOnlyCollection<string>? knownForms = null)
+        IReadOnlyCollection<string>? knownForms = null,
+        IReadOnlyDictionary<string, int>? lemmaRanks = null,
+        IReadOnlyDictionary<string, long>? lemmaCounts = null,
+        IReadOnlyCollection<GlossRecord>? glosses = null)
     {
         var words = await db.Words.Where(w => w.CourseId == courseId).ToDictionaryAsync(w => (w.Lemma, w.Form), ct);
         var sentences = await db.Sentences.ToDictionaryAsync(s => s.Id, ct);
@@ -98,7 +107,77 @@ public static class LoadStep
         await db.SaveChangesAsync(ct);
         var (altAdded, altRemoved) = await SyncAlternativesAsync(db, withAlternatives, ct);
         var known = knownForms is null ? 0 : await SyncKnownFormsAsync(db, courseId, knownForms, ct);
-        return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality, altAdded, altRemoved, known);
+        var wordCounts = lemmaCounts is null ? 0 : await SetWordCountsAsync(db, courseId, lemmaCounts, ct);
+        var lemmaFreq = lemmaRanks is null || lemmaCounts is null ? 0 : await SyncLemmaFrequenciesAsync(db, courseId, lemmaRanks, lemmaCounts, ct);
+        var glossRows = glosses is null ? 0 : await SyncGlossesAsync(db, courseId, glosses, ct);
+        return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality, altAdded, altRemoved, known, lemmaFreq, glossRows, wordCounts);
+    }
+
+    /// <summary>Sätter <c>FrequencyCount</c> på kursens alla ord (även de som inte är med i den här körningens luckor). Ger antal ord som fick ett värde.</summary>
+    private static async Task<int> SetWordCountsAsync(ClozeDb db, int courseId, IReadOnlyDictionary<string, long> counts, CancellationToken ct)
+    {
+        var words = await db.Words.Where(w => w.CourseId == courseId).ToListAsync(ct);
+        var set = 0;
+        foreach (var w in words)
+        {
+            var n = counts.GetValueOrDefault(w.Lemma);
+            if (n > 0) set++;
+            w.FrequencyCount = n;
+        }
+        await db.SaveChangesAsync(ct);
+        return set;
+    }
+
+    /// <summary>Gör kursens <c>LemmaFrequencies</c> lika med de <see cref="LemmaFrequency.MaxRank"/> vanligaste lemmana (rang och antal).</summary>
+    private static async Task<int> SyncLemmaFrequenciesAsync(ClozeDb db, int courseId, IReadOnlyDictionary<string, int> ranks, IReadOnlyDictionary<string, long> counts, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        var wanted = ranks.Where(kv => kv.Value is >= 1 and <= LemmaFrequency.MaxRank && kv.Key.Length is > 0 and <= 60 && counts.ContainsKey(kv.Key))
+            .ToDictionary(kv => kv.Key, kv => (Rank: kv.Value, Count: counts[kv.Key]), StringComparer.Ordinal);
+        var have = await db.LemmaFrequencies.Where(f => f.CourseId == courseId).AsNoTracking().ToDictionaryAsync(f => f.Lemma, StringComparer.Ordinal, ct);
+        // Ändrad rang eller antal byts (rang är unik, så borttagning före insättning).
+        var stale = have.Where(kv => !wanted.TryGetValue(kv.Key, out var w) || w.Rank != kv.Value.Rank || w.Count != kv.Value.Count).Select(kv => kv.Key).ToList();
+        foreach (var chunk in stale.Chunk(1000))
+            await db.LemmaFrequencies.Where(f => f.CourseId == courseId && chunk.Contains(f.Lemma)).ExecuteDeleteAsync(ct);
+        var staleSet = stale.ToHashSet(StringComparer.Ordinal);
+        db.LemmaFrequencies.AddRange(wanted.Where(kv => !have.ContainsKey(kv.Key) || staleSet.Contains(kv.Key))
+            .Select(kv => new LemmaFrequency { CourseId = courseId, Lemma = kv.Key, Rank = kv.Value.Rank, Count = kv.Value.Count }));
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        return wanted.Count;
+    }
+
+    private static string Signature(IEnumerable<GlossRecord> rows) =>
+        string.Join("\n", rows.OrderBy(r => r.Sense).Select(r => $"{r.Sense}|{r.Lemma}|{r.Pos}|{r.Gender}|{r.Relation}|{r.Rank}|{string.Join("\u001f", r.Glosses)}"));
+
+    /// <summary>Gör kursens <c>WordGlosses</c> lika med <paramref name="rows"/>, form för form: oförändrade formers rader lämnas orörda.</summary>
+    private static async Task<int> SyncGlossesAsync(ClozeDb db, int courseId, IReadOnlyCollection<GlossRecord> rows, CancellationToken ct)
+    {
+        db.ChangeTracker.Clear();
+        var wanted = rows.Where(r => r.Form.Length is > 0 and <= 60 && r.Lemma.Length is > 0 and <= 60).GroupBy(r => r.Form, StringComparer.Ordinal)
+            .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+        var haveRows = await db.WordGlosses.Where(g => g.CourseId == courseId).AsNoTracking().ToListAsync(ct);
+        var have = haveRows.GroupBy(r => r.Form, StringComparer.Ordinal).ToDictionary(g => g.Key,
+            g => Signature(g.Select(r => new GlossRecord(r.Form, r.Sense, r.Lemma, r.PartOfSpeech, r.Gender, r.Glosses, r.Relation, r.Rank))), StringComparer.Ordinal);
+
+        var changed = have.Where(kv => !wanted.TryGetValue(kv.Key, out var w) || Signature(w) != kv.Value).Select(kv => kv.Key).ToList();
+        foreach (var chunk in changed.Chunk(1000))
+            await db.WordGlosses.Where(g => g.CourseId == courseId && chunk.Contains(g.Form)).ExecuteDeleteAsync(ct);
+        var changedSet = changed.ToHashSet(StringComparer.Ordinal);
+
+        db.ChangeTracker.AutoDetectChangesEnabled = false;
+        var pending = 0;
+        foreach (var (form, list) in wanted)
+        {
+            if (have.ContainsKey(form) && !changedSet.Contains(form)) continue;
+            foreach (var r in list)
+                db.WordGlosses.Add(new WordGloss { CourseId = courseId, Form = form, Sense = r.Sense, Lemma = r.Lemma, PartOfSpeech = r.Pos, Gender = r.Gender, Glosses = r.Glosses, Relation = r.Relation, Rank = r.Rank });
+            if (++pending >= 2000) { await db.SaveChangesAsync(ct); db.ChangeTracker.Clear(); pending = 0; }
+        }
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+        db.ChangeTracker.AutoDetectChangesEnabled = true;
+        return wanted.Values.Sum(l => l.Count);
     }
 
     private static string Norm(string s) => Cloze.Core.Grading.AnswerChecker.Normalize(s);
@@ -170,9 +249,17 @@ public static class LoadStep
         // Kända ordformer ur hela korpusen (inte bara de valda luckorna) och frekvenslistan, för att skilja stavfel från andra ord.
         var knownForms = KnownFormsStep.Build(pairs.Values.Select(p => p.Text), File.Exists(work.FrequencyList) ? File.ReadLines(work.FrequencyList) : null);
 
-        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, courseId, ct, knownForms);
+        // Frekvenserna (E3-täckningen) och ordboken (E3-ordslagningen) är valfria: en arbetskatalog från före dem laddas som förut.
+        var ranks = File.Exists(work.LemmaRanks) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) : null;
+        var counts = File.Exists(work.LemmaCounts) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(work.LemmaCounts)) : null;
+        if (counts is null) Console.WriteLine("Varning: lemma_counts.json saknas; täckningen får ingen nämnare. Kör steget rank om.");
+        var glosses = File.Exists(work.Glosses) ? Jsonl.Read<GlossRecord>(work.Glosses).ToList() : null;
+        if (glosses is null) Console.WriteLine("Varning: glosses.jsonl saknas; ordslagningen får ingen ordbok. Kör fetch --source wiktionary och steget gloss.");
+
+        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, courseId, ct, knownForms, ranks, counts, glosses);
         Console.WriteLine($"Inläst: {summary.Sentences} meningar, {summary.NewClozes} nya luckor, {summary.UpdatedClozes} uppdaterade, " +
                           $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen; " +
-                          $"alternativ: {summary.AlternativesAdded} nya, {summary.AlternativesRemoved} borttagna; {summary.KnownForms} kända former");
+                          $"alternativ: {summary.AlternativesAdded} nya, {summary.AlternativesRemoved} borttagna; {summary.KnownForms} kända former; " +
+                          $"täckning: {summary.LemmaFrequencies} lemman med frekvens, {summary.WordCounts} ord med antal; ordbok: {summary.GlossRows} rader");
     }
 }

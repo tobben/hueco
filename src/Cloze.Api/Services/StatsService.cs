@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class StatsService(ClozeDb db, SettingsService settingsService, SessionService sessions, TimeProvider clock)
+public class StatsService(ClozeDb db, SettingsService settingsService, SessionService sessions, CoverageService coverage, TimeProvider clock)
 {
     /// <summary>Ett lemma räknas som inlärt när något av dess kort är 100 % mastered (se <see cref="Mastery"/>).</summary>
     public const double LearnedStabilityDays = Mastery.LearnedStabilityDays;
@@ -95,6 +95,8 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             ? await WeeklyAsync(courseId, window, weeksFirstMonday, windowStartUtc, learnedCards.Where(c => c.LastReview is null || c.LastReview < windowStartUtc).Select(c => c.Lemma).ToHashSet(), ct)
             : [];
 
+        var coverageDto = includeProgress ? await coverage.GetAsync(db, courseId, ct) : null;
+
         return new StatsDto(
             streak.Streak,
             learned,
@@ -109,7 +111,8 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
             new GoalDto(settings.DailyGoalPoints, pointsToday, settings.DailyGoalPoints > 0 && pointsToday >= settings.DailyGoalPoints),
             perWeek,
             shields,
-            LevelDto.From(Levels.For(pointsTotal)));
+            LevelDto.From(Levels.For(pointsTotal)),
+            coverageDto);
     }
 
     /// <summary>Antal veckor i framstegsdiagrammet: den pågående veckan och de elva före.</summary>

@@ -10,17 +10,19 @@ const string Usage = """
     Steg (i ordning):
       fetch        1  Hämta Tatoeba-exporter och frekvenslista (kräver bzip2 och tar)       [--force] [--source tatoeba|doozan]
                       --source doozan hämtar i stället doozan/spanish_data från GitHub (när tatoeba.org inte går att nå)
+                      --source wiktionary hämtar bara ordboken es-en.data (18 MB, Wiktionary, CC BY-SA 3.0) för ordslagningen
       pair         2  Para spanska meningar med den kortaste engelska översättningen          [--source tatoeba|doozan] [--min-level 5]
                       --source doozan konverterar doozans sentences.tsv (spansk författarnivå >= --min-level)
       lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
-      rank         4  Ranka lemman mot frekvenslistan (topp 20 000)
+      rank         4  Ranka lemman mot frekvenslistan (topp 20 000); skriver också antalen (täckningens nämnare)
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
                       [--distractor-check trigram|bigrams|sentence|off] [--distractor-min-count 1]
                       avvisar distraktorer vars sammanhang finns i korpusen (standard trigram)
       filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm [--strict|--no-heuristics]] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
-      load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
-      all          Kör 2–8 i ordning (fetch körs separat)
+      gloss        8  Bygg ordboken för ordslagning ur es-en.data (kräver fetch --source wiktionary) för de ord som behövs
+      load         9  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
+      all          Kör 2–9 i ordning (fetch körs separat; gloss hoppas över om es-en.data saknas)
 
     Gemensamt: --work <katalog> (standard ./work)
 
@@ -46,11 +48,13 @@ try
     {
         case "fetch":
             if (Source() == "doozan") await DoozanStep.FetchAsync(work, opts.Has("force"), ct: cts.Token);
+            else if (Source() == "wiktionary") await GlossStep.FetchAsync(work, opts.Has("force"), ct: cts.Token);
             else await FetchStep.RunAsync(work, opts.Has("force"));
             break;
         case "pair": Pair(); break;
         case "lemmatize": await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script")); break;
         case "rank": RankStep.Run(work); break;
+        case "gloss": GlossStep.Run(work); break;
         case "cloze": RunCloze(); break;
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
@@ -62,6 +66,8 @@ try
             RunCloze();
             await Filter();
             await Audio();
+            if (File.Exists(work.Dictionary)) GlossStep.Run(work);
+            else Console.WriteLine("Hoppar över gloss: raw/es-en.data saknas (fetch --source wiktionary).");
             await Load();
             break;
         default:
@@ -76,12 +82,13 @@ catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationExcept
     return 1;
 }
 
-string Source() => (opts.Get("source") ?? "tatoeba").ToLowerInvariant() is var s and ("tatoeba" or "doozan")
+string Source() => (opts.Get("source") ?? "tatoeba").ToLowerInvariant() is var s and ("tatoeba" or "doozan" or "wiktionary")
     ? s
-    : throw new ArgumentException("--source måste vara tatoeba eller doozan.");
+    : throw new ArgumentException("--source måste vara tatoeba, doozan eller wiktionary.");
 
 void Pair()
 {
+    if (Source() == "wiktionary") throw new ArgumentException("--source wiktionary gäller bara fetch (ordboken är inga meningar).");
     if (Source() == "doozan") DoozanStep.Run(work, opts.GetInt("min-level") ?? DoozanStep.DefaultMinLevel);
     else PairStep.Run(work);
 }

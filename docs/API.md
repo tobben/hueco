@@ -367,7 +367,7 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 
 ## GET /api/v1/stats
 
-`?course=<id>` väljer kurs. `?progress=true` lägger också till `perWeek` (utan den är `perWeek` en tom lista, vilket gör Hem billigare).
+`?course=<id>` väljer kurs. `?progress=true` lägger också till `perWeek` och `coverage` (utan den är `perWeek` en tom lista och `coverage` `null`, vilket gör Hem billigare).
 
 ```json
 {
@@ -384,7 +384,12 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   "goal": { "target": 100, "points": 120, "reached": true },
   "perWeek": [ { "weekStart": "2026-11-23", "learnedLemmas": 1248, "points": 640 } ],
   "shields": { "count": 1, "max": 2, "daysToNext": 2, "savedDays": [ "2026-11-28" ] },
-  "level": { "level": 14, "name": "Samtalspartner", "points": 5000, "intoLevel": 315, "pointsToNext": 240, "nextLevel": 15, "nextName": "Samtalspartner", "nextLevelAt": 5240, "pct": 56 }
+  "level": { "level": 14, "name": "Samtalspartner", "points": 5000, "intoLevel": 315, "pointsToNext": 240, "nextLevel": 15, "nextName": "Samtalspartner", "nextLevelAt": 5240, "pct": 56 },
+  "coverage": {
+    "pct": 62.4, "learnedLemmas": 1250, "ofTop": 20000,
+    "goals": [ { "targetPct": 80, "words": 2470, "missing": 1220, "reached": false }, { "targetPct": 90, "words": 6990, "missing": 5740, "reached": false }, { "targetPct": 95, "words": 11900, "missing": 10650, "reached": false } ],
+    "curve": [ { "words": 100, "pct": 49.1 }, { "words": 1000, "pct": 71.3 }, { "words": 20000, "pct": 100 } ]
+  }
 }
 ```
 
@@ -407,6 +412,53 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   kort som inte rörts i fönstret räknas som oförändrade. "Kan redan" skapar ingen loggrad, så det dateras till nästa svar på kortet eller, om
   inget svar följt, till kortets senaste repetition: en uppskattning. Loggrader från före `BeforeJson` fanns kan inte spelas upp och byter
   tillstånd först vid kortets senaste repetition. Ångrade svar finns inte i historiken och påverkar alltså inte veckorna.
+
+* `coverage` (bara med `progress=true`, annars `null`; `null` också om kursen saknar frekvensdata, alltså en databas som inte importerats med `rank` och `load` från E3) är
+  **ordförrådstäckningen**: hur stor andel av orden i löpande (talad) spanska som tillhör lemman du lärt dig. Se ADR 0012 för valen.
+  * `pct` (en decimal, 0–100) = summan av `Word.FrequencyCount` över dina *inlärda* lemman, delat med summan över **alla lemman i topp 20 000** i frekvenslistan.
+    Inlärt = samma definition som `learnedLemmas` (Review-tillstånd, stabilitet ≥ 60 dagar), ett lemma räknas en gång även om flera av dess kort är inlärda,
+    och bara lemman inom topp 20 000 räknas. Nämnaren begränsas till topp 20 000 så att den långa svansen av sällsynta lemman inte späder ut siffran.
+    Summan räknas i databasen (en aggregering över dina kort); nämnaren och kurvan är gemensamma och cachas i 10 minuter. `pct` överstiger aldrig 100.
+  * `learnedLemmas` = hur många av dina inlärda lemman som ligger i topp 20 000; `ofTop` = antal lemman i nämnaren (högst 20 000).
+  * `goals` = alltid tre poster, för 80, 90 och 95 %: `words` = hur många av de vanligaste lemmana som **tillsammans** täcker `targetPct` % av texten (heltalsräkning),
+    `missing` = hur många av dessa `words` du inte kan än, `reached` = din täckning är redan minst `targetPct` (kanske med andra ord än de vanligaste).
+  * `curve` = täckningen om man kan de N vanligaste lemmana (stigande `words`, sista posten är `ofTop` och 100,0): jämförelsen "det här ger de vanligaste orden".
+  * Det är en **uppskattning ur frekvenser**: korpusen är filmundertexter (talad spanska), lemmatiseringen har fel (kända fel: böjda verbformer som får ett påhittat grundord)
+    och att ett ord räknas som inlärt betyder inte att du förstår det i en mening. Visa det som en riktning, inte ett resultat.
+
+## Ordslagning (E3)
+
+### GET /api/v1/lookup?word=<ord>
+
+Kräver token. `?course=<id>` väljer kurs (som övriga vägar). Slår upp **ett ord** ur en mening i den inbyggda ordboken (`WordGlosses`, härledd ur
+[doozan/spanish_data](https://github.com/doozan/spanish_data), som är Wiktionary, **CC BY-SA 3.0**; se ADR 0012). Ordet normaliseras till NFC och gemener och trimmas; en böjd form
+(`vive`) slås upp via sin grundform (`vivir`).
+
+```json
+{
+  "word": "vive", "lemma": "vivir",
+  "partOfSpeech": "verb", "gender": null,
+  "glosses": [ "(intransitive) to live; to be alive", "(intransitive) to make a living, to live on", "(intransitive) to live in, reside, inhabit" ],
+  "frequencyRank": 138,
+  "inflectedFrom": "vivir", "relation": null,
+  "otherSenses": [ { "partOfSpeech": "noun", "gender": "m", "glosses": [ "life; lifestyle" ] } ],
+  "source": { "name": "Wiktionary via doozan/spanish_data", "license": "CC BY-SA 3.0", "url": "https://github.com/doozan/spanish_data", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/" }
+}
+```
+
+* `partOfSpeech` är en nyckel: `noun`, `verb`, `adj`, `adv`, `prep`, `pron`, `conj`, `det`, `art`, `num`, `interj`, `contraction`, `part` (particip), `particle`, `prop` (egennamn), `phrase`.
+  `gender` är `m`, `f`, `mf` eller `n`, annars `null`. `glosses` är högst tre korta engelska översättningar per ordklass, rensade från wikimarkup och förkortade vid en hel del.
+* Den första ordklassen ligger i `partOfSpeech`/`gender`/`glosses`, resten i `otherSenses`. Ordningen följer hur ordet oftast används i korpusen (ordklassen spaCy ger),
+  annars ordbokens ordning.
+* `inflectedFrom` = grundformen när ordet är en böjd form eller variant, annars `null`. `relation` = hur formen hänger ihop med den, på svenska och med ordbokens egna ord
+  ("plural av casa", "alternativ stavning av ésta"), eller `null` när kopplingen bara kommer från lemmatiseringen.
+* `frequencyRank` = grundformens plats bland de vanligaste orden i frekvenslistan (1 = vanligast), `null` utanför topp 20 000.
+* **Fel:** `400` med `{ "code": "invalid_word" }` om ordet saknas, är tomt eller längre än 64 tecken (före normaliseringen); `404` med `{ "code": "unknown_word" }` om ordet inte finns i ordboken
+  (aldrig med ordet i felet); `404` utan kod om kursen inte finns; `401` utan token; `429` med `Retry-After` och `{ "code": "rate_limited" }` efter **60 uppslag per minut och användare**
+  (`Security__LookupRateLimitPerMinute`; okända ord räknas också).
+* **Begränsningar att känna till:** ordboken har bara ord som behövs (frekvenslistans 50 000 vanligaste ordformer och orden i luckornas meningar) och för de flesta böjningar
+  bara det lemma spaCy gav (`fue` blir bara `ser`, inte `ir`). Servern vet inte vilken fas rundan är i: att bara orden i en **besvarad** mening går att trycka på är klientens
+  ansvar. Det läcker inget nytt: kortet bär redan svaret (rättningen sker också offline), se ADR 0012.
 
 ## Streakskydd, nivåer och prestationer (E6)
 
@@ -572,7 +624,7 @@ Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får bety
 ## GET /api/v1/about
 
 **Publik, kräver ingen token** (Om-sidan visas även utloggad). Licens och attribution för alla källor:
-`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … } ] }`
+`{ "sources": [ { "name": "Tatoeba", "url": "https://tatoeba.org", "license": "CC BY 2.0 FR", "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/", "description": "Meningar och översättningar. …" }, { "name": "FrequencyWords (Hermit Dave)", "license": "CC BY-SA 4.0", … }, { "name": "Wiktionary via doozan/spanish_data", "license": "CC BY-SA 3.0", "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0/", … } ] }` (Wiktionary är ordboken för ordslagningen, E3).
 
 ## Fel
 

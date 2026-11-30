@@ -22,6 +22,8 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<Cloze> Clozes => Set<Cloze>();
     public DbSet<ClozeAlternative> ClozeAlternatives => Set<ClozeAlternative>();
     public DbSet<KnownForm> KnownForms => Set<KnownForm>();
+    public DbSet<LemmaFrequency> LemmaFrequencies => Set<LemmaFrequency>();
+    public DbSet<WordGloss> WordGlosses => Set<WordGloss>();
     public DbSet<Card> Cards => Set<Card>();
     public DbSet<ReviewLog> ReviewLogs => Set<ReviewLog>();
     public DbSet<PlacementResult> PlacementResults => Set<PlacementResult>();
@@ -133,6 +135,35 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.HasOne<Cloze>().WithMany().HasForeignKey(x => x.ClozeId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Form).HasMaxLength(60);
             e.Property(x => x.Source).HasMaxLength(10);
+        });
+
+        b.Entity<LemmaFrequency>(e =>
+        {
+            e.HasKey(x => new { x.CourseId, x.Lemma });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+            e.Property(x => x.Lemma).HasMaxLength(60);
+            e.HasIndex(x => new { x.CourseId, x.Rank }).IsUnique();
+        });
+
+        b.Entity<WordGloss>(e =>
+        {
+            e.HasKey(x => new { x.CourseId, x.Form, x.Sense });
+            e.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+            e.Property(x => x.Form).HasMaxLength(60);
+            e.Property(x => x.Lemma).HasMaxLength(60);
+            e.Property(x => x.PartOfSpeech).HasMaxLength(20);
+            e.Property(x => x.Gender).HasMaxLength(4);
+            e.Property(x => x.Relation).HasMaxLength(60);
+            // Samma portabla lagring som distraktorerna: JSON-text (Postgres och SQLite i testerna).
+            var comparer = new ValueComparer<List<string>>(
+                (a, c) => a != null && c != null && a.SequenceEqual(c),
+                v => v.Aggregate(0, (h, s) => HashCode.Combine(h, s.GetHashCode())),
+                v => v.ToList());
+            e.Property(x => x.Glosses)
+                .HasConversion(
+                    v => JsonSerializer.Serialize(v, (JsonSerializerOptions?)null),
+                    v => JsonSerializer.Deserialize<List<string>>(v, (JsonSerializerOptions?)null) ?? new List<string>())
+                .Metadata.SetValueComparer(comparer);
         });
 
         b.Entity<KnownForm>(e =>

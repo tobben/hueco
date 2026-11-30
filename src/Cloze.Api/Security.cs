@@ -16,6 +16,9 @@ public class SecurityOptions
     /// </summary>
     public int UserRateLimitPerMinute { get; set; } = 120;
 
+    /// <summary>Högst så många ordslagningar (GET /lookup) per minut och användare.</summary>
+    public int LookupRateLimitPerMinute { get; set; } = 60;
+
     /// <summary>Högst så många dataexporter (GET /me/export) per minut och användare.</summary>
     public int ExportRateLimitPerMinute { get; set; } = 1;
 
@@ -34,6 +37,7 @@ public static class Policies
 {
     public const string UserWrites = "user-writes";
     public const string Export = "export";
+    public const string Lookup = "lookup";
 }
 
 /// <summary>Säkerhetsrubriker på alla svar, och en strikt Content-Security-Policy på HTML-sidor (PWA:n).</summary>

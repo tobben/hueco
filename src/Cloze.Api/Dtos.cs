@@ -73,7 +73,50 @@ public record StatsDto(
     /// <summary>Streakskydd (E6): sparade skydd och vilka av de senaste 30 dagarna som ett skydd räddade.</summary>
     ShieldsDto Shields,
     /// <summary>Nivå härledd ur livstidspoängen.</summary>
-    LevelDto Level);
+    LevelDto Level,
+    /// <summary>
+    /// Ordförrådstäckning (E3): andel av orden i löpande spanska som tillhör lemman du lärt dig. Bara med <c>?progress=true</c>; annars och om
+    /// kursen saknar frekvensdata <c>null</c>. En uppskattning ur frekvenser, inte ett test av vad du förstår.
+    /// </summary>
+    CoverageDto? Coverage = null);
+
+/// <summary>
+/// Täckningen i procent (<paramref name="Pct"/>, en decimal) med antal inlärda lemman inom topp <paramref name="OfTop"/> (så många lemman
+/// ingår i nämnaren, högst 20 000), avståndet till 80/90/95 % och en kurva (antal vanligaste lemman -> täckning) att jämföra med.
+/// </summary>
+public record CoverageDto(double Pct, int LearnedLemmas, int OfTop, IReadOnlyList<CoverageGoalDto> Goals, IReadOnlyList<CoveragePointDto> Curve);
+
+/// <summary>
+/// <paramref name="Words"/> vanligaste lemman behövs för att tillsammans nå <paramref name="TargetPct"/> % av texten; <paramref name="Missing"/> av dem kan du inte än.
+/// <paramref name="Reached"/>: din täckning är redan minst målet (kanske med andra ord än de vanligaste).
+/// </summary>
+public record CoverageGoalDto(int TargetPct, int Words, int Missing, bool Reached);
+
+public record CoveragePointDto(int Words, double Pct);
+
+/// <summary>En ordklass i en ordbokspost: nyckel (noun, verb, adj, adv, prep, pron, conj, det, art, num, interj, contraction, part, particle, prop, phrase), genus (m, f, mf, n) och översättningar.</summary>
+public record LookupSenseDto(string PartOfSpeech, string? Gender, IReadOnlyList<string> Glosses);
+
+public record LookupSourceDto(string Name, string License, string Url, string LicenseUrl);
+
+/// <summary>
+/// Svar på ordslagning. <paramref name="Word"/> är det normaliserade ordet, <paramref name="Lemma"/> grundformen. De första ordklassens
+/// uppgifter ligger i <paramref name="PartOfSpeech"/>, <paramref name="Gender"/> och <paramref name="Glosses"/> (engelska); övriga ordklasser i
+/// <paramref name="OtherSenses"/>. <paramref name="InflectedFrom"/> är grundformen när ordet är en böjd form (annars null) och
+/// <paramref name="Relation"/> hur formen hänger ihop med den, på svenska ("plural av casa"), när ordboken själv säger det.
+/// <paramref name="FrequencyRank"/> är grundformens plats bland de vanligaste orden (null utanför topp 20 000).
+/// </summary>
+public record LookupDto(
+    string Word,
+    string Lemma,
+    string PartOfSpeech,
+    IReadOnlyList<string> Glosses,
+    string? Gender,
+    int? FrequencyRank,
+    string? InflectedFrom,
+    string? Relation,
+    IReadOnlyList<LookupSenseDto> OtherSenses,
+    LookupSourceDto Source);
 
 /// <summary>Streakskydd: <paramref name="Count"/> sparade (högst <paramref name="Max"/>), <paramref name="DaysToNext"/> spelade dagar till nästa, <paramref name="SavedDays"/> lokala datum (de senaste 30 dagarna) då ett skydd räddade streaken.</summary>
 public record ShieldsDto(int Count, int Max, int DaysToNext, IReadOnlyList<string> SavedDays);

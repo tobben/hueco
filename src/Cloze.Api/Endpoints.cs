@@ -183,6 +183,19 @@ public static class Endpoints
                     : NoCourse())
             .WithTags("Statistik").Produces<StatsDto>().Produces<ErrorDto>(404);
 
+        // Ordslagning (E3): bara orden i en besvarad mening ska gå att trycka på (klientens ansvar, ADR 0012). Per användare: 60/min.
+        api.MapGet("/lookup", async (string? word, int? course, LookupService lookup, CourseContext courses, CancellationToken ct) =>
+            {
+                if (LookupService.Normalize(word) is null) return Results.BadRequest(new ErrorDto($"Skriv ett ord på högst {LookupService.MaxWordLength} tecken.", "invalid_word"));
+                if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                return await lookup.LookupAsync(courseId, word, ct) switch
+                {
+                    LookupService.Outcome.Found f => Results.Ok(f.Result),
+                    _ => Results.NotFound(new ErrorDto("Ordet finns inte i ordboken.", "unknown_word")),
+                };
+            }).WithTags("Ordbok").RequireRateLimiting(Policies.Lookup)
+            .Produces<LookupDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
+
         api.MapGet("/collections", async (int? course, ClozeDb db, CourseContext courses, CancellationToken ct) =>
             {
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
@@ -230,7 +243,9 @@ public static class Endpoints
                 new AboutSource("Tatoeba", "https://tatoeba.org", "CC BY 2.0 FR", "https://creativecommons.org/licenses/by/2.0/fr/",
                     "Meningar och översättningar. Författare anges på varje kort."),
                 new AboutSource("FrequencyWords (Hermit Dave)", "https://github.com/hermitdave/FrequencyWords", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
-                    "Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är; själva listan delas inte vidare."),
+                    "Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare."),
+                new AboutSource("Wiktionary via doozan/spanish_data", "https://github.com/doozan/spanish_data", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/",
+                    "Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare."),
             ]))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
     }
 

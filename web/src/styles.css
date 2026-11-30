@@ -276,17 +276,18 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
 .chart .grid { stroke: var(--ctl-border); stroke-width: 1; }
 .chart .grid.faint { stroke: var(--border); stroke-dasharray: 3 4; }
+.chart .goalline { stroke: var(--ctl-border); stroke-width: 1; stroke-dasharray: 3 4; }
 .chart .line { fill: none; stroke: var(--accent-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .chart .dot { fill: var(--surface); stroke: var(--accent-ink); stroke-width: 2; }
 .chart .dot.now { fill: var(--accent-ink); }
 .chart .chart-bar { fill: var(--ctl-border); }
 .chart .chart-bar.now { fill: var(--accent-ink); }
-.progress-table summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
-.progress-table table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
-.progress-table th, .progress-table td { padding: 8px 4px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
-.progress-table th:first-child { text-align: left; }
-.progress-table thead th { color: var(--muted); font-size: 12px; }
-.progress-table tr[aria-current] th, .progress-table tr[aria-current] td { font-weight: 600; }
+.progress-table summary, .coverage-tab summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
+.progress-table table, .coverage-tab table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.progress-table th, .progress-table td, .coverage-tab th, .coverage-tab td { padding: 8px 4px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
+.progress-table th:first-child, .coverage-tab th:first-child { text-align: left; }
+.progress-table thead th, .coverage-tab thead th { color: var(--muted); font-size: 12px; }
+.progress-table tr[aria-current] th, .progress-table tr[aria-current] td, .coverage-tab tr[aria-current] th, .coverage-tab tr[aria-current] td { font-weight: 600; }
 .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .history-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
 
@@ -358,3 +359,36 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .reward .r-ach p { margin: 2px 0 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
 .game-below { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--border); }
 .game-below .game-strip { border-top: 0; padding-top: 0; }
+
+/* ---------- Ordslagning (E3) ---------- */
+/* Ordet i en besvarad mening är en riktig knapp som ser ut som text: prickad understrykning, ärver typsnitt och storlek. */
+.word-btn { font: inherit; color: inherit; background: transparent; border: 0; padding: 0; margin: 0; cursor: pointer; border-radius: 4px; text-decoration: underline dotted var(--ctl-border); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.word-btn:hover { text-decoration-color: var(--accent); }
+.word-btn.answer { font-weight: 600; text-decoration: underline solid var(--accent); text-decoration-thickness: 2px; }
+.word-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* "Slå upp ord": varje ord får en egen tryckyta på minst 44 × 44 px, med luft mellan orden. Skiljetecken blir kvar bredvid sitt ord. */
+.sentence-words.big { display: flex; flex-wrap: wrap; gap: 6px; font-size: 24px; line-height: 1.2; }
+.sentence-words.big .wchunk { display: inline-flex; align-items: center; }
+.sentence-words.big .word-btn { min-width: 44px; min-height: 44px; padding: 0 10px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; text-decoration: none; }
+.sentence-words.big .word-btn.answer { border-color: var(--accent); }
+.lookup-toggle { padding: 0 16px; flex: none; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.5); display: flex; align-items: flex-end; justify-content: center; }
+.sheet { width: 100%; max-width: 560px; max-height: 80vh; overflow-y: auto; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-bottom: 0; border-radius: 20px 20px 0 0; padding: 8px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; outline: none; box-shadow: 0 -12px 30px var(--shadow); }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.sheet-word { font-family: 'Source Serif 4 Variable', serif; font-size: 28px; font-weight: 600; margin: 0; overflow-wrap: anywhere; }
+.sheet-lemma { margin: 0; font-size: 15px; }
+.sheet-inflected { margin: 0 0 4px; font-size: 14px; color: var(--accent-ink); }
+.sheet-glosses { margin: 6px 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 4px; font-size: 16px; line-height: 1.4; }
+.sheet-other { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--divider); }
+.sheet-rank { margin: 0; font-size: 13px; }
+.sheet-foot { display: flex; flex-direction: column; gap: 2px; border-top: 1px solid var(--divider); padding-top: 4px; }
+.sheet-error { color: var(--bad); margin: 0 0 10px; }
+@media (prefers-reduced-motion: no-preference) { .sheet { animation: sheet-in 0.18s ease-out; } @keyframes sheet-in { from { transform: translateY(24px); opacity: 0; } } }
+/* Ordförrådstäckning (E3) */
+.coverage-big { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.coverage-big b { font-size: 44px; line-height: 1; font-weight: 600; color: var(--accent-ink); }
+.coverage-goals { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.coverage-goals li[data-reached='true'] { color: var(--good); }
+.coverage-goals li[data-next='true'] { font-weight: 600; }
+.coverage-how summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
+.coverage-how p { margin: 0 0 10px; }

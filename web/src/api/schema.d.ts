@@ -1305,6 +1305,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    word?: string;
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["LookupDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me": {
         parameters: {
             query?: never;
@@ -2292,6 +2357,31 @@ export interface components {
             supportLanguage: string;
             targetLanguage: string;
         };
+        CoverageDto: {
+            curve: components["schemas"]["CoveragePointDto"][];
+            goals: components["schemas"]["CoverageGoalDto"][];
+            /** Format: int32 */
+            learnedLemmas: number;
+            /** Format: int32 */
+            ofTop: number;
+            /** Format: double */
+            pct: number;
+        };
+        CoverageGoalDto: {
+            /** Format: int32 */
+            missing: number;
+            reached: boolean;
+            /** Format: int32 */
+            targetPct: number;
+            /** Format: int32 */
+            words: number;
+        };
+        CoveragePointDto: {
+            /** Format: double */
+            pct: number;
+            /** Format: int32 */
+            words: number;
+        };
         DayCountDto: {
             /** Format: int32 */
             count: number;
@@ -2449,6 +2539,30 @@ export interface components {
         };
         LogoutRequest: {
             refreshToken: string | null;
+        };
+        LookupDto: {
+            /** Format: int32 */
+            frequencyRank: number | null;
+            gender: string | null;
+            glosses: string[];
+            inflectedFrom: string | null;
+            lemma: string;
+            otherSenses: components["schemas"]["LookupSenseDto"][];
+            partOfSpeech: string;
+            relation: string | null;
+            source: components["schemas"]["LookupSourceDto"];
+            word: string;
+        };
+        LookupSenseDto: {
+            gender: string | null;
+            glosses: string[];
+            partOfSpeech: string;
+        };
+        LookupSourceDto: {
+            license: string;
+            licenseUrl: string;
+            name: string;
+            url: string;
         };
         MeDto: {
             /** Format: int32 */
@@ -2613,6 +2727,7 @@ export interface components {
             startRank: number;
         };
         StatsDto: {
+            coverage: components["schemas"]["CoverageDto"] | null;
             goal: components["schemas"]["GoalDto"];
             hardest: string[];
             /** Format: int32 */

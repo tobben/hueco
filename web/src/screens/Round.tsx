@@ -5,6 +5,9 @@ import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../compo
 import { SyncBadge } from '../components/SyncBadge';
 import { RoundRewardView, seedAchievementBaseline, useRoundReward } from '../components/RoundReward';
 import { MasteryMeter } from '../components/MasteryMeter';
+import { SentenceWords } from '../components/SentenceWords';
+import { WordSheet } from '../components/WordSheet';
+import { loadLookupMode, saveLookupMode } from '../lib/lookup';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
 import { deriveRating, distinctWordCount, gradeAnswerFull, isMeaningPair, minTranslateWords, words as wordsOf, type AccentMode } from '../lib/grading';
@@ -427,6 +430,11 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
   useEffect(() => { const t = setTimeout(() => setUndoOpen(false), 10_000); return () => clearTimeout(t); }, []);
   const canUndo = undoOpen && !res.known && (res.pending || !!res.nextDueAt);
   const explain = useExplainStatus();
+  // Ordslagning (E3): bara här, efter svaret. "Slå upp ord" ger orden stora tryckytor; valet kommer ihåg per enhet.
+  const [lookupMode, setLookupMode] = useState(loadLookupMode);
+  const [picked, setPicked] = useState<string | null>(null);
+  const pickedRef = useRef<string | null>(null);
+  pickedRef.current = picked;
   const given = res.given?.trim() ?? '';
   let tone: 'good' | 'warn' | 'bad' = 'good';
   let title = 'Rätt!';
@@ -510,6 +518,7 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
       // Enter i en anteckning, en kommentar eller på en knapp ska inte hoppa till nästa kort.
       const t = e.target as HTMLElement | null;
       if (t && ['TEXTAREA', 'INPUT', 'BUTTON', 'SELECT', 'A'].includes(t.tagName)) return;
+      if (pickedRef.current) return;   // ordboken är öppen: Enter ska inte gå vidare bakom den
       if (e.key === 'Enter' && !e.repeat) onNext();
     };
     const t = setTimeout(() => window.addEventListener('keydown', onKey), 300);
@@ -529,8 +538,13 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
         {res.mode === 'dictate' && <h2 className="sec-title" data-testid="dictate-heading">Så här lät meningen</h2>}
-        <Sentence card={card} reveal />
+        <SentenceWords text={reference} answerStart={card.before.length} answerLength={card.answer.length} enlarged={lookupMode} onPick={setPicked} />
         <p className="translation" lang="en">{card.translation}</p>
+        <div className="row" style={{ gap: 12, alignItems: 'center' }}>
+          <button type="button" className="btn-chip lookup-toggle" aria-pressed={lookupMode} data-testid="lookup-toggle"
+            onClick={() => { const on = !lookupMode; setLookupMode(on); saveLookupMode(on); }}>Slå upp ord</button>
+          <span className="muted" style={{ fontSize: 13 }}>Tryck på ett ord för att se vad det betyder.</span>
+        </div>
         {res.mode === 'translate' && res.verdict !== 'shown' && given && <TranslateDiffView given={given} reference={card.before + card.answer + card.after} />}
         {res.mode === 'dictate' && res.verdict !== 'shown' && given && <DictationDiffView given={given} reference={reference} />}
       </div>
@@ -570,6 +584,7 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
       <div className="sticky-next">
         <button className="btn-primary" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
       </div>
+      {picked && <WordSheet word={picked} onClose={() => setPicked(null)} />}
     </>
   );
 }

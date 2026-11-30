@@ -21,6 +21,7 @@ import type {
   ReviewResponse,
   ServerSettings,
   SessionResponse,
+  Lookup,
   Stats
 } from './lib/types';
 
@@ -317,6 +318,8 @@ export const api = {
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
   about: () => req<About>(`${V1}/about`),
+  /** Ordslagning (E3). Ett okänt ord ger 404 med koden `unknown_word`; gränsen är 60 uppslag per minut. */
+  lookup: (word: string) => req<Lookup>(`${V1}/lookup?word=${encodeURIComponent(word)}${course(false)}`),
 
   // --- placeringstest och startrang ---
   placement: () => req<PlacementStart>(`${V1}/placement${course(true)}`),

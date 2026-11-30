@@ -78,6 +78,8 @@ builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailO
 builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddSingleton<WordLists>();
+builder.Services.AddSingleton<CoverageService>();
+builder.Services.AddScoped<LookupService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
@@ -208,6 +210,14 @@ builder.Services.AddRateLimiter(o =>
         return RateLimitPartition.GetFixedWindowLimiter(UserKey(ctx),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
     });
+    // Ordslagning läser bara, men en användare kan skriva ett script som tömmer ordboken: 60 uppslag per minut och användare räcker gott
+    // för att trycka sig igenom en mening i taget.
+    o.AddPolicy(Policies.Lookup, ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<SecurityOptions>>().Value.LookupRateLimitPerMinute;
+        return RateLimitPartition.GetFixedWindowLimiter("lookup:" + UserKey(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
+    });
     // Dataexporten läser hela historiken: ett anrop per minut och användare.
     o.AddPolicy(Policies.Export, ctx =>
     {
@@ -255,6 +265,7 @@ builder.Services.AddSwaggerGen(o =>
         [new OpenApiSecurityScheme { Reference = new OpenApiReference { Type = ReferenceType.SecurityScheme, Id = "bearer" } }] = [],
     });
     o.SupportNonNullableReferenceTypes();
+    o.SchemaFilter<NullableObjectSchemaFilter>();
     o.CustomSchemaIds(t => t.Name);
 });
 

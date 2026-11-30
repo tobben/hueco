@@ -6,6 +6,7 @@ import { LoadError } from '../components/LoadError';
 import { Calendar, Lock, Medal, Shield } from '../components/Icons';
 import { WeekDots } from '../components/WeekDots';
 import { ProgressCharts } from '../components/ProgressCharts';
+import { CoverageCard } from '../components/CoverageCard';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
@@ -63,6 +64,8 @@ export function Stats() {
             <div className="tile"><b>{thousands(s.learnedLemmas)}</b><span>inlärda ord</span></div>
             <div className="tile"><b>{s.retentionPct == null ? "–" : `${s.retentionPct} %`}</b><span>minns (mål {s.targetRetentionPct})</span></div>
           </div>
+
+          {s.coverage && <CoverageCard coverage={s.coverage} />}
 
           <div className="card level-card" data-testid="level-card">
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
