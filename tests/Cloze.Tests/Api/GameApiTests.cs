@@ -11,9 +11,9 @@ namespace Cloze.Tests.Api;
 /// <summary>E6: streakskydd, nivåer, prestationer och veckomål mot API:t. Klockan står på söndag 29 november 2026 20:00 UTC (21:00 i Stockholm).</summary>
 public class GameApiTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
-    private static JsonElement Stats(HttpClient h) => J(h.GetAsync("/api/v1/stats").GetAwaiter().GetResult());
-    private static JsonElement Ach(HttpClient h) => J(h.GetAsync("/api/v1/me/achievements").GetAwaiter().GetResult());
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
+    private static JsonElement Stats(HttpClient h) => J(Blocking.Run(() => h.GetAsync("/api/v1/stats")));
+    private static JsonElement Ach(HttpClient h) => J(Blocking.Run(() => h.GetAsync("/api/v1/me/achievements")));
 
     private static readonly DateTime Noon = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
 

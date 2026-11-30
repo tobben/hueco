@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<TestSequence>
+  <Test Name="Cloze.Tests.Api.GameApiTests.A_thousand_points_in_one_local_day_not_spread_over_two" DisplayName="Cloze.Tests.Api.GameApiTests.A_thousand_points_in_one_local_day_not_spread_over_two(points: 999, earned: False)" Source="/home/user/hueco/tests/Cloze.Tests/bin/Release/net10.0/Cloze.Tests.dll" Completed="False" />
+  <Test Name="Cloze.Tests.Api.GameGradingInteractionTests.A_missing_accent_scores_and_earns_in_both_accent_modes_only_the_rating_differs" DisplayName="Cloze.Tests.Api.GameGradingInteractionTests.A_missing_accent_scores_and_earns_in_both_accent_modes_only_the_rating_differs" Source="/home/user/hueco/tests/Cloze.Tests/bin/Release/net10.0/Cloze.Tests.dll" Completed="False" />
+</TestSequence>

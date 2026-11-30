@@ -13,7 +13,7 @@ namespace Cloze.Tests.Api;
 /// </summary>
 public class TenancyTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static async Task PlayAsync(HttpClient http, int n, string mode = "type", bool correct = true, string? clientId = null)
     {
@@ -220,7 +220,7 @@ public class TenancyTests
 
 public class AccountTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     [Fact]
     public async Task Me_can_be_updated_and_validates_the_name()

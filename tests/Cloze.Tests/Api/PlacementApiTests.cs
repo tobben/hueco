@@ -10,7 +10,7 @@ namespace Cloze.Tests.Api;
 
 public class PlacementApiTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     /// <summary>Sex meningar per frekvensband (och några utanför testet), med kända svar "ord{rank}".</summary>
     private static void SeedBands(ClozeDb db, int perBand = 6, int firstId = 1)

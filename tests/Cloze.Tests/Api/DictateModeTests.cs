@@ -10,7 +10,7 @@ namespace Cloze.Tests.Api;
 /// <summary>E14-05: läget Diktamen (<c>mode=dictate</c>) genom session, repetition, ångra och isolering mellan användare.</summary>
 public class DictateModeTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static Task<HttpResponseMessage> Answer(HttpClient h, long id, string? answer, string? clientId = null, long elapsedMs = 5_000, bool hint = false) =>
         h.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode = "dictate", answer, elapsedMs, hintUsed = hint, clientId });

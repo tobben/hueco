@@ -11,7 +11,7 @@ namespace Cloze.Tests.Api;
 
 public class ExplainTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
     private static Task<HttpResponseMessage> Ask(HttpClient http, long id, string? language = null) =>
         http.PostAsJsonAsync("/api/v1/explain", new { clozeId = id, language });
 

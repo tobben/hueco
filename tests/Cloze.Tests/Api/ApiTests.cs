@@ -18,12 +18,12 @@ public sealed class ApiTests : IDisposable
     public ApiTests()
     {
         _f.Init(db => Seed.Clozes(db, 60));
-        _http = _f.RegisterAsync().GetAwaiter().GetResult().Http;
+        _http = Blocking.Run(() => _f.RegisterAsync()).Http;
     }
 
     public void Dispose() => _f.Dispose();
 
-    private static JsonElement Json(HttpResponseMessage r) => r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+    private static JsonElement Json(HttpResponseMessage r) => Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>());
 
     [Fact]
     public async Task Session_gives_new_cards_by_rank_with_the_gap_split_out()
@@ -255,7 +255,7 @@ public class ScheduleAndStatsTests
     private static async Task Review(HttpClient http, long id, string answer, string mode = "type", long ms = 5000) =>
         (await http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode, answer, elapsedMs = ms, hintUsed = false })).EnsureSuccessStatusCode();
 
-    private static JsonElement Json(HttpResponseMessage r) => r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+    private static JsonElement Json(HttpResponseMessage r) => Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>());
 
     private static async Task SetLimits(HttpClient http, int newPerDay = 20, int maxReviews = 200) =>
         (await http.PutAsJsonAsync("/api/v1/settings", new { newPerDay, maxReviewsPerDay = maxReviews, targetRetention = 0.9, preferredVoice = "es-ES-ElviraNeural", timeZone = "Europe/Stockholm" })).EnsureSuccessStatusCode();

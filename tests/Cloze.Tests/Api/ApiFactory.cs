@@ -230,7 +230,7 @@ public sealed class CapturingEmailSender(Func<Task>? whenIdle = null) : Cloze.Ap
     {
         get
         {
-            whenIdle?.Invoke().GetAwaiter().GetResult();   // utskicket sker i bakgrunden: vänta in kön
+            if (whenIdle is not null) Blocking.Run(whenIdle);   // utskicket sker i bakgrunden: vänta in kön
             lock (_sent) return _sent.ToList();
         }
     }

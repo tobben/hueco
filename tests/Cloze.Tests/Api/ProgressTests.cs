@@ -12,7 +12,7 @@ namespace Cloze.Tests.Api;
 public class ProgressTests
 {
     private static JsonElement Stats(HttpClient h) =>
-        h.GetAsync("/api/v1/stats?progress=true").GetAwaiter().GetResult().Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+        Blocking.Run(async () => await (await h.GetAsync("/api/v1/stats?progress=true")).Content.ReadFromJsonAsync<JsonElement>());
 
     private static List<(string Start, int Learned, int Points)> Weeks(JsonElement s) =>
         s.GetProperty("perWeek").EnumerateArray()
@@ -50,7 +50,7 @@ public class ProgressTests
         f.Init(db => Seed.Clozes(db, 3));
         var u = await f.RegisterAsync();
         (await Answer(u.Http, 1, "p1")).EnsureSuccessStatusCode();
-        var plain = (await u.Http.GetAsync("/api/v1/stats")).Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+        var plain = await (await u.Http.GetAsync("/api/v1/stats")).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(0, plain.GetProperty("perWeek").GetArrayLength());
         Assert.Equal(1, plain.GetProperty("today").GetProperty("reviewed").GetInt32());
         var full = Stats(u.Http);

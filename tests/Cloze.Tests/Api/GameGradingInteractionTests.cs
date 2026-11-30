@@ -10,7 +10,7 @@ namespace Cloze.Tests.Api;
 /// </summary>
 public class GameGradingInteractionTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static async Task<(ApiFactory F, TestUser U)> Setup()
     {
@@ -32,7 +32,7 @@ public class GameGradingInteractionTests
         h.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode = "type", answer, elapsedMs = 6000, clientId });
 
     private static bool Earned(HttpClient h, string id) =>
-        J(h.GetAsync("/api/v1/me/achievements").GetAwaiter().GetResult()).GetProperty("items").EnumerateArray()
+        J(Blocking.Run(() => h.GetAsync("/api/v1/me/achievements"))).GetProperty("items").EnumerateArray()
             .Single(i => i.GetProperty("id").GetString() == id).GetProperty("earned").GetBoolean();
 
     [Fact]

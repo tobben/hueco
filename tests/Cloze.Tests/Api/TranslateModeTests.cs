@@ -9,7 +9,7 @@ namespace Cloze.Tests.Api;
 /// <summary>E14-06: läget Översätt (<c>mode=translate</c>) genom session, repetition och ångra.</summary>
 public class TranslateModeTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static Task<HttpResponseMessage> Answer(HttpClient h, long id, string? answer, string? clientId = null, long elapsedMs = 20_000, bool hint = false) =>
         h.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode = "translate", answer, elapsedMs, hintUsed = hint, clientId });

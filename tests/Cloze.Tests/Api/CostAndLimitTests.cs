@@ -233,7 +233,7 @@ public class CostAndLimitTests
 
         using var allowed = new ApiFactory { Environment = "Production", ExtraSettings = { ["Email:Provider"] = "log", ["Email:AllowLogProviderInProduction"] = "true" } };
         allowed.EnsureDatabase();
-        Assert.Equal(HttpStatusCode.OK, allowed.CreateClient().GetAsync("/healthz").GetAwaiter().GetResult().StatusCode);
+        Assert.Equal(HttpStatusCode.OK, Blocking.Run(() => allowed.CreateClient().GetAsync("/healthz")).StatusCode);
     }
 
     [Fact]
@@ -241,11 +241,11 @@ public class CostAndLimitTests
     {
         using var f = new ApiFactory { Environment = "Production", ExtraSettings = { ["Email:Provider"] = "smtp", ["Email:SmtpHost"] = "smtp.example.test" } };
         f.EnsureDatabase();
-        Assert.Equal(HttpStatusCode.OK, f.CreateClient().GetAsync("/healthz").GetAwaiter().GetResult().StatusCode);
+        Assert.Equal(HttpStatusCode.OK, Blocking.Run(() => f.CreateClient().GetAsync("/healthz")).StatusCode);
 
         using var dev = new ApiFactory { ExtraSettings = { ["Email:Provider"] = "log" } };
         dev.EnsureDatabase();
-        Assert.Equal(HttpStatusCode.OK, dev.CreateClient().GetAsync("/healthz").GetAwaiter().GetResult().StatusCode);
+        Assert.Equal(HttpStatusCode.OK, Blocking.Run(() => dev.CreateClient().GetAsync("/healthz")).StatusCode);
     }
 
     // ---------- L5: hastighetsgränser per användare ----------

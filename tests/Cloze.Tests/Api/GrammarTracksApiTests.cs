@@ -10,7 +10,7 @@ namespace Cloze.Tests.Api;
 /// <summary>Grammatikspåren (ADR 0011): samlingar, rundor, strikt accent i rättningen och svagpunkter härledda ur loggen.</summary>
 public class GrammarTracksApiTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static Task<HttpResponseMessage> Answer(HttpClient h, long id, string? answer, string mode = "type", string? clientId = null) =>
         h.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode, answer, elapsedMs = 6_000, hintUsed = false, clientId });

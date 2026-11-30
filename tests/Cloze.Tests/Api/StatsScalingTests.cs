@@ -14,7 +14,7 @@ public class StatsScalingTests
     private static readonly DateTime Today = new(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc);
 
     private static JsonElement Stats(HttpClient h) =>
-        h.GetAsync("/api/v1/stats").GetAwaiter().GetResult().Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+        Blocking.Run(async () => await (await h.GetAsync("/api/v1/stats")).Content.ReadFromJsonAsync<JsonElement>());
 
     /// <summary>Lägger en repetition på midday UTC för varje angivet antal dagar bakåt från idag (0 = idag).</summary>
     private static void LogDays(ApiFactory f, Guid userId, IEnumerable<int> daysAgo)

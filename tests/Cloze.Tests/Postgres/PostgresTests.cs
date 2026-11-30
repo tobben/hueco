@@ -102,7 +102,7 @@ public sealed class PgApiFactory(string connectionString, Action<IServiceCollect
 
 public class PostgresTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     [SkippableFact]
     public async Task Full_flow_on_real_postgres_from_an_empty_database()

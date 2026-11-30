@@ -10,12 +10,12 @@ namespace Cloze.Tests.Api;
 
 public class CardMetaTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
     private static Task<HttpResponseMessage> Note(HttpClient h, long id, string? text) => h.PutAsJsonAsync($"/api/v1/cards/{id}/note", new { text });
     private static Task<HttpResponseMessage> Report(HttpClient h, long id, string reason, string? comment = null) =>
         h.PostAsJsonAsync($"/api/v1/cards/{id}/report", new { reason, comment });
     private static List<long> SessionIds(HttpClient h, string query = "mode=type&size=50") =>
-        J(h.GetAsync($"/api/v1/session?{query}").GetAwaiter().GetResult()).GetProperty("cards").EnumerateArray().Select(c => c.GetProperty("clozeId").GetInt64()).ToList();
+        J(Blocking.Run(() => h.GetAsync($"/api/v1/session?{query}"))).GetProperty("cards").EnumerateArray().Select(c => c.GetProperty("clozeId").GetInt64()).ToList();
 
     // ---------- anteckningar ----------
 

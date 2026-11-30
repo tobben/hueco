@@ -11,7 +11,7 @@ namespace Cloze.Tests.Api;
 /// <summary>Mastery (% mastered), poäng och rundinställningar.</summary>
 public class LearningFeatureTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static async Task<JsonElement> Review(HttpClient http, long id, string answer, string mode = "type", long ms = 5000, bool hint = false) =>
         J(await http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode, answer, elapsedMs = ms, hintUsed = hint }));
@@ -215,7 +215,7 @@ public class LearningFeatureTests
 /// <summary>Dagligt mål och extra övning på svåra ord.</summary>
 public class GoalAndPracticeTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static Task<HttpResponseMessage> Put(HttpClient http, int goal) =>
         http.PutAsJsonAsync("/api/v1/settings", new { newPerDay = 20, maxReviewsPerDay = 200, targetRetention = 0.9, preferredVoice = "x", timeZone = "Europe/Stockholm", roundSize = 10, maxReviewsPerRound = 50, dailyGoalPoints = goal });

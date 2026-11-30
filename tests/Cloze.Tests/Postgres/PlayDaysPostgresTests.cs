@@ -82,10 +82,10 @@ public class PlayDaysPostgresTests
             foreach (var d in new[] { 8, 7, 6, 5, 4, 3, 2, 0 })
                 db.ReviewLogs.Add(new ReviewLog { UserId = auth.User.Id, CourseId = 1, ClozeId = 1, Mode = "translate", Rating = 3, Verdict = "correct", ReviewedAt = new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc).AddDays(-d), Points = 8, ClientId = $"p{d}" });
         });
-        var s = (await http.GetAsync("/api/v1/stats")).Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+        var s = await (await http.GetAsync("/api/v1/stats")).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal(8, s.GetProperty("streak").GetInt32());
         Assert.Equal("2026-11-28", s.GetProperty("shields").GetProperty("savedDays")[0].GetString());
-        var ach = (await http.GetAsync("/api/v1/me/achievements")).Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult();
+        var ach = await (await http.GetAsync("/api/v1/me/achievements")).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains(ach.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetString() == "shield-used" && i.GetProperty("earned").GetBoolean());
         Assert.Contains(ach.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetString() == "first-translate" && i.GetProperty("earned").GetBoolean());
     }

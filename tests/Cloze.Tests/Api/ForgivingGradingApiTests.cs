@@ -13,7 +13,7 @@ namespace Cloze.Tests.Api;
 /// <summary>E15: förlåtande rättning genom API:t: stavfel, andra ord, accentläge, alternativ och "Mitt svar borde ha godkänts".</summary>
 public class ForgivingGradingApiTests
 {
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
 
     private static Task<HttpResponseMessage> Answer(HttpClient h, long id, string? answer, string? clientId = null, string mode = "type", long elapsedMs = 6_000, bool hint = false) =>
         h.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode, answer, elapsedMs, hintUsed = hint, clientId });
@@ -256,7 +256,7 @@ public class ForgivingGradingApiTests
         Assert.Contains("pero", Card("choice", 1).GetProperty("confusable").EnumerateArray().Select(x => x.GetString()));
     }
 
-    private static T await_<T>(Task<T> t) => t.GetAwaiter().GetResult();
+    private static T await_<T>(Task<T> t) => Blocking.Run(() => t);
 
     // ---------- "Mitt svar borde ha godkänts" ----------
 

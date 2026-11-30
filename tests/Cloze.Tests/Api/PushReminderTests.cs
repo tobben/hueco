@@ -16,7 +16,7 @@ public class PushReminderTests
     private const string Ep = "https://web.push.apple.com/QGMy6o0xtest-endpoint-1";
 
     private static ApiFactory On() => new() { ExtraSettings = { ["Push:Enabled"] = "true", ["Push:VapidPublicKey"] = Key } };
-    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return r.Content.ReadFromJsonAsync<JsonElement>().GetAwaiter().GetResult(); }
+    private static JsonElement J(HttpResponseMessage r) { r.EnsureSuccessStatusCode(); return Blocking.Run(() => r.Content.ReadFromJsonAsync<JsonElement>()); }
     private static Task<HttpResponseMessage> Sub(HttpClient h, string endpoint = Ep, string? p = "p256dh-key", string? a = "auth-secret", string? kind = null) =>
         h.PutAsJsonAsync("/api/v1/push/subscription", new { endpoint, p256dh = p, auth = a, kind });
     private static Task<HttpResponseMessage> Set(HttpClient h, bool enabled, string? time = "19:00", string? pausedUntil = null) =>
