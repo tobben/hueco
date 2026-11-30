@@ -15,8 +15,8 @@ public static class Scoring
 
     public static int Points(Verdict verdict, PlayMode mode, int masteryAfterPercent, bool hintUsed, bool early)
     {
-        // Saknad accent räknas som rätt (se rättningsreglerna). Felstavning (almost) och fel ger 0.
-        if (verdict is not (Verdict.Correct or Verdict.Accent)) return 0;
+        // Saknad accent och ett godtaget alternativ räknas som rätt (se rättningsreglerna). Felstavning (almost) och fel ger 0.
+        if (verdict is not (Verdict.Correct or Verdict.Accent or Verdict.Alternative)) return 0;
 
         var basePoints = mode == PlayMode.Choice ? ChoiceBase : TypedBase;
         var multiplier = Math.Max(1, masteryAfterPercent / 25);

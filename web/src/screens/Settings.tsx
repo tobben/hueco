@@ -304,6 +304,18 @@ export function Settings() {
               <input id="goal" type="number" inputMode="numeric" min={0} max={10000} value={srv.dailyGoalPoints} onChange={(e) => setSrv({ ...srv, dailyGoalPoints: Math.max(0, Math.min(10000, num(e.target.value, 0))) })} aria-describedby="goal-h" />
               <span className="hint" id="goal-h">0 = inget dagligt mål. Målet visas som ett framsteg på startsidan.</span>
             </div>
+            <div className="field">
+              <span className="lab" id="accents-l">Accenter</span>
+              <div className="seg two" role="group" aria-labelledby="accents-l" aria-describedby="accents-h">
+                <button aria-pressed={srv.accents !== 'strict'} onClick={() => setSrv({ ...srv, accents: 'forgiving' })}>Förlåtande</button>
+                <button aria-pressed={srv.accents === 'strict'} onClick={() => setSrv({ ...srv, accents: 'strict' })}>Strikt</button>
+              </div>
+              <span className="hint" id="accents-h" data-testid="accents-hint">
+                {srv.accents === 'strict'
+                  ? 'Strikt: ett ord med saknad accent räknas som nästan rätt (betyget Svårt).'
+                  : 'Förlåtande: ett ord med saknad accent räknas som rätt, och du ser hur det skrivs. Undantag: när accenten ändrar betydelsen (esta/está, si/sí) räknas det som nästan rätt.'}
+              </span>
+            </div>
             <button className="btn-primary" onClick={save}>Spara</button>
             {msg && <div className="toast" role="status">{msg}</div>}
           </>

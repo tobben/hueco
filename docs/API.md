@@ -189,9 +189,15 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`. Samma sa
       "note": null
     }
   ],
-  "today": { "dueRemaining": 23, "newRemaining": 20 }
+  "today": { "dueRemaining": 23, "newRemaining": 20 },
+  "accents": "forgiving"
 }
 ```
+
+* `accents` är användarens accentläge (`forgiving` | `strict`, se *Rättning* nedan), så att klienten rättar offline som servern.
+* `confusable` (per kort) är kända spanska ord som ligger inom stavfelsmarginalen från `answer` men är **andra ord** (för `perro`: `pero`, `perra`, `perros`).
+  Klienten behöver dem för att avgöra `almost` mot `wrong` som servern, även offline. Satt i alla lägen utom `dictate` (där stavfel inte förlåts; då `null`).
+  Kortets godtagbara alternativ (se *Alternativ*) skickas **aldrig**, varken här eller i något annat fält, och är aldrig bland `options`.
 
 * `options` är bara satt när `mode == "choice"` (4 alternativ, blandade, inklusive `answer`), annars `null`.
 * **`mode=translate` (Översätt, E14-06)** serveras som `type`: `options` är `null` och ljudfil krävs inte. Klienten visar `translation` (den engelska
@@ -228,14 +234,68 @@ sträng för "Visa svaret".
 }
 ```
 
-* `verdict`: `correct` | `accent` (saknad accent) | `almost` (Levenshtein 1) | `wrong` | `shown`
+* `verdict`: `correct` | `accent` (rätt ord, fel eller saknad accent) | `alternative` (ett annat ord som också passar) | `almost` (stavfel) | `wrong` | `shown`
 * `rating`: `again` | `hard` | `good` | `easy`
+* `alternative`: bara vid verdict `alternative`: ordet (normaliserat) som godtogs, så att feedbacken kan säga "Ett annat ord som också passar: X. Målordet var Y."
+  (`null` annars, och `null` när ett omskickat svar besvaras ur loggen.)
 
 `masteryPct` är nivån **efter** svaret. `points` är poängen för svaret (0 vid fel).
 
-Betyg: `wrong`/`shown` → again. `accent`/`almost` → hard. `correct` → hard om ledtråd användes eller
-`elapsedMs > 15000`, easy om läge `type`/`listen`, utan ledtråd och `elapsedMs < 4000`, annars good.
-`choice` ger aldrig easy.
+### Rättning (E15)
+
+Rättningen är förlåtande på rätt sätt: ett stavfel och ett annat ord som passar är inte samma sak som att inte kunna ordet, men ett annat riktigt ord
+som man *förväxlat* med målordet är det. Kärnan är `Cloze.Core.Grading.AnswerChecker.Grade`; klienten gör samma sak i `web/src/lib/grading.ts` och båda testas
+mot samma fall i `tests/shared/grading-cases.json` (mocken också: `web/src/mock-grading.test.ts`). Se ADR 0009 för avvägningarna.
+
+Ordning i Skriv och Lyssna (Översätt gör samma sak för varje ord i meningen och tar det bästa; Flerval släpper bara igenom exakt träff):
+
+1. Exakt (NFC, skiftläges- och mellanslagsokänsligt) → `correct`.
+2. Bara accenten skiljer (efter att alla accenter utom tilden på ñ tagits bort) → `accent`. `año`/`ano` är olika ord, inte en accent.
+   *Förlåtande* läge (standard): räknas som rätt, `lenient`. *Strikt*: som före E15 (verdict `accent`, betyg Hard). Undantag i båda lägena, **betydelsepar**:
+   esta/está, si/sí, el/él, tu/tú, mas/más, solo/sólo, se/sé, de/dé, te/té, mi/mí, aun/aún (`AccentPairs`, båda hållen): accenten byter ord, så det är
+   aldrig förlåtet och feedbacken säger "Accenten ändrar betydelsen". (RAE avråder sedan 2010 från tilde på *solo*; paret ingår ändå enligt produktbeslut.)
+3. Ordet är ett av luckans godtagbara **alternativ** (exakt normaliserad träff) → `alternative`.
+4. Stavfel → `almost`: Damerau-Levenshtein (infogning, borttagning, ersättning **och två ombytta grannbokstäver** kostar ett fel var) mellan svaret och målordet,
+   båda utan accenter, högst `MaxTypos(längd)`: målord på ≤ 3 bokstäver **0** fel, 4–7 bokstäver **1**, ≥ 8 bokstäver **2**. **Men:** är det som skrevs i sig ett känt
+   spanskt ord (`IWordList`) är det ett *annat ord*, inte ett tryckfel: `pero` för `perro`, `caza` för `casa`, plural för singular → `wrong`.
+5. Annars `wrong`; tom text eller "Visa svaret" → `shown`.
+
+**Ordlistan** (`IWordList`) är `KnownForms`: alla former som förekommer i minst två meningar i korpusen (`pairs.jsonl`) plus de 50 000 vanligaste orden i
+frekvenslistan, byggd av importen (`KnownFormsStep`) och cachad i servern (`WordLists`, 10 minuter). Tom lista (en databas som inte importerats) ger
+bara `almost` för nära svar: den säkra riktningen, aldrig strängare än före E15. Kärnbiblioteket känner bara gränssnittet, så det förblir rent och enhetstestbart.
+
+**Accentläget** (`accents`: `forgiving` | `strict`, standard `forgiving`) är en användarinställning (`GET/PUT /api/v1/settings`) och bärs med varje runda.
+Utelämnat i `PUT` betyder oförändrat (äldre klienter skriver inte över valet).
+
+#### Tabellen verdict × läge × tid × ledtråd → betyg
+
+`RatingDeriver.Derive` (klienten: `deriveRating`), entydigt. "Snabbt" är `elapsedMs < 4000` i Skriv/Lyssna (Översätt och Diktamen: `4000 + 1500 × (ord − 1)`),
+"långsamt" `elapsedMs > 15000` (Översätt/Diktamen: `15000 + 4000 × (ord − 1)`).
+
+| Verdict | Villkor | Betyg |
+|---|---|---|
+| `wrong`, `shown` | alla lägen | **again** |
+| `almost` (stavfel) | alla lägen, oavsett tid och ledtråd | **hard**, aldrig again: ett tryckfel är ingen lapse |
+| `accent` | strikt läge, eller betydelsepar (esta/está) | **hard** |
+| `accent` | förlåtande, ingen betydelseskillnad | ledtråd eller långsamt → **hard**, annars **good**: aldrig easy |
+| `alternative` | Skriv, Lyssna, Översätt | ledtråd eller långsamt → **hard**, annars **good**: aldrig easy |
+| `correct` | ledtråd eller långsamt | **hard** |
+| `correct` | Flerval, utan ledtråd, inte långsamt | **good**: Flerval ger aldrig easy |
+| `correct` | Skriv/Lyssna/Översätt/Diktamen, utan ledtråd, snabbt | **easy** |
+| `correct` | annars | **good** |
+
+Diktamen: betyget gäller målordet men härleds ur meningens utfall på samma sätt; är målordet självt fel blir det aldrig bättre än hard
+(`RatingDeriver.DeriveDictation`). Stavfel och alternativ godtas aldrig i Diktamen (det tränar stavning och hörförståelse; ett annat ord än det som sades är fel), bara
+accentläget gäller. Översätt: för kort svar (se nedan) gör `correct`, `accent` och `alternative` till `almost`.
+
+#### Alternativ (godtagbara andra ord)
+
+Tabellen `ClozeAlternatives (ClozeId, Form, Source, CreatedAt)`; `Source` är `import` eller `admin`. Servern godtar ett alternativ som verdict `alternative`:
+rätt för schemaläggningen (good, aldrig easy), full poäng, och `alternative` i svaret. De visas **aldrig** som distraktorer i Flerval (importen håller dem isär,
+adminverktyget tar bort ordet bland distraktorerna, och `SessionService` filtrerar som sista spärr) och skickas aldrig till klienten före svar (inte i `CardDto`).
+Importen (`AlternativeFinder`) kräver **belägg**: en annan mening i korpusen som är identisk med den här utom i luckan, med samma engelska översättning, och ordet
+har samma ordklass och böjning som svaret (se ADR 0009). `load` ersätter bara sina egna rader (`Source = import`), nollställer inga kort och rör inte
+administratörens.
 
 ### Översätt (`mode: "translate"`, E14-06)
 
@@ -245,7 +305,8 @@ meningen i ord (bokstäver och siffror, med enstaka bindestreck/apostrof inuti; 
 
 * exakt (skiftläges- och NFC-okänsligt) → `correct`
 * samma ord utan rätt accent → `accent` (ñ räknas inte som accent)
-* ett helt ord på Levenshtein-avstånd 1 från ett mål på minst 4 tecken → `almost`. "casa" i "casas" är alltså `almost`, aldrig `correct`,
+* ett godtaget alternativ → `alternative`
+* ett helt ord inom stavfelsgränsen (se *Rättning*) från målordet som inte själv är ett känt ord → `almost`. "casa" i "casas" är `wrong` (plural är ett annat ord),
   och målordet inuti ett längre ord (till exempel "casa" i "casaca") räknas inte alls.
 * annars `wrong`; tom text eller "Visa svaret" → `shown`.
 
@@ -278,11 +339,11 @@ gemensamma delföljd (accent- och skiftlägesokänsligt), så ett extra eller sa
 * `wrong`: annars. `shown`: tom text eller "Visa text" (`answer: null`).
 
 **Betyg och schemaläggning gäller målordet** (`cloze.answer`, luckan), men det är hela meningen som skrivs. Betyget härleds ur meningens utfall som i övriga lägen
-(`wrong`/`shown` → again, `accent`/`almost` → hard, `correct` → tid och ledtråd avgör). En mening som är `wrong` ger alltså again även om målordet råkade vara
+(se tabellen under *Rättning*). En mening som är `wrong` ger alltså again även om målordet råkade vara
 rätt, och är målordet självt fel blir betyget aldrig bättre än hard (följer redan av utfallet, men är en uttalad spärr: `RatingDeriver.DeriveDictation`).
 Motivering: ett kort ska bara bli "lätt" när hela meningen hördes och stavades rätt; ett halvt rätt diktamen är ett svårt minne, inte ett glömt.
 
-Poäng som Skriv och Översätt: 8 × (nivå ÷ 25); `correct` och `accent` ger poäng, `almost`/`wrong`/`shown` ger 0; ledtråd och för tidig repetition halverar.
+Poäng som Skriv och Översätt: 8 × (nivå ÷ 25); `correct`, `accent` och `alternative` ger poäng, `almost`/`wrong`/`shown` ger 0; ledtråd och för tidig repetition halverar.
 Tidsgränserna skalar med antalet ord i referensmeningen (n): `hard` om `elapsedMs > 15000 + 4000 × (n − 1)`, `easy` om `elapsedMs < 4000 + 1500 × (n − 1)` utan ledtråd.
 Ledtråd i klienten = första bokstaven i varje ord (visar meningens form utan att avslöja orden; en enkel regel som fungerar för meningar av alla längder).
 `ReviewLog.mode` är `dictate`. Ångra och återupptagna rundor fungerar som vanligt. Klienten räknar samma regler för snabb återkoppling
@@ -355,11 +416,12 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 ```json
 { "newPerDay": 20, "maxReviewsPerDay": 200, "targetRetention": 0.9,
   "preferredVoice": "es-ES-ElviraNeural", "timeZone": "Europe/Stockholm",
-  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100 }
+  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100, "accents": "forgiving" }
 ```
 
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
 `dailyGoalPoints` 0–10 000 (0 = inget mål, standard 100). Utelämnas de vid `PUT` blir de 10, 50 respektive 100.
+`accents` är `forgiving` (standard) eller `strict` (se *Rättning*); annat värde ger `400`, utelämnat värde i `PUT` lämnar valet oförändrat.
 
 ## Egna anteckningar, dölj och rapportera mening
 
@@ -371,6 +433,10 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 * `POST /api/v1/cards/{clozeId}/report` `{ "reason": "bad-sentence|wrong-translation|wrong-audio|other", "comment": "…" }` → `204`.
   Rapporten döljer också meningen för den som rapporterade. `comment` högst 300 tecken. `400` vid okänd orsak. `429 limit_reached` efter 20
   rapporter på ett dygn.
+  **`reason: "alternative-answer"`** ("Mitt svar borde ha godkänts", efter ett `wrong`/`almost` i Skriv eller Lyssna): `comment` är svaret och krävs. Det ska vara ett enda ord,
+  högst 60 tecken, och inte målordet (eller målordet utan accent) → annars `400`. Det sparas normaliserat (NFC, gemener). Rapporten döljer **inte** meningen och ändrar inte
+  rättningen. En rapport per användare, lucka och svar: samma svar igen, eller ett som redan godkänts, ger `204` utan ny rad (unikt index i databasen). Räknas mot samma
+  gräns på 20 rapporter per dygn.
 
 ### Administration (roll `admin`)
 
@@ -380,6 +446,10 @@ Roll sätts vid registrering via `Auth:AdminEmails`. Rollen ligger i access-toke
 * `GET /api/v1/admin/reports?resolved=false` → rapporter grupperade per mening, flest först: `clozeId`, `sentenceWithGap`, `answer`, `translation`,
   `disabled`, `reports`, `reasons` (antal per orsak), `comments` (upp till tre) och `latestAt`.
 * `POST /api/v1/admin/reports/{clozeId}/resolve` → `204` markerar rapporterna som hanterade.
+* `POST /api/v1/admin/clozes/{clozeId}/alternatives` `{ "answer": "…" }` → `204` ("Godkänn som alternativ"). Samma validering och normalisering som rapporten (`400`), `404` om meningen
+  saknas. Sparas med `Source = admin`, tas bort ur luckans distraktorer om det fanns där, och rapporterna om just det svaret markeras som hanterade. Idempotent.
+  `DELETE /api/v1/admin/clozes/{clozeId}/alternatives/{form}` → `204` (eller `404`) tar bort ett alternativ.
+  I `GET /api/v1/admin/reports` har varje post också `suggestions` (`{ answer, reports }`, de användare föreslagit) och `alternatives` (redan godtagna); `comments` innehåller inte förslagen.
 * `PUT /api/v1/admin/clozes/{clozeId}/disabled` `{ "disabled": true }` → `204`. En avstängd mening visas för **ingen** användare. Avstängning markerar också
   rapporterna som hanterade. `404` om meningen saknas.
 
@@ -458,7 +528,7 @@ Alla tidigare resultat för kursen, nyast först (för att följa utvecklingen �
 | 100 % | 60 dagar eller mer. "Kan redan" ger 100 % direkt. |
 
 **Poäng** följer Clozemasters publicerade formel: (4 för flerval, 8 för skriv och lyssna) × (nivån efter svaret ÷ 25). Ledtråd halverar.
-En repetition mer än 12 timmar före förfallodagen halverar. Fel, felstavat (`almost`) och "visa svaret" ger 0. Saknad accent räknas som rätt.
+En repetition mer än 12 timmar före förfallodagen halverar. Fel, felstavat (`almost`) och "visa svaret" ger 0. Saknad accent (`accent`) och godtaget alternativ (`alternative`) ger poäng som rätt, även när accenten inte förlåts (betyget Hard är en annan sak än poängen).
 Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får betyget Easy och hamnar därför direkt på 50 %.
 
 ## GET /api/v1/about

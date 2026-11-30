@@ -13,3 +13,4 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0006](0006-kostnadsskydd-och-gränser.md) | Kostnadsskydd och gränser | Beslutad |
 | [0007](0007-demokonto.md) | Tillfälligt demokonto (avstängt som standard, ska stängas före lansering) | Beslutad |
 | [0008](0008-registrering-och-inbjudningskoder.md) | Registrering: öppen, inbjudningskod eller stängd | Beslutad |
+| [0009](0009-forlatande-rattning.md) | Förlåtande rättning: stavfel, accentläge och alternativ | Beslutad |

@@ -1,4 +1,5 @@
 using Cloze.Api.Auth;
+using Cloze.Core.Grading;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -95,7 +96,32 @@ public class CardMetaService(ClozeDb db, ICurrentUser currentUser, TimeProvider 
 
     // ---------- rapportera ----------
 
-    /// <summary>Rapporten döljer också meningen för den som rapporterade.</summary>
+    public const int MaxAlternativeLength = 60;
+
+    /// <summary>
+    /// Ett förslag på alternativ ("Mitt svar borde ha godkänts") eller ett tillägg av en administratör ska vara ett enda ord, normaliserat som
+    /// i rättningen, och får inte vara målordet självt eller målordet utan accent (det är redan rätt, eller verdict accent).
+    /// Returnerar felmeddelande eller null; <paramref name="form"/> är det normaliserade ordet.
+    /// </summary>
+    public static string? ValidateAlternative(string? answer, string target, out string form)
+    {
+        form = "";
+        if (string.IsNullOrWhiteSpace(answer)) return "Svaret saknas.";
+        var words = AnswerChecker.Words(answer);
+        if (words.Count != 1 || AnswerChecker.Normalize(words[0]) != AnswerChecker.Normalize(answer.Trim().Trim('.', ',', ';', ':', '!', '?', '¿', '¡')))
+            return "Ett alternativ ska vara ett enda ord.";
+        form = AnswerChecker.Normalize(words[0]);
+        if (form.Length > MaxAlternativeLength) return $"Ordet får vara högst {MaxAlternativeLength} tecken.";
+        if (AnswerChecker.StripAccents(form) == AnswerChecker.StripAccents(AnswerChecker.Normalize(target)))
+            return "Det är redan målordet (eller målordet med fel accent).";
+        return null;
+    }
+
+    /// <summary>
+    /// Rapporten döljer också meningen för den som rapporterade, utom för <see cref="SentenceReport.AlternativeAnswer"/>:
+    /// där är meningen bra och det är rättningen som kan behöva mer. Kommentaren är då svaret (normaliserat), och samma användare kan
+    /// bara föreslå samma svar en gång per lucka.
+    /// </summary>
     public async Task<Outcome> ReportAsync(long clozeId, string? reason, string? comment, CancellationToken ct)
     {
         if (reason is null || !SentenceReport.Reasons.Contains(reason))
@@ -104,6 +130,18 @@ public class CardMetaService(ClozeDb db, ICurrentUser currentUser, TimeProvider 
         if (note is { Length: > MaxCommentLength }) return new Outcome.Invalid($"Kommentaren får vara högst {MaxCommentLength} tecken.");
         if (!await CanAccessAsync(clozeId, ct)) return new Outcome.NotFound();
 
+        var isAlternative = reason == SentenceReport.AlternativeAnswer;
+        if (isAlternative)
+        {
+            var target = await db.Clozes.AsNoTracking().Where(c => c.Id == clozeId).Select(c => c.Answer).FirstAsync(ct);
+            if (ValidateAlternative(note, target, out var form) is { } problem) return new Outcome.Invalid(problem);
+            note = form;
+            // Redan godkänt, eller redan föreslaget av den här användaren: tyst OK (användaren får sitt "Tack" ändå).
+            if (await db.ClozeAlternatives.AnyAsync(a => a.ClozeId == clozeId && a.Form == form, ct)
+                || await db.SentenceReports.AnyAsync(r => r.UserId == currentUser.Required() && r.ClozeId == clozeId && r.Reason == reason && r.Comment == form, ct))
+                return new Outcome.Ok();
+        }
+
         var userId = currentUser.Required();
         var now = clock.GetUtcNow().UtcDateTime;
         // Skydd mot att fylla adminlistan: högst 20 rapporter per användare och dygn.
@@ -111,7 +149,7 @@ public class CardMetaService(ClozeDb db, ICurrentUser currentUser, TimeProvider 
             return new Outcome.LimitReached();
 
         db.SentenceReports.Add(new SentenceReport { UserId = userId, ClozeId = clozeId, Reason = reason, Comment = note, CreatedAt = now });
-        if (!await db.HiddenClozes.AnyAsync(h => h.ClozeId == clozeId, ct))
+        if (!isAlternative && !await db.HiddenClozes.AnyAsync(h => h.ClozeId == clozeId, ct))
             db.HiddenClozes.Add(new HiddenCloze { UserId = userId, ClozeId = clozeId, HiddenAt = now });
         await SaveIgnoringDuplicatesAsync(ct);
         return new Outcome.Ok();
@@ -132,6 +170,8 @@ public class CardMetaService(ClozeDb db, ICurrentUser currentUser, TimeProvider 
         var reports = await db.SentenceReports.AsNoTracking().Where(r => ids.Contains(r.ClozeId) && r.Resolved == resolved).ToListAsync(ct);
         var clozes = await db.Clozes.AsNoTracking().Where(c => ids.Contains(c.Id))
             .Select(c => new { c.Id, c.Answer, c.Disabled, c.Sentence.Text, c.Sentence.Translation, c.CharStart, c.CharLength }).ToDictionaryAsync(c => c.Id, ct);
+        var alternatives = (await db.ClozeAlternatives.AsNoTracking().Where(a => ids.Contains(a.ClozeId)).OrderBy(a => a.Form)
+            .Select(a => new { a.ClozeId, a.Form }).ToListAsync(ct)).ToLookup(a => a.ClozeId, a => a.Form);
 
         return groups.Select(g =>
         {
@@ -142,13 +182,43 @@ public class CardMetaService(ClozeDb db, ICurrentUser currentUser, TimeProvider 
             return new AdminReportDto(
                 g.ClozeId, c.Text[..s] + "____" + c.Text[(s + l)..], c.Answer, c.Translation, c.Disabled, g.Count,
                 mine.GroupBy(r => r.Reason).ToDictionary(x => x.Key, x => x.Count()),
-                mine.Where(r => r.Comment is not null).OrderByDescending(r => r.CreatedAt).Take(3).Select(r => r.Comment!).ToList(),
-                Utc.Of(g.Latest));
+                mine.Where(r => r.Comment is not null && r.Reason != SentenceReport.AlternativeAnswer).OrderByDescending(r => r.CreatedAt).Take(3).Select(r => r.Comment!).ToList(),
+                Utc.Of(g.Latest),
+                mine.Where(r => r.Reason == SentenceReport.AlternativeAnswer && r.Comment is not null).GroupBy(r => r.Comment!)
+                    .OrderByDescending(x => x.Count()).ThenBy(x => x.Key, StringComparer.Ordinal).Take(10)
+                    .Select(x => new AlternativeSuggestionDto(x.Key, x.Count())).ToList(),
+                alternatives[g.ClozeId].ToList());
         }).ToList();
     }
 
     public async Task<int> ResolveReportsAsync(long clozeId, CancellationToken ct) =>
         await db.SentenceReports.Where(r => r.ClozeId == clozeId && !r.Resolved).ExecuteUpdateAsync(s => s.SetProperty(r => r.Resolved, true), ct);
+
+    /// <summary>
+    /// Godkänner ett ord som alternativ för luckan ("Godkänn som alternativ"). Samma validering och normalisering som rapporten.
+    /// Är ordet en distraktor för samma lucka tas det bort därifrån: ett alternativ får aldrig visas som felaktigt val i Flerval.
+    /// Rapporterna om just det svaret markeras som hanterade.
+    /// </summary>
+    public async Task<Outcome> AddAlternativeAsync(long clozeId, string? answer, CancellationToken ct)
+    {
+        var cloze = await db.Clozes.FirstOrDefaultAsync(c => c.Id == clozeId, ct);
+        if (cloze is null) return new Outcome.NotFound();
+        if (ValidateAlternative(answer, cloze.Answer, out var form) is { } problem) return new Outcome.Invalid(problem);
+
+        if (!await db.ClozeAlternatives.AnyAsync(a => a.ClozeId == clozeId && a.Form == form, ct))
+            db.ClozeAlternatives.Add(new ClozeAlternative { ClozeId = clozeId, Form = form, Source = ClozeAlternative.AdminSource, CreatedAt = clock.GetUtcNow().UtcDateTime });
+        if (cloze.Distractors.Any(d => AnswerChecker.Normalize(d) == form))
+            cloze.Distractors = cloze.Distractors.Where(d => AnswerChecker.Normalize(d) != form).ToList();
+        try { await db.SaveChangesAsync(ct); }
+        catch (DbUpdateException) { db.ChangeTracker.Clear(); }   // samtidigt dubbeltryck: raden finns redan
+
+        await db.SentenceReports.Where(r => r.ClozeId == clozeId && r.Reason == SentenceReport.AlternativeAnswer && r.Comment == form && !r.Resolved)
+            .ExecuteUpdateAsync(s => s.SetProperty(r => r.Resolved, true), ct);
+        return new Outcome.Ok();
+    }
+
+    public async Task<bool> RemoveAlternativeAsync(long clozeId, string form, CancellationToken ct) =>
+        await db.ClozeAlternatives.Where(a => a.ClozeId == clozeId && a.Form == AnswerChecker.Normalize(form)).ExecuteDeleteAsync(ct) > 0;
 
     /// <summary>Stänger av (eller slår på) en mening för alla. Rapporterna om den markeras som hanterade när den stängs av.</summary>
     public async Task<bool> SetDisabledAsync(long clozeId, bool disabled, CancellationToken ct)

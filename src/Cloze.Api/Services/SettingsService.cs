@@ -28,7 +28,7 @@ public class SettingsService(ClozeDb db, ICurrentUser currentUser)
     }
 
     public static SettingsDto ToDto(AppSettings s) =>
-        new(s.NewPerDay, s.MaxReviewsPerDay, s.TargetRetention, s.PreferredVoice, s.TimeZone, s.RoundSize, s.MaxReviewsPerRound, s.DailyGoalPoints);
+        new(s.NewPerDay, s.MaxReviewsPerDay, s.TargetRetention, s.PreferredVoice, s.TimeZone, s.RoundSize, s.MaxReviewsPerRound, s.DailyGoalPoints, s.Accents);
 
     /// <summary>Returnerar felmeddelande, eller null om allt är giltigt.</summary>
     public static string? Validate(SettingsDto d)
@@ -40,6 +40,7 @@ public class SettingsService(ClozeDb db, ICurrentUser currentUser)
         if (d.DailyGoalPoints is < 0 or > 10_000) return "dailyGoalPoints måste vara 0–10 000.";
         if (d.TargetRetention is < 0.7 or > 0.97) return "targetRetention måste vara 0,70–0,97.";
         if (string.IsNullOrWhiteSpace(d.PreferredVoice) || d.PreferredVoice.Length > 80) return "preferredVoice saknas.";
+        if (d.Accents is not null && !Cloze.Core.Grading.AccentModeExtensions.TryParse(d.Accents, out _)) return "accents måste vara forgiving eller strict.";
         if (!DayWindow.IsValidZone(d.TimeZone)) return "timeZone är inte en känd tidszon.";
         return null;
     }

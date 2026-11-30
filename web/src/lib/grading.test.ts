@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveRating, gradeAnswer, levenshtein, minTranslateWords, stripAccents, words } from './grading';
+import { damerauLevenshtein, deriveRating, gradeAnswer, gradeAnswerFull, isMeaningPair, levenshtein, maxTypos, minTranslateWords, stripAccents, words } from './grading';
 
 describe('gradeAnswer', () => {
   it('exakt svar är correct, oavsett skiftläge och blanksteg', () => {
@@ -13,12 +13,14 @@ describe('gradeAnswer', () => {
     expect(gradeAnswer('esta', 'está')).toBe('accent');
     expect(gradeAnswer('ESTA', 'está')).toBe('accent');
   });
-  it('ñ är inte en accent', () => {
-    expect(gradeAnswer('ano', 'año')).toBe('almost');
+  it('ñ är inte en accent (och ett kort ord tillåter inget stavfel)', () => {
+    expect(gradeAnswer('ano', 'año')).toBe('wrong');
+    expect(gradeAnswer('manana', 'mañana')).toBe('almost');
   });
-  it('Levenshtein 1 ger almost, 2 ger wrong', () => {
+  it('stavfelstolerans växer med ordets längd: 10 bokstäver tål två fel, men inte tre', () => {
     expect(gradeAnswer('levantarm', 'levantarme')).toBe('almost');
-    expect(gradeAnswer('levantar', 'levantarme')).toBe('wrong');
+    expect(gradeAnswer('levantar', 'levantarme')).toBe('almost');
+    expect(gradeAnswer('levanta', 'levantarme')).toBe('wrong');
   });
   it('tomt svar är shown', () => {
     expect(gradeAnswer('', 'está')).toBe('shown');
@@ -148,5 +150,47 @@ describe('hjälpfunktioner', () => {
   it('stripAccents behåller ñ', () => {
     expect(stripAccents('pingüino')).toBe('pinguino');
     expect(stripAccents('señor')).toBe('señor');
+  });
+});
+
+describe('Damerau-Levenshtein och stavfelsgränser', () => {
+  it('en förväxlad grannbokstav är ett fel, där ren Levenshtein ger två', () => {
+    expect(damerauLevenshtein('recieve', 'receive')).toBe(1);
+    expect(levenshtein('recieve', 'receive')).toBe(2);
+    expect(damerauLevenshtein('hbalar', 'hablar')).toBe(1);
+  });
+  it.each([['kitten', 'sitting', 3], ['', 'abc', 3], ['abc', '', 3], ['abc', 'abc', 0], ['flaw', 'lawn', 2], ['ca', 'abc', 3]] as const)('%s → %s = %i', (a, b, d) => {
+    expect(damerauLevenshtein(a, b)).toBe(d);
+    expect(damerauLevenshtein(b, a)).toBe(d);
+  });
+  it('tillåtna fel per längd: ≤ 3 inget, 4–7 ett, ≥ 8 två (gränserna 3/4/7/8)', () => {
+    expect([3, 4, 7, 8].map(maxTypos)).toEqual([0, 1, 1, 2]);
+  });
+  it('accentpar: bara listan, med eller utan accent', () => {
+    for (const w of ['esta', 'está', 'si', 'sí', 'él', 'tu', 'mas', 'sólo', 'sé', 'dé', 'té', 'mí', 'aun', 'aún', 'ESTÁ']) expect(isMeaningPair(w), w).toBe(true);
+    for (const w of ['que', 'qué', 'como', 'cómo', 'canción', 'casa']) expect(isMeaningPair(w), w).toBe(false);
+  });
+});
+
+describe('förlåtande rättning', () => {
+  it('annat riktigt ord är inte ett stavfel (pero/perro), men utan ordlista är det det', () => {
+    expect(gradeAnswer('pero', 'perro', 'type', undefined, { known: ['pero'] })).toBe('wrong');
+    expect(gradeAnswer('pero', 'perro')).toBe('almost');
+  });
+  it('accent: förlåtande standard, strikt, och betydelsepar förlåts aldrig', () => {
+    expect(gradeAnswerFull('cancion', 'canción')).toMatchObject({ verdict: 'accent', lenient: true, meaningChanged: false });
+    expect(gradeAnswerFull('cancion', 'canción', 'type', undefined, { accents: 'strict' })).toMatchObject({ verdict: 'accent', lenient: false });
+    expect(gradeAnswerFull('esta', 'está')).toMatchObject({ verdict: 'accent', lenient: false, meaningChanged: true });
+  });
+  it('alternativ godtas i skrivlägen men aldrig i flerval', () => {
+    expect(gradeAnswerFull('necesito', 'tengo', 'type', undefined, { alternatives: ['necesito'] })).toMatchObject({ verdict: 'alternative', alternative: 'necesito' });
+    expect(gradeAnswer('necesito', 'tengo', 'choice', undefined, { alternatives: ['necesito'] })).toBe('wrong');
+  });
+  it('betyg: förlåten accent och alternativ blir aldrig easy, ostrikt accent är hard', () => {
+    expect(deriveRating('accent', 'type', 1000, false, 1, true)).toBe('good');
+    expect(deriveRating('accent', 'type', 1000, false, 1, false)).toBe('hard');
+    expect(deriveRating('alternative', 'type', 1000, false)).toBe('good');
+    expect(deriveRating('alternative', 'type', 1000, true)).toBe('hard');
+    expect(deriveRating('almost', 'type', 1000, false)).toBe('hard');
   });
 });

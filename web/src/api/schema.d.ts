@@ -39,6 +39,122 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/clozes/{clozeId}/alternatives": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddAlternativeRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/clozes/{clozeId}/alternatives/{form}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    clozeId: number;
+                    form: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/clozes/{clozeId}/disabled": {
         parameters: {
             query?: never;
@@ -2013,7 +2129,11 @@ export interface components {
             name: string;
             url: string;
         };
+        AddAlternativeRequest: {
+            answer: string | null;
+        };
         AdminReportDto: {
+            alternatives: string[];
             answer: string;
             /** Format: int64 */
             clozeId: number;
@@ -2027,7 +2147,13 @@ export interface components {
             /** Format: int32 */
             reports: number;
             sentenceWithGap: string;
+            suggestions: components["schemas"]["AlternativeSuggestionDto"][];
             translation: string;
+        };
+        AlternativeSuggestionDto: {
+            answer: string;
+            /** Format: int32 */
+            reports: number;
         };
         AuthResponse: {
             accessToken: string;
@@ -2046,6 +2172,7 @@ export interface components {
             /** Format: int64 */
             clozeId: number;
             collection: string;
+            confusable: string[] | null;
             /** Format: int32 */
             frequencyRank: number;
             isNew: boolean;
@@ -2350,6 +2477,7 @@ export interface components {
             mode: string | null;
         };
         ReviewResponse: {
+            alternative: string | null;
             correctAnswer: string;
             /** Format: int32 */
             intervalDays: number;
@@ -2363,6 +2491,7 @@ export interface components {
             verdict: string;
         };
         SessionDto: {
+            accents: string;
             cards: components["schemas"]["CardDto"][];
             today: components["schemas"]["TodayCountsDto"];
         };
@@ -2370,6 +2499,7 @@ export interface components {
             disabled: boolean;
         };
         SettingsDto: {
+            accents: string | null;
             /** Format: int32 */
             dailyGoalPoints: number;
             /** Format: int32 */

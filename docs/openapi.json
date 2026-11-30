@@ -34,9 +34,25 @@
         },
         "type": "object"
       },
+      "AddAlternativeRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AdminReportDto": {
         "additionalProperties": false,
         "properties": {
+          "alternatives": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "answer": {
             "type": "string"
           },
@@ -71,8 +87,27 @@
           "sentenceWithGap": {
             "type": "string"
           },
+          "suggestions": {
+            "items": {
+              "$ref": "#/components/schemas/AlternativeSuggestionDto"
+            },
+            "type": "array"
+          },
           "translation": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AlternativeSuggestionDto": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "reports": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -124,6 +159,13 @@
           },
           "collection": {
             "type": "string"
+          },
+          "confusable": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
           },
           "frequencyRank": {
             "format": "int32",
@@ -989,6 +1031,10 @@
       "ReviewResponse": {
         "additionalProperties": false,
         "properties": {
+          "alternative": {
+            "nullable": true,
+            "type": "string"
+          },
           "correctAnswer": {
             "type": "string"
           },
@@ -1020,6 +1066,9 @@
       "SessionDto": {
         "additionalProperties": false,
         "properties": {
+          "accents": {
+            "type": "string"
+          },
           "cards": {
             "items": {
               "$ref": "#/components/schemas/CardDto"
@@ -1044,6 +1093,10 @@
       "SettingsDto": {
         "additionalProperties": false,
         "properties": {
+          "accents": {
+            "nullable": true,
+            "type": "string"
+          },
           "dailyGoalPoints": {
             "format": "int32",
             "type": "integer"
@@ -1278,6 +1331,106 @@
         },
         "tags": [
           "Om"
+        ]
+      }
+    },
+    "/api/v1/admin/clozes/{clozeId}/alternatives": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddAlternativeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/clozes/{clozeId}/alternatives/{form}": {
+      "delete": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "clozeId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "form",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Administration"
         ]
       }
     },
