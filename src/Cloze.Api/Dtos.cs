@@ -165,6 +165,20 @@ public record CollectionDto(string Slug, string Name, int Total, int Seen, int L
 /// <param name="Collection">Samlingen att träna (<c>gram-preteritum</c>), för "Träna <paramref name="Name"/>".</param>
 public record WeakPointDto(string Tag, string Collection, string Name, int Answers, int Correct, int AccuracyPct);
 
+/// <summary>"Dina vanligaste fel" (ADR 0015): de vanligaste felklasserna de senaste <paramref name="Days"/> dagarna.</summary>
+/// <param name="Total">Alla klassificerade fel i fönstret (inte bara de som visas).</param>
+/// <param name="MinErrors">Så många fel krävs innan något visas. Under det är <paramref name="Enough"/> falskt och <paramref name="Kinds"/> tom.</param>
+/// <param name="Kinds">Högst fem klasser, flest fel först.</param>
+public record ErrorStatsDto(int Days, int Total, int MinErrors, bool Enough, List<ErrorKindDto> Kinds);
+
+/// <param name="Kind">Sluggen (<c>accent</c>, <c>typo</c>, <c>tense</c>, <c>person</c>, <c>inflection</c>, <c>ser-estar</c>, <c>por-para</c>, <c>other-word</c>, <c>wrong</c>); värdet för <c>?errorKind=</c> på /session.</param>
+/// <param name="SharePct">Andel av alla klassificerade fel i fönstret, avrundad.</param>
+/// <param name="Examples">Upp till tre egna exempel, de senaste först, en per mening.</param>
+public record ErrorKindDto(string Kind, string Name, string Description, int Count, int SharePct, List<ErrorExampleDto> Examples);
+
+/// <summary>Meningen med luckan (<paramref name="Before"/> + lucka + <paramref name="After"/>), det användaren skrev och facit.</summary>
+public record ErrorExampleDto(string Before, string Given, string Expected, string After);
+
 public record SettingsDto(
     int NewPerDay,
     int MaxReviewsPerDay,

@@ -649,6 +649,55 @@ describe('mock-servern följer docs/openapi.json', () => {
    */
   const NOT_MOCKED_YET: string[] = [];
 
+  it('dina vanligaste fel (ADR 0015): /stats/errors och /session?errorKind= följer schemat och reglerna', async () => {
+    const email = 'fel@example.com', pw = 'ett-langt-losenord';
+    const reg = (await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email, password: pw, displayName: 'Fel' }, expect: 201 })).body as { accessToken: string };
+    const token = reg.accessToken;
+    const course = `course=${((await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { activeCourseId: number }).activeCourseId}`;
+    type Errors = { days: number; total: number; minErrors: number; enough: boolean; kinds: { kind: string; count: number; sharePct: number; examples: { before: string; given: string; expected: string; after: string }[] }[] };
+
+    // Tomt läge: inga fel, gränsen står i svaret, och bara 30 och 90 dagar är giltiga.
+    const none = (await call('GET', '/api/v1/stats/errors', `/api/v1/stats/errors?${course}`, { token, expect: 200 })).body as Errors;
+    expect(none).toEqual({ days: 30, total: 0, minErrors: 10, enough: false, kinds: [] });
+    await call('GET', '/api/v1/stats/errors', '/api/v1/stats/errors?days=7', { token, expect: 400 });
+    await call('GET', '/api/v1/stats/errors', '/api/v1/stats/errors?course=999', { token, expect: 404 });
+
+    // Riktiga svar klassificeras: saknad accent i Skriv är accent; ett felval i Flerval är ett annat ord; ett stavfel är typo.
+    const sess = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&size=50', { token, expect: 200 })).body as { cards: { clozeId: number; before: string; answer: string }[] };
+    const accented = sess.cards.find((c) => c.answer !== c.answer.normalize('NFD').replace(/\p{M}/gu, ''))!;
+    const typo = sess.cards.find((c) => c.answer.length >= 6 && c.clozeId !== accented.clozeId)!;
+    const plain = accented.answer.normalize('NFD').replace(/\p{M}/gu, '');
+    expect(((await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: accented.clozeId, mode: 'type', answer: plain, elapsedMs: 5000, hintUsed: false }, expect: 200 })).body as { verdict: string }).verdict).toBe('accent');
+    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: typo.clozeId, mode: 'type', answer: typo.answer + typo.answer.at(-1), elapsedMs: 5000, hintUsed: false }, expect: 200 });
+    const two = (await call('GET', '/api/v1/stats/errors', '/api/v1/stats/errors?days=90', { token, expect: 200 })).body as Errors;
+    expect(two).toMatchObject({ days: 90, total: 2, enough: false, kinds: [] });   // under gränsen visas inget, inte ens fördelningen
+
+    // Ur loggen: tio fel räcker, fördelningen följer, högst tre exempel per klass, och rundan tränar just de luckorna.
+    const seed = await fetch(`${BASE}/__mock/errors`, { method: 'POST', body: JSON.stringify({ email, errors: [
+      { kind: 'accent', clozeId: 1, given: 'esta', count: 4 }, { kind: 'accent', clozeId: 2, given: 'levantarme', count: 1 }, { kind: 'accent', clozeId: 3, given: 'caminar', count: 1 },
+      { kind: 'accent', clozeId: 4, given: 'quiero', count: 1 }, { kind: 'typo', clozeId: 5, given: 'trabajaa', count: 2 }, { kind: 'wrong', clozeId: 6, given: 'xyzzy', count: 1 },
+      { kind: 'person', clozeId: 7, given: 'vivo', count: 1, daysAgo: 60 }
+    ] }) });
+    expect((await seed.json() as { logged: number }).logged).toBe(11);
+    const r = (await call('GET', '/api/v1/stats/errors', `/api/v1/stats/errors?${course}`, { token, expect: 200 })).body as Errors;
+    expect(r).toMatchObject({ days: 30, total: 12, enough: true });   // 10 seedade i 30 dagar + de två riktiga
+    expect(r.kinds.map((k) => k.kind)).toEqual(['accent', 'typo', 'wrong']);
+    expect(r.kinds[0].examples.length).toBeLessThanOrEqual(3);
+    expect(new Set(r.kinds[0].examples.map((e) => e.expected)).size, 'ett exempel per lucka').toBe(r.kinds[0].examples.length);
+    expect(r.kinds.reduce((a, k) => a + k.count, 0)).toBe(12);
+    const r90 = (await call('GET', '/api/v1/stats/errors', '/api/v1/stats/errors?days=90', { token, expect: 200 })).body as Errors;
+    expect(r90.total).toBe(13);   // person-felet för 60 dagar sedan syns bara i 90 dagar
+    expect(r90.kinds.map((k) => k.kind)).toContain('person');
+
+    const train = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=accent&size=10', { token, expect: 200 })).body as { cards: { clozeId: number }[] };
+    expect(train.cards[0].clozeId, 'luckan med flest fel först').toBe(1);
+    expect(train.cards.length).toBeGreaterThanOrEqual(4);
+    expect(((await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=tense', { token, expect: 200 })).body as { cards: unknown[] }).cards).toEqual([]);
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=nonsense', { token, expect: 400 });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=accent&collection=top-1000', { token, expect: 400 });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=accent&focus=hard', { token, expect: 400 });
+  });
+
   it('alla endpoints i schemat är täckta av kontraktstesterna, utom de som uttryckligen står som ännu inte mockade', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
     expect(all.filter((k) => !covered.has(k) && !NOT_MOCKED_YET.includes(k)), 'endpoints i schemat som testet inte anropar och som inte står i NOT_MOCKED_YET').toEqual([]);

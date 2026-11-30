@@ -49,6 +49,8 @@ Gör varje punkt både i Safari och i appen installerad på hemskärmen (Dela, L
 15. **Offline:** flygplansläge, öppna appen från hemskärmen: startar och spelar en hämtad runda.
 16. **Mina ord (ADR 0014):** tryck på ett ord efter ett svar, "Spara ord" syns ovanför hemindikatorn och går att nå med tummen; VoiceOver läser upp "vivir är sparat i Mina ord". Samlingar, Mina ord: "Träna dessa ord" och "Ta bort vivir" läses som knappar, inget kräver svep, och listan ryms utan sidscroll på en iPhone SE.
 
+17. **Dina vanligaste fel (ADR 0015):** Statistik, "Dina vanligaste fel". Perioden (30 dagar, 90 dagar) och "Träna det här" går att nå med tummen och är minst 44 px höga; "Visa exempel" fälls ut och in med ett tryck (VoiceOver: "Visa exempel (3), hopfälld/utfälld"). VoiceOver läser varje klass som rubrik, "12 fel · 34 % av dina fel", förklaringen, och knappen som "Träna det här: Accent" (stapeln läses inte, siffrorna står i texten). Exemplen läses med spansk röst för det spanska. På iPhone SE (320 px) ryms allt utan sidscroll, även med utfällda exempel. Tomt läge (under 10 fel) läses upp som status. "Träna det här" för accent och stavfel öppnar Skriv med tangentbordet uppe och specialtecken ovanför det.
+
 Rapportera avvikelser med iOS-version, enhet, Safari/hemskärm och en skärminspelning.
 
 

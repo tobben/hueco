@@ -13,7 +13,7 @@
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
 import crypto from 'node:crypto';
 import http from 'node:http';
-import { confusableFor, grade, gradeDictation, norm, rate, wordsOf, strip } from './grading.mjs';
+import { classifyError, confusableFor, ERROR_KINDS, grade, gradeDictation, isErrorKind, norm, rate, wordsOf, strip } from './grading.mjs';
 
 /** Mockens "byggtid": när mocken startade (servern svarar med sin riktiga byggtid). */
 const MOCK_BUILD_TIME = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -218,8 +218,27 @@ function session(url, state) {
   const focus = url.searchParams.get('focus');
   const smart = url.searchParams.get('smart') === 'true';
   if (smart && (col || focus)) return [400, { error: 'smart kan inte kombineras med collection eller focus.', code: 'invalid_smart' }];
+  const errorKind = url.searchParams.get('errorKind');
+  if (smart && errorKind) return [400, { error: 'errorKind kan inte kombineras med smart.' }];
   if (!['choice', 'type', 'listen', 'translate', 'dictate'].includes(mode)) return [400, { error: 'mode måste vara choice, type, listen, translate eller dictate.' }];
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
+  if (errorKind) {
+    // Träna ett felmönster (ADR 0015): luckorna där felet gjorts senaste 90 dagarna, flest fel först, sedan senaste. Fristående från collection och focus.
+    if (!isErrorKind(errorKind)) return [400, { error: 'errorKind är okänd.' }];
+    if (col || focus) return [400, { error: 'errorKind kan inte kombineras med collection eller focus.' }];
+    const since = Date.now() - 90 * 864e5;
+    const per = new Map();
+    for (const l of state.reviewLog) {
+      if (l.errorKind !== errorKind || Date.parse(l.reviewedAt) < since) continue;
+      const e = per.get(l.clozeId) ?? { n: 0, last: 0 };
+      e.n++; e.last = Math.max(e.last, Date.parse(l.reviewedAt));
+      per.set(l.clozeId, e);
+    }
+    const picks = [...per.entries()].sort((a, b) => b[1].n - a[1].n || b[1].last - a[1].last || a[0] - b[0])
+      .map(([id]) => cloze.find((c) => c.clozeId === id)).filter((c) => c && visible(c, state) && cards.has(c.clozeId))
+      .slice(0, size).map((c) => toCard(c, mode, false, state));
+    return [200, { cards: picks, today: remaining(state), accents: state.settings.accents }];
+  }
   if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 }, accents: state.settings.accents }];
   if (smart) return [200, smartSession(mode, size, state)];
   // Som servern: nya grammatikkort bara när ett spår är valt (och startrangen gäller inte grammatik); förfallna grammatikkort repeteras överallt.
@@ -344,6 +363,14 @@ function review(body, state) {
     verdict = g.verdict; alternative = g.alternative;
     rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, wordsOf(body.answer).length), g.lenient);
   }
+  // Felklass (ADR 0015): efter rättningen, läser bara. Ordtabellen (Words) är mockens luckor med samma lemma.
+  let errorKind = null;
+  if (body.mode !== 'dictate' && body.mode !== 'translate') {
+    const g = norm(body.answer ?? '');
+    const lemmas = c.grammarTag === 'ser-estar' ? [c.lemma, 'ser', 'estar'] : [c.lemma];
+    const forms = verdict === 'wrong' ? cloze.filter((x) => lemmas.includes(x.lemma) && norm(x.answer) === g).map((x) => ({ lemma: x.lemma, morph: x.morph })) : [];
+    errorKind = classifyError(body.mode, verdict, body.answer, c.answer, { lemma: c.lemma, morph: c.morph, grammarTag: c.grammarTag, givenKnown: body.mode === 'choice' || KNOWN.has(g), forms });
+  }
   const prev = cards.get(c.clozeId);
   const wasNew = !prev;
   const st = prev ?? { reps: 0, seen: 0, difficulty: 5, stability: 0, state: 'new' };
@@ -364,7 +391,7 @@ function review(body, state) {
   const points = pointsFor(verdict, body.mode, masteryAfter, !!body.hintUsed, early);
 
   const todayEntry = { wasNew, rating };
-  const logEntry = { clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) };
+  const logEntry = { clozeId: c.clozeId, mode: body.mode, rating: RATING_NUM[rating], verdict, answer: body.answer ?? null, errorKind, elapsedMs: body.elapsedMs ?? 0, hintUsed: !!body.hintUsed, wasNew, reviewedAt: body.answeredAt ?? iso(new Date()) };
   const pointsEntry = { at: Date.now(), points };
   reviewsToday.push(todayEntry);
   state.reviewLog.push(logEntry);
@@ -649,6 +676,34 @@ function weakPoints(state) {
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.answers - a.answers || (a.tag < b.tag ? -1 : 1));
 }
 
+/** Dina vanligaste fel (GET /stats/errors): som servern (ErrorStatsService), ur svarsloggens errorKind. */
+const MIN_ERRORS = 10;
+function errorStats(state, days) {
+  const since = Date.now() - days * 864e5;
+  const rows = state.reviewLog.filter((l) => l.errorKind && Date.parse(l.reviewedAt) >= since);
+  const total = rows.length;
+  if (total < MIN_ERRORS) return { days, total, minErrors: MIN_ERRORS, enough: false, kinds: [] };
+  const counts = new Map();
+  for (const l of rows) counts.set(l.errorKind, (counts.get(l.errorKind) ?? 0) + 1);
+  const order = ERROR_KINDS.map((k) => k[0]);
+  const top = [...counts.entries()].sort((a, b) => b[1] - a[1] || order.indexOf(a[0]) - order.indexOf(b[0])).slice(0, 5);
+  const kinds = top.map(([kind, count]) => {
+    const meta = ERROR_KINDS.find((k) => k[0] === kind);
+    const seen = new Set();
+    const examples = [];
+    for (const l of [...rows].reverse().filter((x) => x.errorKind === kind && x.answer != null)) {
+      if (seen.has(l.clozeId)) continue;
+      const c = cloze.find((x) => x.clozeId === l.clozeId);
+      if (!c || disabledClozes.has(c.clozeId)) continue;
+      seen.add(l.clozeId);
+      examples.push({ before: c.before, given: String(l.answer).trim(), expected: c.answer, after: c.after });
+      if (examples.length === 3) break;
+    }
+    return { kind, name: meta[1], description: meta[2], count, sharePct: Math.round(100 * count / total), examples };
+  });
+  return { days, total, minErrors: MIN_ERRORS, enough: true, kinds };
+}
+
 // 1 s sinuston som WAV, så ljudspelaren går att testa.
 function wav(seed) {
   const rate = 16000, n = rate, buf = Buffer.alloc(44 + n * 2);
@@ -869,6 +924,23 @@ const server = http.createServer(async (req, res) => {
     }
     return send(200, { logged: b.answers });
   }
+  if (path === '/__mock/errors' && req.method === 'POST') {
+    // Lägger klassade fel i svarsloggen för ett konto (och ett kort per lucka, som riktiga svar): { email, errors: [{ kind, clozeId, given, count, daysAgo }] }.
+    const b = await readBody(req);
+    const u = [...users.values()].find((x) => x.email === String(b?.email ?? '').toLowerCase());
+    if (!u || !Array.isArray(b.errors)) return send(404, { error: 'Okänt konto.' });
+    let logged = 0;
+    for (const e of b.errors) {
+      const c = cloze.find((x) => x.clozeId === e.clozeId);
+      if (!c || !isErrorKind(e.kind)) return send(400, { error: 'Okänd lucka eller felklass.' });
+      if (!u.state.cards.has(c.clozeId)) u.state.cards.set(c.clozeId, { due: new Date(Date.now() + 864e5), reps: 1, difficulty: 6, stability: 2, state: 'learning', lapses: 0, lastReview: new Date(), seen: 1 });
+      for (let i = 0; i < (e.count ?? 1); i++) {
+        u.state.reviewLog.push({ clozeId: c.clozeId, mode: 'type', rating: 1, verdict: 'wrong', answer: e.given ?? 'fel', errorKind: e.kind, elapsedMs: 3000, hintUsed: false, wasNew: false, reviewedAt: iso(new Date(Date.now() - (e.daysAgo ?? 0) * 864e5 + i)) });
+        logged++;
+      }
+    }
+    return send(200, { logged });
+  }
   if (path === '/__mock/advance' && req.method === 'POST') {
     const b = await readBody(req);
     clock.offset += Number(b?.ms ?? 0);
@@ -1018,7 +1090,7 @@ const server = http.createServer(async (req, res) => {
     return send(200, {
       exportedAt: iso(new Date()), profile: publicUser(user), settings: st.settings,
       cards: [...st.cards].map(([clozeId, c]) => ({ clozeId, state: 'Review', stability: c.stability ?? 1, difficulty: c.difficulty ?? 5, due: iso(c.due), lastReview: c.lastReview ? iso(c.lastReview) : null, reps: c.reps, lapses: c.lapses ?? 0 })),
-      reviews: st.reviewLog,
+      reviews: st.reviewLog.map(({ errorKind: _k, ...r }) => r),   // felklassen (ADR 0015) är härledd och ingår inte i exporten, som på servern
       notes: [...st.notes].map(([clozeId, n]) => ({ clozeId, text: n.text, updatedAt: n.updatedAt })),
       reports: st.reports.map((r) => ({ clozeId: r.clozeId, reason: r.reason, comment: r.comment, createdAt: r.createdAt, resolved: r.resolved })),
       hiddenClozeIds: [...st.hidden.keys()],
@@ -1092,6 +1164,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/stats/grammar') return send(200, weakPoints(st));
+  if (req.method === 'GET' && p === '/stats/errors') {
+    const d = url.searchParams.get('days');
+    if (d !== null && d !== '30' && d !== '90') return send(400, { error: 'days måste vara 30 eller 90.' });
+    return send(200, errorStats(st, Number(d ?? 30)));
+  }
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
 
   // ----- påminnelser och push (ADR 0013) -----

@@ -166,6 +166,11 @@ omväxlande, från startrangen). Tar en källa slut omfördelas resten i ordning
 Varje kort har `reason` (`due` | `weak` | `new` | `mine`) och `reasonLabel` (`repetition`, `svag punkt: Pretérito indefinido`, `nytt ord`, `mina ord`); i alla andra rundor är båda `null`.
 `smart=true` ihop med `collection` eller `focus` ger `400` (`code: "invalid_smart"`); läge, `tts` och `course` fungerar som vanligt. Svaren skickas som vanligt till `POST /reviews`.
 Dagens mål-status finns redan i `GET /stats` (`goal`) och antalet kort i svaret, så det finns ingen separat endpoint.
+**`errorKind=<klass>`** (ADR 0015) ger en **träningsrunda på ett felmönster**: luckorna där användaren de senaste 90 dagarna gjort just det felet
+(`accent`, `typo`, `tense`, `person`, `inflection`, `ser-estar`, `por-para`, `other-word` eller `wrong`, se `GET /stats/errors`), de som felats flest gånger först och därefter de senaste.
+Ett eget valfritt fält, fristående från `collection` och `focus` (och från andra rundtyper som läggs till): kombinerat med `collection` eller `focus` ger det `400`, liksom en okänd klass
+(skiftlägeskänslig). Som `focus=hard` är det frivillig extra övning: förfallodatum och dagens gränser ignoreras, repetitionerna räknas som vanliga. Respekterar `size`, `mode` och `tts`.
+Bara kort användaren redan har, aldrig avstängda eller dolda luckor, så en användare utan sådana fel får en tom runda (`cards: []`). Svaren i rundan loggas och klassas som alla andra.
 
 **`tts=true`** betyder att klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver `mode=listen` inte att meningen har en
 förgenererad ljudfil (`audioUrl` är `null` för de utan, och klienten läser upp `before + answer + after`). Utan flaggan serveras lyssningsrundor bara
@@ -545,6 +550,29 @@ Egen endpoint så att `GET /stats`, som Hem anropar, inte får en extra fråga.
 ```
 
 `collection` är samlingen som knappen "Träna <spår>" startar en runda i. Sortering: lägst `accuracyPct` först, därefter flest svar, därefter `tag`.
+
+## GET /api/v1/stats/errors
+
+Dina vanligaste fel (E15-04, ADR 0015). Varje felaktigt eller nästan rätt svar i Flerval, Skriv och Lyssna får en **felklass** när det rättas (`ReviewLog.ErrorKind`; rätta svar, "visa svaret", Översätt och Diktamen får ingen).
+Endpointen räknar klasserna ur loggen för den inloggade användaren och kursen. `?days=30` (standard) eller `90`; annat värde ger `400`. Svar från före felanalysen har ingen klass och räknas inte.
+
+```json
+{ "days": 30, "total": 31, "minErrors": 10, "enough": true,
+  "kinds": [ { "kind": "accent", "name": "Accent", "description": "Rätt ord, men accenten saknas eller är fel (está/esta, habló/hablo).",
+               "count": 14, "sharePct": 45,
+               "examples": [ { "before": "¿Dónde ", "given": "esta", "expected": "está", "after": " la estación?" } ] } ] }
+```
+
+* **Minst 10 fel** (`minErrors`) i fönstret krävs. Under det är `enough` falskt, `kinds` tom och `total` är antalet hittills, så att klienten kan säga "hittills 7 fel". Inte ens fördelningen läcker under gränsen.
+* `kinds`: högst fem klasser, flest fel först (lika antal: klassernas fasta ordning nedan). `sharePct` är andelen av **alla** klassificerade fel i fönstret (inte av de fem), avrundad, så de fem kan summera till under 100.
+* `examples`: upp till tre, de senaste först, **en per lucka**, med meningen runt luckan (`before` + lucka + `after`), det användaren skrev (`given`, trimmat) och facit (`expected`). Bara användarens egna svar; meningarna är korpusens (Tatoeba) och delas av alla.
+  Avstängda luckor tas inte med.
+* Isolering: `ReviewLog` har frågefilter på användaren, och ingen annans rader går att nå (tester i `ErrorStatsApiTests`).
+
+Felklasserna (`kind`, i fast ordning): `accent` (rätt ord, fel eller saknad accent; även när accenten förlåts), `typo` (stavfel, verdict `almost`), `tense` (samma verb, annat tempus, modus eller verbform),
+`person` (samma verb och tempus, annan person eller annat tal), `inflection` (samma ord i en annan form som inte är tempus eller person, till exempel plural), `ser-estar` (i spåret: det andra verbet),
+`por-para` (i spåret: den andra prepositionen), `other-word` (ett annat riktigt ord) och `wrong` (inget känt ord). `tense` och `person` kräver att den skrivna formen finns i ordtabellen (`Words`) för samma lemma och att
+någon lucka med formen har en böjning (`Cloze.Morph`); annars blir klassen `inflection` (samma lemma) eller `other-word`/`wrong`. Klassificeringen ändrar aldrig `verdict`, `rating` eller `points`.
 
 ## GET /api/v1/settings · PUT /api/v1/settings
 

@@ -48,7 +48,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
 
         var userId = currentUser.Required();
         var cloze = await db.Clozes.AsNoTracking().Where(c => c.Id == req.ClozeId)
-            .Select(c => new { c.Id, c.Answer, c.CharStart, c.CharLength, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId, c.GrammarTag }).FirstOrDefaultAsync(ct);
+            .Select(c => new { c.Id, c.Answer, c.CharStart, c.CharLength, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId, c.GrammarTag, c.Morph, c.Word.Lemma }).FirstOrDefaultAsync(ct);
         // En användare kan bara repetera kurser hen är inskriven i.
         if (cloze is null || !await db.UserCourses.AnyAsync(uc => uc.UserId == userId && uc.CourseId == cloze.CourseId, ct))
             return new Outcome.NotFound();
@@ -84,6 +84,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
         Verdict verdict;
         Rating rating;
         string? alternative = null;
+        string? errorKind = null;
         if (mode == PlayMode.Dictate)
         {
             // Diktamen (E14-05): hela meningen rättas ordvis, men betyget gäller målordet (luckan). Bara accentläget påverkar; se GradeDictation.
@@ -105,6 +106,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
             verdict = grading.Verdict;
             alternative = grading.Alternative;
             rating = RatingDeriver.Derive(grading, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
+            errorKind = await ClassifyErrorAsync(mode, grading.Verdict, req.Answer, cloze.Answer, cloze.CourseId, cloze.Lemma, cloze.Morph, cloze.GrammarTag, context.WordList, ct);
         }
 
         var wasNew = card is null;
@@ -132,6 +134,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
             Verdict = VerdictName(verdict),
             Points = points,
             Answer = req.Answer,
+            ErrorKind = errorKind,
             ElapsedMs = req.ElapsedMs,
             HintUsed = req.HintUsed,
             WasNew = wasNew,
@@ -143,6 +146,38 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
         await db.SaveChangesAsync(ct);
 
         return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays, masteryAfter, points, alternative));
+    }
+
+    /// <summary>
+    /// Felklassen för svaret (ADR 0015), eller null. Körs efter rättningen och läser bara: verdict, betyg och poäng är redan avgjorda och påverkas inte.
+    /// Ordtabellen frågas bara vid <c>wrong</c> (de andra klasserna avgörs av verdict), och bara för lemmat (ser/estar: båda verben), så frågan är ett indexuppslag.
+    /// Ett fel här får aldrig stoppa ett svar: då loggas svaret utan klass.
+    /// </summary>
+    private async Task<string?> ClassifyErrorAsync(PlayMode mode, Verdict verdict, string? given, string expected, int courseId, string lemma, string? morph, string? grammarTag, IWordList words, CancellationToken ct)
+    {
+        try
+        {
+            var facts = new ErrorFacts(lemma, morph, grammarTag, mode == PlayMode.Choice || (given is not null && words.Contains(given)));
+            if (verdict == Verdict.Wrong && !string.IsNullOrWhiteSpace(given))
+            {
+                var g = AnswerChecker.Normalize(given);
+                var lemmas = grammarTag == GrammarTracks.SerEstar ? new[] { lemma, "ser", "estar" } : [lemma];
+                var hits = await db.Words.AsNoTracking().Where(w => w.CourseId == courseId && lemmas.Contains(w.Lemma) && w.Form == g)
+                    .Select(w => new { w.Id, w.Lemma }).ToListAsync(ct);
+                if (hits.Count > 0)
+                {
+                    var ids = hits.Select(h => h.Id).ToList();
+                    var morphs = await db.Clozes.AsNoTracking().Where(z => ids.Contains(z.WordId) && z.Morph != null)
+                        .Select(z => new { z.WordId, z.Morph }).Distinct().ToListAsync(ct);
+                    facts = facts with { GivenForms = hits.Select(h => new GivenForm(h.Lemma, morphs.FirstOrDefault(m => m.WordId == h.Id)?.Morph)).ToList() };
+                }
+            }
+            return ErrorClassifier.Classify(mode, verdict, given, expected, facts);
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Hur länge efter svaret det går att ångra. Gränssnittet erbjuder det bara i några sekunder; servern är generösare.</summary>

@@ -9,6 +9,7 @@ import type {
   AuthResponse,
   CollectionInfo,
   WeakPoint,
+  ErrorStats,
   AdminReport,
   ExplainStatus,
   Explanation,
@@ -307,10 +308,10 @@ export const api = {
 
   // --- innehåll (gäller aktiv kurs) ---
   /** Utan `size` använder servern rundstorleken ur inställningarna. */
-  /** `smart`: Dagens runda, servern väljer blandningen (kan inte kombineras med samling eller fokus). */
-  session: (mode: Mode, size?: number, collection?: string | null, focus?: 'hard' | null, speech?: boolean, smart?: boolean) =>
+  /** `smart`: Dagens runda, servern väljer blandningen (kan inte kombineras med samling eller fokus). `errorKind`: träna ett felmönster (ADR 0015). */
+  session: (mode: Mode, size?: number, collection?: string | null, focus?: 'hard' | null, speech?: boolean, smart?: boolean, errorKind?: string | null) =>
     req<SessionResponse>(
-      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${focus ? `&focus=${focus}` : ''}${speech ? '&tts=true' : ''}${smart ? '&smart=true' : ''}${course(false)}`
+      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${focus ? `&focus=${focus}` : ''}${speech ? '&tts=true' : ''}${smart ? '&smart=true' : ''}${errorKind ? `&errorKind=${encodeURIComponent(errorKind)}` : ''}${course(false)}`
     ),
   review: (body: ReviewRequest) => req<ReviewResponse>(`${V1}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
   /** Ångra ett svar (E1-07). 204 = återställt; 409 = för sent eller kortet har ändrats; 404 = okänt. */
@@ -323,6 +324,8 @@ export const api = {
   collections: () => req<CollectionInfo[]>(`${V1}/collections${course(true)}`),
   /** Svagaste grammatikpunkterna de senaste 30 dagarna (minst 10 svar per spår), svagast först. Egen endpoint så att /stats förblir snabb. */
   weakPoints: () => req<WeakPoint[]>(`${V1}/stats/grammar${course(true)}`),
+  /** Dina vanligaste fel (ADR 0015): felklasser de senaste 30 eller 90 dagarna. Tomt (`enough: false`) tills minst `minErrors` fel loggats. */
+  errorStats: (days: 30 | 90 = 30) => req<ErrorStats>(`${V1}/stats/errors?days=${days}${course(false)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
   about: () => req<About>(`${V1}/about`),

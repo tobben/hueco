@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class SessionService(ClozeDb db, SettingsService settingsService, WordLists wordLists, ICurrentUser currentUser, TimeProvider clock)
+public partial class SessionService(ClozeDb db, SettingsService settingsService, WordLists wordLists, ICurrentUser currentUser, TimeProvider clock)
 {
     public const int MaxRoundSize = 50;
 

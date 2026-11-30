@@ -606,6 +606,10 @@ namespace Cloze.Data.Migrations
                     b.Property<long>("ElapsedMs")
                         .HasColumnType("bigint");
 
+                    b.Property<string>("ErrorKind")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<bool>("HintUsed")
                         .HasColumnType("boolean");
 

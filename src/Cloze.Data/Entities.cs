@@ -188,6 +188,11 @@ public class ReviewLog
     public int Rating { get; set; }
     public string Verdict { get; set; } = "";
     public string? Answer { get; set; }
+    /// <summary>
+    /// Felklassen för svaret (ADR 0015: <c>accent</c>, <c>typo</c>, <c>tense</c> …), satt när svaret rättas. Null för rätta svar, för Översätt och Diktamen
+    /// och för rader som loggades innan felanalysen fanns (de räknas inte om).
+    /// </summary>
+    public string? ErrorKind { get; set; }
     public long ElapsedMs { get; set; }
     public bool HintUsed { get; set; }
     /// <summary>Poäng för svaret, enligt <c>Scoring</c> (0 för fel svar).</summary>

@@ -7,6 +7,7 @@ import { Calendar, Lock, Medal, Shield } from '../components/Icons';
 import { WeekDots } from '../components/WeekDots';
 import { ProgressCharts } from '../components/ProgressCharts';
 import { CoverageCard } from '../components/CoverageCard';
+import { ErrorsCard } from '../components/ErrorsCard';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
@@ -179,6 +180,8 @@ export function Stats() {
               )}
             </section>
           )}
+
+          <ErrorsCard courseId={courseId} attempt={attempt} />
 
           {s.hardest.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>

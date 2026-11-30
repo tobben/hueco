@@ -146,6 +146,34 @@ public class PostgresTests
     }
 
     [SkippableFact]
+    public async Task Error_classes_are_logged_grouped_and_trained_on_real_postgres_and_stay_private()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        using var f = new PgApiFactory(pg.ConnectionString);
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 20));
+        var (a, _) = await f.RegisterAsync("a@example.se");
+        var (b, _) = await f.RegisterAsync("b@example.se");
+
+        var cards = J(await a.GetAsync("/api/v1/session?mode=type&size=12")).GetProperty("cards").EnumerateArray().ToList();
+        Assert.Equal(12, cards.Count);
+        foreach (var c in cards)   // ett svar som inte liknar något ord: wrong
+            (await a.PostAsJsonAsync("/api/v1/reviews", new { clozeId = c.GetProperty("clozeId").GetInt64(), mode = "type", answer = "xqzvk", elapsedMs = 5000, hintUsed = false })).EnsureSuccessStatusCode();
+
+        var errors = J(await a.GetAsync("/api/v1/stats/errors"));
+        Assert.True(errors.GetProperty("enough").GetBoolean());
+        Assert.Equal(12, errors.GetProperty("total").GetInt32());
+        var kind = errors.GetProperty("kinds")[0];
+        Assert.Equal(("wrong", 12, 100), (kind.GetProperty("kind").GetString(), kind.GetProperty("count").GetInt32(), kind.GetProperty("sharePct").GetInt32()));
+        Assert.Equal(3, kind.GetProperty("examples").GetArrayLength());
+        Assert.Equal("xqzvk", kind.GetProperty("examples")[0].GetProperty("given").GetString());
+
+        Assert.Equal(12, J(await a.GetAsync("/api/v1/session?mode=type&size=50&errorKind=wrong")).GetProperty("cards").GetArrayLength());
+        Assert.False(J(await b.GetAsync("/api/v1/stats/errors")).GetProperty("enough").GetBoolean());
+        Assert.Equal(0, J(await b.GetAsync("/api/v1/session?mode=type&errorKind=wrong")).GetProperty("cards").GetArrayLength());
+    }
+
+    [SkippableFact]
     public async Task Anki_export_streams_all_four_scopes_from_real_postgres_and_only_the_callers_cards()
     {
         Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");

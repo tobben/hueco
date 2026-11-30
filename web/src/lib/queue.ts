@@ -90,9 +90,10 @@ export function sessionCacheKey(
   collection?: string | null,
   focus?: 'hard' | null,
   speech?: boolean,
-  smart?: boolean
+  smart?: boolean,
+  errorKind?: string | null
 ): string {
-  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}${collection ? `:${collection}` : ''}${focus ? `:${focus}` : ''}${smart ? ':smart' : ''}${speech ? ':tts' : ''}`;
+  return `${userId ?? 'anon'}:${courseId ?? 0}:session:${mode}${collection ? `:${collection}` : ''}${focus ? `:${focus}` : ''}${smart ? ':smart' : ''}${errorKind ? `:err-${errorKind}` : ''}${speech ? ':tts' : ''}`;
 }
 
 export async function cacheSet(key: string, value: unknown) {

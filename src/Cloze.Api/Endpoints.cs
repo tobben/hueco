@@ -77,7 +77,7 @@ public static class Endpoints
             }).WithTags("Mina ord").RequireRateLimiting(Policies.UserWrites)
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
-        api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, bool? smart, int? course, bool? tts,
+        api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, bool? smart, int? course, bool? tts, string? errorKind,
                 SessionService sessions, SmartRoundService smartRound, CourseContext courses, CancellationToken ct) =>
             {
                 if (!PlayModeExtensions.TryParse(mode ?? "choice", out var m))
@@ -87,6 +87,14 @@ public static class Endpoints
                 if (smart == true && (!string.IsNullOrEmpty(collection) || !string.IsNullOrEmpty(focus)))
                     return Results.BadRequest(new ErrorDto("smart kan inte kombineras med collection eller focus.", "invalid_smart"));
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                if (smart == true && !string.IsNullOrEmpty(errorKind)) return Results.BadRequest(new ErrorDto("errorKind kan inte kombineras med smart."));
+                // Träna ett felmönster (ADR 0015): eget valfritt fält, fristående från collection och focus.
+                if (!string.IsNullOrEmpty(errorKind))
+                {
+                    if (!Cloze.Core.Grading.ErrorKinds.IsValid(errorKind)) return Results.BadRequest(new ErrorDto("errorKind är okänd."));
+                    if (!string.IsNullOrEmpty(collection) || !string.IsNullOrEmpty(focus)) return Results.BadRequest(new ErrorDto("errorKind kan inte kombineras med collection eller focus."));
+                    return Results.Ok(await sessions.BuildErrorPracticeAsync(m, size, errorKind, courseId, ct, clientSpeech: tts == true));
+                }
                 if (smart == true) return Results.Ok(await smartRound.BuildAsync(m, size, courseId, ct, clientSpeech: tts == true));
                 return Results.Ok(await sessions.BuildAsync(m, size, collection, courseId, ct, hardOnly: focus == "hard", clientSpeech: tts == true));
             }).WithTags("Övning")
@@ -253,6 +261,13 @@ public static class Endpoints
         api.MapGet("/stats/grammar", async (int? course, StatsService stats, CourseContext courses, CancellationToken ct) =>
                 await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await stats.WeakPointsAsync(courseId, ct)) : NoCourse())
             .WithTags("Statistik").Produces<List<WeakPointDto>>().Produces<ErrorDto>(404);
+
+        // Dina vanligaste fel (ADR 0015): härlett ur ReviewLog.ErrorKind. days = 30 (standard) eller 90.
+        api.MapGet("/stats/errors", async (int? days, int? course, ErrorStatsService errors, CourseContext courses, CancellationToken ct) =>
+            {
+                if (days is not (null or 30 or 90)) return Results.BadRequest(new ErrorDto("days måste vara 30 eller 90."));
+                return await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await errors.GetAsync(courseId, days ?? 30, ct)) : NoCourse();
+            }).WithTags("Statistik").Produces<ErrorStatsDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
         api.MapGet("/collections", async (int? course, ClozeDb db, MyWordsService myWords, CourseContext courses, CancellationToken ct) =>
             {
