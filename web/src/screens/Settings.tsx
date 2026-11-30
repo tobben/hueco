@@ -2,6 +2,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { AnkiExport } from '../components/AnkiExport';
+import { DeviceStorage } from '../components/DeviceStorage';
+import { ReminderSettings } from '../components/ReminderSettings';
 import { Back, Check, Info } from '../components/Icons';
 import { EmailBanner } from '../components/EmailBanner';
 import { HiddenList } from '../components/HiddenList';
@@ -141,8 +143,8 @@ export function Settings() {
     setDataMsg(''); setDataErr('');
     try {
       const blob = await api.exportMe();
-      files.save('hueco-min-data.json', blob);
-      setDataMsg('Din data är hämtad.');
+      const saved = await files.save('hueco-min-data.json', blob);
+      if (saved !== 'cancelled') setDataMsg('Din data är hämtad.');
     } catch (e) { setDataErr((e as Error).message); }
   }
   async function deleteAccount() {
@@ -258,6 +260,7 @@ export function Settings() {
               {msg && <div className="toast" role="status">{msg}</div>}
             </>
           )}
+          <ReminderSettings />
         </SettingsSection>
 
         <SettingsSection id="utseende" title="Utseende och ljud" open={open.utseende} onToggle={() => toggle('utseende')}>
@@ -342,6 +345,7 @@ export function Settings() {
           {dataErr && <div className="notice" role="alert">{dataErr}</div>}
           {dataMsg && <div className="toast" role="status">{dataMsg}</div>}
           <div id="anki"><AnkiExport /></div>
+          <DeviceStorage />
           {!confirmDelete ? (
             <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmDelete(true)}>Radera mitt konto…</button>
           ) : (

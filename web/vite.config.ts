@@ -10,13 +10,16 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      registerType: 'autoUpdate',
+      // 'prompt': ny version visas som "Uppdatera"-banner i stället för att ladda om sidan av sig själv (se docs/IOS.md).
+      registerType: 'prompt',
       includeAssets: ['icon.svg'],
       manifest: {
         name: 'Hueco',
         short_name: 'Hueco',
         description: 'Cloze-träning i spanska',
         lang: 'sv',
+        id: '/',
+        scope: '/',
         start_url: '/',
         display: 'standalone',
         background_color: '#111315',
@@ -30,7 +33,12 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        // Appskalet förhämtas helt så att appen startar offline från hemskärmen; API-anrop cachas aldrig (offline-kön tar hand om svar).
+        navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/audio\//],
+        cleanupOutdatedCaches: true,
+        // Push-hanterare (ADR 0013). Egen fil, så att den kan ändras utan att röra genererad kod.
+        importScripts: ['push-sw.js'],
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.startsWith('/audio/'),

@@ -16,6 +16,8 @@ import { Stats } from './screens/Stats';
 import { AboutPage } from './screens/AboutPage';
 import { useAuth } from './lib/auth';
 import { flushQueue } from './lib/queue';
+import { startAppLifecycle } from './lib/resume';
+import { UpdateBanner } from './components/UpdateBanner';
 import { loadMe } from './lib/session';
 import { applyTheme, useSettings } from './lib/settings';
 
@@ -32,14 +34,12 @@ export function App() {
     void loadMe().then(() => flushQueue());
   }, [userId]);
 
-  useEffect(() => {
-    const go = () => void flushQueue();
-    window.addEventListener('online', go);
-    return () => window.removeEventListener('online', go);
-  }, []);
+  // Återupptagning (iOS suspenderar appen): förnya inloggning, töm kön, kolla efter ny version, tysta ljud i bakgrunden.
+  useEffect(() => startAppLifecycle(), []);
 
   return (
     <BrowserRouter>
+      <UpdateBanner />
       <Routes>
         <Route path="/logga-in" element={<Login />} />
         <Route path="/glomt-losenord" element={<ForgotPassword />} />

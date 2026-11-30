@@ -83,6 +83,8 @@ builder.Services.AddScoped<LookupService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
+builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.Section));
+builder.Services.AddScoped<PushService>();
 builder.Services.AddScoped<ExplainService>();
 builder.Services.AddSingleton<ExplainGate>();
 builder.Services.Configure<ExplainOptions>(builder.Configuration.GetSection(ExplainOptions.Section));
@@ -333,8 +335,15 @@ if (!string.IsNullOrWhiteSpace(webDir) && Directory.Exists(webDir))
 {
     var files = new PhysicalFileProvider(Path.GetFullPath(webDir));
     app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
-    app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
-    app.MapFallbackToFile("index.html", new StaticFileOptions { FileProvider = files });
+    // Cache: hashade filer under /assets är oföränderliga. Skalet (index.html), service workern och manifestet måste alltid
+    // kontrolleras mot servern, annars kan iOS Safari fastna på en gammal version (en cachad sw.js eller push-sw.js uppdateras aldrig).
+    var webOptions = new StaticFileOptions
+    {
+        FileProvider = files,
+        OnPrepareResponse = c => c.Context.Response.Headers.CacheControl = PwaCache.For(c.File.Name, c.Context.Request.Path),
+    };
+    app.UseStaticFiles(webOptions);
+    app.MapFallbackToFile("index.html", webOptions);
 }
 
 app.Run();

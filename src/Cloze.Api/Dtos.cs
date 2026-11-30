@@ -283,3 +283,17 @@ public record AdminReportDto(
 public record AlternativeSuggestionDto(string Answer, int Reports);
 public record AddAlternativeRequest(string? Answer);
 public record SetDisabledRequest(bool Disabled);
+
+/// <summary>Användarens dagliga påminnelse (ADR 0013). <c>Time</c> är HH:mm i <c>TimeZone</c> (hämtas från inställningarna).</summary>
+/// <param name="PushAvailable">Är push påslaget på servern? Annars ska klienten dölja valet.</param>
+/// <param name="VapidPublicKey">Serverns publika VAPID-nyckel för webbpush, eller null om push är avstängt.</param>
+/// <param name="Devices">Antal enheter som prenumererar.</param>
+public record ReminderDto(bool Enabled, string Time, string TimeZone, string? PausedUntil, bool PushAvailable, string? VapidPublicKey, int Devices);
+
+/// <summary>Sätter påminnelsen. <c>PausedUntil</c> (ÅÅÅÅ-MM-DD) är tyst läge; utelämnad eller passerad = ingen paus.</summary>
+public record ReminderRequest(bool Enabled, string? Time, string? PausedUntil = null);
+
+/// <summary>En enhets push-prenumeration. <c>Kind</c> är webpush (standard), apns eller fcm; för de två sista är <c>Endpoint</c> enhetens token.</summary>
+public record PushSubscriptionRequest(string? Endpoint, string? P256dh, string? Auth, string? Kind = null);
+
+public record PushUnsubscribeRequest(string? Endpoint);

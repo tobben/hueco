@@ -33,6 +33,8 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<Explanation> Explanations => Set<Explanation>();
     public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<ReminderPreference> ReminderPreferences => Set<ReminderPreference>();
 
     // Läses av query-filtren och räknas om per fråga (EF behandlar det som en parameter).
     public Guid CurrentUserId => currentUser?.UserId ?? Guid.Empty;
@@ -254,6 +256,28 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.Property(x => x.WeeklyDays).HasDefaultValue(4);   // befintliga rader får veckomålet 4
             e.HasOne<User>().WithOne().HasForeignKey<AppSettings>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Accents).HasMaxLength(10).HasDefaultValue("forgiving");
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<PushSubscription>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.Endpoint).IsUnique();   // en enhet tillhör en användare i taget
+            e.HasIndex(x => x.UserId);
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.Property(x => x.Endpoint).HasMaxLength(2000);
+            e.Property(x => x.P256dh).HasMaxLength(200);
+            e.Property(x => x.Auth).HasMaxLength(100);
+            e.Property(x => x.UserAgent).HasMaxLength(200);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<ReminderPreference>(e =>
+        {
+            e.HasKey(x => x.UserId);
+            e.Property(x => x.UserId).ValueGeneratedNever();
+            e.HasOne<User>().WithOne().HasForeignKey<ReminderPreference>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.Enabled);
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
     }

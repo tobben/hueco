@@ -32,7 +32,7 @@ export function InstallHint() {
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="t">Lägg Hueco på hemskärmen</div>
         <div className="d">
-          {kind === 'ios' && <>Tryck på <b>Dela</b> (rutan med pilen uppåt) i Safari och välj <b>Lägg till på hemskärmen</b>. Då öppnas Hueco i helskärm, som en vanlig app.</>}
+          {kind === 'ios' && <>Tryck på <b>Dela</b> (rutan med pilen uppåt) i Safari och välj <b>Lägg till på hemskärmen</b>. Då öppnas Hueco i helskärm, som en vanlig app, och dina framsteg på enheten skyddas: Safari rensar annars data för sajter som inte öppnats på en vecka.</>}
           {kind === 'android' && <>Öppna webbläsarens meny (<b>⋮</b>) och välj <b>Installera app</b> eller <b>Lägg till på startskärmen</b>.</>}
           {kind === 'prompt' && <>Installera Hueco så öppnas den i helskärm, som en vanlig app, och fungerar även med dåligt nät.</>}
         </div>
