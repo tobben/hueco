@@ -81,7 +81,7 @@ public record SettingsDto(
     int MaxReviewsPerRound = 50,
     int DailyGoalPoints = 100);
 
-public record AboutSource(string Name, string Url, string License, string LicenseUrl);
+public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 
 public record AboutDto(IReadOnlyList<AboutSource> Sources);
 

@@ -311,5 +311,10 @@ Körts på riktigt i utvecklingsmiljön:
 ## Licens och attribution
 
 Meningarna kommer från [Tatoeba](https://tatoeba.org) under **CC BY 2.0 FR**. Appen visar källa, licens och författarnamn
-per mening (feedbackkortet och Om-sidan). Tatoebas egna ljudfiler används inte. Kontrollera licensen på frekvenslistan du väljer innan
-du släpper appen offentligt (E7-06). Se avsnittet *Licenser och attribution* i specen.
+per mening (feedbackkortet och Om-sidan). Tatoebas egna ljudfiler används inte.
+
+**Frekvenslistan** ([hermitdave/FrequencyWords](https://github.com/hermitdave/FrequencyWords), byggd på OpenSubtitles) har licensen
+**CC BY-SA 4.0 för innehållet** (MIT gäller bara dess kod). Den används bara för att räkna fram varje ords rang, listan i sig
+distribueras inte med appen, och den står som källa på Om-sidan. Share-alike kan i teorin sträcka sig till härledd data
+(rangtalen i databasen); det är ingen juridisk bedömning utan något som ska granskas i E11-06 innan appen släpps offentligt. Vill du
+slippa frågan kan en annan frekvenslista användas (byt `raw/es_50k.txt`). Se avsnittet *Licenser och attribution* i specen.

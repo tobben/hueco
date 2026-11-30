@@ -192,7 +192,7 @@ Clozemaster organiserar allt som **samlingar** (B). Användarskapade samlingar h
 | E7-03 | **Distraktorkvalitet**: undvik distraktorer som också är giltiga. | LLM-prompten kontrollerar det uttryckligen (finns). Mät andel och minska med en andra pass. | S | **S** | M | ⬜ |
 | E7-04 | **Kvartalsvis omkörning** utan att tappa historik. | `load` matchar på Tatoeba-id (finns). Dokumenterad rutin och test mot en ändrad exportfil. | S | **S** | S | 🟡 |
 | E7-05 | **Tatoebas ljud som alternativt spår** där licensen tillåter. | Filtrering på licens. Bara CC BY/CC BY-SA om appen delas. | S | **C** | M | ⬜ |
-| E7-06 | **Frekvenslistans licens** kontrollerad. | Listans licens dokumenterad i README innan offentlig delning. | S | **S** | S | ⬜ |
+| E7-06 | **Frekvenslistans licens** kontrollerad. | Listans licens dokumenterad i README innan offentlig delning. | S | **S** | S | ✅ 2026-11-30 CC BY-SA 4.0 (innehåll), MIT (kod). Källa på Om-sidan; share-alike för härledda rangtal till juridisk granskning (E11-06). |
 
 ---
 

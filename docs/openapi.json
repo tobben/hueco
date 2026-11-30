@@ -16,6 +16,9 @@
       "AboutSource": {
         "additionalProperties": false,
         "properties": {
+          "description": {
+            "type": "string"
+          },
           "license": {
             "type": "string"
           },

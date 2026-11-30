@@ -1822,6 +1822,7 @@ export interface components {
             sources: components["schemas"]["AboutSource"][];
         };
         AboutSource: {
+            description: string;
             license: string;
             licenseUrl: string;
             name: string;

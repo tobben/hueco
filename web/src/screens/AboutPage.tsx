@@ -5,7 +5,7 @@ import { Back } from '../components/Icons';
 import type { About } from '../lib/types';
 
 const FALLBACK: About = {
-  sources: [{ name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/' }]
+  sources: [{ name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' }]
 };
 
 export function AboutPage() {
@@ -24,8 +24,8 @@ export function AboutPage() {
           <div className="word-card" key={s.name}>
             <div className="serif" style={{ fontSize: 20, fontWeight: 600 }}>{s.name}</div>
             <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-              Meningar och översättningar från <a href={s.url} target="_blank" rel="noreferrer">{s.url.replace(/^https?:\/\//, '')}</a>, licens{' '}
-              <a href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a>. Författare anges på varje kort.
+              {s.description} <a href={s.url} target="_blank" rel="noreferrer">{s.url.replace(/^https?:\/\//, '')}</a>, licens{' '}
+              <a href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a>.
             </div>
           </div>
         ))}

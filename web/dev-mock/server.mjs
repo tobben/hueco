@@ -517,6 +517,12 @@ const server = http.createServer(async (req, res) => {
     return send(404, { error: 'Hittades inte.' });
   }
 
+  // Källor och licenser är publik information (Om-sidan visas även utloggad).
+  if (req.method === 'GET' && p === '/about') return send(200, { sources: [
+    { name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' },
+    { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är; själva listan delas inte vidare.' },
+  ] });
+
   // ----- allt annat kräver bearer -----
   const user = authed(req);
   if (!user) return send(401, { error: 'Ogiltig eller saknad token.' });
@@ -582,7 +588,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/stats') return send(200, stats(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/settings') return send(200, st.settings);
-  if (req.method === 'GET' && p === '/about') return send(200, { sources: [{ name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/' }] });
+
   if (req.method === 'PUT' && p === '/settings') {
     const b = await readBody(req);
     if (!b || typeof b.newPerDay !== 'number' || b.newPerDay < 0) return send(400, { error: 'Ogiltiga inställningar.' });

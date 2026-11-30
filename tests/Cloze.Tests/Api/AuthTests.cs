@@ -241,6 +241,24 @@ public class AuthTests
         Assert.Equal(HttpStatusCode.OK, (await Post(http, "/api/v1/auth/refresh", new { refreshToken = b.Auth.RefreshToken })).StatusCode);
     }
 
+    [Fact]
+    public async Task The_about_page_sources_are_public_and_list_every_source_with_license_and_description()
+    {
+        using var f = new ApiFactory();
+        f.EnsureDatabase();
+        var res = await f.CreateClient().GetAsync("/api/v1/about");       // utan token: attributionssidan är publik
+        Assert.Equal(HttpStatusCode.OK, res.StatusCode);
+        var sources = (await res.Content.ReadFromJsonAsync<System.Text.Json.JsonElement>()).GetProperty("sources").EnumerateArray().ToList();
+        Assert.Contains(sources, s => s.GetProperty("name").GetString() == "Tatoeba" && s.GetProperty("license").GetString()!.StartsWith("CC BY 2.0"));
+        Assert.Contains(sources, s => s.GetProperty("name").GetString()!.StartsWith("FrequencyWords") && s.GetProperty("license").GetString() == "CC BY-SA 4.0");
+        Assert.All(sources, s =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(s.GetProperty("description").GetString()));
+            Assert.StartsWith("https://", s.GetProperty("url").GetString());
+            Assert.StartsWith("https://", s.GetProperty("licenseUrl").GetString());
+        });
+    }
+
     [Theory]
     [InlineData("GET", "/api/v1/session")]
     [InlineData("POST", "/api/v1/reviews")]
@@ -249,7 +267,6 @@ public class AuthTests
     [InlineData("GET", "/api/v1/collections")]
     [InlineData("GET", "/api/v1/settings")]
     [InlineData("PUT", "/api/v1/settings")]
-    [InlineData("GET", "/api/v1/about")]
     [InlineData("GET", "/api/v1/me")]
     [InlineData("PUT", "/api/v1/me")]
     [InlineData("GET", "/api/v1/me/export")]
