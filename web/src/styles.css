@@ -112,6 +112,10 @@ h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .option { min-height: 64px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-family: 'Source Serif 4 Variable', serif; font-size: 19px; padding: 8px; }
 .option:active { border-color: var(--accent); }
+.option { position: relative; }
+/* Siffran syns bara när det finns mus (dator); på telefon är den dold. */
+.keyhint { display: none; position: absolute; top: 6px; left: 10px; font: 600 11px/1 system-ui, sans-serif; color: var(--muted, #8a8f98); }
+@media (hover: hover) and (pointer: fine) { .keyhint { display: block; } }
 .text-input { height: 56px; width: 100%; padding: 0 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-family: 'Source Serif 4 Variable', serif; font-size: 22px; outline: none; }
 .text-input.active, .text-input:focus { border: 2px solid var(--accent); padding: 0 15px; }
 .accent-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }

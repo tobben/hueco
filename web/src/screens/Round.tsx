@@ -8,6 +8,7 @@ import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousa
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
 import { deriveRating, gradeAnswer } from '../lib/grading';
 import { hasAudio, onPlayingChange, play, soundOn, stop } from '../lib/audio';
+import { choiceKeyAction } from '../lib/keys';
 import { getAuth } from '../lib/auth';
 import { ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
 import { cacheGet, cacheSet, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
@@ -72,6 +73,19 @@ function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
   const opts = card.options ?? [card.answer];
   const [playing, setPlaying] = useState(false);
   useEffect(() => onPlayingChange(setPlaying), []);
+  // Genvägar på dator: 1–4 väljer, mellanslag spelar upp, 0 visar svaret (E1-10).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const a = choiceKeyAction(e, opts.length, hasAudio(card));
+      if (!a) return;
+      e.preventDefault();
+      if (a.type === 'pick') onAnswer(opts[a.index], false);
+      else if (a.type === 'play') void play(card.audioUrl);
+      else onAnswer(null, false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [card, opts, onAnswer]);
   return (
     <>
       <Pills card={card} mode="choice" />
@@ -85,7 +99,7 @@ function ChoiceView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nul
         )}
       </div>
       <div className="options">
-        {opts.map((o) => <button key={o} className="option" onClick={() => onAnswer(o, false)}>{o}</button>)}
+        {opts.map((o, i) => <button key={o} className="option" onClick={() => onAnswer(o, false)}><span className="keyhint" aria-hidden="true">{i + 1}</span>{o}</button>)}
       </div>
       <button className="btn-text" style={{ marginTop: 14 }} onClick={() => onAnswer(null, false)}>Visa svaret</button>
     </>

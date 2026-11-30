@@ -1,0 +1,77 @@
+// Tangentbordsgenvägar i riktig Chromium (mot mocken, desktop-storlek): 1–4 väljer, 0 visar svaret, Enter går vidare,
+// siffror i skrivläget hamnar i textfältet i stället för att välja något.
+// Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-keys.cjs
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const path = require('path');
+const root = path.resolve(__dirname, '..');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const MOCK = 5293, WEB = 4293;
+const base = `http://127.0.0.1:${WEB}`;
+const children = [];
+function start(cmd, args, env) {
+  const c = spawn(cmd, args, { cwd: root, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.push(c); c.stdout.on('data', () => {}); c.stderr.on('data', () => {}); return c;
+}
+async function waitFor(url, ms = 60000) {
+  const end = Date.now() + ms;
+  while (Date.now() < end) { try { if ((await fetch(url)).status < 500) return; } catch { /* inte uppe än */ } await sleep(150); }
+  throw new Error(`startade inte: ${url}`);
+}
+let failures = 0;
+const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if (!cond) failures++; };
+
+(async () => {
+  start(process.execPath, ['dev-mock/server.mjs'], { PORT: String(MOCK), MOCK_PUBLIC_URL: base });
+  start(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(WEB), '--strictPort', '--bypass-lock'], { API_TARGET: `http://127.0.0.1:${MOCK}` });
+  await Promise.all([waitFor(`http://127.0.0.1:${MOCK}/healthz`), waitFor(base)]);
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 800 }, serviceWorkers: 'block' });
+  await ctx.addInitScript(() => localStorage.setItem('hueco.settings', JSON.stringify({ theme: 'dark', sound: false })));
+  ctx.setDefaultTimeout(8000);
+  const p = await ctx.newPage();
+  const errors = [];
+  p.on('pageerror', (e) => errors.push(e.message));
+  const reviews = [];
+  p.on('request', (r) => { if (/\/api\/v1\/reviews/.test(r.url()) && r.method() === 'POST') reviews.push(r.postData()); });
+  try {
+    await p.goto(base + '/logga-in');
+    await p.getByRole('tab', { name: 'Skapa konto' }).click();
+    await p.getByLabel('Visningsnamn').fill('Tangent');
+    await p.getByLabel('E-postadress').fill('tangent@example.com');
+    await p.getByLabel('Lösenord').fill('ett-langt-losenord');
+    await p.getByRole('button', { name: 'Skapa konto' }).click();
+    await p.waitForSelector('text=Starta runda');
+
+    await p.goto(base + '/runda/choice');
+    await p.waitForSelector('.option');
+    ok(await p.locator('.keyhint').first().isVisible(), 'sifferhintar syns på dator (mus finns)');
+    await p.keyboard.press('2');
+    await p.waitForSelector('text=/Nästa|Fortsätt/');
+    await sleep(500);
+    ok(reviews.length === 1, 'bara ett svar skickades (inga dubbletter)');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.option');
+    await p.keyboard.press('0');
+    await p.waitForSelector('text=/Nästa|Fortsätt/');
+    await sleep(300);
+    ok(reviews.length === 2 && JSON.parse(reviews[1]).answer === null, '0 visar svaret (svar null) och räknas som Again');
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.option');
+    await p.keyboard.press('9');
+    await sleep(300);
+    ok(reviews.length === 2, 'en siffra utan motsvarande alternativ gör ingenting');
+
+    await p.goto(base + '/runda/type');
+    await p.waitForSelector('input');
+    await p.keyboard.type('12 ');
+    ok((await p.locator('input').first().inputValue()) === '12 ', 'i skrivläget hamnar siffror och mellanslag i textfältet');
+    ok(reviews.length === 2, 'och inget svar skickas av att man skriver siffror');
+  } finally {
+    ok(errors.length === 0, 'inga skriptfel i webbläsaren' + (errors.length ? ': ' + errors.join(' | ') : ''));
+    await browser.close();
+    children.forEach((c) => c.kill());
+  }
+  console.log(failures ? `\n${failures} fel` : '\nAlla kontroller gick bra');
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); children.forEach((c) => c.kill()); process.exit(1); });
