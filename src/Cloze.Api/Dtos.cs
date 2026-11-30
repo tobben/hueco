@@ -92,7 +92,11 @@ public record AboutDto(IReadOnlyList<AboutSource> Sources);
 
 public record ErrorDto(string Error, string? Code = null);
 
-public record RegisterRequest(string? Email, string? Password, string? DisplayName);
+/// <summary><c>InviteCode</c> krävs i läget invite (utom för adresser i AdminEmails) och ignoreras annars. Den är en hemlighet och loggas aldrig.</summary>
+public record RegisterRequest(string? Email, string? Password, string? DisplayName, string? InviteCode = null);
+
+/// <summary>Registreringsläge: <c>open</c>, <c>invite</c> eller <c>closed</c>. Avslöjar inga koder.</summary>
+public record RegistrationDto(string Mode);
 public record LoginRequest(string? Email, string? Password);
 public record RefreshRequest(string? RefreshToken);
 public record LogoutRequest(string? RefreshToken);

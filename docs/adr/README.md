@@ -11,3 +11,4 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0004](0004-konton-och-datamodell.md) | Konton, isolering och kontrakt-först | Beslutad |
 | [0005](0005-sessioner-och-nycklar.md) | Sessioner, roller, nycklar och hastighetsgränser | Beslutad |
 | [0006](0006-kostnadsskydd-och-gränser.md) | Kostnadsskydd och gränser | Beslutad |
+| [0008](0008-registrering-och-inbjudningskoder.md) | Registrering: öppen, inbjudningskod eller stängd | Beslutad |

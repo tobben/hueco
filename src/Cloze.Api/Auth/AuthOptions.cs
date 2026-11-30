@@ -55,4 +55,16 @@ public class AuthOptions
     /// token), så en adress som tas bort härifrån förlorar admin direkt efter omstart, och en som verifieras får admin utan ny inloggning.
     /// </summary>
     public string[] AdminEmails { get; set; } = [];
+
+    /// <summary>
+    /// Vem som får skapa konto: <c>open</c> (alla), <c>invite</c> (kräver inbjudningskod) eller <c>closed</c> (ingen ny registrering).
+    /// Tomt = <c>open</c> i Development och <c>invite</c> i alla andra miljöer. Adresser i <see cref="AdminEmails"/> får alltid registrera sig.
+    /// </summary>
+    public string RegistrationMode { get; set; } = "";
+
+    /// <summary>
+    /// Giltiga inbjudningskoder i läget <c>invite</c> (<c>Auth__InviteCodes__0</c>, <c>__1</c> …). Hemligheter: aldrig i repot, aldrig i loggar.
+    /// En kod kan användas av flera. Utanför Development minst 12 tecken. Byte kräver omstart.
+    /// </summary>
+    public string[] InviteCodes { get; set; } = [];
 }

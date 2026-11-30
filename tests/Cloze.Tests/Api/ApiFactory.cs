@@ -44,6 +44,9 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
     public CapturingLoggerProvider Logs { get; } = new();
     public bool RequireVerifiedEmail { get; init; }
     public string? AdminEmail { get; init; }
+    /// <summary>Null = appens standard för miljön (open i Development, invite i Production). Se RegistrationTests.</summary>
+    public string? RegistrationMode { get; init; }
+    public string[] InviteCodes { get; init; } = [];
     public int RefreshReuseGraceSeconds { get; init; } = 10;
     public bool TrustForwardedHeaders { get; init; }
     public bool ExplainerEnabled { get; init; }
@@ -98,6 +101,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
         if (AdoptLegacyData is { } adopt) builder.UseSetting("Auth:AdoptLegacyData", adopt.ToString());
         foreach (var (key, value) in ExtraSettings) builder.UseSetting(key, value);
         if (AdminEmail is not null) builder.UseSetting("Auth:AdminEmails:0", AdminEmail);
+        if (RegistrationMode is not null) builder.UseSetting("Auth:RegistrationMode", RegistrationMode);
+        for (var i = 0; i < InviteCodes.Length; i++) builder.UseSetting($"Auth:InviteCodes:{i}", InviteCodes[i]);
         for (var i = 0; i < MediaSources.Length; i++)
             builder.UseSetting($"Security:MediaSources:{i}", MediaSources[i]);
         builder.ConfigureAppConfiguration((_, c) => c.AddInMemoryCollection(new Dictionary<string, string?>

@@ -221,7 +221,9 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | `Auth__RateLimitPerMinute` | `10` | Anrop mot `/auth/*` (utom förnyelse) per minut och IP. IPv6 räknas per /64. |
 | `Auth__RefreshRateLimitPerMinute` | `60` | Förnyelser (`/auth/refresh`) per minut och IP, egen budget |
 | `Auth__RateLimitPerEmail` | `10` | Försök mot `/login` respektive `/forgot-password` per e-postadress och 15 min (`Auth__RateLimitEmailWindowMinutes`), oavsett IP. Svar 429 med `Retry-After`. |
-| `Auth__AdminEmails__0` | tomt | Adresser som är admin. Kräver **verifierad** e-post, räknas ut vid varje anrop (kräver omstart vid ändring) |
+| `Auth__RegistrationMode` | `open` i Development, annars `invite` | Vem som får skapa konto: `open` (alla), `invite` (kräver inbjudningskod) eller `closed` (ingen ny registrering). Ogiltigt värde: API:t startar inte. Se ADR 0008. |
+| `Auth__InviteCodes__0`, `__1` … | tomt | Giltiga inbjudningskoder i läget `invite` (hemligheter: aldrig i repot eller loggar, minst 12 tecken och inga platshållare utanför Development, annars startar API:t inte). Byte kräver omstart. |
+| `Auth__AdminEmails__0` | tomt | Adresser som är admin. Kräver **verifierad** e-post, räknas ut vid varje anrop (kräver omstart vid ändring). Dessa adresser får också alltid registrera sig utan inbjudningskod (så skapas den första administratören). |
 | `Auth__AdoptLegacyData` | `false` | **Engångsåtgärd vid uppgradering:** första kontot övertar data från före konton. Se nedan. |
 | `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion, och där startar bara `smtp`** (`log` skriver länkar för verifiering och återställning i loggen). |
 | `Email__AllowLogProviderInProduction` | `false` | Tillåter `log` i produktion, uttryckligen och bara för prov |
@@ -242,6 +244,9 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 * **Inloggning:** e-post och lösenord (minst 10 tecken, hashas med ASP.NET Identity). Access-token (JWT, 60 min) och en **roterande
   refresh-token** (30 dagar). Återanvänds en gammal refresh-token, tolkas det som stöld och hela sessionsfamiljen återkallas.
   Samma flöde fungerar för PWA och en framtida native-app (inga cookies).
+* **Registrering:** i produktion är den **stängd med inbjudningskod som standard** (`Auth__RegistrationMode=invite`; i Development `open`). Koderna ligger i miljövariabler, jämförs i konstant tid, och kontrollen sker
+  före kontrollen av om e-postadressen finns, så att ingen kan ta reda på vilka adresser som är registrerade. `closed` stänger helt. Adresser i `Auth__AdminEmails` får alltid registrera sig (utan kod). Se ADR 0008 och
+  `docs/DEPLOY.md` (hur du skapar första administratören och delar ut koder).
 * **Isolering:** `Card`, `ReviewLog` och inställningar filtreras automatiskt på den inloggade användaren i databaslagret, så en
   glömd `Where` kan inte läcka någon annans data. Det testas för varje endpoint.
 * **Verifierat end-to-end:** riktig Chromium mot det riktiga API:t och Postgres: registrera, spela, statistik, radera med fel och rätt lösenord, utan konsolfel eller serverfel.

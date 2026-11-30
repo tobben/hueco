@@ -1,6 +1,7 @@
 import { clearAuth, getActiveCourseId, getAuth, setTokens } from './lib/auth';
 import { EMAIL_NOT_VERIFIED, markEmailBlocked } from './lib/gate';
 import { getSettings } from './lib/settings';
+import { cleanInviteCode, parseMode, registerErrorMessage, type RegistrationMode } from './lib/registration';
 import type { components } from './api/schema';
 import type {
   About,
@@ -185,11 +186,30 @@ function course(first: boolean): string {
 
 export const api = {
   // --- konto ---
-  register: (email: string, password: string, displayName: string) =>
-    open('/auth/register', { email, password, displayName } satisfies Schemas['RegisterRequest'], {
-      409: 'Det finns redan ett konto med den e-postadressen.',
-      400: 'Kontrollera e-postadressen och välj ett lösenord på minst 10 tecken.'
-    }),
+  register: async (email: string, password: string, displayName: string, inviteCode?: string) => {
+    try {
+      return await open('/auth/register', { email, password, displayName, inviteCode: cleanInviteCode(inviteCode ?? '') } satisfies Schemas['RegisterRequest'], {
+        409: 'Det finns redan ett konto med den e-postadressen.',
+        400: 'Kontrollera e-postadressen och välj ett lösenord på minst 10 tecken.'
+      });
+    } catch (e) {
+      // 403 med kod: begriplig svenska i stället för serverns text. Koden själv skrivs aldrig i något fel eller någon logg.
+      if (e instanceof ApiError && e.status === 403) {
+        const msg = registerErrorMessage(e.code);
+        if (msg) e.message = msg;
+      }
+      throw e;
+    }
+  },
+  /** Vem som får skapa konto. Anonymt och utan koder. Går det inte att läsa räknas det som öppet: servern avgör ändå vid registreringen. */
+  registrationMode: async (): Promise<RegistrationMode> => {
+    try {
+      const res = await rawFetch(`${V1}/auth/registration`, { method: 'GET' }, '');
+      return res.ok ? parseMode(await res.json()) : 'open';
+    } catch {
+      return 'open';
+    }
+  },
   login: (email: string, password: string) =>
     open('/auth/login', { email, password } satisfies Schemas['LoginRequest'], { 401: 'Fel e-postadress eller lösenord.' }),
   /** Återkallar refresh-token på servern. Misslyckas det (offline) loggas man ändå ut lokalt av anroparen. */

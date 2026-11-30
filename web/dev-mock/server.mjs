@@ -5,6 +5,8 @@
 //   MOCK_ACCESS_TTL_MS=N  access-tokens gäller N ms (standard 3 600 000). Kort värde visar förnyelsen i appen.
 //   MOCK_REQUIRE_VERIFIED=1  obekräftad e-post får bara GET /me, /auth/* och /me/change-* (annars 403, code email_not_verified)
 //   MOCK_EMAIL_THROTTLE_MS=N  minsta tid mellan två mejl av samma sort till samma användare (standard 60 000, som servern)
+//   MOCK_REGISTRATION=open|invite|closed  vem som får registrera sig (standard open, som Development). MOCK_INVITE_CODE=...  koden i läget invite
+//                         (standard mock-inbjudan-2026). Adressen MOCK_ADMIN_EMAIL får alltid registrera sig, som AdminEmails på servern.
 //   MOCK_PUBLIC_URL=...   bas för länkarna i mejlen (standard http://localhost:4173)
 // Mejl skrivs i konsolen och finns dev-only på GET /__mock/mails?to=<epost> (DELETE rensar). POST /__mock/advance {ms} flyttar
 // mockens klocka framåt (för token-utgång).
@@ -118,6 +120,9 @@ const explainCache = new Set();    // `${språk}:${clozeId}`
 /** Styrs via POST /__mock/explain så att tester kan simulera av, fel och dagsgräns. */
 const explainCtl = { enabled: process.env.MOCK_EXPLAIN !== 'off', fail: false, dailyLimit: 30 };
 const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowerCase();
+const REGISTRATION = process.env.MOCK_REGISTRATION ?? 'open';
+if (!['open', 'invite', 'closed'].includes(REGISTRATION)) throw new Error(`MOCK_REGISTRATION måste vara open, invite eller closed (fick ${REGISTRATION})`);
+const INVITE_CODE = process.env.MOCK_INVITE_CODE ?? 'mock-inbjudan-2026';
 const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other'];
 const visible = (c, state) => !disabledClozes.has(c.clozeId) && !state.hidden.has(c.clozeId);
 const explainLeft = (state) => {
@@ -492,6 +497,9 @@ const server = http.createServer(async (req, res) => {
   if (!path.startsWith(V1 + '/')) return send(404, { error: 'Hittades inte.' });
   const p = path.slice(V1.length);
 
+  // ----- vem som får registrera sig (anonymt, som servern; avslöjar aldrig koden) -----
+  if (p === '/auth/registration' && req.method === 'GET') return send(200, { mode: REGISTRATION });
+
   // ----- auth (ingen token) -----
   if (p.startsWith('/auth/')) {
     const b = await readBody(req);
@@ -500,6 +508,11 @@ const server = http.createServer(async (req, res) => {
 
     if (p === '/auth/register') {
       const email = String(b.email ?? '').trim().toLowerCase();
+      // Som servern: läget och koden kontrolleras FÖRST, före validering och före uppslaget av adressen (ingen kontouppräkning).
+      if (REGISTRATION !== 'open' && email !== ADMIN_EMAIL) {
+        if (REGISTRATION === 'closed') return send(403, { error: 'Registreringen är stängd.', code: 'registration_closed' });
+        if (String(b.inviteCode ?? '').trim() !== INVITE_CODE) return send(403, { error: 'Registreringen kräver en inbjudningskod', code: 'invite_required' });
+      }
       if (!EMAIL.test(email) || String(b.password ?? '').length < MIN_PASSWORD) return send(400, { error: `Ogiltig e-post eller lösenord (minst ${MIN_PASSWORD} tecken).` });
       if (byEmail.has(email)) return send(409, { error: 'E-posten används redan.' });
       const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: email === ADMIN_EMAIL ? 'admin' : 'user', emailVerifiedAt: null, state: newState() };

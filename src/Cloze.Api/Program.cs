@@ -36,6 +36,9 @@ else if (SecretPolicy.CheckSigningKey(auth.SigningKey, isDevelopment) is { } key
     // Utanför Development vägras också kända platshållare och nycklar med låg entropi: en nyckel som står i en exempelfil är publik.
     throw new InvalidOperationException(keyError);
 }
+// Ogiltigt registreringsläge, eller en svag inbjudningskod utanför Development: API:t startar inte (felet nämner aldrig själva koden).
+if (RegistrationPolicy.Validate(auth, isDevelopment) is { } registrationError)
+    throw new InvalidOperationException(registrationError);
 if (SecretPolicy.CheckDatabasePassword(builder.Configuration.GetConnectionString("Cloze"), isDevelopment) is { } dbError)
     throw new InvalidOperationException(dbError);
 
@@ -51,6 +54,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<BackgroundJobs>())
 builder.Services.AddSingleton<EmailThrottle>();
 builder.Services.AddSingleton<TokenService>();
 builder.Services.Configure<SecurityOptions>(builder.Configuration.GetSection(SecurityOptions.Section));
+builder.Services.AddSingleton<RegistrationGate>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<AccountService>();
 builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailOptions.Section));

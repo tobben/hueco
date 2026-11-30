@@ -52,9 +52,20 @@ public static class SecretPolicy
         return null;
     }
 
-    private static bool LowEntropy(string key)
+    /// <summary>
+    /// För inbjudningskoder (kortare och mindre varierade än signeringsnyckeln): sant om koden innehåller en känd platshållare, har färre än
+    /// 6 olika tecken eller består av ett upprepat block. Längdkravet kontrolleras av anroparen.
+    /// </summary>
+    public static bool IsPlaceholderOrWeak(string code)
     {
-        if (key.Distinct().Count() < 16) return true;
+        var lower = code.ToLowerInvariant();
+        return PlaceholderParts.Any(lower.Contains) || code.Distinct().Count() < 6 || Repeats(code);
+    }
+
+    private static bool LowEntropy(string key) => key.Distinct().Count() < 16 || Repeats(key);
+
+    private static bool Repeats(string key)
+    {
         // Ett kort block som upprepas (abcabcabc..., 0123456789 0123456789 ...) ger bara skenbar längd.
         for (var period = 1; period <= key.Length / 2; period++)
         {

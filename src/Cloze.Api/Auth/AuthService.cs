@@ -16,13 +16,16 @@ public abstract record AuthOutcome
     public sealed record Invalid(string Error) : AuthOutcome;
     public sealed record Conflict(string Error) : AuthOutcome;
     public sealed record Unauthorized : AuthOutcome;
+    /// <summary>Registreringen nekades (inbjudningskod saknas eller är fel, eller registreringen är stängd).</summary>
+    public sealed record RegistrationDenied(RegistrationDenial Reason) : AuthOutcome;
 }
 
 public class AuthService(
     ClozeDb db,
     TokenService tokens,
     IOptions<AuthOptions> options,
-    TimeProvider clock)
+    TimeProvider clock,
+    RegistrationGate registration)
 {
     private readonly AuthOptions _o = options.Value;
     public static string? ValidateEmail(string? email)
@@ -33,8 +36,15 @@ public class AuthService(
         return null;
     }
 
-    public async Task<AuthOutcome> RegisterAsync(string? email, string? password, string? displayName, CancellationToken ct)
+    public async Task<AuthOutcome> RegisterAsync(string? email, string? password, string? displayName, string? inviteCode, CancellationToken ct)
     {
+        // FÖRST av allt: kontrollen av kod och läge sker före all validering och före uppslaget av adressen. Annars kunde den som saknar kod
+        // ta reda på vilka adresser som är registrerade (409 mot 403), och svarstiden skiljer sig inte åt mellan känd och okänd adress.
+        if (registration.Check(email, inviteCode) is { } denied) return new AuthOutcome.RegistrationDenied(denied);
+
+        var (shownName, nameError) = DisplayNames.Normalize(displayName);
+        if (nameError is not null) return new AuthOutcome.Invalid(nameError);
+        displayName = shownName;
         if (ValidateEmail(email) is { } emailError) return new AuthOutcome.Invalid(emailError);
         if (Passwords.Validate(password, _o.MinPasswordLength, email) is { } passwordError) return new AuthOutcome.Invalid(passwordError);
 

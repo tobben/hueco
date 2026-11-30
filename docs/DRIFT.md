@@ -27,7 +27,8 @@ docker compose up -d --build
   världsläsbar ljudmapp startar och serverar PWA, `/healthz` och ljud.
   **Inte provat här:** `docker build` och `docker compose up` (Docker-daemon saknades), och e-postleverans mot en riktig SMTP-server. Själva bygget och starten som `app` i containern är
   **inte provkörda**. Prova `docker compose up -d --build` och `docker compose logs api` innan du litar på den. Se `docs/DEPLOY.md`, avsnitt 9.
-* Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se`, starta om, registrera dig med den adressen och **bekräfta e-postadressen** (utan verifiering ingen admin). Rollen räknas ut vid varje anrop: ingen ny inloggning behövs, och en adress du tar bort ur listan förlorar admin vid nästa omstart.
+* **Registrering:** utanför Development är registreringen stängd med inbjudningskod som standard (`HUECO_REGISTRATION_MODE=invite`, koder i `HUECO_INVITE_CODE`). `docker-compose.yml` (lokal utveckling) sätter `open` som standard så att du kan skapa konton på din egen dator. Se `docs/DEPLOY.md` avsnitt 3 och ADR 0008.
+* Skapa en administratör: sätt `Auth__AdminEmails__0=din@adress.se`, starta om, registrera dig med den adressen (utan inbjudningskod även i läget `invite`) och **bekräfta e-postadressen** (utan verifiering ingen admin). Rollen räknas ut vid varje anrop: ingen ny inloggning behövs, och en adress du tar bort ur listan förlorar admin vid nästa omstart.
 * **Äldre databas med data från före konton:** sätt `Auth__AdoptLegacyData=true`, starta, registrera ditt konto (du övertar datan) och **ta bort flaggan igen** och starta om. Standard är av, så att en främling inte kan hinna före dig.
 
 ## 2. Innehåll (import)
@@ -88,7 +89,7 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 ## 7. Kostnadsskydd och gränser
 
 * **AI-förklaringar:** `EXPLAIN_DAILY_LIMIT` (per användare och dygn, standard 30), `EXPLAIN_GLOBAL_DAILY_LIMIT` (alla användare, rullande 24 timmar, standard 1000)
-  och `EXPLAIN_MAX_CONCURRENT` (samtidiga leverantörsanrop, standard 4). Den globala gränsen är ditt tak för kostnaden: sänk den om du öppnar registreringen.
+  och `EXPLAIN_MAX_CONCURRENT` (samtidiga leverantörsanrop, standard 4). Den globala gränsen är ditt tak för kostnaden: sänk den om du släpper in fler (registreringen är som standard stängd med inbjudningskod, se avsnitt 1).
   Användarna måste ha bekräftat sin e-post för att kunna skapa nya förklaringar. Kvoten reserveras före anropet som en rad i `LlmUsages`; en rad som blev kvar
   efter en krasch räknas som använd (försiktigt). Kostnad per dygn: `select count(*), sum("InputTokens"), sum("OutputTokens") from "LlmUsages" where "Kind"='explain' and "At" > now() - interval '24 hours';`
 * **Skrivande anrop:** `HUECO_USER_RATE_LIMIT` (standard 120 per minut och användare). Appens offlinekö väntar `Retry-After` och försöker igen, så en gräns
@@ -101,6 +102,8 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 * **Fler fel (certifikat, 502, mejl, NAS):** se `docs/DEPLOY.md`, avsnitt 8.
 * **Återställningsmejl kommer inte:** SMTP-uppgifterna är fel (eller `EMAIL_ALLOW_LOG_IN_PRODUCTION=true` med `log`: länkarna hamnar då i API-loggen, `docker compose logs api`). Fel vid sändning loggas men visas aldrig för användaren.
 * **`API:t startar inte i produktion`:** `Auth__SigningKey` saknas, är kortare än 32 tecken, är en känd platshållare eller har låg entropi (skapa en med `openssl rand -base64 48`); databaslösenordet är en platshållare (`cloze`, `postgres`, `byt-mig`); `Email__Provider` saknas; eller `Email__Provider` är `log` utan `Email__AllowLogProviderInProduction=true`. Allt med avsikt.
+* **Användare säger att de inte kan skapa konto (`invite_required` / `registration_closed`):** läget är `invite` eller `closed` (`HUECO_REGISTRATION_MODE`). Kontrollera att de fått rätt kod och att koden i `.env` inte har fått blanksteg eller citattecken. Byte av kod kräver `docker compose up -d`.
+* **API:t startar inte och nämner `Auth:RegistrationMode` eller `Auth:InviteCodes`:** läget är något annat än `open`, `invite` eller `closed`, eller en kod är kortare än 12 tecken eller en känd platshållare. Texten anger vilken plats (index), aldrig själva koden.
 * **Användare får 429 på svar:** `Security__UserRateLimitPerMinute` är satt för lågt. Svaret har `Retry-After`.
 * **Förklaring ger 403 `email_not_verified`:** användaren har inte bekräftat sin e-post (krävs för förklaringar). `429 busy` / `global_limit_reached`: se avsnitt 7.
 * **Inloggning ger 429 för en enskild adress:** högst 10 försök per adress och 15 minuter (`Retry-After` anger hur länge). Gränsen ligger i minnet och nollställs vid omstart.
@@ -115,7 +118,7 @@ Migrationer körs vid uppstart. Går något fel: återställ kopian och starta f
 - [ ] `docker compose up -d --build` provat så att containern startar som icke-root och når ljudmappen.
 - [ ] TLS bakom Caddy (`docker-compose.prod.yml`), port 8080 och Postgres inte exponerade, och `./scripts/smoke.sh https://din.domän` grönt.
 - [ ] Backup körs (tjänsten `backup` är *healthy*), en kopia ligger **off-site** och återställning är provad med `--verify`.
-- [ ] Du har bestämt hur registreringen ska hanteras: den är öppen för alla som hittar adressen (det finns ännu ingen stängningsinställning).
+- [ ] Registreringen är `invite` (standard på servern) eller `closed`, inte `open`. Inbjudningskoden är slumpad (minst 12 tecken), delas bara via säker kanal, och du vet hur du byter den (`docs/DEPLOY.md`, avsnitt 3).
 - [ ] Licenser granskade: Tatoeba CC BY 2.0 FR (attribution finns i appen), frekvenslistan, ev. TTS-ljud (backlog D9, E7-06).
 - [ ] Integritetspolicy och villkor på plats, juridiskt granskade (E11-06).
 - [ ] CSP provad i riktig webbläsare med din riktiga domän och ljud-CDN (konsolen ska vara tom).
