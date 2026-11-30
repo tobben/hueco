@@ -49,7 +49,7 @@ public class AnkiExportService(ClozeDb db, IOptions<SecurityOptions> security)
                 q = q.Where(z => db.Cards.Any(c => c.ClozeId == z.Id && c.Reps >= 2));
                 break;
             case AnkiScope.Collection:
-                q = q.Where(z => z.Collection == collection);
+                q = collection == MyWordsService.Slug ? MyWordsService.OfMyWords(q, db, courseId) : q.Where(z => z.Collection == collection);
                 break;
         }
         return scope == AnkiScope.Hard

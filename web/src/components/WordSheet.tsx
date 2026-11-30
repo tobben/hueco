@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Close } from './Icons';
+import { SaveWord } from './SaveWord';
 import { inflectionText, lookupErrorMessage, lookupWord, posLine, rankText, type LookupResult } from '../lib/lookup';
 import { lookupKey, wiktionaryUrl } from '../lib/words';
 import type { Lookup } from '../lib/types';
@@ -12,7 +13,7 @@ type State = { phase: 'loading' } | { phase: 'done'; result: LookupResult } | { 
  * och fokus går tillbaka till ordet man tryckte på. Resten av sidan (#root) görs `inert` medan arket är öppet, så att skärmläsare
  * och tangentbord inte hamnar bakom det. Arket renderas i en portal i `body`, utanför #root.
  */
-export function WordSheet({ word, onClose }: { word: string; onClose: () => void }) {
+export function WordSheet({ word, clozeId, onClose }: { word: string; clozeId?: number; onClose: () => void }) {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
   const panel = useRef<HTMLDivElement>(null);
@@ -86,6 +87,7 @@ export function WordSheet({ word, onClose }: { word: string; onClose: () => void
             <p data-testid="sheet-unknown">Det här ordet finns inte i ordboken. Det kan vara ett namn eller en ovanlig böjning.</p>
           )}
           {state.phase === 'done' && state.result.kind === 'found' && <Entry r={state.result.data} />}
+          {state.phase === 'done' && state.result.kind === 'found' && <SaveWord lemma={state.result.data.lemma} word={key} clozeId={clozeId} />}
         </div>
 
         <div className="sheet-foot">

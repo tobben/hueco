@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth, VERIFY_GATE_PATH } from './components/RequireAuth';
 import { Collections } from './screens/Collections';
 import { Home } from './screens/Home';
+import { MyWords } from './screens/MyWords';
 import { Login } from './screens/Login';
 import { ForgotPassword } from './screens/ForgotPassword';
 import { ResetPassword } from './screens/ResetPassword';
@@ -50,6 +51,7 @@ export function App() {
         <Route path="/om" element={<AboutPage />} />
         <Route path="/" element={guard(<Home />)} />
         <Route path="/samlingar" element={guard(<Collections />)} />
+        <Route path="/mina-ord" element={guard(<MyWords />)} />
         <Route path="/statistik" element={guard(<Stats />)} />
         <Route path="/runda/:mode" element={guard(<Round />)} />
         <Route path="/admin/rapporter" element={guard(<AdminReports />)} />

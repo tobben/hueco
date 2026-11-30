@@ -35,6 +35,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<AppSettings> Settings => Set<AppSettings>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<ReminderPreference> ReminderPreferences => Set<ReminderPreference>();
+    public DbSet<UserWord> UserWords => Set<UserWord>();
 
     // Läses av query-filtren och räknas om per fråga (EF behandlar det som en parameter).
     public Guid CurrentUserId => currentUser?.UserId ?? Guid.Empty;
@@ -278,6 +279,16 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.Property(x => x.UserId).ValueGeneratedNever();
             e.HasOne<User>().WithOne().HasForeignKey<ReminderPreference>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => x.Enabled);
+            e.HasQueryFilter(x => x.UserId == CurrentUserId);
+        });
+
+        b.Entity<UserWord>(e =>
+        {
+            e.HasKey(x => new { x.UserId, x.CourseId, x.Lemma });
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Course>().WithMany().HasForeignKey(x => x.CourseId);
+            e.Property(x => x.Lemma).HasMaxLength(60);
+            e.Property(x => x.Form).HasMaxLength(64);
             e.HasQueryFilter(x => x.UserId == CurrentUserId);
         });
     }

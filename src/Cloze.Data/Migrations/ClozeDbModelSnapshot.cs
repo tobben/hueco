@@ -820,6 +820,36 @@ namespace Cloze.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Cloze.Data.UserWord", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Lemma")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Form")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("SavedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<long?>("SourceClozeId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("UserId", "CourseId", "Lemma");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("UserWords");
+                });
+
             modelBuilder.Entity("Cloze.Data.Word", b =>
                 {
                     b.Property<int>("Id")
@@ -1114,6 +1144,21 @@ namespace Cloze.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Course");
+                });
+
+            modelBuilder.Entity("Cloze.Data.UserWord", b =>
+                {
+                    b.HasOne("Cloze.Data.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Cloze.Data.Word", b =>

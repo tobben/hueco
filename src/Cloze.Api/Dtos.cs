@@ -226,11 +226,17 @@ public record ExportDto(
     IReadOnlyList<long> HiddenClozeIds,
     IReadOnlyList<ExportReportDto> Reports,
     IReadOnlyList<PlacementResultDto> PlacementResults,
-    IReadOnlyList<ExportUsageDto> LlmUsage);
+    IReadOnlyList<ExportUsageDto> LlmUsage,
+    IReadOnlyList<ExportWordDto> Words);
 
 public record ExportNoteDto(long ClozeId, string Text, DateTime UpdatedAt);
 public record ExportReportDto(long ClozeId, string Reason, string? Comment, DateTime CreatedAt, bool Resolved);
+public record ExportWordDto(int CourseId, string Lemma, string Form, DateTime SavedAt, long? SourceClozeId);
 public record ExportUsageDto(string Kind, DateTime At, int InputTokens, int OutputTokens);
+
+/// <summary>Ett sparat ord (ADR 0014). <c>Sentences</c> är antalet meningar i Mina ord som har ordet som lucka (0 = inga ännu).</summary>
+public record UserWordDto(string Lemma, string Form, string PartOfSpeech, IReadOnlyList<string> Glosses, DateTime SavedAt, int Sentences, long? SourceClozeId);
+public record UserWordsDto(IReadOnlyList<UserWordDto> Words, int Max);
 
 public record HealthDto(string Status);
 

@@ -43,7 +43,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
     private async Task<List<Row>> HardCardsAsync(PlayMode mode, string? collection, int courseId, int size, bool needAudio, CancellationToken ct)
     {
         var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2 && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
-        if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
+        q = InCollection(q, collection, courseId);
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return await q.OrderByDescending(c => c.Difficulty).ThenByDescending(c => c.Lapses).ThenBy(c => c.ClozeId)
             .Take(size)
@@ -81,7 +81,9 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
 
         var newTake = Math.Min(size - due.Count, counts.NewRemaining);
         var fresh = new List<Row>();
-        if (newTake > 0)
+        if (newTake > 0 && collection == MyWordsService.Slug)
+            fresh.AddRange(await MyWordCandidatesAsync(newTake, needAudio, courseId, startRank, ct));
+        else if (newTake > 0)
         {
             // Hämta lite fler än vi behöver så att samma lemma inte dyker upp två gånger i en runda.
             var candidates = await NewQuery(collection, needAudio, courseId, startRank)
@@ -115,17 +117,47 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
     private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
     {
         var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
-        if (!string.IsNullOrEmpty(collection)) q = q.Where(c => c.Cloze.Collection == collection);
+        q = InCollection(q, collection, courseId);
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return q;
+    }
+
+    /// <summary>Korten i en samling. "mina-ord" är virtuell: kort på luckor vars lemma användaren sparat (ADR 0014).</summary>
+    private IQueryable<Card> InCollection(IQueryable<Card> q, string? collection, int courseId)
+    {
+        if (string.IsNullOrEmpty(collection)) return q;
+        if (collection != MyWordsService.Slug) return q.Where(c => c.Cloze.Collection == collection);
+        return q.Where(c => c.Cloze.GrammarTag == null && db.UserWords.Any(w => w.CourseId == courseId && w.Lemma == c.Cloze.Word.Lemma));
+    }
+
+    /// <summary>
+    /// Nya kort för "Mina ord": korta meningar först (lättast att läsa), en runda över de sparade orden så att alla får lika stor plats, och
+    /// samma mening aldrig två gånger (den kan ligga i flera frekvenssamlingar). Ett ord får flera meningar om rundan är längre än antalet ord.
+    /// </summary>
+    private async Task<List<Row>> MyWordCandidatesAsync(int take, bool needAudio, int courseId, int startRank, CancellationToken ct)
+    {
+        var picks = await NewQuery(MyWordsService.Slug, needAudio, courseId, startRank)
+            .OrderBy(z => z.Sentence.Text.Length).ThenBy(z => z.Rank).ThenBy(z => z.Id)
+            .Take(2000).Select(z => new { z.Id, z.SentenceId, z.WordId, z.Word.Lemma }).ToListAsync(ct);
+        var byLemma = picks.GroupBy(p => p.Lemma).Select(g => g.DistinctBy(p => (p.SentenceId, p.WordId)).ToList()).OrderBy(l => picks.IndexOf(l[0])).ToList();
+        var ids = new List<long>();
+        for (var i = 0; ids.Count < take && byLemma.Any(l => i < l.Count); i++)
+            foreach (var l in byLemma) if (i < l.Count && ids.Count < take) ids.Add(l[i].Id);
+        var rows = await db.Clozes.Where(z => ids.Contains(z.Id))
+            .Select(z => new Row(z, z.Sentence, z.Word, 0, true, CardState.New, 0, db.CardNotes.Where(n => n.ClozeId == z.Id).Select(n => n.Text).FirstOrDefault()))
+            .ToListAsync(ct);
+        return ids.Select(id => rows.First(r => r.Cloze.Id == id)).ToList();
     }
 
     private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId, int startRank)
     {
         // Startrangen (placeringstestet) gäller ordförrådet, inte grammatiken: att man kan ordet "entrar" betyder inte att man kan pretéritum.
         // Nya grammatikkort kommer bara när man tränar ett spår (samling vald); den vanliga rundan är fortfarande frekvensordningen.
-        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && (z.GrammarTag != null || z.Rank >= startRank) && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
-        q = !string.IsNullOrEmpty(collection) ? q.Where(z => z.Collection == collection) : q.Where(z => z.GrammarTag == null);
+        var mine = collection == MyWordsService.Slug;
+        // Mina ord väljer ord, inte frekvensnivå: placeringstestets startrang gäller inte (ett sparat ord är sparat för att användaren vill träna det).
+        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && (mine || z.GrammarTag != null || z.Rank >= startRank) && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
+        q = mine ? MyWordsService.OfMyWords(q, db, courseId)
+            : !string.IsNullOrEmpty(collection) ? q.Where(z => z.Collection == collection) : q.Where(z => z.GrammarTag == null);
         if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);
         return q;
     }

@@ -47,6 +47,7 @@ Gör varje punkt både i Safari och i appen installerad på hemskärmen (Dela, L
 13. **VoiceOver (trippelklick/Inställningar):** rundan läses i ordningen stäng-knapp, förlopp ("Kort 3 av 10"), meningen (luckan som "lucka", aldrig facit), översättning, fältet "Ditt svar", specialtecken ("Infoga á"), Svara. Efter svar läses resultatet upp och fokus ligger på det; Fortsätt flyttar fokus till nästa mening. Ordknapparna läses som knappar. Rotorn "Landmärken" hittar huvudområdet och menyn.
 14. **Kontrast:** läs hela appen i starkt solljus/låg ljusstyrka i både mörkt och ljust läge; testa Hjälpmedel, Öka kontrast och Inverterade färger.
 15. **Offline:** flygplansläge, öppna appen från hemskärmen: startar och spelar en hämtad runda.
+16. **Mina ord (ADR 0014):** tryck på ett ord efter ett svar, "Spara ord" syns ovanför hemindikatorn och går att nå med tummen; VoiceOver läser upp "vivir är sparat i Mina ord". Samlingar, Mina ord: "Träna dessa ord" och "Ta bort vivir" läses som knappar, inget kräver svep, och listan ryms utan sidscroll på en iPhone SE.
 
 Rapportera avvikelser med iOS-version, enhet, Safari/hemskärm och en skärminspelning.
 
