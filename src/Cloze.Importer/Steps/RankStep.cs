@@ -14,14 +14,24 @@ public static class RankStep
     /// <param name="formLemmas">Ordform -> lemma. Former som saknas räknas som sitt eget lemma.</param>
     public static Dictionary<string, int> Rank(IEnumerable<string> frequencyLines, IReadOnlyDictionary<string, string> formLemmas)
     {
-        var counts = new Dictionary<string, long>();
+        var entries = new List<(string Form, long Count)>();
         foreach (var line in frequencyLines)
         {
             var parts = line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
             if (parts.Length < 2 || !long.TryParse(parts[1], out var n)) continue;
             var form = parts[0].ToLowerInvariant();
             if (!form.All(char.IsLetter)) continue; // siffror, skiljetecken, ord med bindestreck
-            var lemma = formLemmas.TryGetValue(form, out var l) && l.Length > 0 ? l : form;
+            entries.Add((form, n));
+        }
+
+        // Ett lemma måste självt vara ett belagt ord i listan. spaCy lemmatiserar ibland imperativ med pronomen till ord som inte finns
+        // ("olvídalo" -> "olvídalir", "dijiste" -> "dijistar"); de formerna räknas då som sitt eget lemma i stället för att ge
+        // luckor med ett påhittat grundord.
+        var attested = entries.Select(e => e.Form).ToHashSet();
+        var counts = new Dictionary<string, long>();
+        foreach (var (form, n) in entries)
+        {
+            var lemma = formLemmas.TryGetValue(form, out var l) && l.Length > 0 && attested.Contains(l) ? l : form;
             counts[lemma] = counts.GetValueOrDefault(lemma) + n;
         }
 

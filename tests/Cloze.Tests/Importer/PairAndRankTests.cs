@@ -87,6 +87,20 @@ public class RankStepTests
     }
 
     [Fact]
+    public void A_lemma_that_is_not_an_attested_word_is_never_used_the_form_ranks_as_itself()
+    {
+        // spaCy-fel: "olvídalo" -> "olvídalir" finns inte i listan, så formen rankas som sig själv och skräplemmat får ingen rank.
+        var lines = new[] { "olvídalo 300", "olvidar 200", "olvidé 50" };
+        var forms = new Dictionary<string, string> { ["olvídalo"] = "olvídalir", ["olvidé"] = "olvidar" };
+
+        var ranks = RankStep.Rank(lines, forms);
+
+        Assert.False(ranks.ContainsKey("olvídalir"));
+        Assert.Equal(1, ranks["olvídalo"]);
+        Assert.Equal(2, ranks["olvidar"]);   // 200 + 50
+    }
+
+    [Fact]
     public void Rank_ignores_numbers_punctuation_and_malformed_lines()
     {
         var ranks = RankStep.Rank(["2018 500", "ok-ish 400", "hola 100", "sinantal", "mal xyz"], new Dictionary<string, string>());

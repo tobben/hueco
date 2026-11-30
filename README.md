@@ -11,7 +11,7 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 | **Plattform** | PWA som installeras på hemskärmen. Byggs så att den kan paketeras som iOS/Android-app (Capacitor) utan omskrivning. |
 | **Betalning** | Ingen nu. Arkitekturen förbereds för en betalmodell senare (epic 12). |
 | **Språk** | Spanska (es) med engelska (en) som stödspråk. Datamodellen görs språkneutral. |
-| **Status** | MVP byggd med konton, versionerat API och PWA. Provad mot riktig Postgres och med syntetisk data. Ännu inte körd på riktig Tatoeba-data eller med riktigt ljud (ljud är valfritt). |
+| **Status** | MVP byggd med konton, versionerat API och PWA. Provad mot riktig Postgres. Importkedjan är körd på 133 861 riktiga Tatoeba-par (via GitHub-utdraget, 10 000 luckor utan LLM-granskning) och API:et håller under 100 ms (p95) på den datamängden. Ännu inte provad med LLM-granskade luckor eller riktigt ljud (ljud är valfritt). |
 | **Nästa steg** | Sprint 0 är nästan klar (konton, `/api/v1`, plattformsadapter). Kvar: typer från OpenAPI, CI på GitHub, hosting. Sedan riktig data (sprint 1). Se [`docs/BACKLOG.md`](docs/BACKLOG.md). |
 
 ## Dokument
@@ -171,6 +171,20 @@ en CDN: sätt `AZURE_STORAGE_CONNECTION_STRING` och ange `--blob-container` och 
 (`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm`. `--no-llm` ger alla meningar
 betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalitetskontroll.
 
+**Riktiga meningar när tatoeba.org inte går att nå:** [doozan/spanish_data](https://github.com/doozan/spanish_data) på GitHub har ett
+utdrag av Tatoeba (cirka 160 000 engelska–spanska par, CC BY 2.0 FR, med Tatoeba-id och författare). Konvertera det och kör resten av kedjan:
+
+```bash
+mkdir -p work/raw && cd work
+curl -L -o sentences.tsv https://raw.githubusercontent.com/doozan/spanish_data/master/sentences.tsv
+curl -L -o raw/es_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt
+python3 -I ../scripts/pairs-from-doozan.py sentences.tsv pairs.jsonl     # behåller spanska författare med nivå 5–6
+cd .. && for step in lemmatize rank cloze "filter --no-llm" load; do dotnet run --project src/Cloze.Importer -c Release -- $step --work work --connection "..."; done
+```
+
+`cloze` väljer ut de bästa 10 000 luckorna (högst två per ord, korta meningar, vanligaste orden först). Utan LLM-granskning (`--no-llm`)
+är kvaliteten sämre än med den; kör `filter` med en Anthropic-nyckel när du vill ha granskade luckor.
+
 ## Konfiguration
 
 Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. Viktigast:
@@ -282,7 +296,7 @@ Körts på riktigt i utvecklingsmiljön:
 * `filter` mot Anthropic och `audio` mot Azure: testade mot fejkade HTTP-svar. **Lyssningsläget har aldrig spelat upp riktigt ljud.**
 * `docker build` och `docker compose` (ingen Docker-daemon fanns).
 * Offline-läget i en riktig webbläsare med service worker.
-* Appen på riktiga Tatoeba-data i full skala. Kvaliteten på luckor och distraktorer är bedömd på 74 fixturmeningar.
+* LLM-granskning av luckorna (`filter` med Anthropic-nyckel) och ljud. Kedjan är körd på riktiga data utan dessa: stickprov på 16 kort såg bra ut, men urvalet väljer mest substantiv (55 %, verb 23 %), vilket kan behöva balanseras.
 * Clozemasters funktionslista mot Clozemaster själv (epic V i backloggen).
 
 ## Avvikelser från specen
