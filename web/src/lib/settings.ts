@@ -14,6 +14,8 @@ export interface LocalSettings {
   sound: boolean;
   /** Visa den engelska översättningen på frågekortet. Av = bara den spanska meningen (svårare övning); efter svaret visas den alltid. */
   showTranslation: boolean;
+  /** Visa varför ett kort kom med i Dagens runda ("repetition", "svag punkt: …"). Av = ingen förklaringsrad på kortet. */
+  showReason: boolean;
   /** Språk för AI-förklaringar. Lokalt val, standard svenska. */
   explainLanguage: 'sv' | 'en';
 }
@@ -35,6 +37,7 @@ const defaults: LocalSettings = {
   mode: 'choice',
   sound: true,
   showTranslation: true,
+  showReason: true,
   explainLanguage: 'sv'
 };
 

@@ -2403,6 +2403,7 @@ export interface paths {
                     size?: number;
                     collection?: string;
                     focus?: string;
+                    smart?: boolean;
                     course?: number;
                     tts?: boolean;
                 };
@@ -2737,6 +2738,8 @@ export interface components {
             note: string | null;
             options: string[] | null;
             partOfSpeech: string;
+            reason: string | null;
+            reasonLabel: string | null;
             /** Format: int32 */
             seenCount: number;
             /** Format: int64 */

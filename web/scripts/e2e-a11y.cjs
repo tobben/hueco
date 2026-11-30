@@ -287,7 +287,7 @@ let uid = 0;
     await p.goto(base + '/');
     await p.waitForSelector('text=Inlärda ord');
     ok(await p.getByRole('heading', { level: 1 }).count() === 1, 'Hem: exakt en h1');
-    for (const n of ['Inlärda ord', 'Samlingar', 'Dagens runda']) ok(await p.getByRole('heading', { level: 2, name: n, exact: true }).count() === 1, `Hem: "${n}" är en h2`);
+    for (const n of ['Inlärda ord', 'Samlingar', 'Idag', 'Välj själv']) ok(await p.getByRole('heading', { level: 2, name: n, exact: true }).count() === 1, `Hem: "${n}" är en h2`);
     ok(await p.getByRole('heading', { level: 2, name: /^Dagens mål: / }).count() === 1, 'Hem: "Dagens mål" är en h2');
     ok(/ av .* ord$/.test(await p.getByRole('progressbar', { name: 'Framsteg mot nästa milstolpe' }).getAttribute('aria-valuetext') ?? ''), 'Hem: milstolpens progressbar har aria-valuetext');
     await p.goto(base + '/statistik');
@@ -340,20 +340,20 @@ let uid = 0;
     await p.waitForTimeout(200);
     ok(await p.getByTestId('placement-card').count() === 1, 'Efter avfärdande ligger kortet kvar längre ner som ett lugnt tips');
     const after = await p.evaluate(() => {
-      const start = [...document.querySelectorAll('button')].find((x) => /Starta runda/.test(x.textContent));
+      const start = document.querySelector('[data-testid=smart-start]');
       const nav = document.querySelector('nav.nav').getBoundingClientRect();
       const pl = document.querySelector('[data-testid=placement-card]').getBoundingClientRect().top;
       const card = document.querySelector('.home-card').getBoundingClientRect().top;
       return { cls: start.className, bottom: Math.round(start.getBoundingClientRect().bottom), navTop: Math.round(nav.top), pl, card, hint: !!document.querySelector('[data-testid=install-hint]'), verify: !!document.querySelector('.verify:not(.calm)') };
     });
-    ok(/btn-primary/.test(after.cls) && after.pl > after.card, '"Starta runda" blir primär och nivåkortet flyttas under dagens runda');
+    ok(/btn-primary/.test(after.cls) && after.pl > after.card, '"Dagens runda" blir primär och nivåkortet flyttas under dagens runda');
     ok(after.hint && after.verify, 'e-postbanner och hemskärmstips finns (iPhone-UA)');
-    ok(after.bottom <= after.navTop, `375×667: "Starta runda" syns utan scroll även med banners (knappens underkant ${after.bottom} <= menyns överkant ${after.navTop})`);
+    ok(after.bottom <= after.navTop, `375×667: "Dagens runda" syns utan scroll även med banners (knappens underkant ${after.bottom} <= menyns överkant ${after.navTop})`);
     const bannersBelow = await p.evaluate(() => document.querySelector('.verify').getBoundingClientRect().top > document.querySelector('.home-card').getBoundingClientRect().bottom - 1);
     ok(bannersBelow, 'Bannrarna ligger efter huvudkortet');
     await p.reload();
     await p.waitForSelector('text=Starta runda');
-    ok(/btn-primary/.test(await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => /Starta runda/.test(x.textContent)).className)), 'Avfärdandet består efter omladdning');
+    ok(/btn-primary/.test(await p.evaluate(() => document.querySelector('[data-testid=smart-start]').className)), 'Avfärdandet består efter omladdning');
     await ctx.close();
   }
 

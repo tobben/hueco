@@ -19,7 +19,9 @@ import { cefrLabel, estimateText, goalText } from '../lib/learning';
 import { shieldNotice, shieldsText } from '../lib/game';
 import { updateSettings, useSettings } from '../lib/settings';
 import { canSpeak } from '../lib/audio';
-import type { CollectionInfo, Mode, Stats } from '../lib/types';
+import { goalDone, planCounts, planText, smartButtonText } from '../lib/smartRound';
+import { peekRound } from '../lib/roundResume';
+import type { CollectionInfo, Mode, SessionResponse, Stats } from '../lib/types';
 
 const MODES: { id: Mode; label: string }[] = [
   { id: 'choice', label: 'Flerval' },
@@ -86,6 +88,8 @@ export function Home() {
   const [error, setError] = useState(false);
   const [roundSize, setRoundSize] = useState<number | null>(null);
   const [weeklyDays, setWeeklyDays] = useState(4);
+  /** Dagens runda (ADR 0016): den förhämtade blandningen, för "12 kort" och vad den innehåller. Null tills den hämtats (eller offline utan cache). */
+  const [plan, setPlan] = useState<SessionResponse | null>(null);
   const active = useActiveCollection();
 
   const [attempt, setAttempt] = useState(0);
@@ -108,6 +112,16 @@ export function Home() {
     api.session(s.mode, undefined, active, null, speech).then((r) => cacheSet(sessionCacheKey(s.mode, undefined, undefined, active, null, speech), r)).catch(() => undefined);
   }, [s.mode, courseId, active]);
 
+  // Dagens runda hämtas i förväg på samma sätt (visar antal kort och blandning, och går att spela offline). Läget är det senast valda (s.mode).
+  useEffect(() => {
+    let live = true;
+    const speech = s.mode === 'dictate' && canSpeak();
+    api.session(s.mode, undefined, null, null, speech, true)
+      .then((r) => { if (live) { setPlan(r); void cacheSet(sessionCacheKey(s.mode, undefined, undefined, null, null, speech, true), r); } })
+      .catch(() => { if (live) setPlan(null); });
+    return () => { live = false; };
+  }, [s.mode, courseId, attempt]);
+
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
   const pct = stats ? Math.min(100, Math.round((stats.learnedLemmas / goal) * 100)) : 0;
   const first = (auth.me?.displayName ?? auth.user?.displayName ?? '').trim();
@@ -118,6 +132,12 @@ export function Home() {
   /** Förstagångsflödet: testet är det primära kortet tills det är gjort eller avfärdat. */
   const placementFirst = !hasPlacement && !skipped;
   const goalInfo = stats?.goal ? goalText(stats.goal) : null;
+  // Dagens runda: antal kort, vad den innehåller, om dagens mål är klart, och en påbörjad (sparad) runda som återupptas som vanligt.
+  const planInfo = plan ? planCounts(plan.cards) : null;
+  const saved = peekRound(auth.user?.id, { mode: s.mode, collection: null, focus: null, smart: true });
+  const savedLeft = saved ? saved.cards.length - saved.idx : null;
+  const done = stats && roundSize ? goalDone(stats, roundSize) : false;
+  const smartText = smartButtonText({ cards: planInfo?.total || null, done, remaining: savedLeft });
   // Ljud av döljer Lyssna och Diktamen. Diktamen kräver dessutom att enheten kan läsa upp spanska (ljudfiler finns inte alltid, så de räknas inte här).
   const speaks = canSpeak();
   const modes = MODES.filter((m) => (m.id === 'listen' ? s.sound : m.id === 'dictate' ? s.sound && speaks : true));
@@ -146,7 +166,7 @@ export function Home() {
       <div className="card home-card">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 12 }}>
           <div style={{ flex: '1 1 6rem', minWidth: 0 }}>
-            <h2 className="eyebrow">Dagens runda</h2>
+            <h2 className="eyebrow">Idag</h2>
             {(stats || !error) && (
               <div className="row" style={{ gap: 20, marginTop: 10, alignItems: 'flex-start' }}>
                 <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="muted" style={{ fontSize: '0.7647rem', marginTop: 4 }}>att repetera</div></div>
@@ -160,8 +180,18 @@ export function Home() {
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
           </div>
         </div>
+        <div className="smart-block" data-testid="smart-block">
+          <button className={placementFirst ? 'btn-ghost smart-start' : 'btn-primary smart-start'} data-testid="smart-start" aria-describedby="smart-plan"
+            onClick={() => nav(`/runda/${s.mode}${roundQuery(null, { smart: true })}`)}>{smartText} <Arrow /></button>
+          <p className="smart-plan" id="smart-plan" data-testid="smart-plan">
+            {savedLeft ? 'Du har en påbörjad runda. ' : ''}
+            {done && !savedLeft ? 'Bra jobbat, dagens mål är klart. Vill du köra en till? ' : ''}
+            {planInfo && planInfo.total > 0 ? `Appen har valt åt dig: ${planText(planInfo)}.` : planInfo ? 'Inget väntar just nu.' : 'Appen väljer kort åt dig: repetitioner, svaga punkter och nya ord.'}
+          </p>
+        </div>
         {stats && !compact && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
         {stats && !compact && showStrip(stats) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
+        <h2 className="sec-title own-choice" id="own-choice">Välj själv</h2>
         <div className={SEG_CLASS[modes.length] ?? 'seg'} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
@@ -171,7 +201,7 @@ export function Home() {
           <span className="chip" data-testid="active-collection">Övar: {active ? (activeName ?? active) : 'Alla samlingar'}</span>
           {active && <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>}
         </div>
-        <button className={placementFirst ? 'btn-ghost' : 'btn-primary'} style={placementFirst ? { width: '100%' } : undefined} onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
+        <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
         {stats && stats.hardest.length > 0 && (
           <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}>Träna mina svåra ord</button>
         )}

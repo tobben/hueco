@@ -331,7 +331,7 @@ mina hypoteser om vad som ger mest effekt och ska prövas mot dina resultat (E14
 | E15-02 | **Påminnelser skickas på riktigt** (VAPID-webbpush, ett meddelande per dag). Bygger på ADR 0013. | Utvecklare U. Schemaläggare, RFC 8291-kryptering, 410-städning, Push__Enabled kräver nycklar i Production. | **M** | M | 🟡 |
 | E15-03 | **Mina ord**: spara ord från ordslagningen i en egen samling och träna dem med luckor. | Utvecklare V. ADR 0014. | **M** | M | 🟡 |
 | E15-04 | **Dina vanligaste fel**: felmönster (accent, ser/estar, por/para, verb) och en knapp som startar en runda på just dem. | Bygger på `/stats/grammar`. | **M** | M | ⬜ |
-| E15-05 | **Smart runda**: mix av förfallna kort, svaga grammatikpunkter och nya ord mot ett dagsmål. | Ett tryck startar dagens rekommenderade runda. | **M** | M | ⬜ |
+| E15-05 | **Smart runda**: mix av förfallna kort, svaga grammatikpunkter och nya ord mot ett dagsmål. | Ett tryck startar dagens rekommenderade runda. | **M** | M | ✅ 2026-11-30 (ADR 0016): `GET /session?smart=true`, kvot 60/20/20 med omfördelning, skäl per kort ("repetition", "svag punkt: …", "nytt ord", "mina ord"), stor knapp "Dagens runda" på Hem, sparad runda återupptas. Provat i riktig Chromium mot mocken (`e2e-smart`), inte mot riktig Postgres eller på en iPhone; blandningens kvoter är en bedömning, inte mätt på elever. |
 | E15-06 | **Konjugationsträning**: fyll i alla former av ett verb i ett tempus. | Verbtabeller ur `Morph`. | **S** | M | ⬜ |
 | E15-07 | **Veckorapport**: kort sammanfattning av veckan och ett litet mål för nästa. | Vy först, mejl när SMTP finns. | **S** | S | ⬜ |
 | E15-08 | **Neurala röster** för uppläsning (bättre spanska än iOS-rösterna). | Kräver leverantörsval och kostnadsbeslut. | **C** | M | ⬜ |

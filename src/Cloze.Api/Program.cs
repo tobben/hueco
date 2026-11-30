@@ -87,6 +87,7 @@ builder.Services.AddSingleton<CoverageService>();
 builder.Services.AddScoped<LookupService>();
 builder.Services.AddScoped<MyWordsService>();
 builder.Services.AddScoped<SessionService>();
+builder.Services.AddScoped<SmartRoundService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.Section));

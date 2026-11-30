@@ -159,6 +159,14 @@ Högst `maxReviewsPerRound` förfallna kort tas med (0 = bara nya meningar).
 (därefter flest missar), oavsett förfallodatum och utan hänsyn till dagens gränser. Respekterar `size`, `collection` och läge. Repetitionerna
 räknas som vanliga (de påverkar schemat och ger poäng, men halva poängen om de sker långt före förfallodagen). Okänt `focus` ger `400`.
 
+**`smart=true`** ger **Dagens runda** (E15-05, ADR 0016): servern väljer blandningen åt användaren. Kvot 60 % förfallna kort, 20 % kort ur de svagaste grammatikspåren
+(samma underlag som `GET /stats/grammar`: minst 10 svar de senaste 30 dagarna och under 80 % träffsäkerhet; de två svagaste spåren), 20 % nya ord (sparade ord ur Mina ord och frekvensord
+omväxlande, från startrangen). Tar en källa slut omfördelas resten i ordningen förfallna, svaga punkter, nya. Rundstorleken är `size` eller `roundSize`. Dagens gränser (`maxReviewsPerDay`,
+`maxReviewsPerRound`, `newPerDay`) gäller alla kort, även nya kort i en svag punkt. Samma lucka eller mening finns aldrig två gånger i rundan. Rundan är ordnad: förfallna, svaga punkter, nya.
+Varje kort har `reason` (`due` | `weak` | `new` | `mine`) och `reasonLabel` (`repetition`, `svag punkt: Pretérito indefinido`, `nytt ord`, `mina ord`); i alla andra rundor är båda `null`.
+`smart=true` ihop med `collection` eller `focus` ger `400` (`code: "invalid_smart"`); läge, `tts` och `course` fungerar som vanligt. Svaren skickas som vanligt till `POST /reviews`.
+Dagens mål-status finns redan i `GET /stats` (`goal`) och antalet kort i svaret, så det finns ingen separat endpoint.
+
 **`tts=true`** betyder att klienten kan läsa upp meningarna själv (talsyntes i webbläsaren eller appen). Då kräver `mode=listen` inte att meningen har en
 förgenererad ljudfil (`audioUrl` är `null` för de utan, och klienten läser upp `before + answer + after`). Utan flaggan serveras lyssningsrundor bara
 med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`. Samma sak gäller `mode=dictate`.
@@ -188,7 +196,9 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`. Samma sa
       "masteryPct": 0,
       "note": null,
       "grammarTag": null,
-      "morph": null
+      "morph": null,
+      "reason": null,
+      "reasonLabel": null
     }
   ],
   "today": { "dueRemaining": 23, "newRemaining": 20 },

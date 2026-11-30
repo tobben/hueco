@@ -14,6 +14,8 @@ export interface RoundKey {
   mode: string;
   collection: string | null;
   focus: 'hard' | null;
+  /** Dagens runda (E15-05). Saknas i rundor sparade före den: då false. */
+  smart?: boolean;
 }
 
 export interface SavedRound extends RoundKey {
@@ -55,6 +57,15 @@ export function clearRound(userId: string | undefined): void {
 
 /** Den sparade rundan om den hör till användaren och nyckeln, är färsk, och har kort kvar. Annars null (och en trasig post rensas). */
 export function loadRound(userId: string | undefined, key: RoundKey, now = Date.now()): SavedRound | null {
+  return read(userId, key, now, true);
+}
+
+/** Som <see cref="loadRound"/> men rör aldrig det sparade: Hem tittar på om en runda väntar utan att kasta en annan rund-typs sparade runda. */
+export function peekRound(userId: string | undefined, key: RoundKey, now = Date.now()): SavedRound | null {
+  return read(userId, key, now, false);
+}
+
+function read(userId: string | undefined, key: RoundKey, now: number, clear: boolean): SavedRound | null {
   if (!userId) return null;
   let raw: string | null = null;
   try {
@@ -71,6 +82,7 @@ export function loadRound(userId: string | undefined, key: RoundKey, now = Date.
       r.mode === key.mode &&
       (r.collection ?? null) === key.collection &&
       (r.focus ?? null) === key.focus &&
+      (r.smart ?? false) === (key.smart ?? false) &&
       Array.isArray(r.cards) &&
       Array.isArray(r.tally) &&
       Array.isArray(r.outcomes) &&
@@ -81,6 +93,6 @@ export function loadRound(userId: string | undefined, key: RoundKey, now = Date.
   } catch {
     /* trasig JSON: rensa nedan */
   }
-  clearRound(userId);
+  if (clear) clearRound(userId);
   return null;
 }

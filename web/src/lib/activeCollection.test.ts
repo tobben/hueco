@@ -70,5 +70,8 @@ describe('aktiv samling', () => {
     expect(roundQuery('a b')).toBe('?collection=a%20b');
     expect(roundQuery(null, { focus: 'hard' })).toBe('?focus=hard');
     expect(roundQuery('top-1000', { focus: 'hard' })).toBe('?collection=top-1000&focus=hard');
+    // Dagens runda väljer själv: en vald samling hör inte till den.
+    expect(roundQuery('top-1000', { smart: true })).toBe('?smart=1');
+    expect(roundQuery(null, { smart: true })).toBe('?smart=1');
   });
 });

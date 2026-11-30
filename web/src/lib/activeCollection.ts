@@ -57,7 +57,9 @@ export function useActiveCollection(): string | null {
 }
 
 /** Söksträng för en runda: `?collection=slug` och/eller `focus=hard` (extra övning på svåra ord), eller tom. */
-export function roundQuery(collection: string | null | undefined, extra?: { focus?: 'hard' }): string {
+export function roundQuery(collection: string | null | undefined, extra?: { focus?: 'hard'; smart?: boolean }): string {
+  // Dagens runda väljer själv vad som övas: samling och fokus hör inte till den.
+  if (extra?.smart) return '?smart=1';
   const parts: string[] = [];
   if (collection) parts.push(`collection=${encodeURIComponent(collection)}`);
   if (extra?.focus) parts.push(`focus=${extra.focus}`);

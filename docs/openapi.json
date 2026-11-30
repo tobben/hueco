@@ -272,6 +272,14 @@
           "partOfSpeech": {
             "type": "string"
           },
+          "reason": {
+            "nullable": true,
+            "type": "string"
+          },
+          "reasonLabel": {
+            "nullable": true,
+            "type": "string"
+          },
           "seenCount": {
             "format": "int32",
             "type": "integer"
@@ -3859,6 +3867,13 @@
             "name": "focus",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "smart",
+            "schema": {
+              "type": "boolean"
             }
           },
           {

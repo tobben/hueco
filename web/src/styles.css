@@ -267,6 +267,11 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .active-chip .chip { border-color: var(--accent); }
 .home-card { gap: 14px; }
 .home-card .active-chip .chip { padding: 5px 12px; font-size: 0.8824rem; }
+.smart-block { display: flex; flex-direction: column; gap: 8px; }
+.smart-start { min-height: 60px; font-size: 1.0588rem; }
+.smart-plan { margin: 0; font-size: 0.7647rem; line-height: 1.45; color: var(--muted); }
+.own-choice { margin-top: 2px; }
+.reason-line { margin: 8px 0 0; font-size: 0.7647rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .notice-ok { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--good-border); background: var(--good-bg); color: var(--good); font-size: 0.8235rem; line-height: 1.45; }
 .sub-section { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); }
 .status-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.7647rem; font-weight: 600; }

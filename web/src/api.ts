@@ -307,9 +307,10 @@ export const api = {
 
   // --- innehåll (gäller aktiv kurs) ---
   /** Utan `size` använder servern rundstorleken ur inställningarna. */
-  session: (mode: Mode, size?: number, collection?: string | null, focus?: 'hard' | null, speech?: boolean) =>
+  /** `smart`: Dagens runda, servern väljer blandningen (kan inte kombineras med samling eller fokus). */
+  session: (mode: Mode, size?: number, collection?: string | null, focus?: 'hard' | null, speech?: boolean, smart?: boolean) =>
     req<SessionResponse>(
-      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${focus ? `&focus=${focus}` : ''}${speech ? '&tts=true' : ''}${course(false)}`
+      `${V1}/session?mode=${mode}${size ? `&size=${size}` : ''}${collection ? `&collection=${encodeURIComponent(collection)}` : ''}${focus ? `&focus=${focus}` : ''}${speech ? '&tts=true' : ''}${smart ? '&smart=true' : ''}${course(false)}`
     ),
   review: (body: ReviewRequest) => req<ReviewResponse>(`${V1}/reviews`, { method: 'POST', body: JSON.stringify(body) }),
   /** Ångra ett svar (E1-07). 204 = återställt; 409 = för sent eller kortet har ändrats; 404 = okänt. */

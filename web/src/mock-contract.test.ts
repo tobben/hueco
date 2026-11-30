@@ -204,6 +204,15 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(typed.cards[0].options).toBeNull();
     await call('GET', '/api/v1/session', '/api/v1/session?mode=listen&size=2', { token, expect: 200 });
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&course=999', { token, expect: 404 });
+    // Dagens runda (E15-05, ADR 0016): varje kort bär reason och reasonLabel; vanliga rundor har dem som null; smart kan inte kombineras med samling eller fokus.
+    const smart = (await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&smart=true&size=10', { token, expect: 200 })).body as { cards: { clozeId: number; sentenceId: number; reason: string; reasonLabel: string }[] };
+    expect(smart.cards.length).toBeGreaterThan(0);
+    expect(new Set(smart.cards.map((c) => c.clozeId)).size).toBe(smart.cards.length);
+    expect(new Set(smart.cards.map((c) => c.sentenceId)).size).toBe(smart.cards.length);
+    for (const c of smart.cards) { expect(['due', 'weak', 'new', 'mine']).toContain(c.reason); expect(c.reasonLabel.length).toBeGreaterThan(0); }
+    expect(choice.cards.every((c) => (c as { reason?: string | null }).reason === null)).toBe(true);
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&smart=true&collection=top-1000', { token, expect: 400 });
+    await call('GET', '/api/v1/session', '/api/v1/session?mode=choice&smart=true&focus=hard', { token, expect: 400 });
     // Översätt (E14-06): som Skriv (inga alternativ), okänt läge är 400, och bara målordet i meningen avgör svaret.
     const translated = (await call('GET', '/api/v1/session', '/api/v1/session?mode=translate&size=3', { token, expect: 200 })).body as { cards: { clozeId: number; mode: string; options: string[] | null; answer: string }[] };
     expect(translated.cards[0]).toMatchObject({ mode: 'translate', options: null });

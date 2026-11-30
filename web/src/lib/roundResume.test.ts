@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { kv } from '../platform';
-import { clearRound, loadRound, MAX_AGE_MS, saveRound, type SavedRound } from './roundResume';
+import { clearRound, loadRound, MAX_AGE_MS, peekRound, saveRound, type SavedRound } from './roundResume';
 import type { Card } from './types';
 
 const key = { mode: 'choice', collection: null, focus: null } as const;
@@ -67,5 +67,31 @@ describe('roundResume', () => {
     expect(loadRound('u1', key, 1_000_500)).toBeNull();
     expect(() => clearRound(undefined)).not.toThrow();
     expect(loadRound(undefined, key)).toBeNull();
+  });
+});
+
+describe('roundResume: Dagens runda (E15-05)', () => {
+  const smart = { ...key, smart: true };
+  it('en sparad Dagens runda återupptas bara som Dagens runda, och en vanlig runda aldrig som den', () => {
+    saveRound(round({ smart: true }));
+    expect(loadRound('u1', smart, 1_000_500)?.idx).toBe(1);
+    expect(loadRound('u1', key, 1_000_500)).toBeNull();      // vanlig runda med samma läge: får inte ta över Dagens runda
+    saveRound(round({ smart: true }));
+    expect(loadRound('u1', { ...smart, mode: 'type' }, 1_000_500)).toBeNull();
+    saveRound(round());
+    expect(loadRound('u1', smart, 1_000_500)).toBeNull();    // och tvärtom
+  });
+  it('rundor sparade före Dagens runda (utan smart) är vanliga rundor', () => {
+    saveRound(round());
+    expect(loadRound('u1', key, 1_000_500)?.smart).toBeUndefined();
+  });
+});
+
+describe('roundResume: peekRound', () => {
+  it('visar en sparad runda utan att röra den, även när nyckeln inte stämmer', () => {
+    saveRound(round({ smart: true }));
+    expect(peekRound('u1', { ...key, smart: true }, 1_000_500)?.idx).toBe(1);
+    expect(peekRound('u1', key, 1_000_500)).toBeNull();                       // annan rund-typ: null ...
+    expect(loadRound('u1', { ...key, smart: true }, 1_000_500)?.idx).toBe(1);  // ... men den sparade rundan finns kvar
   });
 });

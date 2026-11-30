@@ -32,7 +32,14 @@ public record CardDto(
     /// </summary>
     string? GrammarTag = null,
     /// <summary>Böjningen, t.ex. <c>Mood=Ind|Tense=Past|Person=3|Number=Sing</c> (se Cloze.Morph). Null om luckan inte är en verbform.</summary>
-    string? Morph = null);
+    string? Morph = null,
+    /// <summary>
+    /// Bara i "Dagens runda" (<c>/session?smart=true</c>), annars null: varför kortet kom med, <c>due</c> (repetition), <c>weak</c> (svag grammatikpunkt),
+    /// <c>new</c> (nytt ord) eller <c>mine</c> (sparat ord ur Mina ord). Se ADR 0016.
+    /// </summary>
+    string? Reason = null,
+    /// <summary>Förklaringen på svenska som kortet kan visa diskret ("repetition", "svag punkt: Pretérito indefinido", "nytt ord", "mina ord"). Null utanför Dagens runda.</summary>
+    string? ReasonLabel = null);
 
 public record TodayCountsDto(int DueRemaining, int NewRemaining);
 

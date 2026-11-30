@@ -239,6 +239,13 @@ export function Settings() {
             </div>
             <div className="hint">Dölj är svårare övning: du ser bara den spanska meningen, men kan trycka på &quot;Visa översättning&quot;. Efter svaret visas den alltid.</div>
           </div>
+          <div className="field">
+            <span className="lab" id="reason-l">Varför kortet kom med</span>
+            <div className="seg two" role="group" aria-labelledby="reason-l">
+              <button aria-pressed={s.showReason} onClick={() => updateSettings({ showReason: true })}>Visa</button>
+              <button aria-pressed={!s.showReason} onClick={() => updateSettings({ showReason: false })}>Dölj</button>
+            </div>
+          </div>
           {srv && (
             <>
               <div className="pair wide2">

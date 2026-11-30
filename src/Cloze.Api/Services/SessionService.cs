@@ -18,18 +18,22 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
             .Select(uc => uc.StartRank).FirstOrDefaultAsync(ct);
     }
 
+    /// <summary>Hur många repetitioner och nya kort som återstår av dagens gränser (<c>MaxReviewsPerDay</c> och <c>NewPerDay</c> minus det som redan svarats idag).</summary>
+    internal async Task<(int Reviews, int New)> DailyCapsAsync(AppSettings settings, DayWindow window, int courseId, CancellationToken ct)
+    {
+        var reviewedToday = await db.ReviewLogs.CountAsync(l => l.CourseId == courseId && l.ReviewedAt >= window.TodayStartUtc && !l.WasNew, ct);
+        var newToday = await db.ReviewLogs.CountAsync(l => l.CourseId == courseId && l.ReviewedAt >= window.TodayStartUtc && l.WasNew, ct);
+        return (Math.Max(0, settings.MaxReviewsPerDay - reviewedToday), Math.Max(0, settings.NewPerDay - newToday));
+    }
+
     /// <summary>Hur mycket som återstår av dagens gränser.</summary>
     public async Task<TodayCountsDto> TodayCountsAsync(AppSettings settings, DayWindow window, string? collection, bool needAudio, int courseId, int startRank, CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
 
-        var reviewedToday = await db.ReviewLogs.CountAsync(l => l.CourseId == courseId && l.ReviewedAt >= window.TodayStartUtc && !l.WasNew, ct);
-        var newToday = await db.ReviewLogs.CountAsync(l => l.CourseId == courseId && l.ReviewedAt >= window.TodayStartUtc && l.WasNew, ct);
-
         // Räkna bara upp till dagens gräns. Att räkna ALLA förfallna och olästa kort kostar O(biblioteket) per anrop,
         // medan svaret ändå aldrig blir större än gränsen.
-        var dueCap = Math.Max(0, settings.MaxReviewsPerDay - reviewedToday);
-        var newCap = Math.Max(0, settings.NewPerDay - newToday);
+        var (dueCap, newCap) = await DailyCapsAsync(settings, window, courseId, ct);
         var dueAvailable = dueCap == 0 ? 0 : await DueQuery(now, collection, needAudio, courseId).Take(dueCap).CountAsync(ct);
         var newAvailable = newCap == 0 ? 0 : await NewQuery(collection, needAudio, courseId, startRank).Take(newCap).CountAsync(ct);
 
@@ -114,7 +118,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
         return new SessionDto(cards, counts, settings.Accents);
     }
 
-    private IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
+    internal IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
     {
         var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         q = InCollection(q, collection, courseId);
@@ -123,6 +127,14 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
     }
 
     /// <summary>Korten i en samling. "mina-ord" är virtuell: kort på luckor vars lemma användaren sparat (ADR 0014).</summary>
+    /// <summary>Korten (redan sedda) som <see cref="Row"/>, med anteckning.</summary>
+    internal IQueryable<Row> CardRows(IQueryable<Card> q) =>
+        q.Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability, db.CardNotes.Where(n => n.ClozeId == c.ClozeId).Select(n => n.Text).FirstOrDefault()));
+
+    /// <summary>Nya luckor (ingen Card än) som <see cref="Row"/>, med anteckning.</summary>
+    internal IQueryable<Row> NewRows(IQueryable<Cloze.Data.Cloze> q) =>
+        q.Select(z => new Row(z, z.Sentence, z.Word, 0, true, CardState.New, 0, db.CardNotes.Where(n => n.ClozeId == z.Id).Select(n => n.Text).FirstOrDefault()));
+
     private IQueryable<Card> InCollection(IQueryable<Card> q, string? collection, int courseId)
     {
         if (string.IsNullOrEmpty(collection)) return q;
@@ -134,7 +146,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
     /// Nya kort för "Mina ord": korta meningar först (lättast att läsa), en runda över de sparade orden så att alla får lika stor plats, och
     /// samma mening aldrig två gånger (den kan ligga i flera frekvenssamlingar). Ett ord får flera meningar om rundan är längre än antalet ord.
     /// </summary>
-    private async Task<List<Row>> MyWordCandidatesAsync(int take, bool needAudio, int courseId, int startRank, CancellationToken ct)
+    internal async Task<List<Row>> MyWordCandidatesAsync(int take, bool needAudio, int courseId, int startRank, CancellationToken ct)
     {
         var picks = await NewQuery(MyWordsService.Slug, needAudio, courseId, startRank)
             .OrderBy(z => z.Sentence.Text.Length).ThenBy(z => z.Rank).ThenBy(z => z.Id)
@@ -149,7 +161,7 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
         return ids.Select(id => rows.First(r => r.Cloze.Id == id)).ToList();
     }
 
-    private IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId, int startRank)
+    internal IQueryable<Cloze.Data.Cloze> NewQuery(string? collection, bool needAudio, int courseId, int startRank)
     {
         // Startrangen (placeringstestet) gäller ordförrådet, inte grammatiken: att man kan ordet "entrar" betyder inte att man kan pretéritum.
         // Nya grammatikkort kommer bara när man tränar ett spår (samling vald); den vanliga rundan är fortfarande frekvensordningen.
@@ -162,13 +174,13 @@ public class SessionService(ClozeDb db, SettingsService settingsService, WordLis
         return q;
     }
 
-    private sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew, CardState State, double Stability, string? Note);
+    internal sealed record Row(Cloze.Data.Cloze Cloze, Sentence Sentence, Word Word, int Reps, bool IsNew, CardState State, double Stability, string? Note);
 
     /// <summary>
     /// Korten, med de "lookalikes" klienten behöver för att rätta ett skrivet ord som servern (se <see cref="WordLists.ConfusablesAsync"/>).
     /// Godtagbara alternativ skickas <b>aldrig</b> hit: de skulle avslöja facit för andra ord, och en lookalike som också är ett alternativ tas bort.
     /// </summary>
-    private async Task<List<CardDto>> ToDtosAsync(IReadOnlyList<Row> rows, PlayMode mode, int courseId, CancellationToken ct)
+    internal async Task<List<CardDto>> ToDtosAsync(IReadOnlyList<Row> rows, PlayMode mode, int courseId, CancellationToken ct)
     {
         var dtos = new List<CardDto>(rows.Count);
         var types = mode != PlayMode.Dictate;   // även Flerval: man kan byta till Skriv på kortet (E1-04)

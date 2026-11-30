@@ -206,7 +206,7 @@ function toCard(c, mode, isNew, state) {
     seenCount: st?.seen ?? 0, authorEs: c.authorEs, authorEn: c.authorEn, masteryPct: isNew ? 0 : mastery(st), note: state.notes.get(c.clozeId)?.text ?? null,
     // Lookalikes (aldrig alternativen): bara i lägen där ett ord skrivs, och Flerval (man kan byta till Skriv).
     confusable: mode === 'dictate' ? null : confusableFor(c.answer, KNOWN).filter((w) => !alternativesOf(c.clozeId).includes(w)),
-    grammarTag: c.grammarTag, morph: c.morph
+    grammarTag: c.grammarTag, morph: c.morph, reason: null, reasonLabel: null
   };
 }
 
@@ -216,9 +216,12 @@ function session(url, state) {
   const size = Math.max(1, Math.min(50, Number(url.searchParams.get('size') ?? state.settings.roundSize)));
   const col = url.searchParams.get('collection');
   const focus = url.searchParams.get('focus');
+  const smart = url.searchParams.get('smart') === 'true';
+  if (smart && (col || focus)) return [400, { error: 'smart kan inte kombineras med collection eller focus.', code: 'invalid_smart' }];
   if (!['choice', 'type', 'listen', 'translate', 'dictate'].includes(mode)) return [400, { error: 'mode måste vara choice, type, listen, translate eller dictate.' }];
   if (focus !== null && focus !== 'hard') return [400, { error: 'Okänt focus.' }];
   if ((mode === 'listen' || mode === 'dictate') && NO_AUDIO && url.searchParams.get('tts') !== 'true') return [200, { cards: [], today: { dueRemaining: 0, newRemaining: 0 }, accents: state.settings.accents }];
+  if (smart) return [200, smartSession(mode, size, state)];
   // Som servern: nya grammatikkort bara när ett spår är valt (och startrangen gäller inte grammatik); förfallna grammatikkort repeteras överallt.
   // "mina-ord" är virtuell (ADR 0014): frekvensluckor vars lemma är sparat; startrangen gäller inte; korta meningar först, en runda över orden.
   const mine = col === MY_WORDS;
@@ -246,6 +249,69 @@ function session(url, state) {
   // Högst maxReviewsPerRound förfallna kort (0 = bara nya), resten fylls med nya.
   const dueTake = due.slice(0, Math.min(size, state.settings.maxReviewsPerRound));
   return [200, { cards: [...dueTake, ...fresh].slice(0, size), today: remaining(state), accents: state.settings.accents }];
+}
+
+/**
+ * Dagens runda (ADR 0016), samma blandning som SmartRoundService/SmartRound på servern: kvot 60/20/20 (största rest), omfördelning
+ * i ordningen förfallna, svaga punkter, nya, aldrig samma lucka eller mening två gånger, nya frekvensord högst ett per lemma,
+ * dagens gränser för repetitioner och nya. Svag punkt = spår under 80 % med minst tio svar (weakPoints).
+ */
+function smartSession(mode, size, state) {
+  const { cards, settings, reviewsToday } = state;
+  const now = Date.now();
+  const sod = new Date(); sod.setHours(0, 0, 0, 0);
+  const newToday = reviewsToday.filter((r) => r.wasNew).length;
+  const maxNew = Math.max(0, settings.newPerDay - newToday);
+  const maxRep = Math.min(Math.max(0, settings.maxReviewsPerDay - (reviewsToday.length - newToday)), settings.maxReviewsPerRound);
+  const pool = cloze.filter((c) => visible(c, state));
+  const isDue = (c) => cards.has(c.clozeId) && cards.get(c.clozeId).due.getTime() <= now;
+  const cand = (c, reason, label, isNew, unique = false) => ({ c, reason, label, isNew, unique });
+  const byDue = (a, b) => cards.get(a.clozeId).due - cards.get(b.clozeId).due || a.clozeId - b.clozeId;
+  const saved = (c) => !c.grammarTag && state.words.has(c.lemma);
+
+  const due = maxRep === 0 ? [] : pool.filter(isDue).sort(byDue).slice(0, size * 2).map((c) => (saved(c) ? cand(c, 'mine', 'mina ord', false) : cand(c, 'due', 'repetition', false)));
+
+  const weak = [];
+  for (const t of weakPoints(state).filter((w) => w.accuracyPct < 80).slice(0, 2)) {
+    const label = `svag punkt: ${t.name}`, inTrack = pool.filter((c) => c.collection === t.collection);
+    if (maxRep > 0) {
+      weak.push(...inTrack.filter(isDue).sort(byDue).slice(0, size).map((c) => cand(c, 'weak', label, false)));
+      weak.push(...inTrack.filter((c) => cards.has(c.clozeId) && !isDue(c) && cards.get(c.clozeId).lastReview < sod.getTime())
+        .sort((a, b) => (cards.get(b.clozeId).difficulty ?? 0) - (cards.get(a.clozeId).difficulty ?? 0) || (cards.get(b.clozeId).lapses ?? 0) - (cards.get(a.clozeId).lapses ?? 0) || a.clozeId - b.clozeId)
+        .slice(0, size).map((c) => cand(c, 'weak', label, false)));
+    }
+    if (maxNew > 0) weak.push(...inTrack.filter((c) => !cards.has(c.clozeId)).sort((a, b) => a.frequencyRank - b.frequencyRank || a.clozeId - b.clozeId).slice(0, size).map((c) => cand(c, 'weak', label, true)));
+  }
+
+  const fresh = [];
+  if (maxNew > 0) {
+    const mine = state.words.size === 0 ? [] : pool.filter((c) => saved(c) && !cards.has(c.clozeId))
+      .sort((a, b) => (a.before + a.answer + a.after).length - (b.before + b.answer + b.after).length || a.frequencyRank - b.frequencyRank)
+      .map((c) => cand(c, 'mine', 'mina ord', true));
+    const freq = pool.filter((c) => !c.grammarTag && !cards.has(c.clozeId) && (state.startRank === 0 || c.frequencyRank >= state.startRank))
+      .sort((a, b) => a.frequencyRank - b.frequencyRank || a.clozeId - b.clozeId).slice(0, size * 4).map((c) => cand(c, 'new', 'nytt ord', true, true));
+    for (let i = 0; i < Math.max(mine.length, freq.length); i++) { if (i < mine.length) fresh.push(mine[i]); if (i < freq.length) fresh.push(freq[i]); }
+  }
+
+  // Kvot: 60/20/20 med största rest (vid lika går den tidigare källan först).
+  const pct = [60, 20, 20], quota = pct.map((p) => Math.floor(size * p / 100));
+  [...pct.keys()].sort((a, b) => (size * pct[b] % 100) - (size * pct[a] % 100) || a - b).slice(0, size - quota.reduce((x, y) => x + y, 0)).forEach((i) => quota[i]++);
+  const sources = [due, weak, fresh], taken = [[], [], []], ids = new Set(), sentences = new Set(), lemmas = new Set();
+  let reps = 0, news = 0, total = 0;
+  const fill = (s, limit) => {
+    for (const k of sources[s]) {
+      if (taken[s].length >= limit || total >= size) return;
+      if (k.isNew ? news >= maxNew : reps >= maxRep) continue;
+      if (ids.has(k.c.clozeId) || sentences.has(k.c.sentenceId) || (k.unique && lemmas.has(k.c.lemma))) continue;
+      taken[s].push(k); ids.add(k.c.clozeId); sentences.add(k.c.sentenceId); lemmas.add(k.c.lemma);
+      if (k.isNew) news++; else reps++;
+      total++;
+    }
+  };
+  for (let s = 0; s < 3; s++) fill(s, quota[s]);
+  for (let s = 0; s < 3 && total < size; s++) fill(s, Infinity);
+  const out = taken.flat().map((k) => ({ ...toCard(k.c, mode, k.isNew, state), reason: k.reason, reasonLabel: k.label }));
+  return { cards: out, today: remaining(state), accents: settings.accents };
 }
 
 // --- rättning: samma regler som servern, se dev-mock/grading.mjs (som tests/shared/grading-cases.json körs mot)

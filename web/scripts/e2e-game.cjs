@@ -111,9 +111,9 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     ok(await p.locator('[data-testid=game-strip] [aria-hidden=true][data-testid=week-dots]').count() === 1, 'Veckoprickarna i raden är dekoration (aria-hidden); etiketten bär informationen');
     ok(!(await hScroll(p)), 'Hem: ingen horisontell scroll vid 375 px');
     ok(!(await p.getByTestId('shield-notice').count()), 'Ingen streakskyddsnotis när inget skydd förbrukats');
-    const start = await p.getByRole('button', { name: /Starta runda/ }).boundingBox();
+    const start = await p.getByTestId('smart-start').boundingBox();
     const nav = await p.locator('.nav').boundingBox();
-    ok(start.y + start.height <= nav.y, `"Starta runda" ligger ovanför navigeringen på 375×667 (knappens botten ${Math.round(start.y + start.height)}, navigering ${Math.round(nav.y)})`);
+    ok(start.y + start.height <= nav.y, `"Dagens runda" (primärknappen) ligger ovanför navigeringen på 375×667 (knappens botten ${Math.round(start.y + start.height)}, navigering ${Math.round(nav.y)})`);
     ok(await p.evaluate(() => document.documentElement.lang) === 'sv', 'Sidan har lang="sv"');
     await ctx.close();
   }
@@ -275,16 +275,16 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
   }
 
 
-  // ================================================================ 9) layout: "Starta runda" ovanför navigeringen (etablerat konto) och "Gör testet" (nytt konto)
+  // ================================================================ 9) layout: "Dagens runda" ovanför navigeringen (etablerat konto) och "Gör testet" (nytt konto)
   {
     for (const [w, h] of [[320, 568], [375, 667], [390, 844]]) {
       for (const theme of ['dark', 'light']) {
         const { ctx, p } = await newPage({ w, h, theme });
         await register(p, null, true);
         await p.waitForSelector('[data-testid=game-strip]');
-        const start = await p.getByRole('button', { name: /Starta runda/ }).boundingBox();
+        const start = await p.getByTestId('smart-start').boundingBox();
         const nav = await p.locator('.nav').boundingBox();
-        ok(start.y + start.height <= nav.y, `Etablerat konto ${w}×${h} ${theme}: "Starta runda" ovanför navigeringen (botten ${Math.round(start.y + start.height)}, navigering ${Math.round(nav.y)})`);
+        ok(start.y + start.height <= nav.y, `Etablerat konto ${w}×${h} ${theme}: "Dagens runda" ovanför navigeringen (botten ${Math.round(start.y + start.height)}, navigering ${Math.round(nav.y)})`);
         const strip = await p.getByTestId('game-strip').boundingBox();
         ok(strip.height >= 44, `${w}×${h} ${theme}: spelraden är minst 44 px hög (${Math.round(strip.height)})`);
         const label = await p.getByTestId('game-strip').getAttribute('aria-label');
@@ -309,9 +309,9 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     p.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
     await register(p, null, true);
     await p.waitForSelector('[data-testid=game-strip]');
-    const start = await p.getByRole('button', { name: /Starta runda/ }).boundingBox();
+    const start = await p.getByTestId('smart-start').boundingBox();
     const nav = await p.locator('.nav').boundingBox();
-    ok(start.y + start.height <= nav.y, `iPhone-UA 375×667: "Starta runda" ovanför navigeringen (${Math.round(start.y + start.height)} mot ${Math.round(nav.y)})`);
+    ok(start.y + start.height <= nav.y, `iPhone-UA 375×667: "Dagens runda" ovanför navigeringen (${Math.round(start.y + start.height)} mot ${Math.round(nav.y)})`);
     await shot(p, 'home-375-dark-iphone-full', true);
     await ctx.close();
   }

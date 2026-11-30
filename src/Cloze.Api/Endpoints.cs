@@ -77,13 +77,17 @@ public static class Endpoints
             }).WithTags("Mina ord").RequireRateLimiting(Policies.UserWrites)
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
-        api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, int? course, bool? tts,
-                SessionService sessions, CourseContext courses, CancellationToken ct) =>
+        api.MapGet("/session", async (string? mode, int? size, string? collection, string? focus, bool? smart, int? course, bool? tts,
+                SessionService sessions, SmartRoundService smartRound, CourseContext courses, CancellationToken ct) =>
             {
                 if (!PlayModeExtensions.TryParse(mode ?? "choice", out var m))
                     return Results.BadRequest(new ErrorDto("mode måste vara choice, type, listen, translate eller dictate."));
                 if (focus is not (null or "" or "hard")) return Results.BadRequest(new ErrorDto("focus måste vara hard eller utelämnas."));
+                // Dagens runda (ADR 0016): servern väljer blandningen, så samling och fokus har ingen betydelse och får inte anges.
+                if (smart == true && (!string.IsNullOrEmpty(collection) || !string.IsNullOrEmpty(focus)))
+                    return Results.BadRequest(new ErrorDto("smart kan inte kombineras med collection eller focus.", "invalid_smart"));
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                if (smart == true) return Results.Ok(await smartRound.BuildAsync(m, size, courseId, ct, clientSpeech: tts == true));
                 return Results.Ok(await sessions.BuildAsync(m, size, collection, courseId, ct, hardOnly: focus == "hard", clientSpeech: tts == true));
             }).WithTags("Övning")
             .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);

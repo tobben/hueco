@@ -18,4 +18,5 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0012](0012-ordslagning-och-tackning.md) | Ordslagning (Wiktionary, CC BY-SA 3.0) och ordförrådstäckning (frekvenser ur undertexter) | Beslutad |
 | [0013](0013-dagliga-paminnelser-webbpush-och-apns.md) | Dagliga påminnelser: webbpush nu (prenumerationer och val byggda, utskicket inte), APNs/FCM via Capacitor sedan | Beslutad som design |
 | [0011](0011-grammatikspar.md) | Grammatikspår: morfologi i datat, egna samlingar, distraktorer av samma verb, svagpunkter | Beslutad |
+| [0016](0016-dagens-runda.md) | Dagens runda: en deterministisk blandning (60 % förfallna, 20 % svaga grammatikpunkter, 20 % nya och sparade ord) med ett tryck, `GET /session?smart=true`, skäl per kort | Beslutad |
 | [0014](0014-mina-ord.md) | Mina ord: sparade ord ur ordboken som en virtuell samling per användare (lemma, tak 500, export, radering med kontot) | Beslutad |
