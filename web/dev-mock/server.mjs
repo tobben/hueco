@@ -179,7 +179,15 @@ function gradeWord(a0, c0) {
   return strip(c).length >= 4 && lev(strip(a), strip(c)) === 1 ? 'almost' : 'wrong';
 }
 /** Översätt (E14-06): bara målordet som helt ord i meningen avgör. */
-function gradeTranslation(answer, correct) {
+const MIN_WORDS_DIVISOR = 2;   // som AnswerChecker.MinWordsDivisor på servern
+const distinctCount = (t) => new Set(wordsOf(t).map((w) => strip(norm(w)))).size;
+const minWords = (ref) => { const n = distinctCount(ref); return Math.min(n, Math.ceil(n / MIN_WORDS_DIVISOR)); };
+function gradeTranslation(answer, correct, reference) {
+  const v = gradeTarget(answer, correct);
+  // Bara målordet räcker inte: det ska vara en mening. För kort svar blir det högst almost.
+  return (v === 'correct' || v === 'accent') && reference != null && distinctCount(answer) < minWords(reference) ? 'almost' : v;
+}
+function gradeTarget(answer, correct) {
   if (answer == null || answer.trim() === '') return 'shown';
   const t = wordsOf(correct), w = wordsOf(answer);
   if (t.length === 0 || w.length < t.length) return 'wrong';
@@ -192,8 +200,8 @@ function gradeTranslation(answer, correct) {
   }
   return best;
 }
-function grade(answer, correct, mode) {
-  if (mode === 'translate') return gradeTranslation(answer, correct);
+function grade(answer, correct, mode, reference) {
+  if (mode === 'translate') return gradeTranslation(answer, correct, reference);
   if (answer == null || answer.trim() === '') return 'shown';
   const a = norm(answer), c = norm(correct);
   if (a === c) return 'correct';
@@ -222,7 +230,7 @@ function review(body, state) {
   // Samma clientId igen: samma svar, ingen ny skrivning (idempotens per användare, som servern).
   if (body.clientId && seenClientIds.has(body.clientId)) return [200, seenClientIds.get(body.clientId)];
 
-  const verdict = grade(body.answer, c.answer, body.mode);
+  const verdict = grade(body.answer, c.answer, body.mode, c.before + c.answer + c.after);
   const rating = rate(verdict, body.mode, body.elapsedMs ?? 0, !!body.hintUsed, Math.max(1, wordsOf(body.answer).length));
   const prev = cards.get(c.clozeId);
   const wasNew = !prev;

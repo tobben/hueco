@@ -48,7 +48,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
 
         var userId = currentUser.Required();
         var cloze = await db.Clozes.AsNoTracking().Where(c => c.Id == req.ClozeId)
-            .Select(c => new { c.Id, c.Answer, CourseId = c.Sentence.CourseId }).FirstOrDefaultAsync(ct);
+            .Select(c => new { c.Id, c.Answer, Reference = c.Sentence.Text, CourseId = c.Sentence.CourseId }).FirstOrDefaultAsync(ct);
         // En användare kan bara repetera kurser hen är inskriven i.
         if (cloze is null || !await db.UserCourses.AnyAsync(uc => uc.UserId == userId && uc.CourseId == cloze.CourseId, ct))
             return new Outcome.NotFound();
@@ -80,7 +80,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, ICurrent
         var settings = await settingsService.GetAsync(ct);
         var scheduler = new FsrsScheduler(new FsrsParameters { RequestRetention = settings.TargetRetention });
 
-        var verdict = AnswerChecker.Check(mode, req.Answer, cloze.Answer);
+        var verdict = AnswerChecker.Check(mode, req.Answer, cloze.Answer, cloze.Reference);
         var rating = RatingDeriver.Derive(verdict, mode, req.ElapsedMs, req.HintUsed, Math.Max(1, AnswerChecker.Words(req.Answer).Count));
 
         var wasNew = card is null;

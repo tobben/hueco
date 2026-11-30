@@ -39,6 +39,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Cloze-meningar med översättning | ✔ | ✅ | |
 | Flerval och skriv | ✔ | ✅ | |
 | Lyssna | ✔ | ✅ fungerar för **alla** meningar utan ljudfiler genom enhetens talsyntes (gratis, spanska röster på iOS/Android); förgenererat ljud används om det finns. Provad med låtsassyntes i Chromium, **inte med riktiga röster**. Kan stängas av | E3-01, E3-07 |
+| Översätt till spanska (skriv hela meningen) | ? (ej verifierat) | 🟡 Läget `translate`, deterministiskt utan LLM: du ser den engelska meningen och skriver hela meningen på spanska. Betyget gäller målordet (minst hälften av referensens olika ord måste skrivas, annars högst "nästan"); resten är en ordvis jämförelse mot exemplet. Provat i Chromium mot mocken, ingen LLM-feedback på grammatik | E14-06 |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
 | Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 5–50 ✅, oändligt läge saknas | E1-01, E1-02 |
@@ -270,6 +271,10 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 * **Betyg härleds, du betygsätter aldrig själv.** Fel eller "visa svaret" → Again. Rätt men med ledtråd, efter mer än 15 s,
   med saknad accent eller felstavad på Levenshtein-avstånd 1 → Hard. Rätt → Good. Rätt i skriv/lyssna på under 4 s → Easy.
   Flervalsläget ger aldrig Easy.
+* **Översätt (`translate`):** du skriver hela meningen på spanska utifrån den engelska. Bara **målordet** (luckans ord) avgör betyget,
+  eftersom en mening har flera riktiga översättningar; jämförelsen mot Tatoebas exempel är bara information. Svaret måste vara en
+  mening: minst ceil(referensens olika ord ÷ 2) olika ord (frågevyn visar "minst N ord"), annars blir det högst "nästan" utan poäng.
+  Tidsgränserna för Easy och Hard växer med antalet skrivna ord. Poäng som Skriv.
 * **Accenter:** *esta* för *está* räknas som rätt men markeras som "nästan" och betygsätts Hard. `ñ` räknas inte som accent:
   *ano* är inte *año*.
 * **Dagliga gränser:** 20 nya och 200 repetitioner (justerbart). Förfallna kort kommer före nya, de mest försenade först.

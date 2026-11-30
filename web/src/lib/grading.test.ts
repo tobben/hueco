@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveRating, gradeAnswer, levenshtein, stripAccents, words } from './grading';
+import { deriveRating, gradeAnswer, levenshtein, minTranslateWords, stripAccents, words } from './grading';
 
 describe('gradeAnswer', () => {
   it('exakt svar är correct, oavsett skiftläge och blanksteg', () => {
@@ -86,6 +86,40 @@ describe('Översätt (E14-06): gradeTranslation', () => {
   it('words ignorerar skiljetecken men behåller bindestreck och apostrof inuti ord', () => {
     expect(words("¿Cómo? ¡ex-novio! — d'accord.")).toEqual(['Cómo', 'ex-novio', "d'accord"]);
     expect(words(null)).toEqual([]);
+  });
+});
+
+describe('Översätt: det ska vara en mening', () => {
+  const ref = 'Mañana tengo que levantarme temprano para el tren.'; // 8 olika ord, krav 4
+  const g = (a: string | null) => gradeAnswer(a, 'levantarme', 'translate', ref);
+  it('bara ordet, upprepningar och skiljetecken ger almost', () => {
+    expect(g('levantarme')).toBe('almost');
+    expect(g('¡Levantarme!')).toBe('almost');
+    expect(g('levantarme levantarme levantarme levantarme')).toBe('almost');
+    expect(g('Me levantarme LEVANTARME me')).toBe('almost');
+    expect(g('Quiero levantarme ya')).toBe('almost');
+  });
+  it('exakt gränsen räcker', () => {
+    expect(g('Quiero levantarme ya mismo')).toBe('correct');
+  });
+  it('saknad accent i för kort svar är almost, i lång mening accent', () => {
+    expect(gradeAnswer('esta', 'está', 'translate', 'Mi casa está aquí ahora.')).toBe('almost');
+    expect(gradeAnswer('mi casa esta', 'está', 'translate', 'Mi casa está aquí ahora.')).toBe('accent');
+  });
+  it('wrong och shown påverkas inte', () => {
+    expect(g('hola')).toBe('wrong');
+    expect(g('')).toBe('shown');
+  });
+  it('minTranslateWords: halva referensen uppåt, aldrig fler än referensen', () => {
+    expect(minTranslateWords('Hola')).toBe(1);
+    expect(minTranslateWords('Hola, amigo.')).toBe(1);
+    expect(minTranslateWords('Una dos tres')).toBe(2);
+    expect(minTranslateWords('¿Dónde está la casa de la abuela?')).toBe(3);
+    expect(minTranslateWords('¿¡?!')).toBe(0);
+  });
+  it('en kort referens godtar ett kort svar, och utan referens gäller bara ordet', () => {
+    expect(gradeAnswer('Hola', 'hola', 'translate', 'Hola.')).toBe('correct');
+    expect(gradeAnswer('casa', 'casa', 'translate')).toBe('correct');
   });
 });
 

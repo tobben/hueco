@@ -6,7 +6,7 @@ import { SyncBadge } from '../components/SyncBadge';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel, thousands } from '../lib/format';
 import { applyKnown, applyServerReview, summarizeRound, type ServerOutcome } from '../lib/roundResult';
-import { deriveRating, gradeAnswer, words as wordsOf } from '../lib/grading';
+import { deriveRating, distinctWordCount, gradeAnswer, minTranslateWords, words as wordsOf } from '../lib/grading';
 import { diffTranslation, type DiffToken } from '../lib/translateDiff';
 import { canSpeak, hasAudio, onPlayingChange, playCard, soundOn, stop } from '../lib/audio';
 import { choiceKeyAction } from '../lib/keys';
@@ -195,7 +195,7 @@ function TranslateView({ card, onAnswer }: { card: Card; onAnswer: (a: string | 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 32 }}>
         <div className="eyebrow">Översätt till spanska</div>
         <p className="sentence" data-testid="translate-prompt" lang="en">{card.translation}</p>
-        <div className="muted" style={{ fontSize: 14 }} data-testid="translate-lemma">Använd ordet <b style={{ color: 'var(--text)' }}>{card.lemma}</b>{card.partOfSpeech ? <> ({posLabel(card.partOfSpeech).toLowerCase()})</> : null}, i rätt form.</div>
+        <div className="muted" style={{ fontSize: 14 }} data-testid="translate-lemma">Använd ordet <b style={{ color: 'var(--text)' }}>{card.lemma}</b>{card.partOfSpeech ? <> ({posLabel(card.partOfSpeech).toLowerCase()})</> : null}, i rätt form. Skriv en hel mening, minst {minTranslateWords(card.before + card.answer + card.after)} ord.</div>
       </div>
       <div className="field" style={{ marginTop: 24 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -343,7 +343,11 @@ function FeedbackView({ card, res, n, total, onKnown, onUndo, onNext, onNote, on
     switch (res.verdict) {
       case 'correct': detail = <>Du använde ordet {target}.</>; break;
       case 'accent': detail = <>Du skrev ordet utan rätt accent – rätt är {target}. Accenten kan ändra betydelsen.</>; break;
-      case 'almost': detail = <>Nästan: ordet ska vara {target}.</>; break;
+      case 'almost':
+        detail = distinctWordCount(given) < minTranslateWords(card.before + card.answer + card.after)
+          ? <>Skriv hela meningen, inte bara ordet. Ordet {target} fanns, men du skrev för få ord (minst {minTranslateWords(card.before + card.answer + card.after)}).</>
+          : <>Nästan: ordet ska vara {target}.</>;
+        break;
       case 'wrong': detail = <>Ordet {target} fanns inte i din mening.</>; break;
     }
   }
@@ -492,7 +496,7 @@ export function Round() {
   async function answer(given: string | null, hint: boolean) {
     if (!card) return;
     const elapsedMs = Date.now() - shownAt.current;
-    const verdict = gradeAnswer(given, card.answer, cardMode);
+    const verdict = gradeAnswer(given, card.answer, cardMode, card.before + card.answer + card.after);
     const rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length));
     const at = idx;
     const before = card.masteryPct;

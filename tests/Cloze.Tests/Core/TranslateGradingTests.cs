@@ -80,6 +80,72 @@ public class TranslateGradingTests
     }
 }
 
+/// <summary>Översätt kräver en mening: minst ceil(referensens olika ord ÷ 2) olika ord, annars högst Almost.</summary>
+public class TranslateSentenceLengthTests
+{
+    private const string Ref = "Mañana tengo que levantarme temprano para el tren."; // 8 olika ord, krav 4
+
+    [Theory]
+    [InlineData("levantarme", Verdict.Almost)]                                   // bara ordet
+    [InlineData("¡Levantarme!", Verdict.Almost)]                                 // skiljetecken är inga ord
+    [InlineData("levantarme levantarme levantarme levantarme", Verdict.Almost)]  // upprepning ger inga fler ord
+    [InlineData("Me levantarme LEVANTARME me", Verdict.Almost)]                  // "me" och "Me" är samma ord
+    [InlineData("Quiero levantarme ya", Verdict.Almost)]                         // 3 ord: en under gränsen
+    [InlineData("Quiero levantarme ya mismo", Verdict.Correct)]                  // 4 ord: exakt gränsen
+    [InlineData("¿Tengo que levantarme temprano?", Verdict.Correct)]
+    public void Too_short_answers_are_almost_even_with_the_target_word(string given, Verdict want) =>
+        Assert.Equal(want, AnswerChecker.Check(PlayMode.Translate, given, "levantarme", Ref));
+
+    [Fact]
+    public void Missing_accent_in_a_too_short_answer_is_almost_and_a_long_one_stays_accent()
+    {
+        Assert.Equal(Verdict.Almost, AnswerChecker.Check(PlayMode.Translate, "esta", "está", "Mi casa está aquí ahora."));
+        Assert.Equal(Verdict.Accent, AnswerChecker.Check(PlayMode.Translate, "mi casa esta", "está", "Mi casa está aquí ahora."));
+    }
+
+    [Fact]
+    public void Wrong_and_shown_are_unaffected_by_the_length_rule()
+    {
+        Assert.Equal(Verdict.Wrong, AnswerChecker.Check(PlayMode.Translate, "hola", "levantarme", Ref));
+        Assert.Equal(Verdict.Shown, AnswerChecker.Check(PlayMode.Translate, "", "levantarme", Ref));
+        Assert.Equal(Verdict.Shown, AnswerChecker.Check(PlayMode.Translate, null, "levantarme", Ref));
+    }
+
+    [Theory]
+    [InlineData("Hola", 1)]                                   // ett ord: krav 1, aldrig fler än referensen har
+    [InlineData("Hola, amigo.", 1)]                           // två ord: krav 1
+    [InlineData("Una dos tres", 2)]                           // tre: ceil(1,5) = 2
+    [InlineData("Una dos tres cuatro", 2)]
+    [InlineData("¿Dónde está la casa de la abuela?", 3)]      // 5 olika ord ("la" två gånger): ceil(5/2) = 3
+    [InlineData("¿¡?!", 0)]
+    public void Minimum_is_half_of_the_distinct_reference_words_rounded_up(string reference, int want)
+    {
+        Assert.Equal(want, AnswerChecker.MinTranslateWords(reference));
+        Assert.True(AnswerChecker.MinTranslateWords(reference) <= AnswerChecker.DistinctWordCount(reference));
+    }
+
+    [Fact]
+    public void A_short_reference_accepts_a_short_answer()
+    {
+        Assert.Equal(Verdict.Correct, AnswerChecker.Check(PlayMode.Translate, "Hola", "hola", "Hola."));
+        Assert.Equal(Verdict.Correct, AnswerChecker.Check(PlayMode.Translate, "Hola", "hola", "Hola, amigo."));   // krav 1 av 2
+    }
+
+    [Fact]
+    public void Without_a_reference_only_the_target_word_counts()
+    {
+        Assert.Equal(Verdict.Correct, AnswerChecker.Check(PlayMode.Translate, "casa", "casa"));
+    }
+
+    [Fact]
+    public void A_too_short_answer_scores_nothing_and_is_hard()
+    {
+        var v = AnswerChecker.Check(PlayMode.Translate, "levantarme", "levantarme", Ref);
+        Assert.Equal(0, Scoring.Points(v, PlayMode.Translate, 50, false, false));
+        Assert.Equal(Rating.Hard, RatingDeriver.Derive(v, PlayMode.Translate, 1_000, false, 1));
+    }
+}
+
 public class TranslateRatingAndScoringTests
 {
     [Theory]

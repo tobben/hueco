@@ -195,6 +195,13 @@ meningen i ord (bokstäver och siffror, med enstaka bindestreck/apostrof inuti; 
   och målordet inuti ett längre ord (till exempel "casa" i "casaca") räknas inte alls.
 * annars `wrong`; tom text eller "Visa svaret" → `shown`.
 
+**Det ska vara en mening.** Antalet *olika* ord (skiftläges- och accentokänsligt, skiljetecken räknas inte) i `answer` måste vara minst
+`ceil(n ÷ 2)`, där n är antalet olika ord i referensmeningen (`Sentence.Text`, alltså before + answer + after), och aldrig fler än n. Nämnaren 2
+är konstanten `AnswerChecker.MinWordsDivisor` (klienten: `MIN_WORDS_DIVISOR`), den enda platsen att ändra. Uppfylls inte kravet blir `correct`
+och `accent` i stället `almost`: ingen poäng, ingen easy, betyg enligt vanliga `almost` (hard). `wrong` och `shown` påverkas inte, inte heller ledtråd.
+Upprepade ord räknas en gång, så "casa casa casa" är ett ord. Det är en enkel och förklarbar regel som stoppar tricket utan att kräva att
+meningen är helt utan upprepningar (en riktig mening får gärna upprepa "la"; den räknas bara en gång, och referensen räknas på samma sätt).
+
 Resten av meningen påverkar aldrig betyget (en engelsk mening har ofta flera riktiga översättningar). Klienten visar en ordvis jämförelse mot
 exemplet, men den är bara information och skickas aldrig till servern.
 
