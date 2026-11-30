@@ -264,6 +264,15 @@ export interface paths {
                     };
                     content?: never;
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -305,6 +314,15 @@ export interface paths {
                 };
                 /** @description Unauthorized */
                 401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -756,6 +774,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorDto"];
                     };
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1023,6 +1050,15 @@ export interface paths {
                 };
                 /** @description Bad Request */
                 400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1352,6 +1388,15 @@ export interface paths {
                         "application/json": components["schemas"]["ExportDto"];
                     };
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
             };
         };
         put?: never;
@@ -1546,6 +1591,15 @@ export interface paths {
                         "application/json": components["schemas"]["ErrorDto"];
                     };
                 };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
             };
         };
         delete?: never;
@@ -1592,6 +1646,15 @@ export interface paths {
                 };
                 /** @description Conflict */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -1745,6 +1808,7 @@ export interface paths {
             parameters: {
                 query?: {
                     course?: number;
+                    progress?: boolean;
                 };
                 header?: never;
                 path?: never;
@@ -2209,6 +2273,7 @@ export interface components {
             /** Format: int32 */
             learnedThisWeek: number;
             perDay: components["schemas"]["DayCountDto"][];
+            perWeek: components["schemas"]["WeekDto"][];
             points: components["schemas"]["PointsDto"];
             /** Format: int32 */
             retentionPct: number | null;
@@ -2251,6 +2316,13 @@ export interface components {
         };
         VerifyEmailRequest: {
             token: string | null;
+        };
+        WeekDto: {
+            /** Format: int32 */
+            learnedLemmas: number;
+            /** Format: int32 */
+            points: number;
+            weekStart: string;
         };
     };
     responses: never;

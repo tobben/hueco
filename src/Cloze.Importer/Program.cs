@@ -8,12 +8,16 @@ const string Usage = """
     Användning: Cloze.Importer <steg> [flaggor]
 
     Steg (i ordning):
-      fetch        1  Hämta Tatoeba-exporter och frekvenslista (kräver bzip2 och tar)       [--force]
-      pair         2  Para spanska meningar med den kortaste engelska översättningen
+      fetch        1  Hämta Tatoeba-exporter och frekvenslista (kräver bzip2 och tar)       [--force] [--source tatoeba|doozan]
+                      --source doozan hämtar i stället doozan/spanish_data från GitHub (när tatoeba.org inte går att nå)
+      pair         2  Para spanska meningar med den kortaste engelska översättningen          [--source tatoeba|doozan] [--min-level 5]
+                      --source doozan konverterar doozans sentences.tsv (spansk författarnivå >= --min-level)
       lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
       rank         4  Ranka lemman mot frekvenslistan (topp 20 000)
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
-      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm] [--force]
+                      [--distractor-check trigram|bigrams|sentence|off] [--distractor-min-count 1]
+                      avvisar distraktorer vars sammanhang finns i korpusen (standard trigram)
+      filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm [--strict|--no-heuristics]] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
       load         8  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
       all          Kör 2–8 i ordning (fetch körs separat)
@@ -40,19 +44,22 @@ try
 {
     switch (command)
     {
-        case "fetch": await FetchStep.RunAsync(work, opts.Has("force")); break;
-        case "pair": PairStep.Run(work); break;
+        case "fetch":
+            if (Source() == "doozan") await DoozanStep.FetchAsync(work, opts.Has("force"), ct: cts.Token);
+            else await FetchStep.RunAsync(work, opts.Has("force"));
+            break;
+        case "pair": Pair(); break;
         case "lemmatize": await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script")); break;
         case "rank": RankStep.Run(work); break;
-        case "cloze": ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma); break;
+        case "cloze": RunCloze(); break;
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
         case "load": await Load(); break;
         case "all":
-            PairStep.Run(work);
+            Pair();
             await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
             RankStep.Run(work);
-            ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma);
+            RunCloze();
             await Filter();
             await Audio();
             await Load();
@@ -69,13 +76,40 @@ catch (Exception ex) when (ex is FileNotFoundException or InvalidOperationExcept
     return 1;
 }
 
+string Source() => (opts.Get("source") ?? "tatoeba").ToLowerInvariant() is var s and ("tatoeba" or "doozan")
+    ? s
+    : throw new ArgumentException("--source måste vara tatoeba eller doozan.");
+
+void Pair()
+{
+    if (Source() == "doozan") DoozanStep.Run(work, opts.GetInt("min-level") ?? DoozanStep.DefaultMinLevel);
+    else PairStep.Run(work);
+}
+
+void RunCloze()
+{
+    var mode = DistractorCheckMode.Trigram;
+    if (opts.Get("distractor-check") is { } m && !DistractorCheckOptions.TryParseMode(m, out mode))
+        throw new ArgumentException("--distractor-check måste vara trigram, bigrams, sentence eller off.");
+    var check = new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1);
+    ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma, check);
+}
+
 async Task Filter()
 {
     IQualityScorer scorer;
     if (opts.Has("no-llm"))
     {
-        Console.WriteLine("VARNING: --no-llm ger alla meningar betyg 2 utan granskning. Använd bara för att prova kedjan.");
-        scorer = new ConstantScorer();
+        if (opts.Has("no-heuristics"))
+        {
+            Console.WriteLine("VARNING: --no-llm --no-heuristics ger alla meningar betyg 2 utan granskning. Använd bara för att prova kedjan.");
+            scorer = new ConstantScorer();
+        }
+        else
+        {
+            Console.WriteLine("Filter utan LLM: enkla regler ger betyg 0-2 (formella brister). Det ersätter inte en granskning av naturlighet och översättning.");
+            scorer = new HeuristicScorer(opts.Has("strict") ? HeuristicOptions.Strict : null);
+        }
     }
     else
     {

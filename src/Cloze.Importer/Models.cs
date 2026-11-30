@@ -84,6 +84,8 @@ public sealed class WorkDir(string root)
     public string SpaSentences => Path.Combine(Raw, "spa_sentences_detailed.tsv");
     public string EngSentences => Path.Combine(Raw, "eng_sentences_detailed.tsv");
     public string Links => Path.Combine(Raw, "links.csv");
+    /// <summary>Källa <c>doozan</c>: utdrag av Tatoeba från GitHub (<c>fetch --source doozan</c>).</summary>
+    public string DoozanSentences => Path.Combine(Raw, "doozan_sentences.tsv");
     public string AudioIndex => Path.Combine(Raw, "sentences_with_audio.csv");
     public string FrequencyList => Path.Combine(Raw, "es_50k.txt");
     public string Pairs => Path.Combine(Root, "pairs.jsonl");

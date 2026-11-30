@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
+import { LoadError } from '../components/LoadError';
 import { Calendar } from '../components/Icons';
+import { ProgressCharts } from '../components/ProgressCharts';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
@@ -12,13 +14,15 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', '
 
 export function Stats() {
   const [s, setS] = useState<S | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [history, setHistory] = useState<PlacementResult[]>([]);
   const courseId = useAuth().me?.activeCourseId;
   useEffect(() => {
-    api.stats().then(setS).catch((e: Error) => setError(e.message));
+    setError(false);
+    api.stats(true).then(setS).catch(() => setError(true));
     api.placementResults().then(setHistory).catch(() => setHistory([]));
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   const days = s?.perDay ?? [];
   const max = Math.max(1, ...days.map((d) => d.count));
@@ -28,7 +32,7 @@ export function Stats() {
   return (
     <Shell tall>
       <h1 className="title">Statistik</h1>
-      {error && <div className="notice" role="alert">{error}</div>}
+      {error && !s && <LoadError message="Kunde inte hämta statistiken. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
       {s && (
         <>
           <div className="tiles">
@@ -38,7 +42,7 @@ export function Stats() {
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <div className="sec-title">Poäng</div>
+            <h2 className="sec-title">Poäng</h2>
             <div className="tiles" data-testid="points-tiles">
               <div className="tile"><b>{thousands(s.points.today)}</b><span>idag</span></div>
               <div className="tile"><b>{thousands(s.points.week)}</b><span>7 dagar</span></div>
@@ -48,7 +52,7 @@ export function Stats() {
 
           <div className="card" style={{ padding: 16, gap: 12, borderRadius: 16 }}>
             <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-              <div className="sec-title">Repetitioner per dag</div>
+              <h2 className="sec-title">Repetitioner per dag</h2>
               <div className="muted" style={{ fontSize: 12 }}>30 dagar</div>
             </div>
             <div className="bars" role="img" aria-label={`Stapeldiagram: repetitioner per dag de senaste 30 dagarna, idag ${todayCount}`}>
@@ -62,10 +66,12 @@ export function Stats() {
             </div>
           </div>
 
+          <ProgressCharts weeks={s.perWeek} />
+
           <div className="row" style={{ gap: 12, padding: '14px 16px', borderRadius: 14, border: '1px solid var(--border)' }}>
             <span className="muted"><Calendar /></span>
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: 15 }}>I morgon</div>
+              <h2 style={{ fontSize: 15, fontWeight: 400 }}>I morgon</h2>
               <div className="muted" style={{ fontSize: 13, marginTop: 2 }}>{s.tomorrow.due} kort att repetera · {s.tomorrow.new} nya</div>
             </div>
           </div>
@@ -73,7 +79,7 @@ export function Stats() {
           {history.length > 0 && (
             <div className="card" style={{ padding: 16, gap: 10, borderRadius: 16 }} data-testid="placement-history">
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-                <div className="sec-title">Dina placeringstest</div>
+                <h2 className="sec-title">Dina placeringstest</h2>
                 <Link to="/placering" className="btn-text">Gör om</Link>
               </div>
               <div className="muted" style={{ fontSize: 13 }}>Senaste: <b style={{ color: 'var(--text)' }}>{estimateText(history[0].estimatedVocabulary)}</b> · {cefrLabel(history[0].cefr)}. Siffrorna är uppskattningar.</div>
@@ -90,8 +96,8 @@ export function Stats() {
 
           {s.hardest.length > 0 && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <div className="sec-title">Svårast just nu</div>
-              <div className="chips">{s.hardest.map((h) => <span className="chip" key={h}>{h}</span>)}</div>
+              <h2 className="sec-title">Svårast just nu</h2>
+              <div className="chips">{s.hardest.map((h) => <span className="chip" lang="es" key={h}>{h}</span>)}</div>
             </div>
           )}
         </>

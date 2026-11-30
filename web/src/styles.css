@@ -10,6 +10,8 @@
   --border: #2A2E34;
   --divider: #22262B;
   --track: #2A2E34;
+  /* Ram på interaktiva kontroller och spår (WCAG 1.4.11, minst 3:1 mot både --bg och --surface). Låses av src/lib/contrast.test.ts. */
+  --ctl-border: #6B717A;
   --seg: #2A2E34;
   --wave-off: #3A3F46;
   --accent: #F2B544;
@@ -31,7 +33,7 @@
 }
 :root[data-theme='light'] {
   --bg: #FAF8F4; --text: #1A1C1F; --muted: #5F636A; --surface: #FFFFFF; --border: #E4E0D8;
-  --divider: #ECE8E1; --track: #E4E0D8; --seg: #E4E0D8; --wave-off: #D5D0C6;
+  --divider: #ECE8E1; --track: #E4E0D8; --seg: #E4E0D8; --wave-off: #D5D0C6; --ctl-border: #8A867E;
   --accent-ink: var(--accent-ink-light, #8F6200);
   --good: #1F7A5E; --good-bg: #E6F5EE; --good-border: #A9D9C4;
   --warn: #B4530F; --warn-bg: #FFF1E6; --warn-border: #F2C9A2;
@@ -42,7 +44,7 @@
 @media (prefers-color-scheme: light) {
   :root[data-theme='auto'] {
     --bg: #FAF8F4; --text: #1A1C1F; --muted: #5F636A; --surface: #FFFFFF; --border: #E4E0D8;
-    --divider: #ECE8E1; --track: #E4E0D8; --seg: #E4E0D8; --wave-off: #D5D0C6;
+    --divider: #ECE8E1; --track: #E4E0D8; --seg: #E4E0D8; --wave-off: #D5D0C6; --ctl-border: #8A867E;
     --accent-ink: var(--accent-ink-light, #8F6200);
     --good: #1F7A5E; --good-bg: #E6F5EE; --good-border: #A9D9C4;
     --warn: #B4530F; --warn-bg: #FFF1E6; --warn-border: #F2C9A2;
@@ -59,6 +61,8 @@ button, input, select { font-family: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: var(--text); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Programmatiskt fokus (tabindex=-1) på icke-interaktiva mål: skärmläsaren läser upp dem, men ingen ram behövs. */
+[tabindex='-1']:focus { outline: none; }
 h1, h2, p { margin: 0; }
 .serif { font-family: 'Source Serif 4 Variable', 'Source Serif 4', Georgia, serif; }
 .muted { color: var(--muted); }
@@ -68,6 +72,11 @@ h1, h2, p { margin: 0; }
 .page.tall { gap: 18px; padding-top: 20px; }
 .screen { min-height: 100dvh; display: flex; flex-direction: column; padding: 16px 20px 28px; }
 h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font-size: 28px; }
+/* Skärmtangentbord uppe (sätts av useKeyboardReveal): extra utrymme under innehållet så att fält och knapp går att rulla över tangentbordet. */
+html.kb-open .screen { padding-bottom: calc(28px + var(--kb, 0px)); }
+/* Svarsvyn: "Fortsätt" ligger fast längst ner (med utrymme för hemindikatorn), så man slipper rulla efter varje svar. */
+.screen.fb { padding-bottom: 0; }
+.sticky-next { position: sticky; bottom: 0; z-index: 2; margin: 0 -20px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); background: var(--bg); border-top: 1px solid var(--divider); box-shadow: 0 -10px 18px -10px var(--shadow); }
 
 /* knappar */
 .btn-primary { display: flex; align-items: center; justify-content: center; gap: 8px; height: 52px; border-radius: 14px; border: 0; background: var(--accent); color: var(--on-accent); font-size: 16px; font-weight: 600; text-decoration: none; width: 100%; }
@@ -79,29 +88,32 @@ h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font
 .icon-btn { width: 44px; height: 44px; border-radius: 22px; border: 1px solid var(--border); background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; text-decoration: none; flex: none; }
 .icon-btn.plain { border-color: transparent; }
 
-.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--bg); border-radius: 12px; }
-.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface); border: 1px solid var(--border); }
+.seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--bg); border: 1px solid var(--ctl-border); border-radius: 12px; }
+.seg.two { grid-template-columns: repeat(2, minmax(0, 1fr)); background: var(--surface); }
+.seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* Fyra lägen ryms inte på en rad på mycket smala skärmar ("Översätt" skulle klippas): två rader à 44 px i stället. */
+@media (max-width: 359px) { .seg.four { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .seg button { height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
-.seg button[aria-pressed='true'] { background: var(--seg); color: var(--text); font-weight: 600; }
+.seg button[aria-pressed='true'] { background: var(--seg); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ctl-border); }
 
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; padding: 20px; display: flex; flex-direction: column; gap: 18px; }
 .eyebrow { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .pill { padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); font-size: 12px; color: var(--muted); }
 .row { display: flex; align-items: center; }
-.bar { height: 6px; border-radius: 3px; background: var(--track); overflow: hidden; }
-.bar > div { height: 100%; background: var(--accent); border-radius: 3px; }
+.bar { height: 8px; border-radius: 4px; background: var(--track); border: 1px solid var(--ctl-border); overflow: hidden; }
+.bar > div { height: 100%; background: var(--accent); }
 
 /* hem */
 .logo { font-family: 'Source Serif 4 Variable', serif; font-size: 24px; font-weight: 600; letter-spacing: -0.01em; }
 .logo span { color: var(--accent-ink); }
-.hello { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font-size: 26px; line-height: 1.2; margin-top: 4px; }
+.hello { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font-size: 26px; line-height: 1.2; margin-top: 2px; overflow-wrap: anywhere; }
 .big-num { font-size: 34px; font-weight: 600; line-height: 1; }
 .streak { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); font-size: 13px; font-weight: 600; }
 .list-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--divider); }
 .sec-title { font-size: 15px; font-weight: 600; }
 
 /* nav */
-.nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--divider); padding: 8px 12px calc(20px + env(safe-area-inset-bottom)); background: var(--bg); }
+.nav { position: sticky; bottom: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--divider); padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--bg); }
 .nav a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 6px; text-decoration: none; color: var(--muted); font-size: 12px; }
 .nav a[aria-current='page'] { color: var(--text); font-weight: 600; }
 
@@ -110,7 +122,7 @@ h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font
 .gap { display: inline-block; min-width: 100px; border-bottom: 2px solid var(--accent); color: transparent; user-select: none; }
 .translation { font-size: 16px; line-height: 1.5; color: var(--muted); }
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.option { min-height: 64px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-family: 'Source Serif 4 Variable', serif; font-size: 19px; padding: 8px; }
+.option { min-height: 64px; border-radius: 14px; border: 1px solid var(--ctl-border); background: var(--surface); font-family: 'Source Serif 4 Variable', serif; font-size: 19px; padding: 8px; }
 .option:active { border-color: var(--accent); }
 .option { position: relative; }
 /* Siffran syns bara när det finns mus (dator); på telefon är den dold. */
@@ -118,10 +130,23 @@ h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font
 @media (hover: hover) and (pointer: fine) {
   .option[data-key]::before { content: attr(data-key); position: absolute; top: 6px; left: 10px; font: 600 11px/1 system-ui, sans-serif; color: var(--muted); }
 }
-.text-input { height: 56px; width: 100%; padding: 0 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); font-family: 'Source Serif 4 Variable', serif; font-size: 22px; outline: none; }
-.text-input.active, .text-input:focus { border: 2px solid var(--accent); padding: 0 15px; }
-.accent-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.accent-keys button { height: 44px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 18px; }
+.text-input { height: 56px; width: 100%; padding: 0 16px; border-radius: 14px; border: 1px solid var(--ctl-border); background: var(--surface); font-family: 'Source Serif 4 Variable', serif; font-size: 22px; outline: none; }
+/* Fokus/aktivt: 2 px i --accent-ink (i ljust läge är gult --accent för ljust mot vitt för 3:1). */
+.text-input.active, .text-input:focus { border: 2px solid var(--accent-ink); padding: 0 15px; }
+.accent-keys { margin-top: 8px; display: grid; grid-template-columns: repeat(auto-fit, minmax(44px, 1fr)); gap: 4px; }
+@media (max-width: 374px) { .accent-keys { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.accent-keys button { min-width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--ctl-border); background: var(--surface); font-size: 18px; }
+.accent-keys.nine { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+/* Översätt (E14-06): flerradigt textfält och ordvis jämförelse mot exemplet. */
+.text-input.area { height: auto; min-height: 96px; padding: 12px 16px; line-height: 1.4; resize: vertical; }
+.text-input.area.active, .text-input.area:focus { padding: 11px 15px; }
+.diff { display: flex; flex-direction: column; gap: 12px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
+.diff-text { margin: 4px 0 0; font-family: 'Source Serif 4 Variable', serif; font-size: 18px; line-height: 1.5; overflow-wrap: anywhere; }
+.dw { padding: 0 2px; border-radius: 4px; }
+.dw.hit { color: var(--good); }
+.dw.extra { color: var(--warn); text-decoration: underline dotted; text-underline-offset: 3px; }
+.dw.missing { color: var(--bad); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.diff-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; }
 .play-big { width: 120px; height: 120px; border-radius: 60px; border: 0; background: var(--accent); color: var(--on-accent); display: flex; align-items: center; justify-content: center; }
 .wave { display: flex; align-items: center; gap: 3px; height: 40px; }
 .wave div { width: 4px; border-radius: 2px; background: var(--wave-off); }
@@ -140,22 +165,25 @@ h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font
 .banner .d .w { font-family: 'Source Serif 4 Variable', serif; font-size: 16px; }
 .word-card { padding: 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; }
 .credit { font-size: 12px; color: var(--muted); line-height: 1.4; }
+/* Inline-länkar i löptext: lodrät padding utökar tryckytan till ~44 px utan att ändra radavståndet. */
+.ext-link { padding-block: 14px; }
+.credit .ext-link { padding-block: 15px; }
 
 /* statistik */
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .tile { padding: 14px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); }
 .tile b { font-size: 24px; font-weight: 600; display: block; }
 .tile span { font-size: 12px; color: var(--muted); margin-top: 4px; display: block; }
-.bars { display: flex; align-items: flex-end; gap: 3px; height: 110px; border-bottom: 1px solid var(--border); }
-.bars div { flex: 1; border-radius: 2px 2px 0 0; background: var(--bar); }
-.bars div.today { background: var(--accent); }
+.bars { display: flex; align-items: flex-end; gap: 3px; height: 110px; border-bottom: 1px solid var(--ctl-border); }
+.bars div { flex: 1; border-radius: 2px 2px 0 0; background: var(--ctl-border); }
+.bars div.today { background: var(--accent-ink); }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chip { padding: 8px 12px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); font-family: 'Source Serif 4 Variable', serif; font-size: 16px; }
 
 /* formulär */
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label, .field .lab { font-size: 13px; color: var(--muted); }
-.field input, .field select { height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); padding: 0 14px; font-size: 16px; }
+.field input, .field select { height: 48px; border-radius: 12px; border: 1px solid var(--ctl-border); background: var(--surface); padding: 0 14px; font-size: 16px; }
 .swatches { display: flex; gap: 12px; }
 .swatch { width: 44px; height: 44px; border-radius: 22px; border: 2px solid transparent; outline: 1px solid var(--border); }
 .swatch[aria-pressed='true'] { border-color: var(--bg); outline: 2px solid var(--text); }
@@ -168,9 +196,9 @@ h1.title { font-family: 'Source Serif 4 Variable', serif; font-weight: 400; font
 /* inloggning och konto */
 .auth { gap: 20px; }
 .auth .logo { font-size: 32px; }
-.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--ctl-border); border-radius: 12px; }
 .tabs button { height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; }
-.tabs button[aria-selected='true'] { background: var(--seg); color: var(--text); font-weight: 600; }
+.tabs button[aria-selected='true'] { background: var(--seg); color: var(--text); font-weight: 600; box-shadow: inset 0 0 0 1px var(--ctl-border); }
 .hint { font-size: 13px; color: var(--muted); line-height: 1.4; }
 .btn-danger { display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 14px; border: 1px solid var(--bad-border); background: var(--bad-bg); color: var(--bad); font-size: 15px; font-weight: 600; }
 .btn-danger:disabled { opacity: .5; }
@@ -186,10 +214,10 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .verify .d { font-size: 13px; line-height: 1.45; margin-top: 2px; color: var(--text); }
 /* Lugn variant för tips (inte varningar): neutral yta, accentfärgad ikon och rubrik. */
 .verify.calm { border-color: var(--border); background: var(--surface); color: var(--accent-ink); }
-.verify-btn { align-self: center; flex: none; padding: 0 8px; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.verify-btn { flex: none; padding: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 .stepper { display: grid; grid-template-columns: 52px minmax(0, 1fr) 52px; gap: 8px; }
-.stepper button { height: 48px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 22px; line-height: 1; }
+.stepper button { height: 48px; border-radius: 12px; border: 1px solid var(--ctl-border); background: var(--surface); color: var(--text); font-size: 22px; line-height: 1; }
 .stepper button:disabled { opacity: .4; }
 .stepper input { text-align: center; -moz-appearance: textfield; }
 .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
@@ -201,7 +229,7 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .mastery .step.gained { background: var(--accent); color: var(--on-accent); border: 2px solid var(--accent-ink); }
 .mastery .step.todo { background: transparent; border: 1.5px dashed var(--muted); }
 
-.cprog { position: relative; height: 8px; border-radius: 4px; background: var(--track); overflow: hidden; }
+.cprog { position: relative; height: 10px; border-radius: 5px; background: var(--track); border: 1px solid var(--ctl-border); overflow: hidden; }
 .cprog .seen, .cprog .learned { position: absolute; left: 0; top: 0; bottom: 0; }
 .cprog .seen { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, transparent 3px 6px); opacity: .7; }
 .cprog .learned { background: var(--accent); }
@@ -212,6 +240,8 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .coll-row[aria-pressed='true'] { border-color: var(--accent); background: var(--accent-soft); }
 .active-chip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .active-chip .chip { border-color: var(--accent); }
+.home-card { gap: 14px; }
+.home-card .active-chip .chip { padding: 5px 12px; font-size: 15px; }
 .notice-ok { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--good-border); background: var(--good-bg); color: var(--good); font-size: 14px; line-height: 1.45; }
 .sub-section { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); }
 .status-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; }
@@ -222,14 +252,35 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .bandchart { display: flex; flex-direction: column; gap: 10px; }
 .bandrow { display: grid; grid-template-columns: 84px minmax(0, 1fr) 44px; gap: 10px; align-items: center; font-size: 13px; }
 .bandlab { color: var(--muted); }
-.bandbar { height: 14px; border-radius: 7px; background: var(--track); overflow: hidden; display: block; }
+.bandbar { height: 14px; border-radius: 7px; background: var(--track); border: 1px solid var(--ctl-border); overflow: hidden; display: block; }
 .bandbar > span { display: block; height: 100%; background: var(--accent); border-radius: 7px; }
 .bandval { text-align: right; font-weight: 600; }
 
 /* startsidan: nivå, dagligt mål */
 .placement-card { gap: 8px; text-decoration: none; color: inherit; }
+/* Förstagångsflödet: "Hitta din nivå" är det primära kortet tills testet är gjort eller avfärdat. */
+.placement-card.primary { gap: 10px; padding: 16px; border: 2px solid var(--accent); background: var(--accent-soft); }
+.placement-card.primary .btn-primary { margin-top: 4px; }
+.verify .actions { display: flex; flex-wrap: wrap; column-gap: 16px; align-items: center; }
+.verify .addr { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .placement-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--border); text-decoration: none; color: inherit; }
 .goal-done { font-size: 13px; font-weight: 600; color: var(--good); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--good-border); background: var(--good-bg); }
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.chart { display: block; width: 100%; height: auto; margin-top: 6px; overflow: visible; }
+.chart text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.chart .grid { stroke: var(--ctl-border); stroke-width: 1; }
+.chart .grid.faint { stroke: var(--border); stroke-dasharray: 3 4; }
+.chart .line { fill: none; stroke: var(--accent-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .dot { fill: var(--surface); stroke: var(--accent-ink); stroke-width: 2; }
+.chart .dot.now { fill: var(--accent-ink); }
+.chart .chart-bar { fill: var(--ctl-border); }
+.chart .chart-bar.now { fill: var(--accent-ink); }
+.progress-table summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 14px; cursor: pointer; }
+.progress-table table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.progress-table th, .progress-table td { padding: 8px 4px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; }
+.progress-table th:first-child { text-align: left; }
+.progress-table thead th { color: var(--muted); font-size: 12px; }
+.progress-table tr[aria-current] th, .progress-table tr[aria-current] td { font-weight: 600; }
 .history-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .history-list li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--border); font-size: 14px; }
 
@@ -237,7 +288,7 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .explain { display: flex; flex-direction: column; gap: 10px; }
 .explain-card { padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); }
 .ai-label { font-size: 13px; font-weight: 600; color: var(--accent-ink); }
-.note-editor textarea, .more textarea, .admin-card textarea { border-radius: 12px; border: 1px solid var(--border); background: var(--surface); padding: 10px 14px; font-size: 16px; line-height: 1.4; resize: vertical; font-family: inherit; color: var(--text); }
+.note-editor textarea, .more textarea, .admin-card textarea { border-radius: 12px; border: 1px solid var(--ctl-border); background: var(--surface); padding: 10px 14px; font-size: 16px; line-height: 1.4; resize: vertical; font-family: inherit; color: var(--text); }
 .more { display: flex; flex-direction: column; gap: 8px; }
 .report-fieldset { border: 0; margin: 0; padding: 0; }
 .radio-row { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; }

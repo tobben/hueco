@@ -12,7 +12,7 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 | **Betalning** | Ingen nu. Arkitekturen förbereds för en betalmodell senare (epic 12). |
 | **Språk** | Spanska (es) med engelska (en) som stödspråk. Datamodellen görs språkneutral. |
 | **Status** | MVP byggd med konton, versionerat API och PWA. Provad mot riktig Postgres. Importkedjan är körd på 133 861 riktiga Tatoeba-par (via GitHub-utdraget, 10 000 luckor utan LLM-granskning) och API:et håller under 100 ms (p95) på den datamängden. Ännu inte provad med LLM-granskade luckor eller riktigt ljud (ljud är valfritt). |
-| **Nästa steg** | Sprint 0 är nästan klar (konton, `/api/v1`, plattformsadapter). Kvar: typer från OpenAPI, CI på GitHub, hosting. Sedan riktig data (sprint 1). Se [`docs/BACKLOG.md`](docs/BACKLOG.md). |
+| **Nästa steg** | Sprint 0 är nästan klar (konton, `/api/v1`, plattformsadapter). Kvar: typer från OpenAPI, CI på GitHub, hosting (filer för server med HTTPS finns, se `docs/DEPLOY.md`, men de är inte provkörda med Docker). Sedan riktig data (sprint 1). Se [`docs/BACKLOG.md`](docs/BACKLOG.md). |
 
 ## Dokument
 
@@ -20,6 +20,7 @@ Repetitionen schemaläggs med **FSRS**, den moderna minnesalgoritmen. Appen är 
 |---|---|
 | [`docs/BACKLOG.md`](docs/BACKLOG.md) | **Arbetslistan.** Alla Clozemaster-funktioner som epics med acceptanskriterier, prioritet, storlek och status. Börja här. |
 | [`docs/API.md`](docs/API.md) | API-kontraktet (v1) mellan PWA och server: inloggning, konto, kurser och övning. |
+| [`docs/DEPLOY.md`](docs/DEPLOY.md) | **Köra på en egen server med HTTPS** (Caddy, Docker Compose): VPS och NAS steg för steg, mejl, import, backup och återställning, uppdatering, rökprov. |
 | [`docs/DRIFT.md`](docs/DRIFT.md) | **Drift:** uppsättning, proxy och TLS, backup och återställning (provad), uppgradering, felsökning och checklista innan registrering öppnas. |
 | [`docs/adr/`](docs/adr/) | Arkitekturbeslut: varför .NET, Capacitor, FSRS och mastery, konton och kontrakt-först. |
 | [`docs/openapi.json`](docs/openapi.json) | Maskinläsbar spec, genererad ur servern (`scripts/gen-openapi.sh`). Klientens typer genereras ur den. |
@@ -39,6 +40,7 @@ deras hjälpcenter via sökträffar, forumet och recensioner. Att verifiera den 
 | Cloze-meningar med översättning | ✔ | ✅ | |
 | Flerval och skriv | ✔ | ✅ | |
 | Lyssna | ✔ | ✅ fungerar för **alla** meningar utan ljudfiler genom enhetens talsyntes (gratis, spanska röster på iOS/Android); förgenererat ljud används om det finns. Provad med låtsassyntes i Chromium, **inte med riktiga röster**. Kan stängas av | E3-01, E3-07 |
+| Översätt till spanska (skriv hela meningen) | ? (ej verifierat) | 🟡 Läget `translate`, deterministiskt utan LLM: du ser den engelska meningen och skriver hela meningen på spanska. Betyget gäller målordet (minst hälften av referensens olika ord måste skrivas, annars högst "nästan"); resten är en ordvis jämförelse mot exemplet. Provat i Chromium mot mocken, ingen LLM-feedback på grammatik | E14-06 |
 | Läsa (hela stycken med luckor) | ✔ | ⬜ | E3-02 |
 | Tala | ✔ (iOS, 2026) | ⬜ | E3-03 |
 | Rundor om 5–50 meningar, "oändligt" läge | ✔ | 🟡 5–50 ✅, oändligt läge saknas | E1-01, E1-02 |
@@ -121,7 +123,7 @@ dotnet run --project src/Cloze.Api
 cd web && npm ci && npm run dev
 ```
 
-Öppna appen och **skapa ett konto**. Det första kontot på en databas övertar data från tiden före konton (se *Konton* nedan). Databasen har inget innehåll förrän du importerat:
+Öppna appen och **skapa ett konto**. Har du data från tiden före konton att behålla, se *Övertagande av gammal data* under *Konton och säkerhet* nedan (avstängt som standard). Databasen har inget innehåll förrän du importerat:
 
 ```bash
 # Demo-innehåll (74 meningar, ingen spaCy eller nätverk behövs)
@@ -134,11 +136,21 @@ Vill du bara se gränssnittet utan backend: `cd web && npm run mock`.
 ### Allt i en container
 
 ```bash
-cp .env.example .env     # sätt databaslösenord och HUECO_SIGNING_KEY (openssl rand -base64 48)
+cp .env.example .env     # fyll i POSTGRES_PASSWORD (openssl rand -hex 24) och HUECO_SIGNING_KEY (openssl rand -base64 48)
+                         # båda är tomma i exemplet med flit: compose startar inte förrän du fyllt i egna värden
 docker compose up -d --build
 ```
 
-Appen svarar då på `http://localhost:8080`.
+Appen svarar då på `http://localhost:8080`. Det här är utvecklingsuppsättningen (ingen HTTPS, så den kan inte sparas på hemskärmen från en telefon).
+
+### Köra på en egen server
+
+Vill du prova appen på telefonen (en PWA kräver HTTPS) eller låta andra använda den: kör den på en egen Linux-server (billig VPS, eller en NAS) med
+`docker-compose.prod.yml`. **Caddy** står framför och skaffar och förnyar certifikatet från Let's Encrypt; bara port 80 och 443 är öppna, API:t och Postgres nås inte utifrån;
+en tjänst tar en säkerhetskopia av databasen varje natt. `scripts/smoke.sh https://din.domän` är ett rökprov efteråt.
+Steg för steg (Ubuntu 24.04 och NAS), import, mejl, administratör, uppdatering, återställning och **vad som är provat och inte** står i [`docs/DEPLOY.md`](docs/DEPLOY.md).
+Kort: `cp .env.example .env`, fyll i `HUECO_DOMAIN`, hemligheterna och e-post, `COMPOSE_FILE=docker-compose.prod.yml`, `docker compose up -d --build`.
+Filerna är **inte provkörda med Docker** (ingen Docker-daemon fanns där de skrevs): räkna med att prova och rätta första gången.
 
 ## Importera
 
@@ -150,12 +162,12 @@ dotnet run --project src/Cloze.Importer -- --help
 
 | Steg | Gör | Behöver |
 |---|---|---|
-| `fetch` | Hämtar Tatoebas exporter och frekvenslista | nätåtkomst, `bzip2`, `tar` |
-| `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord | |
+| `fetch` | Hämtar Tatoebas exporter och frekvenslista (`--source doozan`: se nedan) | nätåtkomst, `bzip2`, `tar` |
+| `pair` | Parar spanska meningar med den kortaste engelska översättningen, 3–20 ord (`--source doozan`: se nedan) | |
 | `lemmatize` | Lemma och ordklass med spaCy | `pip install spacy` och `python -m spacy download es_core_news_md` |
 | `rank` | Rankar lemman mot en undertextfrekvenslista (OpenSubtitles) | |
-| `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. | |
-| `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
+| `cloze` | Väljer det mest sällsynta gissbara innehållsordet och tre distraktorer, sätter samling och gör **urval**: högst 2 meningar per ord, längd nära 8 ord, vanligaste orden först, max 10 000 (`--max`, `--per-lemma`). Alla möjliga sparas i `clozes.all.jsonl`. **Distraktorkontroll:** en distraktor avvisas (nästa kandidat tar platsen) om trigrammet föregående ord + distraktor + nästa ord finns i korpusen (`pairs.jsonl`); `--distractor-check trigram\|bigrams\|sentence\|off` och `--distractor-min-count`. | |
+| `filter` | LLM-betyg 0–3 via Anthropic batch-API, allt under 2 slängs. `--no-llm` ger i stället betyg 0–2 med enkla regler (se nedan). **Spärr:** fler än 20 000 meningar kräver `--limit` eller `--force`, så att en körning utan urval inte blir en dyr överraskning. | `ANTHROPIC_API_KEY` |
 | `audio` | **Valfritt.** En MP3 per mening med Azure Neural TTS, es-ES och es-MX växelvis | `AZURE_SPEECH_KEY`, `AZURE_SPEECH_REGION` |
 | `load` | Skriver till Postgres, matchar på Tatoeba-id | `ConnectionStrings__Cloze` eller `--connection` |
 
@@ -168,19 +180,30 @@ FSRS-historik följer med. Ändras luckordet för en mening nollställs bara det
 en CDN: sätt `AZURE_STORAGE_CONNECTION_STRING` och ange `--blob-container` och `--audio-base-url`.
 
 **Prova kedjan utan nätverk:** `scripts/e2e-fixture.sh` kör steg 2–5 och `load` på en liten syntetisk fixture
-(`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm`. `--no-llm` ger alla meningar
-betyg 2 utan granskning och är bara till för att prova kedjan, inte en kvalitetskontroll.
+(`tests/fixtures/tatoeba`, 74 egenskrivna meningar i Tatoebas filformat) med `filter --no-llm --no-heuristics`, som ger alla meningar
+betyg 2 utan granskning och bara är till för att prova kedjan.
 
 **Riktiga meningar när tatoeba.org inte går att nå:** [doozan/spanish_data](https://github.com/doozan/spanish_data) på GitHub har ett
-utdrag av Tatoeba (cirka 160 000 engelska–spanska par, CC BY 2.0 FR, med Tatoeba-id och författare). Konvertera det och kör resten av kedjan:
+utdrag av Tatoeba (cirka 160 000 engelska–spanska par, CC BY 2.0 FR, med Tatoeba-id och författare). Importern kan hämta och konvertera det själv
+med `--source doozan`; resten av kedjan är densamma:
 
 ```bash
-mkdir -p work/raw && cd work
-curl -L -o sentences.tsv https://raw.githubusercontent.com/doozan/spanish_data/master/sentences.tsv
-curl -L -o raw/es_50k.txt https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/es/es_50k.txt
-python3 -I ../scripts/pairs-from-doozan.py sentences.tsv pairs.jsonl     # behåller spanska författare med nivå 5–6
-cd .. && for step in lemmatize rank cloze "filter --no-llm" load; do dotnet run --project src/Cloze.Importer -c Release -- $step --work work --connection "..."; done
+imp() { dotnet run --project src/Cloze.Importer -c Release -- "$@" --work work; }
+imp fetch --source doozan    # sentences.tsv och frekvenslistan från raw.githubusercontent.com (bara den värden, https, max 200 MB)
+imp pair --source doozan     # behåller spanska författare med nivå >= 5 (--min-level), 3–20 ord, utan dubbletter
+imp lemmatize && imp rank && imp cloze && imp filter --no-llm
+imp load --connection "..."
 ```
+
+`fetch --source doozan` följer inga omdirigeringar till andra värdar och avbryter vid storleksgränsen. `pair --source doozan` skriver ut hur många rader
+som föll bort och varför (trasiga, saknad attribution, för låg nivå, fel längd, dubbletter). På hela filen (160 945 rader) blir det 133 861 par.
+
+**Filter utan LLM (`filter --no-llm`):** betyg 0–2 med regler som går att förklara, så att det inte är "allt får 2". Standard: URL/e-post/markup,
+andra skriftsystem än latinska och oöversatt text ger 0; ett orimligt längdförhållande mot översättningen (spanska/engelska ordkvot under 0,4 eller
+över 2,5) ger 0 och ett ovanligt (under 0,55 eller över 1,9) ger 1; under 4 eller över 18 ord och bara versaler ger 1. Betyg under 2 slängs. `--strict`
+lägger till siffror (1) och fler än två egennamn (0); `--no-heuristics` ger tillbaka "allt är 2". **Mätt på de 133 861 doozan-paren** får 0,05 % betyg 0 och
+0,7 % betyg 1 (standard), och regeln som visade sig hitta något verkligt är längdförhållandet (fria översättningar och idiom); de andra träffar sällan eller
+bara hela, bra meningar. Reglerna ersätter alltså inte LLM-granskningen av naturlighet och översättning.
 
 `cloze` väljer ut de bästa 10 000 luckorna (högst två per ord, korta meningar, vanligaste orden först). Utan LLM-granskning (`--no-llm`)
 är kvaliteten sämre än med den; kör `filter` med en Anthropic-nyckel när du vill ha granskade luckor.
@@ -192,18 +215,26 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | Variabel | Standard | Betydelse |
 |---|---|---|
 | `ConnectionStrings__Cloze` | lokal Postgres | Databasen |
-| `Auth__SigningKey` | tillfällig i utveckling | Signerar inloggningar. Minst 32 tecken. **Krävs i produktion.** |
+| `Auth__SigningKey` | tillfällig i utveckling | Signerar inloggningar. Minst 32 tecken, slumpad (`openssl rand -base64 48`). **Krävs utanför Development.** Kända platshållare (`byt-mig…`, `change-me…`, `secret…`) och nycklar med låg entropi vägras. |
 | `Auth__PublicUrl` | `http://localhost:5080` | Appens publika adress (länkar i mejl) |
 | `Auth__RequireVerifiedEmail` | `false` | Kräv bekräftad e-post. **Slå på innan registrering öppnas för andra.** |
-| `Auth__RateLimitPerMinute` | `10` | Inloggningsförsök per minut och IP |
-| `Auth__AdoptLegacyData` | `true` | Första kontot övertar data från före konton |
-| `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion** (`log` skriver länkar i loggen). |
+| `Auth__RateLimitPerMinute` | `10` | Anrop mot `/auth/*` (utom förnyelse) per minut och IP. IPv6 räknas per /64. |
+| `Auth__RefreshRateLimitPerMinute` | `60` | Förnyelser (`/auth/refresh`) per minut och IP, egen budget |
+| `Auth__RateLimitPerEmail` | `10` | Försök mot `/login` respektive `/forgot-password` per e-postadress och 15 min (`Auth__RateLimitEmailWindowMinutes`), oavsett IP. Svar 429 med `Retry-After`. |
+| `Auth__AdminEmails__0` | tomt | Adresser som är admin. Kräver **verifierad** e-post, räknas ut vid varje anrop (kräver omstart vid ändring) |
+| `Auth__AdoptLegacyData` | `false` | **Engångsåtgärd vid uppgradering:** första kontot övertar data från före konton. Se nedan. |
+| `Email__Provider` | `log` i utveckling | `smtp` eller `log`. **Krävs i produktion, och där startar bara `smtp`** (`log` skriver länkar för verifiering och återställning i loggen). |
+| `Email__AllowLogProviderInProduction` | `false` | Tillåter `log` i produktion, uttryckligen och bara för prov |
 | `Email__SmtpHost/Port/User/Password`, `Email__From` | | SMTP |
 | `Security__TrustForwardedHeaders` | `false` | Använd klient-IP från `X-Forwarded-For`. Bara bakom en proxy du kontrollerar. |
 | `Security__ConnectSources`, `Security__MediaSources` | tomt | Extra källor i CSP (API på annan adress, ljud-CDN) |
 | `Explain__Provider` | tomt (av) | `anthropic` slår på AI-förklaringar |
 | `Explain__ApiKey` | | Anthropic-nyckel. Sätt aldrig i koden. |
 | `Explain__DailyLimitPerUser` | `30` | Nya förklaringar per användare och dygn |
+| `Explain__GlobalDailyLimit` | `1000` | Nya förklaringar totalt för alla användare per 24 timmar (kostnadstak) |
+| `Explain__MaxConcurrent` | `4` | Samtidiga anrop till leverantören totalt (fler får `429 busy`) |
+| `Security__UserRateLimitPerMinute` | `120` | Skrivande anrop per minut och inloggad användare (svar, anteckning, dölj, rapportera, ångra) |
+| `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare |
 | `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
 
 ## Konton och säkerhet
@@ -215,16 +246,40 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
   glömd `Where` kan inte läcka någon annans data. Det testas för varje endpoint.
 * **Verifierat end-to-end:** riktig Chromium mot det riktiga API:t och Postgres: registrera, spela, statistik, radera med fel och rätt lösenord, utan konsolfel eller serverfel.
 * **Din data:** `GET /me/export` hämtar allt, `DELETE /me` raderar kontot och all data (cascade i databasen), `logout-all` återkallar alla sessioner.
-* **Övertagande av gammal data:** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
-  **Den första som registrerar sig övertar den** (atomärt, bara en kan lyckas). Slå av med `Auth:AdoptLegacyData=false` om du inte vill det.
+* **Övertagande av gammal data (engångsåtgärd):** databaser från tiden före konton migreras så att allt hamnar hos en oövertagen "legacy"-användare.
+  Den som registrerar sig först kan ta över den (atomärt, bara en kan lyckas), men det är **avstängt som standard**: annars hinner en främling före ägaren.
+  Vid uppgradering av en databas med egen data: sätt `Auth__AdoptLegacyData=true`, starta, registrera DITT konto, och **stäng av flaggan igen** (ta bort den och starta om).
+  Ny databas eller ingen gammal data: rör inte flaggan.
+* **Signeringsnyckel och hemligheter:** utanför Development vägrar API:t att starta med en platshållarnyckel (`byt-mig…`, `change-me…`, `test-signing-key…`, `secret…`) eller en
+  nyckel med låg entropi, och med ett databaslösenord som är en platshållare eller standardvärde (`cloze`, `postgres`, `byt-mig…`). `.env.example` har tomma värden med flit så att
+  `docker compose` stoppar tills du fyllt i egna. Den som känner nyckeln kan signera en admin-token.
+* **Sessioner:** access-token (60 min) bär bara användaren och utfärdandetid (`iat`). Varje anrop kontrollerar mot databasen att kontot finns och att token utfärdades efter kontots
+  `SessionsValidFrom`. Det sätts vid *Logga ut överallt*, lösenordsbyte och lösenordsåterställning, så att en stulen access-token slutar gälla direkt (inte först efter en timme).
+  En vanlig *Logga ut* återkallar bara den enhetens refresh-token. `iat` har sekundupplösning: en token som utfärdats tidigare under samma sekund som återkallelsen överlever den sekunden.
+* **Roller:** `admin` kräver att adressen står i `Auth__AdminEmails` **och är verifierad**. Rollen står inte i token utan räknas ut vid varje anrop: borttagen adress förlorar admin vid
+  nästa omstart, och en nyss verifierad får admin utan ny inloggning.
+* **Hastighetsgränser:** per IP (IPv6 per /64) mot `/auth/*`, per normaliserad e-postadress mot `/login` och `/forgot-password` (10 per 15 min, 429 med `Retry-After`), och en egen, högre
+  budget för `/auth/refresh`. Per-adress-gränsen ligger i minnet (en instans); den kan användas för att tillfälligt blockera inloggning för en känd adress (avvägning, se ADR 0005).
+* **Mejl i bakgrunden:** verifierings- och återställningsmejl köas (begränsad kö) och skickas av en bakgrundstjänst, så att svarstiden på `forgot-password` inte avslöjar om kontot finns.
+  Kön är i minnet: mejl som väntar när processen stoppas går förlorade (användaren kan begära ett nytt). Fel loggas utan adress och länk.
+* **Utloggning (klient):** *Logga ut* och *Logga ut överallt* rensar cachade rundor, sparad halvfärdig runda och vald samling på enheten. **Osynkade svar i offline-kön behålls** (de är användarens
+  och får inte gå förlorade): appen skickar dem först om nätet finns, annars ligger de kvar och skickas när samma konto loggar in igen (och aldrig under ett annat konto). Appen säger hur många som väntar.
+  Utseende och API-adress är enhetens inställningar och rensas inte. En session som går ut av sig själv (refresh nekas) rensar inte cachen.
 * **E-post:** verifiering, glömt lösenord, byte av lösenord och e-post. Engångslänkar lagras som hash, bara den senaste gäller, samma mejl skickas
   högst en gång per minut och `forgot-password` svarar alltid likadant (inget går att lista). Återställning loggar ut alla enheter.
   **Innan du öppnar registreringen:** sätt `Email__Provider=smtp` och `Auth__RequireVerifiedEmail=true` (mejlflödet är aldrig provat mot en riktig SMTP-server).
 * **Säkerhetsrubriker:** `nosniff`, `X-Frame-Options`, strikt CSP på PWA:n, `Cache-Control: no-store` på API:t, HSTS i produktion, begränsad body-storlek.
 * **Samtidighet:** kort har optimistisk versionskontroll, så samtidiga repetitioner (offline-kön, dubbeltryck) aldrig skriver över varandra.
 * **Inte byggt än** (se backloggen): extern inloggningsleverantör (E11-12) och kvoter för TTS.
-* **AI-förklaringar** (valfria, `Explain__Provider=anthropic`): cachas per mening, delas av alla, har dagsgräns per användare och skickar aldrig något om användaren till modellen.
-  Anropet mot Anthropic är bara testat mot ett fejkat svar, inte mot riktiga API:t.
+* **AI-förklaringar** (valfria, `Explain__Provider=anthropic`): cachas per mening, delas av alla och skickar aldrig något om användaren till modellen.
+  Kostnaden är skyddad i flera led (ADR 0006): kvoten **reserveras före anropet** (samtidiga anrop kan inte köra om gränsen), dagsgräns per användare,
+  global gräns över alla användare, tak för samtidiga leverantörsanrop, och funktionen **kräver bekräftad e-post** även när `Auth__RequireVerifiedEmail=false`.
+  Misslyckade anrop frigör sin reservation. Anropet mot Anthropic är bara testat mot ett fejkat svar, inte mot riktiga API:t.
+* **Mejl innehåller aldrig visningsnamnet** (hälsningen är "Hej!"), eftersom de går till en adress som kan tillhöra någon annan. Visningsnamn får vara högst 50
+  tecken utan radbrytningar, styrtecken eller osynliga tecken, och blanksteg normaliseras.
+* **Hastighetsgränser:** `/auth/*` per IP, skrivande endpoints per användare (generös gräns, offlinekön väntar `Retry-After` vid 429 och tappar inget svar) och
+  `/me/export` högst en per minut och användare. Alla 429 har `Retry-After` och en svensk text.
+* **Container:** körs som icke-privilegierad användare (`app`), inte root. OpenAPI-specen (`/openapi/v1.json`) serveras bara i utveckling. Okända `/api/*`-vägar ger JSON-404.
 
 ## Teknikval och prestanda
 
@@ -259,6 +314,10 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 * **Betyg härleds, du betygsätter aldrig själv.** Fel eller "visa svaret" → Again. Rätt men med ledtråd, efter mer än 15 s,
   med saknad accent eller felstavad på Levenshtein-avstånd 1 → Hard. Rätt → Good. Rätt i skriv/lyssna på under 4 s → Easy.
   Flervalsläget ger aldrig Easy.
+* **Översätt (`translate`):** du skriver hela meningen på spanska utifrån den engelska. Bara **målordet** (luckans ord) avgör betyget,
+  eftersom en mening har flera riktiga översättningar; jämförelsen mot Tatoebas exempel är bara information. Svaret måste vara en
+  mening: minst ceil(referensens olika ord ÷ 2) olika ord (frågevyn visar "minst N ord"), annars blir det högst "nästan" utan poäng.
+  Tidsgränserna för Easy och Hard växer med antalet skrivna ord. Poäng som Skriv.
 * **Accenter:** *esta* för *está* räknas som rätt men markeras som "nästan" och betygsätts Hard. `ñ` räknas inte som accent:
   *ano* är inte *año*.
 * **Dagliga gränser:** 20 nya och 200 repetitioner (justerbart). Förfallna kort kommer före nya, de mest försenade först.
@@ -274,7 +333,7 @@ på en **delad 4-kärnig sandlåda** (lastgenerator, API och databas på samma k
 dotnet test                 # 359 tester: FSRS, rättning, konton, isolering mellan användare, API, importsteg
 cd web && npm test          # klientens tester (rättning, betyg, auth, offline-kö, plattformskontroll, mock mot OpenAPI-specen)
 node web/scripts/e2e-real.cjs api.log   # helhetskontroll i Chromium mot RIKTIG backend (konton, rundor, poäng), se skriptets huvud
-node web/scripts/e2e-real-learning.cjs  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
+node web/scripts/e2e-real-learning.cjs api.log  # samma för placeringstest, förklaring, anteckning, dölj, rapportera och admin (se huvudet)
 
 # Sex av .NET-testerna körs mot riktig Postgres (migrationer, uppgradering från gamla schemat, kapplöpningar).
 # De hoppas över om HUECO_TEST_PG saknas:

@@ -14,6 +14,10 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 * **Marginal vid återanvändning:** används samma refresh-token två gånger inom 10 sekunder (flera flikar förnyar samtidigt) får även den som kommer sist en ny
   token i samma familj, i stället för att loggas ut. Efter marginalen räknas återanvändning som stöld och hela familjen återkallas.
 * `change-password`, `change-email` och `DELETE /me` har samma hastighetsgräns som inloggning (en stulen token ska inte kunna gissa lösenordet).
+* **Hastighetsgränser:** per IP mot `/auth/*` (IPv6 per /64), per e-postadress (gemener, utan blanksteg) mot `/login` och `/forgot-password` (10 per 15 min), och en egen, högre gräns för `/auth/refresh`.
+  Överskrids en gräns svarar servern `429` med `Retry-After` (sekunder).
+* **Access-token** bär `sub` och `iat`, men inte rollen. Efter `logout-all`, lösenordsbyte och lösenordsåterställning ger äldre access-tokens `401` direkt. `role` i svaren (`/me`, `user`) är den aktuella rollen:
+  `admin` kräver att adressen står i `Auth:AdminEmails` och är bekräftad.
 
 ### POST /api/v1/auth/register
 
@@ -26,10 +30,10 @@ Utan giltig token svarar servern `401 { "error": "..." }`. Samma flöde gäller 
 
 `400` vid ogiltig e-post eller ett lösenord som är kortare än 10 tecken, bland de vanligaste (till exempel `1234567890`, `password123`), en ren upprepning eller
 talföljd, eller samma som e-postadressen. Samma regler gäller vid `reset-password` och `change-password`. `409` om e-posten redan finns.
-Den första registreringen på en databas med data från före konton **övertar** den datan (migrering från en användare).
+Har servern `Auth:AdoptLegacyData=true` (engångsåtgärd vid uppgradering, av som standard) **övertar** den första registreringen på en databas med data från före konton den datan.
 
 ### POST /api/v1/auth/login
-`{ "email", "password" }` → `200` samma svar som register. `401` vid fel uppgifter (samma svar oavsett om e-posten finns).
+`{ "email", "password" }` → `200` samma svar som register. `401` vid fel uppgifter (samma svar oavsett om e-posten finns). `429` med `Retry-After` efter för många försök mot samma adress.
 
 ### POST /api/v1/auth/refresh
 `{ "refreshToken" }` → `200` nytt par (access + refresh). `401` om ogiltig, utgången eller redan använd.
@@ -50,9 +54,14 @@ Den första registreringen på en databas med data från före konton **övertar
 ```
 
 ### PUT /api/v1/me
-`{ "displayName": "Tobias" }` → `200` samma som GET.
+`{ "displayName": "Tobias" }` → `200` samma som GET. Visningsnamn: högst 50 tecken, inga radbrytningar, styrtecken eller osynliga tecken (`400`), blanksteg normaliseras.
+Samma regler gäller `displayName` vid registrering. Namnet läggs aldrig i mejl.
+
+**Hastighetsgränser.** `POST /reviews`, `POST /reviews/{id}/undo` och `/cards/{id}/note|hide|report|known` delar en gräns per användare (standard 120 per minut,
+`Security:UserRateLimitPerMinute`). Över gränsen svarar servern `429 { "code": "rate_limited" }` med rubriken `Retry-After` (sekunder). Klientens offlinekö väntar och försöker igen.
 
 ### GET /api/v1/me/export
+Högst en per minut och användare: `429` med `Retry-After` därefter.
 → `200` en JSON-fil med **allt** som hör till användaren: profil, inställningar, kort, alla repetitioner, anteckningar (`notes`), dolda meningar
 (`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) och användning av kostnadsbärande funktioner (`llmUsage`).
 
@@ -77,7 +86,7 @@ länken fungerar**. Samma sorts mejl skickas högst en gång per minut och anvä
 * `POST /api/v1/auth/verify-email` `{ "token" }` → `204`, annars `400 { "error", "code": "invalid_token" }` (använd, utgången eller okänd).
   Gäller i 48 timmar.
 * `POST /api/v1/auth/resend-verification` (kräver token) → `204`. Tyst om adressen redan är bekräftad.
-* `POST /api/v1/auth/forgot-password` `{ "email" }` → **alltid** `204`, oavsett om adressen finns (så att man inte kan lista konton).
+* `POST /api/v1/auth/forgot-password` `{ "email" }` → `204` direkt, oavsett om adressen finns (så att man inte kan lista konton). Allt arbete och mejlet sker i bakgrunden, så svarstiden avslöjar inget. `429` med `Retry-After` efter för många försök mot samma adress.
 * `POST /api/v1/auth/reset-password` `{ "token", "newPassword" }` → `204`. `400` med `code: "invalid_token"` om länken är ogiltig, eller
   `400` med `error` om lösenordet är för kort (länken **förbrukas inte** av ett för svagt lösenord). Gäller i 2 timmar. Alla sessioner
   återkallas och adressen räknas som bekräftad.
@@ -97,7 +106,7 @@ tar `?course=<id>`. Utelämnas den används `activeCourseId`. Okänd eller icke-
 * `GET /healthz` → `200 { "status": "ok" }` (ingen token). Kontrollerar databasen.
 * `GET /openapi/v1.json` → OpenAPI 3-spec (ingen token). Checkas in som `docs/openapi.json`.
 
-## GET /api/v1/session?mode=choice|type|listen&size=10&collection=<slug>
+## GET /api/v1/session?mode=choice|type|listen|translate&size=10&collection=<slug>
 
 Nästa runda. Förfallna kort först (mest försenade först), sedan nya kort efter `rank`,
 inom dagens gränser. `collection` är valfri. `size` är valfri: utelämnas den används `roundSize` ur inställningarna (standard 10).
@@ -142,6 +151,9 @@ med meningar som har ljudfil, som tidigare. Gäller även `focus=hard`.
 ```
 
 * `options` är bara satt när `mode == "choice"` (4 alternativ, blandade, inklusive `answer`), annars `null`.
+* **`mode=translate` (Översätt, E14-06)** serveras som `type`: `options` är `null` och ljudfil krävs inte. Klienten visar `translation` (den engelska
+  meningen) och användaren skriver hela meningen på spanska. Kortet (luckan) är fortfarande det som schemaläggs; se *Översätt* under reviews.
+  Inga extra fält skickas: klienten har redan `before + answer + after` (exemplet) för jämförelsen efter svaret.
 * `answer` skickas med så att PWA:n kan ge direkt återkoppling och fungera offline.
   Servern rättar ändå om vid `POST /api/reviews`, och `ReviewLog` är sanningen.
 * `audioUrl` kan vara `null`.
@@ -180,6 +192,33 @@ Betyg: `wrong`/`shown` → again. `accent`/`almost` → hard. `correct` → hard
 `elapsedMs > 15000`, easy om läge `type`/`listen`, utan ledtråd och `elapsedMs < 4000`, annars good.
 `choice` ger aldrig easy.
 
+### Översätt (`mode: "translate"`, E14-06)
+
+`answer` är hela meningen användaren skrev (högst 200 tecken, annars `400`). **Bara målordet (`cloze.answer`) avgör betyget**: servern delar
+meningen i ord (bokstäver och siffror, med enstaka bindestreck/apostrof inuti; `¿?¡!.,;:-` och andra skiljetecken räknas inte) och jämför varje ord
+(eller ordföljd, om målet är en fras) med målordet enligt samma regler som i Skriv. Bästa utfallet gäller:
+
+* exakt (skiftläges- och NFC-okänsligt) → `correct`
+* samma ord utan rätt accent → `accent` (ñ räknas inte som accent)
+* ett helt ord på Levenshtein-avstånd 1 från ett mål på minst 4 tecken → `almost`. "casa" i "casas" är alltså `almost`, aldrig `correct`,
+  och målordet inuti ett längre ord (till exempel "casa" i "casaca") räknas inte alls.
+* annars `wrong`; tom text eller "Visa svaret" → `shown`.
+
+**Det ska vara en mening.** Antalet *olika* ord (skiftläges- och accentokänsligt, skiljetecken räknas inte) i `answer` måste vara minst
+`ceil(n ÷ 2)`, där n är antalet olika ord i referensmeningen (`Sentence.Text`, alltså before + answer + after), och aldrig fler än n. Nämnaren 2
+är konstanten `AnswerChecker.MinWordsDivisor` (klienten: `MIN_WORDS_DIVISOR`), den enda platsen att ändra. Uppfylls inte kravet blir `correct`
+och `accent` i stället `almost`: ingen poäng, ingen easy, betyg enligt vanliga `almost` (hard). `wrong` och `shown` påverkas inte, inte heller ledtråd.
+Upprepade ord räknas en gång, så "casa casa casa" är ett ord. Det är en enkel och förklarbar regel som stoppar tricket utan att kräva att
+meningen är helt utan upprepningar (en riktig mening får gärna upprepa "la"; den räknas bara en gång, och referensen räknas på samma sätt).
+
+Resten av meningen påverkar aldrig betyget (en engelsk mening har ofta flera riktiga översättningar). Klienten visar en ordvis jämförelse mot
+exemplet, men den är bara information och skickas aldrig till servern.
+
+Tidsgränserna för betyget skalar med antalet ord (n) i `answer`, eftersom en hel mening tar längre tid att skriva:
+`hard` om `elapsedMs > 15000 + 4000 × (n − 1)`, `easy` om `elapsedMs < 4000 + 1500 × (n − 1)` (utan ledtråd). Med ett ord är gränserna som i Skriv,
+med sex ord är det easy under 11,5 s och hard över 35 s. Poäng som i övriga skrivlägen (8 × nivå ÷ 25; ledtråd och för tidig repetition halverar).
+Ledtråden är första bokstaven i målordet. `ReviewLog.mode` är `translate`. Ångra fungerar som vanligt.
+
 ## POST /api/v1/reviews/{clientId}/undo
 
 Ångrar ett svar som skickats med `clientId` (E1-07). Kortet återställs exakt till tillståndet före svaret och loggraden tas bort,
@@ -198,6 +237,8 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 
 ## GET /api/v1/stats
 
+`?course=<id>` väljer kurs. `?progress=true` lägger också till `perWeek` (utan den är `perWeek` en tom lista, vilket gör Hem billigare).
+
 ```json
 {
   "streak": 12,
@@ -210,7 +251,8 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
   "tomorrow": { "due": 41, "new": 20 },
   "hardest": [ "por / para", "quedarse" ],
   "points": { "today": 120, "week": 640, "total": 5210 },
-  "goal": { "target": 100, "points": 120, "reached": true }
+  "goal": { "target": 100, "points": 120, "reached": true },
+  "perWeek": [ { "weekStart": "2026-11-23", "learnedLemmas": 1248, "points": 640 } ]
 }
 ```
 
@@ -222,6 +264,14 @@ Markerar "kan redan". Tom body. Svar: `{ "nextDueAt": "...", "intervalDays": 60,
 * `points` = summa av poäng för kursen: idag (lokalt dygn), senaste 7 dagarna och totalt.
 * `goal` = dagligt mål i poäng (`dailyGoalPoints` i inställningarna). `target` 0 betyder inget mål, och `reached` är då alltid false.
 * `hardest` = upp till 4 lemman med högst svårighet bland nyligen sedda kort.
+* `perWeek` (bara med `progress=true`) har exakt 12 poster, äldst först, sista är pågående vecka. `weekStart` är veckans måndag (lokalt datum i
+  användarens tidszon). `points` = summan av poäng för svaren den veckan (måndag till söndag, lokal tid). `learnedLemmas` = antal lemman som var
+  inlärda vid veckans slut (pågående vecka: nu), med samma definition som `learnedLemmas` ovan (Review-tillstånd och stabilitet ≥ 60 dagar), så
+  sista veckans värde är alltid exakt `learnedLemmas`. Veckorna rekonstrueras (ingen sparad historik): för varje kort som rörts de senaste 12
+  veckorna startar servern från kortets exakta tillstånd före dess första svar i fönstret (`ReviewLog.BeforeJson`) och spelar upp svaren genom FSRS;
+  kort som inte rörts i fönstret räknas som oförändrade. "Kan redan" skapar ingen loggrad, så det dateras till nästa svar på kortet eller, om
+  inget svar följt, till kortets senaste repetition: en uppskattning. Loggrader från före `BeforeJson` fanns kan inte spelas upp och byter
+  tillstånd först vid kortets senaste repetition. Ångrade svar finns inte i historiken och påverkar alltså inte veckorna.
 
 ## GET /api/v1/collections
 
@@ -281,8 +331,10 @@ och visa den som ett hjälpmedel, inte som facit. Förklaringen innehåller aldr
 `{ "text": "…", "language": "sv", "cached": false, "aiGenerated": true, "remainingToday": 27 }`
 
 * `400` okänt språk. `404` okänd mening eller kurs användaren inte är inskriven i.
+* `403 { "code": "email_not_verified" }` om e-posten inte är bekräftad. Gäller alltid för förklaringar, även när `Auth:RequireVerifiedEmail` är av.
 * `501 { "code": "feature_disabled" }` när funktionen är avstängd och förklaringen inte redan är cachad.
 * `429 { "code": "limit_reached" }` när dagens gräns är nådd (cachade förklaringar går fortfarande att hämta).
+* `429 { "code": "global_limit_reached" }` när den globala dygnsgränsen (alla användare) är nådd, och `429 { "code": "busy" }` när för många förklaringar skapas just nu. Försök igen senare.
 * `502 { "code": "explain_failed" }` om modellen inte svarade. Misslyckade försök räknas inte mot gränsen och inga detaljer läcker ut.
 
 ## Placeringstest

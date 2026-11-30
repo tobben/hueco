@@ -7,6 +7,7 @@ import { HiddenList } from '../components/HiddenList';
 import { NumberStepper } from '../components/NumberStepper';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
+import { keptNotice, leaveAccount } from '../lib/leaveAccount';
 import { flushQueue, purgeUser } from '../lib/queue';
 import { files } from '../platform';
 import { actionErrorMessage, estimateText } from '../lib/learning';
@@ -121,19 +122,16 @@ export function Settings() {
     finally { setEmBusy(false); }
   }
 
-  async function logout() {
-    await api.logout(getAuth().refreshToken);
-    signOut();
-    nav('/logga-in', { replace: true, state: { from: '/' } });
-  }
-  async function logoutAll() {
+  // Utloggning rensar cache, sparad runda och vald samling, men behåller osynkade svar (se lib/leaveAccount.ts).
+  async function leave(everywhere: boolean) {
     setAccErr('');
     try {
-      await api.logoutAll();
-      signOut();
-      nav('/logga-in', { replace: true, state: { from: '/' } });
+      const { kept } = await leaveAccount(everywhere);
+      nav('/logga-in', { replace: true, state: { from: '/', notice: keptNotice(kept) } });
     } catch (e) { setAccErr((e as Error).message); }
   }
+  const logout = () => leave(false);
+  const logoutAll = () => leave(true);
   async function exportData() {
     setAccMsg(''); setAccErr('');
     try {
@@ -166,7 +164,7 @@ export function Settings() {
         </div>
 
         <EmailBanner />
-        <div className="sec-title">Konto</div>
+        <h2 className="sec-title">Konto</h2>
         <div className="field">
           <span className="lab">Inloggad som</span>
           <div id="acc-email" style={{ fontSize: 16, overflowWrap: 'anywhere' }}>{auth.user?.email}</div>
@@ -191,7 +189,7 @@ export function Settings() {
           <button className="btn-ghost" onClick={() => { setPwOpen(true); setPwMsg(''); }}>Byt lösenord</button>
         ) : (
           <form className="sub-section" aria-labelledby="pw-h" onSubmit={changePassword} noValidate>
-            <div className="sec-title" id="pw-h">Byt lösenord</div>
+            <h2 className="sec-title" id="pw-h">Byt lösenord</h2>
             <div className="field"><label htmlFor="cp-cur">Nuvarande lösenord</label><input id="cp-cur" type="password" value={curPw} autoComplete="current-password" onChange={(e) => setCurPw(e.target.value)} /></div>
             <div className="field"><label htmlFor="cp-new">Nytt lösenord</label><input id="cp-new" type="password" value={newPw} autoComplete="new-password" onChange={(e) => setNewPw(e.target.value)} /><span className="hint">Minst 10 tecken. Dina andra enheter loggas ut.</span></div>
             <div className="field"><label htmlFor="cp-rep">Upprepa nya lösenordet</label><input id="cp-rep" type="password" value={repPw} autoComplete="new-password" onChange={(e) => setRepPw(e.target.value)} /></div>
@@ -206,7 +204,7 @@ export function Settings() {
           <button className="btn-ghost" onClick={() => { setEmOpen(true); setEmMsg(''); }}>Byt e-postadress</button>
         ) : (
           <form className="sub-section" aria-labelledby="em-h" onSubmit={changeEmail} noValidate>
-            <div className="sec-title" id="em-h">Byt e-postadress</div>
+            <h2 className="sec-title" id="em-h">Byt e-postadress</h2>
             <div className="field"><label htmlFor="ce-new">Ny e-postadress</label><input id="ce-new" type="email" value={newEmail} autoComplete="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setNewEmail(e.target.value)} /><span className="hint">Vi skickar en länk till den nya adressen. Den byts först när du öppnar länken.</span></div>
             <div className="field"><label htmlFor="ce-pw">Ditt lösenord</label><input id="ce-pw" type="password" value={emPw} autoComplete="current-password" onChange={(e) => setEmPw(e.target.value)} /></div>
             {emErr && <div className="notice" role="alert">{emErr}</div>}
@@ -220,7 +218,7 @@ export function Settings() {
           <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmDelete(true)}>Radera mitt konto…</button>
         ) : (
           <div className="danger-zone" role="group" aria-labelledby="del-h">
-            <div className="sec-title" id="del-h">Radera kontot</div>
+            <h2 className="sec-title" id="del-h">Radera kontot</h2>
             <p>Det här raderar ditt konto och <b>all din data</b> permanent: framsteg, repetitioner och inställningar. Det går inte att ångra.</p>
             <div className="field">
               <label htmlFor="delpw">Skriv ditt lösenord för att bekräfta</label>
@@ -231,7 +229,7 @@ export function Settings() {
           </div>
         )}
 
-        <div className="sec-title" style={{ marginTop: 8 }}>Utseende</div>
+        <h2 className="sec-title" style={{ marginTop: 8 }}>Utseende</h2>
         <div className="field">
           <span className="lab" id="theme-l">Tema</span>
           <div className="seg" role="group" aria-labelledby="theme-l">
@@ -265,7 +263,7 @@ export function Settings() {
           </div>
         </div>
 
-        <div className="sec-title" style={{ marginTop: 8 }}>Övning</div>
+        <h2 className="sec-title" style={{ marginTop: 8 }}>Övning</h2>
         {error && <div className="notice" role="alert">{error}</div>}
         {srv && (
           <>
@@ -274,7 +272,7 @@ export function Settings() {
           </>
         )}
 
-        <div className="sec-title" style={{ marginTop: 8 }}>Träning</div>
+        <h2 className="sec-title" style={{ marginTop: 8 }}>Träning</h2>
         {srv && (
           <>
             <div className="field">
@@ -307,7 +305,7 @@ export function Settings() {
             {msg && <div className="toast" role="status">{msg}</div>}
           </>
         )}
-        <div className="sec-title" style={{ marginTop: 8 }}>Nivå</div>
+        <h2 className="sec-title" style={{ marginTop: 8 }}>Nivå</h2>
         {course && (
           <div className="sub-section" data-testid="level-section">
             <div style={{ fontSize: 15 }}>
@@ -321,7 +319,7 @@ export function Settings() {
           </div>
         )}
 
-        <div className="sec-title" style={{ marginTop: 8 }}>AI-förklaringar</div>
+        <h2 className="sec-title" style={{ marginTop: 8 }}>AI-förklaringar</h2>
         <div className="field">
           <span className="lab" id="exl-l">Språk för förklaringar</span>
           <div className="seg two" role="group" aria-labelledby="exl-l">

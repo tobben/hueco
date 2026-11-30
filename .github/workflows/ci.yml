@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Minsta möjliga rättigheter för GITHUB_TOKEN: jobben behöver bara läsa koden.
+permissions:
+  contents: read
+
 jobs:
   backend:
     runs-on: ubuntu-latest
@@ -31,6 +35,25 @@ jobs:
         run: |
           ./scripts/gen-openapi.sh
           git diff --exit-code docs/openapi.json
+
+  # Driftfiler: skript, compose-filerna och Caddyfile. Startar inga containrar (det är inte provat i CI), men fångar syntaxfel.
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -S warning scripts/*.sh deploy/*.sh
+      - name: Compose-filerna är giltiga
+        env:
+          POSTGRES_PASSWORD: ci-prov-lösenord
+          HUECO_SIGNING_KEY: ci-prov-nyckel
+          HUECO_DOMAIN: hueco.example.com
+          EMAIL_PROVIDER: smtp
+        run: |
+          docker compose -f docker-compose.yml config > /dev/null
+          docker compose -f docker-compose.prod.yml config > /dev/null
+          docker compose -f docker-compose.prod.yml -f deploy/docker-compose.import.yml config > /dev/null
+      - name: Caddyfile är giltig
+        run: docker run --rm -e HUECO_DOMAIN=hueco.example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2 caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   web:
     runs-on: ubuntu-latest

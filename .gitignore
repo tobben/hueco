@@ -10,3 +10,7 @@ work-*/
 *.log
 .env
 .DS_Store
+
+# Claude Code: lokala inställningar och utvecklarnas isolerade arbetsträd (ska aldrig committas)
+.claude/
+backups/

@@ -46,7 +46,8 @@ public class AuthService(
             return new AuthOutcome.Conflict("E-postadressen används redan.");
 
         var now = clock.GetUtcNow().UtcDateTime;
-        var role = _o.AdminEmails.Contains(normalized, StringComparer.OrdinalIgnoreCase) ? Roles.Admin : Roles.User;
+        // Admin delas aldrig ut vid registrering: rollen räknas ut vid varje anrop och kräver verifierad e-post (se RoleResolver).
+        const string role = Roles.User;
 
         // Första registreringen övertar data från tiden före konton (den oövertagna legacy-användaren). Övertagandet
         // är ATOMÄRT: ett villkorat UPDATE där bara ett anrop kan få "1 rad påverkad". Annars skulle samtidiga
@@ -157,7 +158,12 @@ public class AuthService(
         var now = clock.GetUtcNow().UtcDateTime;
         await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await InvalidateAccessTokensAsync(userId, now, ct);
     }
+
+    /// <summary>Access-tokens utfärdade före <paramref name="now"/> slutar gälla direkt (se User.SessionsValidFrom).</summary>
+    public Task InvalidateAccessTokensAsync(Guid userId, DateTime now, CancellationToken ct) =>
+        db.Users.Where(u => u.Id == userId).ExecuteUpdateAsync(s => s.SetProperty(u => u.SessionsValidFrom, now), ct);
 
     public bool VerifyPassword(User user, string? password) => Passwords.IsCorrect(user, password);
 
@@ -186,6 +192,6 @@ public class AuthService(
         await db.SaveChangesAsync(ct);
 
         return new AuthResponse(access, DateTime.SpecifyKind(expires, DateTimeKind.Utc), refresh,
-            new UserDto(user.Id, user.Email, user.DisplayName, user.Role));
+            new UserDto(user.Id, user.Email, user.DisplayName, RoleResolver.For(user, _o)));
     }
 }

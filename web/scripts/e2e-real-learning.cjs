@@ -5,13 +5,19 @@
 // Förutsättningar (API:t startas med):
 //   Auth__PublicUrl=http://127.0.0.1:5082 ASPNETCORE_URLS=http://127.0.0.1:5082 Web__Directory=<web/dist> Auth__RateLimitPerMinute=1000
 //   Auth__AdminEmails__0=admin-e2e@example.com Explain__Provider=anthropic Explain__ApiKey=test-key Explain__BaseUrl=http://127.0.0.1:5099
-//   och demo-innehåll inläst (seed/demo). Körning:  node web/scripts/e2e-real-learning.cjs     (kräver playwright)
+//   Email__Provider=log och demo-innehåll inläst (seed/demo). Körning:  node web/scripts/e2e-real-learning.cjs <sökväg till API:ts loggfil>   (kräver playwright)
+// AI-förklaringar och admin-rollen kräver verifierad e-post, så skriptet hämtar verifieringslänkarna ur serverloggen (log-läget skriver dem där).
+// OBS: kräver en FÄRSK databas för varje körning. Den delade förklaringscachen och inlästa konton bevaras annars mellan körningar,
+// och kontrollen "förklaringen kom ur den delade cachen" förutsätter att ingen förklaring finns sedan tidigare.
 const { chromium } = require('playwright');
 const http = require('http');
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5082';
 const FAKE_PORT = Number(process.env.FAKE_PORT ?? 5099);
 const STAMP = Date.now();
+const LOG = process.argv[2];
+if (!LOG) { console.error('Ange sökvägen till API:ts loggfil som första argument (verifieringslänkarna hämtas därifrån).'); process.exit(2); }
+const fs = require('fs');
 const USER = `elev-${STAMP}@example.com`, ADMIN = 'admin-e2e@example.com', PW = 'correct-horse-battery';
 let failed = 0;
 const ok = (n, c) => { console.log((c ? 'OK   ' : 'FEL  ') + n); if (!c) failed++; };
@@ -35,7 +41,22 @@ const api = async (path, { method = 'GET', token, body } = {}) => {
   const text = await r.text();
   return { status: r.status, json: text ? (() => { try { return JSON.parse(text); } catch { return text; } })() : null };
 };
-const register = async (email, name) => (await api('/auth/register', { method: 'POST', body: { email, password: PW, displayName: name } })).json;
+/** Senaste verifieringstoken för en adress ur serverloggen (log-läget skriver mejlet där). */
+const verifyTokenFor = (to) => {
+  const blocks = fs.readFileSync(LOG, 'utf8').split('E-POST (log-läge) till ').slice(1).filter((b) => b.startsWith(to));
+  const m = blocks.reverse().map((b) => b.match(/verifiera-epost\?token=([A-Za-z0-9_%\-]+)/)).find(Boolean);
+  return m ? decodeURIComponent(m[1]) : null;
+};
+/** Registrerar och bekräftar e-posten (krävs för AI-förklaringar och admin-rollen). Returnerar en inloggad session med rätt roll. */
+const register = async (email, name) => {
+  const reg = (await api('/auth/register', { method: 'POST', body: { email, password: PW, displayName: name } })).json;
+  // Mejlet skickas i bakgrunden (svaret väntar inte in det), så länken kan dyka upp i loggen en stund efter registreringen.
+  let token = null;
+  for (let i = 0; i < 50 && !token; i++) { token = verifyTokenFor(email); if (!token) await new Promise((r) => setTimeout(r, 200)); }
+  if (token) await api('/auth/verify-email', { method: 'POST', body: { token } });
+  // roll och verifieringsstatus räknas på nytt vid inloggning
+  return token ? (await api('/auth/login', { method: 'POST', body: { email, password: PW } })).json : reg;
+};
 
 (async () => {
   await new Promise(r => fake.listen(FAKE_PORT, '127.0.0.1', r));
@@ -124,6 +145,8 @@ const register = async (email, name) => (await api('/auth/register', { method: '
   await p.locator('.option').first().click();
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
   const stBefore = (await api('/explain/status', { token: tok })).json;
+  // Knappen visas först när förklaringsstatusen hämtats, så vänta på den i stället för att läsa direkt.
+  await p.getByRole('button', { name: 'Förklara', exact: true }).waitFor({ timeout: 8000 }).catch(() => {});
   ok('förklaringar är påslagna på servern och knappen "Förklara" visas', stBefore.enabled === true && await p.getByRole('button', { name: 'Förklara', exact: true }).isVisible());
   await p.getByRole('button', { name: 'Förklara', exact: true }).click();
   await p.waitForSelector('[data-testid=explain-card]', { timeout: 10000 });

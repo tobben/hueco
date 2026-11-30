@@ -1,0 +1,174 @@
+# Hueco i produktion: Caddy (HTTPS) -> API + PWA -> Postgres, plus dagliga säkerhetskopior.
+# Steg för steg: docs/DEPLOY.md.
+#
+# Det här är en FRISTÅENDE fil (ingen overlay på docker-compose.yml): en overlay kan bara lägga till `ports`, inte ta bort dem,
+# så en glömd rad i basfilen skulle exponera Postgres eller API:t. Här finns inga `ports` utom Caddys 80/443.
+# Sätt COMPOSE_FILE=docker-compose.prod.yml i .env på servern, så räcker det med `docker compose up -d` osv.
+#
+#   Internet --80/443--> caddy --(nätet "edge")--> api --(nätet "backend")--> db <-- backup
+#
+# * Bara Caddy publiceras. API:t har ingen publicerad port och Postgres ingen alls.
+# * API:t nås därför bara via Caddy, så Security__TrustForwardedHeaders kan vara true här (se kommentaren vid api).
+# * db ligger bara på nätet "backend", som Caddy inte är med i.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: cloze
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?sätt POSTGRES_PASSWORD i .env (openssl rand -hex 24)}
+      POSTGRES_DB: cloze
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cloze -d cloze"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks: [backend]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  api:
+    build: .
+    image: hueco-api:local
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ConnectionStrings__Cloze: Host=db;Database=cloze;Username=cloze;Password=${POSTGRES_PASSWORD:?sätt POSTGRES_PASSWORD i .env}
+      Auth__SigningKey: ${HUECO_SIGNING_KEY:?sätt HUECO_SIGNING_KEY i .env (openssl rand -base64 48)}
+      # Adressen i länkarna i mejlen. Alltid https och samma domän som Caddy svarar på.
+      Auth__PublicUrl: https://${HUECO_DOMAIN:?sätt HUECO_DOMAIN i .env (till exempel hueco.example.com)}
+      Auth__RequireVerifiedEmail: ${HUECO_REQUIRE_VERIFIED_EMAIL:-true}
+      Auth__AdminEmails__0: ${HUECO_ADMIN_EMAIL:-}
+      Auth__AdoptLegacyData: ${HUECO_ADOPT_LEGACY_DATA:-false}
+      # E-post: "smtp" är det enda som startar i Production. "log" kräver också EMAIL_ALLOW_LOG_IN_PRODUCTION=true (bara för eget prov).
+      Email__Provider: ${EMAIL_PROVIDER:?välj e-postleverantör i .env, till exempel EMAIL_PROVIDER=smtp (och EMAIL_SMTP_HOST m.fl.)}
+      Email__AllowLogProviderInProduction: ${EMAIL_ALLOW_LOG_IN_PRODUCTION:-false}
+      Email__From: ${EMAIL_FROM:-Hueco <no-reply@localhost>}
+      Email__SmtpHost: ${EMAIL_SMTP_HOST:-}
+      Email__SmtpPort: ${EMAIL_SMTP_PORT:-587}
+      Email__SmtpUser: ${EMAIL_SMTP_USER:-}
+      Email__SmtpPassword: ${EMAIL_SMTP_PASSWORD:-}
+      # SÄKERT att slå på här, och det ska vara på: API:t har ingen publicerad port, så det enda som når det är Caddy, som skriver
+      # över X-Forwarded-For/-Proto med klientens riktiga adress och protokoll (provat lokalt, se docs/DEPLOY.md). Utan det ser alla
+      # användare ut att komma från Caddy (delad inloggningsgräns) och HSTS skickas inte. Lägg ALDRIG till `ports:` på api.
+      Security__TrustForwardedHeaders: "true"
+      Security__UserRateLimitPerMinute: ${HUECO_USER_RATE_LIMIT:-120}
+      # AI-förklaringar (valfritt). Tomma = avstängt.
+      Explain__Provider: ${EXPLAIN_PROVIDER:-}
+      Explain__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Explain__DailyLimitPerUser: ${EXPLAIN_DAILY_LIMIT:-30}
+      Explain__GlobalDailyLimit: ${EXPLAIN_GLOBAL_DAILY_LIMIT:-1000}
+      Explain__MaxConcurrent: ${EXPLAIN_MAX_CONCURRENT:-4}
+    volumes:
+      - ./work/audio:/audio:ro   # ljud från importern. Mappen måste finnas och vara läsbar för alla (chmod -R a+rX work/audio)
+    expose:
+      - "8080"
+    # Bilden har varken curl eller wget, så kontrollen är ren bash: öppna TCP, skicka GET /healthz, kräv "200" på statusraden.
+    healthcheck:
+      test:
+        - CMD
+        - bash
+        - -c
+        - 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf "GET /healthz HTTP/1.0\r\nHost: localhost\r\n\r\n" >&3 && read -r line <&3 && [[ $$line == *" 200 "* ]]'
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s    # migrationer vid första starten
+    networks: [backend, edge]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      HUECO_DOMAIN: ${HUECO_DOMAIN:?sätt HUECO_DOMAIN i .env}
+    ports:
+      - "${HUECO_HTTP_PORT:-80}:80"        # ACME HTTP-01 och omdirigering till https (andra portar bara bakom en router, se docs/DEPLOY.md)
+      - "${HUECO_HTTPS_PORT:-443}:443"
+      - "${HUECO_HTTPS_PORT:-443}:443/udp"  # HTTP/3 (valfritt: ta bort raden om du inte öppnar UDP 443)
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data        # certifikat och ACME-konto. FÖRLORA INTE: Let's Encrypt har gränser för nya certifikat
+      - caddy_config:/config
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]   # Caddys admin-API, bara åtkomligt inne i containern
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks: [edge]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    # Kör som din användare på värden så att kopiorna i ./backups går att läsa och kopiera dit (HOST_UID/HOST_GID i .env, se `id`).
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      PGHOST: db
+      PGUSER: cloze
+      PGDATABASE: cloze
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      MODE: direct
+      BACKUP_DIR: /backups
+      KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_AT: ${BACKUP_AT:-03:15}
+    entrypoint: ["/bin/bash", "/deploy/backup-loop.sh"]
+    volumes:
+      - ./backups:/backups
+      - ./scripts/backup-db.sh:/scripts/backup-db.sh:ro
+      - ./deploy/backup-loop.sh:/deploy/backup-loop.sh:ro
+    # Friskt = senaste kopian är yngre än 26 timmar. Efter första starten tas en kopia direkt (se backup-loop.sh).
+    healthcheck:
+      test: ["CMD-SHELL", "[ -n \"$$(find /backups -maxdepth 1 -name 'hueco-*.dump' -mmin -1560 | head -n 1)\" ]"]
+      interval: 1h
+      timeout: 10s
+      retries: 1
+      start_period: 10m
+    networks: [backend]
+    logging: *logging
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+networks:
+  backend: {}
+  edge: {}
+
+volumes:
+  pgdata:
+  caddy_data:
+  caddy_config:

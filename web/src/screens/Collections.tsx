@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
+import { LoadError } from '../components/LoadError';
 import { CollectionProgress } from '../components/CollectionProgress';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { thousands } from '../lib/format';
@@ -11,14 +12,16 @@ import { useSettings } from '../lib/settings';
 
 export function Collections() {
   const [cols, setCols] = useState<CollectionInfo[] | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const nav = useNavigate();
   const { mode } = useSettings();
   const courseId = useAuth().me?.activeCourseId;
   const active = useActiveCollection();
   useEffect(() => {
-    api.collections().then(setCols).catch((e: Error) => setError(e.message));
-  }, [courseId]);
+    setError(false);
+    api.collections().then(setCols).catch(() => setError(true));
+  }, [courseId, attempt]);
   return (
     <Shell tall>
       <h1 className="title">Samlingar</h1>
@@ -28,7 +31,7 @@ export function Collections() {
           <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>
         </div>
       )}
-      {error && <div className="notice" role="alert">{error}</div>}
+      {error && !cols && <LoadError message="Kunde inte hämta samlingarna. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
       {cols?.map((c) => {
         const pct = c.total ? Math.round((c.learned / c.total) * 100) : 0;
         const isActive = active === c.slug;

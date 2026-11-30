@@ -53,6 +53,9 @@ public sealed class PgDatabase : IDisposable
 
 public sealed class PgApiFactory(string connectionString, Action<IServiceCollection>? configure = null) : WebApplicationFactory<Program>
 {
+    /// <summary>Övertagande av gammal data är avstängt som standard; uppgraderingstestet slår på det.</summary>
+    public bool AdoptLegacyData { get; init; }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");
@@ -62,6 +65,9 @@ public sealed class PgApiFactory(string connectionString, Action<IServiceCollect
             ["Database:MigrateOnStartup"] = "true",
             ["Auth:SigningKey"] = "test-signing-key-test-signing-key-0123456789",
             ["Auth:RateLimitPerMinute"] = "10000",
+            ["Explain:MaxConcurrent"] = "64",
+            ["Auth:RateLimitPerEmail"] = "10000",
+            ["Auth:AdoptLegacyData"] = AdoptLegacyData.ToString(),
             ["Auth:RefreshReuseGraceSeconds"] = "0",   // strikt stöldupptäckt i dessa tester (marginalen testas separat med styrd klocka)
         }));
         if (configure is not null) builder.ConfigureServices(configure);
@@ -180,13 +186,15 @@ public class PostgresTests
             Assert.Equal((10, 50), (s.RoundSize, s.MaxReviewsPerRound));   // standardvärden för rader som fanns före kolumnerna
             Assert.Equal(0, await db.ReviewLogs.IgnoreQueryFilters().SumAsync(l => l.Points));   // historiska svar har ingen poäng
             Assert.Equal(1, await db.UserCourses.CountAsync(c => c.UserId == User.LegacyId && c.CourseId == 1));
+            // Nya kolumnen SessionsValidFrom får ett datum före alla nyutfärdade tokens på befintliga rader.
+            Assert.Equal(new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc), (await db.Users.SingleAsync(u => u.Id == User.LegacyId)).SessionsValidFrom.ToUniversalTime());
         }
         var defaults = await new NpgsqlCommandRunner(pg.ConnectionString).ScalarAsync(
             """SELECT count(*) FROM information_schema.columns WHERE column_default IS NOT NULL AND column_name IN ('UserId','CourseId') AND table_name IN ('Cards','ReviewLogs','Settings','Sentences','Words')""");
         Assert.Equal(0L, defaults);
 
         // 4. Den första som registrerar sig övertar datan, och ser den via API:t.
-        using var f = new PgApiFactory(pg.ConnectionString);
+        using var f = new PgApiFactory(pg.ConnectionString) { AdoptLegacyData = true };
         var (http, auth) = await f.RegisterAsync("agare@example.se");
         Assert.Equal(User.LegacyId, auth.User.Id);
         var settings = J(await http.GetAsync("/api/v1/settings"));
@@ -273,6 +281,7 @@ public class PostgresTests
         });
         f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 3));
         var (http, auth) = await f.RegisterAsync("exp@example.se");
+        f.Seed(db => db.Users.Single(u => u.Id == auth.User.Id).EmailVerifiedAt = DateTime.UtcNow);   // förklaringar kräver bekräftad e-post
 
         var results = await Task.WhenAll(Enumerable.Range(0, 8).Select(_ => http.PostAsJsonAsync("/api/v1/explain", new { clozeId = 1, language = "sv" })));
 
@@ -280,6 +289,30 @@ public class PostgresTests
         Assert.Equal(1, f.Query(db => db.Explanations.Count(e => e.ClozeId == 1 && e.Language == "sv")));   // exakt en delad förklaring
         // Varje faktiskt LLM-anrop kostade och loggades, även de som förlorade kapplöpningen.
         Assert.Equal(fake.Calls.Count, f.Query(db => db.LlmUsages.IgnoreQueryFilters().Count(u => u.UserId == auth.User.Id)));
+    }
+
+    [SkippableFact]
+    public async Task Parallel_explanations_on_real_postgres_respect_the_daily_limit()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        var fake = new FakeExplainer { EnabledFlag = true };
+        using var f = new PgApiFactory(pg.ConnectionString, s =>
+        {
+            s.RemoveAll<Cloze.Api.Explain.IExplainer>();
+            s.AddSingleton<Cloze.Api.Explain.IExplainer>(fake);
+            s.Configure<Cloze.Api.Explain.ExplainOptions>(o => o.DailyLimitPerUser = 3);
+        });
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 15));
+        var (http, auth) = await f.RegisterAsync("kvot@example.se");
+        f.Seed(db => db.Users.Single(u => u.Id == auth.User.Id).EmailVerifiedAt = DateTime.UtcNow);
+
+        var results = await Task.WhenAll(Enumerable.Range(1, 15).Select(i => http.PostAsJsonAsync("/api/v1/explain", new { clozeId = i, language = "sv" })));
+
+        Assert.Equal(3, results.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(12, results.Count(r => r.StatusCode == HttpStatusCode.TooManyRequests));
+        Assert.Equal(3, fake.Calls.Count);                                   // bara 3 anrop till leverantören
+        Assert.Equal(3, f.Query(db => db.LlmUsages.IgnoreQueryFilters().Count(u => u.UserId == auth.User.Id)));
     }
 
     [SkippableFact]

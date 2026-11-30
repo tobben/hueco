@@ -56,6 +56,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
                 Role = Roles.User,
                 CreatedAt = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc),
                 ActiveCourseId = Course.SpanishFromEnglishId,
+                SessionsValidFrom = new DateTime(2026, 11, 29, 0, 0, 0, DateTimeKind.Utc),
             });
         });
 

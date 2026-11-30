@@ -20,6 +20,7 @@ public class AccountService(
     ClozeDb db,
     AuthService auth,
     IEmailSender mail,
+    BackgroundJobs jobs,
     IOptions<AuthOptions> options,
     TimeProvider clock,
     ILogger<AccountService> log)
@@ -37,7 +38,7 @@ public class AccountService(
 
         var token = await NewTokenAsync(userId, EmailToken.VerifyEmail, TimeSpan.FromHours(_o.VerifyEmailHours), null, ct);
         if (token is null) return;   // nyss skickat
-        await SendSafeAsync(EmailTemplates.VerifyEmail(user.Email, user.DisplayName, Link("/verifiera-epost", token)), ct);
+        QueueMail(EmailTemplates.VerifyEmail(user.Email, user.DisplayName, Link("/verifiera-epost", token)));
     }
 
     public async Task<AccountOutcome> VerifyEmailAsync(string? token, CancellationToken ct)
@@ -62,7 +63,7 @@ public class AccountService(
 
         var token = await NewTokenAsync(user.Id, EmailToken.ResetPassword, TimeSpan.FromMinutes(_o.ResetPasswordMinutes), null, ct);
         if (token is null) return;
-        await SendSafeAsync(EmailTemplates.ResetPassword(user.Email, user.DisplayName, Link("/aterstall-losenord", token)), ct);
+        QueueMail(EmailTemplates.ResetPassword(user.Email, user.DisplayName, Link("/aterstall-losenord", token)));
     }
 
     public async Task<AccountOutcome> ResetPasswordAsync(string? token, string? newPassword, CancellationToken ct)
@@ -114,7 +115,7 @@ public class AccountService(
 
         var token = await NewTokenAsync(userId, EmailToken.ChangeEmail, TimeSpan.FromMinutes(_o.ChangeEmailMinutes), normalized, ct);
         if (token is not null)
-            await SendSafeAsync(EmailTemplates.ConfirmNewEmail(normalized, user.DisplayName, Link("/bekrafta-epost", token)), ct);
+            QueueMail(EmailTemplates.ConfirmNewEmail(normalized, user.DisplayName, Link("/bekrafta-epost", token)));
         return new AccountOutcome.Ok();
     }
 
@@ -179,17 +180,29 @@ public class AccountService(
         return await db.EmailTokens.AsNoTracking().FirstAsync(t => t.TokenHash == hash, ct);
     }
 
-    private Task RevokeAllSessionsAsync(Guid userId, DateTime now, CancellationToken ct) =>
-        db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
-
-    /// <summary>Ett misslyckat mejl får aldrig förstöra själva åtgärden eller avslöja något för den som frågar.</summary>
-    private async Task SendSafeAsync(EmailMessage message, CancellationToken ct)
+    /// <summary>Återkallar alla refresh-tokens OCH ogiltigförklarar utfärdade access-tokens (annars lever de kvar tills de går ut).</summary>
+    private async Task RevokeAllSessionsAsync(Guid userId, DateTime now, CancellationToken ct)
     {
-        try { await mail.SendAsync(message, ct); }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        await db.RefreshTokens.Where(t => t.UserId == userId && t.RevokedAt == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAt, now), ct);
+        await auth.InvalidateAccessTokensAsync(userId, now, ct);
+    }
+
+    /// <summary>
+    /// Mejlet skickas i bakgrunden: anropet ska inte vänta på SMTP (svarstiden avslöjar annars om ett konto finns), och ett misslyckat mejl får aldrig
+    /// förstöra åtgärden. Felet loggas utan adress och utan länk (undantagets text kan innehålla adressen, så bara typen loggas).
+    /// </summary>
+    private void QueueMail(EmailMessage message)
+    {
+        var sender = mail;
+        var logger = log;
+        jobs.TryEnqueue("e-post", async (_, ct) =>
         {
-            log.LogError(ex, "Kunde inte skicka e-post ({Subject})", message.Subject);
-        }
+            try { await sender.SendAsync(message, ct); }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError("Kunde inte skicka e-post ({Subject}): {Error}.", message.Subject, ex.GetType().Name);
+            }
+        });
     }
 }

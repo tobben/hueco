@@ -308,6 +308,63 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok((await p.locator('[data-testid=mastery-text]').innerText()).trim() === '0 %', 'offline: behärskningen visar bara nivån före, ingen pil');
   await ctx.unroute('**/api/v1/reviews');
 
+  // ======================= A10: utloggning rensar enhetens data men behåller osynkade svar (L3) =======================
+  {
+    const ctxD = await newCtx();
+    await ctxD.addInitScript(() => { if (!localStorage.getItem('hueco.settings')) localStorage.setItem('hueco.settings', JSON.stringify({ theme: 'dark', sound: false })); });
+    ctxD.setDefaultTimeout(8000);
+    const d = await ctxD.newPage();
+    const errD = [];
+    d.on('pageerror', (e) => errD.push('pageerror: ' + e.message));
+    d.on('response', async (r) => { if (r.url().includes('/api/v1/session')) { try { for (const c of (await r.json()).cards) answers.set(c.translation, c.answer); } catch { /* */ } } });
+    const idbKeys = (page, db, store) => page.evaluate(([dbName, storeName]) => new Promise((res) => {
+      const r = indexedDB.open(dbName);
+      r.onerror = () => res([]);
+      r.onsuccess = () => {
+        const conn = r.result;
+        try { const q = conn.transaction(storeName).objectStore(storeName).getAllKeys(); q.onsuccess = () => { conn.close(); res(q.result.map(String)); }; q.onerror = () => { conn.close(); res([]); }; }
+        catch { conn.close(); res([]); }
+      };
+    }), [db, store]);
+    const roundKeys = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('hueco.round.')));
+
+    await d.goto(baseA + '/logga-in');
+    await d.getByRole('tab', { name: 'Skapa konto' }).click();
+    await d.getByLabel('Visningsnamn').fill('Dan');
+    await d.getByLabel('E-postadress').fill('dan@example.com');
+    await d.getByLabel('Lösenord').fill(PW);
+    await d.getByRole('button', { name: 'Skapa konto', exact: true }).last().click();
+    await d.waitForSelector('text=Starta runda');
+    await d.goto(baseA + '/runda/type');
+    await playTyped(d);                                           // ett svar som når servern
+    await d.getByRole('button', { name: 'Fortsätt' }).click();
+    await d.route('**/api/v1/reviews', (r) => r.abort());
+    await playTyped(d);                                           // ett svar offline: hamnar i kön
+    await d.waitForSelector('text=Synkas när nätet är tillbaka');
+    ok((await idbKeys(d, 'hueco', 'queue')).length === 1, 'utloggning: ett osynkat svar ligger i offline-kön');
+    ok((await roundKeys(d)).length === 1, 'utloggning: den halvfärdiga rundan är sparad lokalt');
+    ok((await idbKeys(d, 'hueco-cache', 'kv')).length > 0, 'utloggning: förhämtade rundor ligger i cachen');
+
+    await d.goto(baseA + '/installningar');
+    await d.waitForSelector('text=Konto');
+    await d.getByRole('button', { name: 'Logga ut', exact: true }).click();
+    await d.waitForURL('**/logga-in');
+    ok(await seen(/1 svar har inte hunnit synkas och ligger kvar/, d), 'utloggning: inloggningssidan berättar att 1 osynkat svar ligger kvar');
+    ok((await roundKeys(d)).length === 0, 'utloggning: den sparade rundan är rensad');
+    ok((await d.evaluate(() => localStorage.getItem('hueco.auth'))) === null, 'utloggning: tokens är borta');
+    ok((await idbKeys(d, 'hueco-cache', 'kv')).length === 0, 'utloggning: cachade rundor är rensade');
+    ok((await idbKeys(d, 'hueco', 'queue')).length === 1, 'utloggning: det osynkade svaret ligger kvar i kön (går inte förlorat)');
+
+    await d.unroute('**/api/v1/reviews');
+    await login(d, baseA, 'dan@example.com', PW);
+    await d.waitForSelector('text=Starta runda');
+    let left = 1;
+    for (let i = 0; i < 40 && left > 0; i++) { await sleep(150); left = (await idbKeys(d, 'hueco', 'queue')).length; }
+    ok(left === 0, 'utloggning: det kvarlämnade svaret skickas när samma konto loggar in igen');
+    ok(errD.length === 0, `inga skriptfel i utloggningsflödet${errD.length ? ': ' + errD.join(' | ') : ''}`);
+    await ctxD.close();
+  }
+
   // ======================= A9: sessionen går ut vid utloggning överallt (konto kvar) =======================
   ok(errors.length === 0, `inga konsol- eller 5xx-fel i flöde A${errors.length ? ': ' + errors.join(' | ') : ''}`);
   errors.length = 0;

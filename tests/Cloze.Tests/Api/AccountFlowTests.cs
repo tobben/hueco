@@ -28,7 +28,8 @@ public class AccountFlowTests
         var mail = Assert.Single(f.Emails.Sent);
         Assert.Equal("ny@example.se", mail.To);
         Assert.Contains("https://hueco.test/verifiera-epost?token=", mail.Body);
-        Assert.Contains("Hej Tobias!", mail.Body);
+        Assert.StartsWith("Hej!\n", mail.Body);               // neutral hälsning: visningsnamnet läggs inte i mejl (M4)
+        Assert.DoesNotContain("Tobias", mail.Body);
         Assert.False((await Me(user.Http)).GetProperty("emailVerified").GetBoolean());
 
         var r = await Post(f.CreateClient(), "/api/v1/auth/verify-email", new { token = f.Emails.LastToken("ny@example.se") });

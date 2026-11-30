@@ -117,7 +117,7 @@ export function Placement() {
         )}
 
         <div className="card" style={{ gap: 12 }}>
-          <div className="sec-title">Andel kända ord per frekvensband</div>
+          <h2 className="sec-title">Andel kända ord per frekvensband</h2>
           <div role="img" aria-label={bandsSummary(result.bands)} className="bandchart" data-testid="placement-bands">
             {result.bands.map((b) => (
               <div key={b.fromRank} className="bandrow" aria-hidden="true">
@@ -155,11 +155,11 @@ export function Placement() {
         <div className="muted" style={{ fontSize: 13, minWidth: 48, textAlign: 'right' }} data-testid="placement-progress">{prog.text}</div>
       </div>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
-        <p className="sentence">{item.before}<span className="gap" aria-label="lucka" style={{ minWidth: 120 }}>&nbsp;</span>{item.after}</p>
-        <p className="translation">{item.translation}</p>
+        <p className="sentence" lang="es">{item.before}<span className="gap" role="img" aria-label="lucka" lang="sv" style={{ minWidth: 120 }}>&nbsp;</span>{item.after}</p>
+        <p className="translation" lang="en">{item.translation}</p>
       </div>
       <div className="options" role="group" aria-label="Svarsalternativ">
-        {item.options.map((o) => <button key={o} className="option" onClick={() => answer(o)}>{o}</button>)}
+        {item.options.map((o) => <button key={o} className="option" lang="es" onClick={() => answer(o)}>{o}</button>)}
       </div>
       <button className="btn-text" style={{ marginTop: 14, minHeight: 44 }} onClick={() => answer(null)}>Vet inte</button>
     </div>

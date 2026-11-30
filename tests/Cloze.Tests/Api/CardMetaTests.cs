@@ -202,7 +202,9 @@ public class CardMetaTests
         var admin = await f.RegisterAsync("admin@example.se");
         var a = await f.RegisterAsync("a@example.se");
         var b = await f.RegisterAsync("b@example.se");
-        Assert.Equal("admin", admin.Auth.User.Role);
+        Assert.Equal("user", admin.Auth.User.Role);       // obekräftad adress: ingen admin ännu
+        await f.VerifyEmailAsync("admin@example.se");
+        Assert.Equal("admin", (await admin.Http.GetFromJsonAsync<JsonElement>("/api/v1/me")).GetProperty("role").GetString());
 
         await Report(a.Http, 2, "wrong-translation", "Fel översättning");
         await Report(b.Http, 2, "bad-sentence", "Konstig mening");
@@ -255,7 +257,7 @@ public class CardMetaTests
     {
         using var f = new ApiFactory { ExplainerEnabled = true };
         f.Init(db => Seed.Clozes(db, 6));
-        var u = await f.RegisterAsync();
+        var u = await f.RegisterVerifiedAsync();
         await u.Http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = 1, mode = "type", answer = "ord1", elapsedMs = 2000 });
         await Note(u.Http, 1, "anteckning");
         await u.Http.PostAsync("/api/v1/cards/2/hide", null);

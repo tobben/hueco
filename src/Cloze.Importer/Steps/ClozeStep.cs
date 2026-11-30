@@ -19,10 +19,15 @@ public static class ClozeStep
 
     private sealed record PoolEntry(string Form, string Lemma, int Rank);
 
-    /// <summary>Kandidater för luckor, och en pool av ordformer att hämta distraktorer ur.</summary>
+    /// <summary>
+    /// Kandidater för luckor, och en pool av ordformer att hämta distraktorer ur. Med <paramref name="distractorFilter"/> hoppas
+    /// distraktorer över som korpusen visar passar lika bra som svaret (nästa kandidat i frekvensordning tar då platsen), och en
+    /// lucka som inte får tre distraktorer faller bort.
+    /// </summary>
     public static List<ClozeRecord> Select(
         IReadOnlyList<SentenceTokens> sentences,
-        IReadOnlyDictionary<string, int> lemmaRanks)
+        IReadOnlyDictionary<string, int> lemmaRanks,
+        DistractorFilter? distractorFilter = null)
     {
         // Pool per (ordklass, morfologi) och per ordklass, sorterad på rang, så att distraktorer kan väljas
         // med samma böjning och närliggande frekvens.
@@ -60,7 +65,14 @@ public static class ClozeStep
             if (best < 0) continue;
 
             var token = s.Tokens[best];
-            var distractors = PickDistractors(token, bestRank, byMorph, byPos);
+            var rejectedBefore = distractorFilter?.Stats.Rejected ?? 0;
+            var distractors = PickDistractors(token, bestRank, byMorph, byPos,
+                distractorFilter is null ? null : d => distractorFilter.Rejects(s.Id, token.Start, d));
+            if (distractorFilter is not null && distractorFilter.Stats.Rejected > rejectedBefore)
+            {
+                distractorFilter.Stats.ClozesWithRejection++;
+                if (distractors.Count < 3) distractorFilter.Stats.ClozesDropped++;
+            }
             if (distractors.Count < 3) continue;
 
             result.Add(new ClozeRecord(
@@ -87,7 +99,8 @@ public static class ClozeStep
     private static List<string> PickDistractors(
         TokenRecord answer, int rank,
         Dictionary<(string Pos, string Morph), List<PoolEntry>> byMorph,
-        Dictionary<string, List<PoolEntry>> byPos)
+        Dictionary<string, List<PoolEntry>> byPos,
+        Func<string, bool>? rejects = null)
     {
         var form = answer.Text.ToLowerInvariant();
         var picked = new List<PoolEntry>();
@@ -100,6 +113,7 @@ public static class ClozeStep
                          .OrderBy(e => Math.Abs(e.Rank - rank)).ThenBy(e => e.Form, StringComparer.Ordinal))
             {
                 if (picked.Count >= 3) break;
+                if (rejects is not null && rejects(e.Form)) continue;
                 if (lemmas.Add(e.Lemma)) picked.Add(e);
             }
         }
@@ -147,14 +161,19 @@ public static class ClozeStep
             .ToList();
     }
 
-    public static void Run(WorkDir work, int max = DefaultMaxSentences, int perLemma = DefaultPerLemma)
+    public static void Run(WorkDir work, int max = DefaultMaxSentences, int perLemma = DefaultPerLemma, DistractorCheckOptions? check = null)
     {
         var ranks = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) ?? [];
         var sentences = Jsonl.Read<SentenceTokens>(work.Tokens).ToList();
-        var all = Select(sentences, ranks);
-        Jsonl.Write(work.ClozesAll, all);
+        var pairList = Jsonl.Read<PairRecord>(work.Pairs).ToList();
 
-        var pairs = Jsonl.Read<PairRecord>(work.Pairs).ToDictionary(p => p.Id);
+        DistractorFilter? filter = check is { Mode: not DistractorCheckMode.Off } ? new DistractorFilter(pairList, check) : null;
+        var all = Select(sentences, ranks, filter);
+        Jsonl.Write(work.ClozesAll, all);
+        if (filter is not null)
+            Console.WriteLine($"Distraktorkontroll ({check!.Mode}, minst {check.MinCount} förekomst i korpusen): {filter.Stats}");
+
+        var pairs = pairList.ToDictionary(p => p.Id);
         var clozes = Curate(all, pairs, max, perLemma);
         Jsonl.Write(work.Clozes, clozes);
 

@@ -36,10 +36,10 @@ export function InstallHint() {
           {kind === 'android' && <>Öppna webbläsarens meny (<b>⋮</b>) och välj <b>Installera app</b> eller <b>Lägg till på startskärmen</b>.</>}
           {kind === 'prompt' && <>Installera Hueco så öppnas den i helskärm, som en vanlig app, och fungerar även med dåligt nät.</>}
         </div>
-      </div>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-end' }}>
-        {kind === 'prompt' && <button className="btn-text verify-btn" onClick={() => void doInstall()} disabled={busy}>Installera</button>}
-        <button className="btn-text verify-btn" onClick={close}>Inte nu</button>
+        <div className="actions">
+          {kind === 'prompt' && <button className="btn-text verify-btn" onClick={() => void doInstall()} disabled={busy}>Installera</button>}
+          <button className="btn-text verify-btn" onClick={close}>Inte nu</button>
+        </div>
       </div>
     </div>
   );
