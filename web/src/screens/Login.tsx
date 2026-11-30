@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { setTokens, useAuth } from '../lib/auth';
@@ -23,6 +23,22 @@ export function Login() {
   const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({ login: null, register: null });
+  const TABS: Tab[] = ['login', 'register'];
+  /** ARIA-mönstret för flikar: piltangenter, Home och End flyttar fokus och väljer fliken. Bara den valda fliken är tabbbar (roving tabindex). */
+  function onTabKey(e: KeyboardEvent<HTMLDivElement>) {
+    const i = TABS.indexOf(tab);
+    let next: Tab | null = null;
+    if (e.key === 'ArrowRight') next = TABS[(i + 1) % TABS.length];
+    else if (e.key === 'ArrowLeft') next = TABS[(i - 1 + TABS.length) % TABS.length];
+    else if (e.key === 'Home') next = TABS[0];
+    else if (e.key === 'End') next = TABS[TABS.length - 1];
+    if (!next) return;
+    e.preventDefault();
+    setTab(next); setError('');
+    tabRefs.current[next]?.focus();
+  }
 
   if (auth.user) return <Navigate to={from} replace />;
 
@@ -60,9 +76,9 @@ export function Login() {
           </p>
         </div>
 
-        <div className="tabs" role="tablist" aria-label="Inloggning eller nytt konto">
-          <button role="tab" id="tab-login" aria-selected={!register} aria-controls="auth-panel" type="button" onClick={() => { setTab('login'); setError(''); }}>Logga in</button>
-          <button role="tab" id="tab-register" aria-selected={register} aria-controls="auth-panel" type="button" onClick={() => { setTab('register'); setError(''); }}>Skapa konto</button>
+        <div className="tabs" role="tablist" aria-label="Inloggning eller nytt konto" onKeyDown={onTabKey}>
+          <button role="tab" id="tab-login" ref={(el) => { tabRefs.current.login = el; }} tabIndex={register ? -1 : 0} aria-selected={!register} aria-controls="auth-panel" type="button" onClick={() => { setTab('login'); setError(''); }}>Logga in</button>
+          <button role="tab" id="tab-register" ref={(el) => { tabRefs.current.register = el; }} tabIndex={register ? 0 : -1} aria-selected={register} aria-controls="auth-panel" type="button" onClick={() => { setTab('register'); setError(''); }}>Skapa konto</button>
         </div>
 
         {notice && <div className="notice-ok" role="status">{notice}</div>}

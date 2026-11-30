@@ -24,7 +24,7 @@ export function HiddenList() {
 
   return (
     <div className="sub-section" data-testid="hidden-list">
-      <div className="sec-title" id="hidden-h">Dolda meningar</div>
+      <h2 className="sec-title" id="hidden-h">Dolda meningar</h2>
       {items === null && <div className="muted" role="status">Hämtar…</div>}
       {items !== null && items.length === 0 && !error && <div className="muted" style={{ fontSize: 14 }}>Du har inte dolt några meningar.</div>}
       {items !== null && items.length > 0 && (

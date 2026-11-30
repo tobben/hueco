@@ -19,13 +19,13 @@ export function AboutPage() {
           <h1 className="title">Om Hueco</h1>
         </div>
         <p style={{ lineHeight: 1.5 }}>Hueco är en personlig cloze-app för att träna spanska. Meningarna kommer från projektet Tatoeba, och ljudet är genererat med syntetiska röster.</p>
-        <div className="sec-title">Källor och licenser</div>
+        <h2 className="sec-title">Källor och licenser</h2>
         {about.sources.map((s) => (
           <div className="word-card" key={s.name}>
             <div className="serif" style={{ fontSize: 20, fontWeight: 600 }}>{s.name}</div>
             <div style={{ fontSize: 14, lineHeight: 1.5 }}>
-              {s.description} <a href={s.url} target="_blank" rel="noreferrer">{s.url.replace(/^https?:\/\//, '')}</a>, licens{' '}
-              <a href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a>.
+              {s.description} <a className="ext-link" href={s.url} target="_blank" rel="noreferrer">{s.url.replace(/^https?:\/\//, '')}</a>, licens{' '}
+              <a className="ext-link" href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a>.
             </div>
           </div>
         ))}

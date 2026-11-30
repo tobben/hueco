@@ -6,6 +6,8 @@ import { Arrow, Flame, Gear } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
 import { EmailBanner } from '../components/EmailBanner';
 import { InstallHint } from '../components/InstallHint';
+import { LoadError } from '../components/LoadError';
+import { skipPlacement, usePlacementSkipped } from '../lib/placementSkip';
 import { CollectionProgress } from '../components/CollectionProgress';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
@@ -21,6 +23,33 @@ const MODES: { id: Mode; label: string }[] = [
   { id: 'listen', label: 'Lyssna' }
 ];
 
+/**
+ * "Hitta din nivå". Utan gjort eller avfärdat test är det Hems primära kort (`primary`): tydligt vad testet är (under 5 minuter,
+ * startar på rätt nivå) och att man kan hoppa över det. Därefter ligger samma kort längre ner som ett lugnt tips.
+ */
+function PlacementCard({ primary, onSkip }: { primary?: boolean; onSkip?: () => void }) {
+  if (!primary) {
+    return (
+      <Link to="/placering" className="card placement-card" data-testid="placement-card">
+        <h2 className="sec-title">Hitta din nivå</h2>
+        <div className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.</div>
+        <span className="btn-text" style={{ alignSelf: 'flex-start' }}>Gör testet <Arrow /></span>
+      </Link>
+    );
+  }
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+      <Link to="/placering" className="card placement-card primary" data-testid="placement-card">
+        <div className="eyebrow">Börja här</div>
+        <h2 className="sec-title" style={{ fontSize: 20 }}>Hitta din nivå</h2>
+        <div style={{ fontSize: 14, lineHeight: 1.45 }}>Ett test på under 5 minuter (cirka 20 frågor). Då startar du på rätt nivå och slipper ord du redan kan. Du kan hoppa över det och göra det senare.</div>
+        <span className="btn-primary">Gör testet <Arrow /></span>
+      </Link>
+      <button className="btn-text" style={{ alignSelf: 'center' }} onClick={onSkip} data-testid="placement-skip">Hoppa över för nu</button>
+    </div>
+  );
+}
+
 export function Home() {
   const s = useSettings();
   const auth = useAuth();
@@ -28,15 +57,17 @@ export function Home() {
   const nav = useNavigate();
   const [stats, setStats] = useState<Stats | null>(null);
   const [cols, setCols] = useState<CollectionInfo[]>([]);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const [roundSize, setRoundSize] = useState<number | null>(null);
   const active = useActiveCollection();
 
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    api.stats().then(setStats).catch((e: Error) => setError(e.message));
+    setError(false);
+    api.stats().then(setStats).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
     api.settings().then((r) => setRoundSize(r.roundSize)).catch(() => undefined);
-  }, [courseId]);
+  }, [courseId, attempt]);
 
   // En vald samling som inte finns längre nollställs, så att man inte fastnar på en tom runda.
   useEffect(() => {
@@ -54,6 +85,9 @@ export function Home() {
   const activeName = cols.find((c) => c.slug === active)?.name ?? null;
   const placed = auth.me?.courses.find((c) => c.id === courseId) ?? auth.me?.courses[0];
   const hasPlacement = placed?.estimatedVocabulary != null;
+  const skipped = usePlacementSkipped(auth.user?.id);
+  /** Förstagångsflödet: testet är det primära kortet tills det är gjort eller avfärdat. */
+  const placementFirst = !hasPlacement && !skipped;
   const goalInfo = stats?.goal ? goalText(stats.goal) : null;
   const modes = s.sound ? MODES : MODES.filter((m) => m.id !== 'listen');
 
@@ -71,25 +105,26 @@ export function Home() {
 
       <div>
         <div className="muted" style={{ fontSize: 14 }}>{dayPart()}</div>
-        <h1 className="hello">{greeting()}{first ? <>,<br />{first}.</> : '.'}</h1>
+        <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       </div>
 
       <SyncBadge />
-      <EmailBanner />
-      <InstallHint />
-      {error && <div className="notice" role="alert">{error}</div>}
+      {placementFirst && <PlacementCard primary onSkip={() => skipPlacement(auth.user?.id)} />}
+      {error && !stats && <LoadError message="Kunde inte hämta dagens runda. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
 
-      <div className="card">
+      <div className="card home-card">
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <div>
-            <div className="eyebrow">Dagens runda</div>
-            <div className="row" style={{ gap: 20, marginTop: 10, alignItems: 'flex-start' }}>
-              <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>att repetera</div></div>
-              <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>nya meningar</div></div>
-            </div>
+            <h2 className="eyebrow">Dagens runda</h2>
+            {(stats || !error) && (
+              <div className="row" style={{ gap: 20, marginTop: 10, alignItems: 'flex-start' }}>
+                <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>att repetera</div></div>
+                <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="muted" style={{ fontSize: 13, marginTop: 4 }}>nya meningar</div></div>
+              </div>
+            )}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-            <div className="streak"><Flame />{stats?.streak ?? 0} {stats?.streak === 1 ? 'dag' : 'dagar'}</div>
+            {stats && <div className="streak"><Flame />{stats.streak} {stats.streak === 1 ? 'dag' : 'dagar'}</div>}
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
           </div>
         </div>
@@ -102,16 +137,19 @@ export function Home() {
           <span className="chip" data-testid="active-collection">Övar: {active ? (activeName ?? active) : 'Alla samlingar'}</span>
           {active && <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>}
         </div>
-        <button className="btn-primary" onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
+        <button className={placementFirst ? 'btn-ghost' : 'btn-primary'} style={placementFirst ? { width: '100%' } : undefined} onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
         {stats && stats.hardest.length > 0 && (
           <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}>Träna mina svåra ord</button>
         )}
       </div>
 
+      <EmailBanner />
+      <InstallHint />
+
       {goalInfo && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="daily-goal">
           <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <div className="sec-title" id="goal-label">{goalInfo.label}</div>
+            <h2 className="sec-title" id="goal-label">{goalInfo.label}</h2>
             {goalInfo.reached && <span className="goal-done" data-testid="goal-reached">Målet är nått</span>}
           </div>
           <div className="bar" role="progressbar" aria-labelledby="goal-label" aria-valuetext={`${goalInfo.label}${goalInfo.reached ? '. Målet är nått' : ''}`} aria-valuenow={goalInfo.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${goalInfo.pct}%` }} /></div>
@@ -127,28 +165,22 @@ export function Home() {
           </span>
           <span className="btn-text">Gör om</span>
         </Link>
-      ) : (
-        <Link to="/placering" className="card placement-card" data-testid="placement-card">
-          <div className="sec-title">Hitta din nivå</div>
-          <div className="muted" style={{ fontSize: 14, lineHeight: 1.45 }}>Ett kort test (cirka 20 frågor) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.</div>
-          <span className="btn-text" style={{ alignSelf: 'flex-start' }}>Gör testet <Arrow /></span>
-        </Link>
-      )}
+      ) : !placementFirst && <PlacementCard />}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <div className="sec-title">Inlärda ord</div>
+          <h2 className="sec-title">Inlärda ord</h2>
           <div className="muted" style={{ fontSize: 13 }}>mot {thousands(goal)}</div>
         </div>
         <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
           <span style={{ fontSize: 28, fontWeight: 600 }}>{stats ? thousands(stats.learnedLemmas) : '–'}</span>
           {stats && <span style={{ fontSize: 13, color: 'var(--good)' }}>+{stats.learnedThisWeek} denna vecka</span>}
         </div>
-        <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+        <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
       </div>
 
       <div>
-        <div className="sec-title" style={{ marginBottom: 8 }}>Samlingar</div>
+        <h2 className="sec-title" style={{ marginBottom: 8 }}>Samlingar</h2>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {cols.map((c) => (
             <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}

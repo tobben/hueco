@@ -50,6 +50,10 @@ export function resolveUrl(url: string): string {
 const NETWORK_MSG = 'Kan inte nå servern. Kontrollera nätet och API-adressen i Inställningar.';
 const SESSION_MSG = 'Din session har gått ut. Logga in igen.';
 const WRONG_PASSWORD_MSG = 'Fel lösenord. Kontot är inte raderat.';
+const SERVER_MSG = 'Servern har problem just nu. Försök igen om en stund.';
+const GENERIC_MSG = 'Något gick fel. Försök igen.';
+/** Begriplig svenska i stället för råa statuskoder ("Servern svarade 502.") när servern inte skickat något eget meddelande. */
+export const statusMessage = (status: number): string => (status >= 500 ? SERVER_MSG : GENERIC_MSG);
 const INVALID_LINK_MSG = 'Länken är ogiltig eller har gått ut.';
 
 interface ErrorBody {
@@ -73,7 +77,7 @@ async function detail(res: Response): Promise<string> {
 /** Bygger ett ApiError ur ett felsvar och behåller serverns felkod. */
 async function toError(res: Response, overrides: Record<number, string> = {}): Promise<ApiError> {
   const b = await errorBody(res);
-  return new ApiError(overrides[res.status] ?? (b.error || `Servern svarade ${res.status}.`), res.status, false, b.code);
+  return new ApiError(overrides[res.status] ?? (b.error || statusMessage(res.status)), res.status, false, b.code);
 }
 
 /** Sätter spärren om servern kräver bekräftad e-post. Läser en kopia, så att svaret fortfarande går att läsa. */
@@ -114,7 +118,7 @@ async function doRefresh(): Promise<boolean> {
     clearAuth();
     return false;
   }
-  if (!res.ok) throw new ApiError(`Servern svarade ${res.status}.`, res.status);
+  if (!res.ok) throw new ApiError(statusMessage(res.status), res.status);
   setTokens((await res.json()) as AuthResponse);
   return true;
 }
@@ -192,7 +196,7 @@ export const api = {
   updateMe: (displayName: string) => req<Me>(`${V1}/me`, { method: 'PUT', body: JSON.stringify({ displayName } satisfies Schemas['UpdateMeRequest']) }),
   exportMe: async (): Promise<Blob> => {
     const res = await send(`${V1}/me/export`);
-    if (!res.ok) throw new ApiError((await detail(res)) || `Servern svarade ${res.status}.`, res.status);
+    if (!res.ok) throw new ApiError((await detail(res)) || statusMessage(res.status), res.status);
     return res.blob();
   },
   /**
