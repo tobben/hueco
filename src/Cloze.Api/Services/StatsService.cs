@@ -9,6 +9,9 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
     /// <summary>Ett lemma räknas som inlärt när något av dess kort är 100 % mastered (se <see cref="Mastery"/>).</summary>
     public const double LearnedStabilityDays = Mastery.LearnedStabilityDays;
 
+    /// <summary>Hur långa bitar av historiken som hämtas när en streak fortsätter bakom de senaste 30 dagarna (högst fem frågor på 400 dagar).</summary>
+    private const int OlderChunkDays = 90;
+
     public async Task<StatsDto> GetAsync(int courseId, CancellationToken ct)
     {
         var settings = await settingsService.GetAsync(ct);
@@ -16,13 +19,22 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         var window = DayWindow.For(settings.TimeZone, now);
 
         // --- repetitioner per dag (30 dagar) och streak ---
+        // Bara de senaste 30 dagarnas tidsstämplar hämtas. Äldre perioder hämtas i bitar om OlderChunkDays och bara så länge streaken
+        // fortsätter bakåt, så en tung användare med år av historik inte kostar mer än en med några veckor.
         var firstDay = window.Today.AddDays(-29);
-        var streakHorizon = window.StartOfDayUtc(window.Today.AddDays(-400));
-        var stamps = await db.ReviewLogs.AsNoTracking()
-            .Where(l => l.CourseId == courseId && l.ReviewedAt >= streakHorizon)
-            .Select(l => l.ReviewedAt)
-            .ToListAsync(ct);
-        var byDay = stamps.GroupBy(window.ToLocalDate).ToDictionary(g => g.Key, g => g.Count());
+        var horizonDay = window.Today.AddDays(-400);
+        var byDay = new Dictionary<DateOnly, int>();
+        async Task LoadDaysAsync(DateOnly from, DateOnly? before)
+        {
+            var fromUtc = window.StartOfDayUtc(from);
+            var query = db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= fromUtc);
+            if (before is { } b) { var beforeUtc = window.StartOfDayUtc(b); query = query.Where(l => l.ReviewedAt < beforeUtc); }
+            foreach (var g in (await query.Select(l => l.ReviewedAt).ToListAsync(ct)).GroupBy(window.ToLocalDate))
+                byDay[g.Key] = g.Count();
+        }
+
+        var oldestLoaded = firstDay;
+        await LoadDaysAsync(oldestLoaded, null);
 
         var perDay = Enumerable.Range(0, 30)
             .Select(i => firstDay.AddDays(i))
@@ -32,7 +44,19 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         // Har du inte spelat ännu idag bryts streaken först när dagen är slut.
         var cursor = byDay.ContainsKey(window.Today) ? window.Today : window.Today.AddDays(-1);
         var streak = 0;
-        while (byDay.ContainsKey(cursor)) { streak++; cursor = cursor.AddDays(-1); }
+        while (true)
+        {
+            if (cursor < oldestLoaded)
+            {
+                if (oldestLoaded <= horizonDay) break;
+                var next = oldestLoaded.AddDays(-OlderChunkDays);
+                await LoadDaysAsync(next, oldestLoaded);
+                oldestLoaded = next;
+            }
+            if (!byDay.ContainsKey(cursor)) break;
+            streak++;
+            cursor = cursor.AddDays(-1);
+        }
 
         // --- inlärda lemman ---
         var learned = await db.Cards.AsNoTracking()
