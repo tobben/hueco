@@ -61,7 +61,7 @@ export function Collections() {
           {grammar.map((c) => <CollectionCard key={c.slug} c={c} active={active === c.slug} onTrain={train} />)}
         </section>
       )}
-      {cols && cols.length === 0 && <p className="muted">Inga samlingar importerade än.</p>}
+      {cols && cols.length === 0 && <p className="muted" data-testid="coll-empty">Inga samlingar finns än. En samling är en grupp meningar att öva på. Under tiden väljer Dagens runda på Hem åt dig.</p>}
     </Shell>
   );
 }

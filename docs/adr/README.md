@@ -21,3 +21,4 @@ ersätts av en ny ADR (den gamla markeras *ersatt*), den raderas inte.
 | [0016](0016-dagens-runda.md) | Dagens runda: en deterministisk blandning (60 % förfallna, 20 % svaga grammatikpunkter, 20 % nya och sparade ord) med ett tryck, `GET /session?smart=true`, skäl per kort | Beslutad |
 | [0014](0014-mina-ord.md) | Mina ord: sparade ord ur ordboken som en virtuell samling per användare (lemma, tak 500, export, radering med kontot) | Beslutad |
 | [0015](0015-dina-vanligaste-fel.md) | Dina vanligaste fel: deterministisk felklass per svar, lagrad vid rättning, `GET /stats/errors` och `/session?errorKind=` | Beslutad |
+| [0019](0019-forsta-minuten.md) | Första minuten: förstagångsläge på Hem med ett stort "Börja", fem meningar i Flerval, nivåtestet valfritt, bannrar efter första rundan, vänligare e-postspärr | Beslutad |

@@ -3,6 +3,7 @@
 // Start: npm run mock   (lyssnar på :5080, ändra med PORT)
 //   MOCK_NO_RETENTION=1   retentionPct: null
 //   MOCK_ACCESS_TTL_MS=N  access-tokens gäller N ms (standard 3 600 000). Kort värde visar förnyelsen i appen.
+//   MOCK_FRESH=1  nya konton är helt nya: inga kort, ingen streak, inga poäng (annars har de en veteranhistorik)
 //   MOCK_REQUIRE_VERIFIED=1  obekräftad e-post får bara GET /me, /auth/* och /me/change-* (annars 403, code email_not_verified)
 //   MOCK_EMAIL_THROTTLE_MS=N  minsta tid mellan två mejl av samma sort till samma användare (standard 60 000, som servern)
 //   MOCK_REGISTRATION=open|invite|closed  vem som får registrera sig (standard open, som Development). MOCK_INVITE_CODE=...  koden i läget invite
@@ -22,6 +23,7 @@ const ACCESS_TTL_MS = Number(process.env.MOCK_ACCESS_TTL_MS ?? 3600e3);
 const REFRESH_TTL_MS = 30 * 864e5;
 const MIN_PASSWORD = 10;
 const REQUIRE_VERIFIED = process.env.MOCK_REQUIRE_VERIFIED === '1';
+const FRESH_ACCOUNTS = process.env.MOCK_FRESH === '1';
 const EMAIL_THROTTLE_MS = Number(process.env.MOCK_EMAIL_THROTTLE_MS ?? 60000);
 const PUBLIC_URL = (process.env.MOCK_PUBLIC_URL ?? 'http://localhost:4173').replace(/\/+$/, '');
 const V1 = '/api/v1';
@@ -121,13 +123,15 @@ const HIST = [42,55,0,61,48,70,66,52,0,58,74,80,63,71,45,50,68,0,82,60,73,88,79,
 function newState() {
   // clozeId -> { due: Date, reps, difficulty, seen }
   const cards = new Map();
-  // Några kort är redan förfallna så att "att repetera" inte är noll.
-  for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
+  // Några kort är redan förfallna så att "att repetera" inte är noll. MOCK_FRESH=1: nya konton är helt nya (inga kort, ingen streak, inga poäng), som på servern (förstagångsflödet, e2e-first).
+  if (!FRESH_ACCOUNTS) for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
     settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, accents: 'forgiving', weeklyDays: 4 },
     // Spelkänsla (E6). Styrs av tester via POST /__mock/game: streak, skydd, poäng före, vilka dagar som spelats (dagar sedan idag).
-    game: { streak: 12, shields: { count: 1, max: 2, daysToNext: 2, savedDays: [] }, pointsBase: 5000, learned: 1248, today: null, playedDaysAgo: null, comeback: false, shieldUsed: false },
+    game: FRESH_ACCOUNTS
+      ? { streak: 0, shields: { count: 0, max: 2, daysToNext: 7, savedDays: [] }, pointsBase: 0, learned: 0, today: null, playedDaysAgo: null, comeback: false, shieldUsed: false }
+      : { streak: 12, shields: { count: 1, max: 2, daysToNext: 2, savedDays: [] }, pointsBase: 5000, learned: 1248, today: null, playedDaysAgo: null, comeback: false, shieldUsed: false },
     reviewsToday: [],
     reviewLog: [],
     pointsLog: [],            // { at: ms, points } (finns inte i exporten)
