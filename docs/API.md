@@ -103,7 +103,7 @@ hueco:<clozeId> TAB <Text> TAB <Back Extra> [TAB <taggar>]
 * **Escaping:** `&`, `<`, `>` blir HTML-entiteter, `{` och `}` blir `&#123;`/`&#125;` (ingen falsk lucka av `{{` i originaltexten), tabb och radbrytning blir blanksteg (`<br>` i anteckningar),
   styrtecken tas bort, `:` i själva luckan blir `&#58;`. Fält med `"` läggs i citattecken med dubblerade inre citattecken (CSV, som Anki läser). Unicode normaliseras till NFC.
 * **GUID** `hueco:<clozeId>` gör att en ny import uppdaterar korten i stället för att dubbla dem.
-* **Aldrig med:** dolda meningar (`HiddenCloze`), avstängda (`Disabled`) och andra användares kort. Ingen schemaläggning (FSRS-tillstånd) följer med.
+* **Aldrig med:** dolda meningar (`HiddenCloze`), avstängda (`Disabled`) och andra användares kort. Omfånget `collection` tar inte heller med luckor som importen dragit tillbaka (`RetiredAt`, ADR 0021); `learned`, `seen` och `hard` behåller dem om man redan har ett kort på dem. Ingen schemaläggning (FSRS-tillstånd) följer med.
 
 Fel (alltid JSON före filen): `400` okänt `scope` eller `collection` saknas, `404` `{ "code": "nothing_to_export", "error": "Inga kort att exportera." }` (tomt omfång, okänd samling) eller okänd kurs,
 `422` `{ "code": "export_too_large" }` över `Security:AnkiExportMaxRows` (standard 20 000), `429 { "code": "rate_limited" }` med `Retry-After`.

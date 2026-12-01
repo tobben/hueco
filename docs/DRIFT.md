@@ -55,6 +55,34 @@ ConnectionStrings__Cloze="Host=localhost;Port=5432;Database=cloze;Username=cloze
 
 Demo-innehåll utan nätverk: `seed/demo` (74 egenskrivna meningar). Köra om importen är säkert, se README.
 
+### 2b. Dra tillbaka luckor (ADR 0021)
+
+`load` lägger till och uppdaterar men tar aldrig bort luckor. I stället **drar den tillbaka** dem (`Clozes.RetiredAt`): luckor som inte längre ingår i urvalet eller har blockerat innehåll (svordomar, sex, självmord enligt `ContentRules`)
+serveras aldrig som nya, men kort, repetitionshistorik, statistik och export lämnas orörda. En lucka som kommer med igen återställs vid nästa `load`. Efter uppdateringen till en version med kolumnen måste databasen migreras (starta API:t en gång, eller kör `load`).
+
+```bash
+# Torrkörning: antal per orsak, ändrar ingenting. Kräver inga arbetsfiler.
+dotnet run --project src/Cloze.Importer -c Release -- retire --blocklist --dry-run
+# På riktigt:
+dotnet run --project src/Cloze.Importer -c Release -- retire --blocklist
+# Hela urvalet (också luckor som inte längre ingår i --work), t.ex. efter en strängare import:
+dotnet run --project src/Cloze.Importer -c Release -- retire --dry-run --work ./work
+```
+
+* Anslutningen som för `load` (`ConnectionStrings__Cloze` eller `--connection`). **På servern:** importern finns inte i API-bilden och Postgres är inte publicerad, så kör den som i `docs/DEPLOY.md`, avsnitt 4 (SSH-tunnel från din dator, samma kommandon),
+  eller i en engångscontainer på compose-nätet (**inte provat**; `retire --blocklist` behöver inga arbetsfiler, bara koden):
+  ```bash
+  docker network ls                                  # hitta nätet db ligger på, t.ex. hueco_default
+  docker run --rm --network hueco_default -v "$PWD/src:/src:ro" \
+    -e ConnectionStrings__Cloze="Host=db;Database=cloze;Username=cloze;Password=$(grep ^POSTGRES_PASSWORD .env | cut -d= -f2-)" \
+    mcr.microsoft.com/dotnet/sdk:10.0 dotnet run --project /src/Cloze.Importer -c Release -- retire --blocklist --dry-run
+  ```
+  Kör torrkörningen först, läs siffrorna, ta bort `--dry-run`. Ta `./scripts/backup-db.sh` före den riktiga körningen.
+* **Skydd:** en körning som skulle dra tillbaka mer än 30 % av kursens aktiva luckor gör ingenting och säger det. Kontrollera då urvalet och blocklistan; är siffran rätt, lägg till `--force-retire`.
+* `load --no-retire` drar inte tillbaka något; `load --legacy` (gamla filer utan innehållsreglerna) inte heller. `--allow-sensitive` följer `cloze`.
+* **Kör `ANALYZE "Clozes";` efteråt** (`docker compose exec db psql -U cloze -d cloze -c 'ANALYZE "Clozes";'`) så att planeraren ser de nya fördelningarna.
+* Antal indragna: `SELECT count(*) FROM "Clozes" WHERE "RetiredAt" IS NOT NULL;`. Ångra en körning: `UPDATE "Clozes" SET "RetiredAt" = NULL WHERE "RetiredAt" = '<tidsstämpeln>';` (alla luckor i en körning delar tidsstämpel).
+
 ## 3. Bakom en reverse proxy (TLS)
 
 **Färdig uppsättning: `docker-compose.prod.yml` + `deploy/Caddyfile` (Caddy, Let's Encrypt automatiskt), se `docs/DEPLOY.md`.** Den publicerar bara 80/443, sätter `Security__TrustForwardedHeaders=true`

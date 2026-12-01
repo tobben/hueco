@@ -38,7 +38,7 @@ public sealed class ConjugationBank(IServiceScopeFactory scopes, TimeProvider cl
             var db = scope.ServiceProvider.GetRequiredService<ClozeDb>();
             // Bara verb (spaCy: VERB eller AUX) med böjning, ur luckor som inte stängts av. Unikt per (lemma, böjning, form, mening).
             var rows = await db.Clozes.AsNoTracking()
-                .Where(z => z.Sentence.CourseId == courseId && !z.Disabled && z.Morph != null && (z.Word.PartOfSpeech == "VERB" || z.Word.PartOfSpeech == "AUX"))
+                .Where(z => z.Sentence.CourseId == courseId && !z.Disabled && z.RetiredAt == null && z.Morph != null && (z.Word.PartOfSpeech == "VERB" || z.Word.PartOfSpeech == "AUX"))
                 .Select(z => new { z.Word.Lemma, z.Morph, z.Answer, z.SentenceId, z.Word.FrequencyRank })
                 .Distinct()
                 .ToListAsync(ct);

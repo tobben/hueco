@@ -82,7 +82,7 @@ public class MyWordsService(ClozeDb db, ICurrentUser currentUser, LookupService 
         var count = await db.UserWords.CountAsync(w => w.CourseId == courseId, ct);
         if (count == 0) return null;
         // Samma mening kan ligga i flera samlingar (topp 1 000 och topp 5 000): räkna den en gång per ord.
-        var clozes = OfMyWords(db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId && !z.Disabled), db, courseId);
+        var clozes = OfMyWords(db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId && !z.Disabled && z.RetiredAt == null), db, courseId);
         var total = await clozes.Select(z => new { z.SentenceId, z.WordId }).Distinct().CountAsync(ct);
         var seen = await db.Cards.AsNoTracking().Where(c => clozes.Any(z => z.Id == c.ClozeId)).Select(c => new { c.Cloze.SentenceId, c.Cloze.WordId }).Distinct().CountAsync(ct);
         var learned = await db.Cards.AsNoTracking().Where(c => c.State == CardState.Review && c.Stability >= Mastery.LearnedStabilityDays && clozes.Any(z => z.Id == c.ClozeId))
@@ -97,7 +97,7 @@ public class MyWordsService(ClozeDb db, ICurrentUser currentUser, LookupService 
         var lowers = lemmas.Select(l => l.ToLowerInvariant()).Distinct().ToList();
         var glosses = (await db.WordGlosses.AsNoTracking().Where(g => g.CourseId == courseId && lowers.Contains(g.Form)).ToListAsync(ct))
             .Where(g => g.Glosses.Count > 0).GroupBy(g => g.Form).ToDictionary(g => g.Key, g => g.OrderBy(x => x.Sense).First());
-        var sentences = (await OfMyWords(db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id)), db, courseId)
+        var sentences = (await OfMyWords(db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId && !z.Disabled && z.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == z.Id)), db, courseId)
                 .Where(z => lemmas.Contains(z.Word.Lemma))
                 .Select(z => new { z.Word.Lemma, z.SentenceId }).Distinct().ToListAsync(ct))
             .GroupBy(x => x.Lemma).ToDictionary(g => g.Key, g => g.Count());

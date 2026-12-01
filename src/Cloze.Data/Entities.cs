@@ -57,6 +57,11 @@ public class Cloze
     /// <summary>Avstängd av en administratör (dålig mening). Visas aldrig för någon.</summary>
     public bool Disabled { get; set; }
     /// <summary>
+    /// Indragen av importen (ADR 0021): luckan ingår inte längre i det inlästa urvalet eller bryter mot innehållsreglerna (blocklistan). Serveras aldrig
+    /// som ny lucka, i någon sessionstyp, men befintliga kort, ReviewLog och statistik rörs inte. Null = aktiv. Sätts tillbaka till null om luckan kommer med igen.
+    /// </summary>
+    public DateTime? RetiredAt { get; set; }
+    /// <summary>
     /// Grammatikspåret luckan tränar (<c>preteritum</c>, <c>ser-estar</c>, <c>por-para</c> …, se docs/adr/0011) och därmed samlingen <c>gram-&lt;spår&gt;</c>.
     /// Null för luckor i frekvenssamlingarna (och för rader från före grammatikspåren).
     /// </summary>

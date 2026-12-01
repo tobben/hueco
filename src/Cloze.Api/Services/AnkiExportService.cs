@@ -49,6 +49,9 @@ public class AnkiExportService(ClozeDb db, IOptions<SecurityOptions> security)
                 q = q.Where(z => db.Cards.Any(c => c.ClozeId == z.Id && c.Reps >= 2));
                 break;
             case AnkiScope.Collection:
+                // En hel samling är nytt innehåll (inte kort man redan har): indragna luckor (ADR 0021) tas inte med. Övriga omfång bygger på användarens egna kort
+                // och behåller indragna luckor: det man redan övat är ens egen historik och ska inte försvinna ur exporten.
+                q = q.Where(z => z.RetiredAt == null);
                 q = collection == MyWordsService.Slug ? MyWordsService.OfMyWords(q, db, courseId) : q.Where(z => z.Collection == collection);
                 break;
         }

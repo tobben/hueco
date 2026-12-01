@@ -175,6 +175,9 @@ namespace Cloze.Data.Migrations
                     b.Property<int>("Rank")
                         .HasColumnType("integer");
 
+                    b.Property<DateTime?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<long>("SentenceId")
                         .HasColumnType("bigint");
 

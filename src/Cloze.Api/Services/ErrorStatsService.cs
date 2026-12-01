@@ -56,7 +56,7 @@ public class ErrorStatsService(ClozeDb db, TimeProvider clock)
             .Where(l => l.CourseId == courseId && l.ReviewedAt >= since && l.ErrorKind == kind && l.Answer != null)
             .OrderByDescending(l => l.ReviewedAt).ThenByDescending(l => l.Id)
             .Take(30)
-            .Join(db.Clozes.Where(z => !z.Disabled), l => l.ClozeId, z => z.Id,
+            .Join(db.Clozes.Where(z => !z.Disabled && z.RetiredAt == null), l => l.ClozeId, z => z.Id,
                 (l, z) => new { l.ClozeId, Given = l.Answer, Expected = z.Answer, z.CharStart, z.CharLength, Text = z.Sentence.Text })
             .ToListAsync(ct);
         return rows.DistinctBy(r => r.ClozeId).Take(ExamplesPerKind).Select(r =>

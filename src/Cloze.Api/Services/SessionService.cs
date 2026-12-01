@@ -46,7 +46,7 @@ public partial class SessionService(ClozeDb db, SettingsService settingsService,
     /// </summary>
     private async Task<List<Row>> HardCardsAsync(PlayMode mode, string? collection, int courseId, int size, bool needAudio, CancellationToken ct)
     {
-        var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2 && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
+        var q = db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Reps >= 2 && !c.Cloze.Disabled && c.Cloze.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         q = InCollection(q, collection, courseId);
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return await q.OrderByDescending(c => c.Difficulty).ThenByDescending(c => c.Lapses).ThenBy(c => c.ClozeId)
@@ -120,7 +120,7 @@ public partial class SessionService(ClozeDb db, SettingsService settingsService,
 
     internal IQueryable<Card> DueQuery(DateTime now, string? collection, bool needAudio, int courseId)
     {
-        var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
+        var q = db.Cards.Where(c => c.Due <= now && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && c.Cloze.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         q = InCollection(q, collection, courseId);
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         return q;
@@ -167,7 +167,7 @@ public partial class SessionService(ClozeDb db, SettingsService settingsService,
         // Nya grammatikkort kommer bara när man tränar ett spår (samling vald); den vanliga rundan är fortfarande frekvensordningen.
         var mine = collection == MyWordsService.Slug;
         // Mina ord väljer ord, inte frekvensnivå: placeringstestets startrang gäller inte (ett sparat ord är sparat för att användaren vill träna det).
-        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && (mine || z.GrammarTag != null || z.Rank >= startRank) && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
+        var q = db.Clozes.Where(z => z.Sentence.CourseId == courseId && (mine || z.GrammarTag != null || z.Rank >= startRank) && !z.Disabled && z.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id));
         q = mine ? MyWordsService.OfMyWords(q, db, courseId)
             : !string.IsNullOrEmpty(collection) ? q.Where(z => z.Collection == collection) : q.Where(z => z.GrammarTag == null);
         if (needAudio) q = q.Where(z => z.Sentence.AudioUrl != null);

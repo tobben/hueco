@@ -33,7 +33,7 @@ public partial class SessionService
             .ToListAsync(ct);
         var ids = ranked.Select(r => r.ClozeId).ToList();
 
-        var q = db.Cards.Where(c => ids.Contains(c.ClozeId) && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
+        var q = db.Cards.Where(c => ids.Contains(c.ClozeId) && c.Cloze.Sentence.CourseId == courseId && !c.Cloze.Disabled && c.Cloze.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
         if (needAudio) q = q.Where(c => c.Cloze.Sentence.AudioUrl != null);
         var rows = await q
             .Select(c => new Row(c.Cloze, c.Cloze.Sentence, c.Cloze.Word, c.Reps, false, c.State, c.Stability, db.CardNotes.Where(n => n.ClozeId == c.ClozeId).Select(n => n.Text).FirstOrDefault()))

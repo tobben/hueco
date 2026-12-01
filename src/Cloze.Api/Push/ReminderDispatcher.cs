@@ -135,7 +135,7 @@ public sealed class ReminderDispatcher
     /// <summary>Förfallna kort i aktiv kurs som inte är dolda eller avstängda (samma urval som rundan använder).</summary>
     internal static IQueryable<Card> DueCards(ClozeDb db, Guid userId, DateTime now, int courseId) =>
         db.Cards.IgnoreQueryFilters()
-            .Where(k => k.UserId == userId && k.Due <= now && k.Cloze.Sentence.CourseId == courseId && !k.Cloze.Disabled
+            .Where(k => k.UserId == userId && k.Due <= now && k.Cloze.Sentence.CourseId == courseId && !k.Cloze.Disabled && k.Cloze.RetiredAt == null
                         && !db.HiddenClozes.IgnoreQueryFilters().Any(h => h.UserId == userId && h.ClozeId == k.ClozeId));
 
     private async Task ProcessUserAsync(Candidate c, DateTime now, SemaphoreSlim gate, TickStats stats, CancellationToken ct)

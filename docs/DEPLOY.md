@@ -261,6 +261,9 @@ dotnet run --project src/Cloze.Importer -c Release -- load --work ./work
 (`--connection "<strängen>"` fungerar också i stället för miljövariabeln.) Importen **migrerar databasen** om schemat är äldre, så kör den från samma version av koden som ligger på servern (`git pull` på båda).
 Köra om importen är säkert: din FSRS-historik följer med (se `README.md`).
 
+`load` drar också tillbaka luckor som inte längre ingår i urvalet eller bryter mot blocklistan (`RetiredAt`, ADR 0021): de raderas inte och historiken följer med, men de serveras inte som nya. En körning som skulle dra tillbaka mer än 30 % av luckorna stoppas
+(`--force-retire` om siffran är rätt). Mot en befintlig databas utan ny import: `retire --blocklist --dry-run`, sedan utan `--dry-run`, och `ANALYZE "Clozes";` efteråt. Se `docs/DRIFT.md`, avsnitt 2b.
+
 **Steg 4: stäng tunneln** (Ctrl-C) **och stäng databasen igen på servern:**
 
 ```bash

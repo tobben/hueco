@@ -27,5 +27,6 @@ public class ReminderQueryTranslationTests
         Assert.Contains("\"Due\" <=", due);
         Assert.Contains("\"HiddenClozes\"", due);
         Assert.Contains("\"Disabled\"", due);
+        Assert.Contains("\"RetiredAt\" IS NULL", due);
     }
 }

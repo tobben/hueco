@@ -73,8 +73,8 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
         var today = await sessions.TodayCountsAsync(settings, window, null, false, courseId, startRank, ct);
         var reviewedToday = byDay.GetValueOrDefault(window.Today);
 
-        var dueByTomorrowEnd = await db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Due < window.DayAfterTomorrowStartUtc).Take(Math.Max(1, settings.MaxReviewsPerDay)).CountAsync(ct);
-        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.GrammarTag == null && z.Rank >= startRank && !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
+        var dueByTomorrowEnd = await db.Cards.Where(c => c.Cloze.Sentence.CourseId == courseId && c.Due < window.DayAfterTomorrowStartUtc && c.Cloze.RetiredAt == null).Take(Math.Max(1, settings.MaxReviewsPerDay)).CountAsync(ct);
+        var newAvailable = await db.Clozes.Where(z => z.Sentence.CourseId == courseId && z.GrammarTag == null && z.Rank >= startRank && !z.Disabled && z.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id)).Take(Math.Max(1, settings.NewPerDay)).CountAsync(ct);
 
         // --- svårast just nu ---
         var recent = now.AddDays(-60);

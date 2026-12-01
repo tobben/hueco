@@ -68,7 +68,7 @@ public class SmartRoundService(ClozeDb db, SettingsService settingsService, Sess
                 weak.AddRange(weakDue.Select(r => Add(r, SmartReason.Weak, label)));
 
                 var seen = db.Cards.Where(c => c.Due > now && c.LastReview < window.TodayStartUtc && c.Cloze.Sentence.CourseId == courseId && c.Cloze.Collection == t.Collection
-                                               && !c.Cloze.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
+                                               && !c.Cloze.Disabled && c.Cloze.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == c.ClozeId));
                 if (needAudio) seen = seen.Where(c => c.Cloze.Sentence.AudioUrl != null);
                 var weakSeen = await sessions.CardRows(seen.OrderByDescending(c => c.Difficulty).ThenByDescending(c => c.Lapses).ThenBy(c => c.ClozeId).Take(size)).ToListAsync(ct);
                 weak.AddRange(weakSeen.Select(r => Add(r, SmartReason.Weak, label)));

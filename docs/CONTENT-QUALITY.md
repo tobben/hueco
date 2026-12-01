@@ -104,7 +104,7 @@ Allt nedan är på som standard i `cloze` och `grammar`; `--legacy` stänger av 
 | Tempusspåren: pretéritum utan tidsangivelse får inte imperfekt som distraktor och tvärtom (ayer, de repente, hace dos años / siempre, mientras, todos los días …), futurum får inte presens när det finns en framtida tidsangivelse, konditionalis får inte presens/futurum/imperfekt utan en villkorssats med "si" | `GrammarStep.ExcludedKinds` | D_ALSO |
 | Urvalet: ordet väljs bland meningarna med lägst **kvalitetspoäng** (avstånd från åtta ord + 2 per egennamn + 3 för siffror + 3 om översättningen inte följer längden + 2 för många utropstecken) i stället för bara längd; meningar med nästan samma ord som en redan vald (minst 80 % av den kortares innehållsord) tas bort per samling | `ContentRules.QualityPenalty`, `DuplicateIndex`, `ClozeStep.CurateClean` | DUP, LEN, NUM |
 | `filter --no-llm`: svordomar och trasiga tecken är hårda varningar (betyg 0), känsligt innehåll en mjuk (betyg 1) | `HeuristicScorer` | OFFEND |
-| `load` skriver ut hur många redan inlästa luckor som inte längre ingår i urvalet (tas inte bort: se nedan) | `LoadStep` (`StaleClozes`) | – |
+| `load` skriver ut hur många redan inlästa luckor som inte längre ingår i urvalet och drar tillbaka dem (`RetiredAt`, ADR 0021; tas inte bort) | `LoadStep` (`StaleClozes`), `RetireStep` | – |
 
 Tre saker som **inte** är alternativ, med flit: ser/estar-par (*es*/*está* betyder olika), tempus (*habló*/*hablaba*), och pronomen som él/ella (inte luckord i frekvenssamlingarna).
 Alternativen är medvetet konservativa: ett alternativ som är fel godkänns som rätt svar, så listorna är korta.
@@ -180,9 +180,8 @@ inte som exakta tal.
    bok eller ett citat ("El precio del pecado es la muerte", "El hombre es una caña pensante") och meningar där ordvalet är idiomatiskt men inte det man vill lära ut. Förslag: den riktiga
    LLM-granskningen (E7-02, `filter` utan `--no-llm`) som körs på urvalet efter de här reglerna (billigare, eftersom svordomar, trasiga tecken och nästan-dubbletter redan är borta), följd av en lärares
    stickprov på 100 luckor per samling.
-7. **Dra tillbaka luckor som redan är inlästa.** `load` lägger till och uppdaterar men tar aldrig bort. En ny import med de här reglerna släpper därför inte bort de 125 meningarna med svordomar
-   om de redan ligger i databasen (kort och historik hänger på dem). `load` räknar nu dem (`Obs: N luckor i databasen ingår inte längre i urvalet`). Förslag: en kolumn `Cloze.RetiredAt`
-   (migrering) som `load` sätter och som sessionsurvalet respekterar, så att kort med historik får leva men inte serveras; det rör `SessionService`, och görs därför inte här.
+7. **Dra tillbaka luckor som redan är inlästa.** Löst i ADR 0021: `Cloze.RetiredAt` (migreringen `ClozeRetired`) sätts av `load` för luckor som lämnat urvalet eller bryter mot blocklistan och nollställs om luckan kommer med igen. Indragna luckor
+   serveras aldrig som nya, men kort, `ReviewLog`, statistik och export rörs inte. `retire --blocklist [--dry-run]` gör det mot en befintlig databas utan ny import (docs/DRIFT.md, avsnitt 2b); en körning som drar tillbaka mer än 30 % av kursens luckor kräver `--force-retire`.
 8. **Distraktorernas svårighet.** Kvalitet är inte bara "fel": en distraktor kan vara så avlägsen att luckan blir en gissningslek ("Tom ___ en el festival" med tre substantiv). I participio och
    gerundio är infinitiv, participium och finit form de enda möjliga distraktorerna och eleven kan välja på formen utan att förstå tempus. Förslag: testa med elever (träffsäkerhet per
    lucka finns i `ReviewLog`) och lyft de luckor där 100 % svarar rätt första gången.

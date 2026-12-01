@@ -29,6 +29,12 @@ const string Usage = """
                       report --verdicts fil [--per-collection 75] [--per-track 20] [--seed ..]    felandel per kategori ur granskarens bedömningar
                       scan   [--out fil]                                                         de automatiska reglerna över hela urvalet
       load         9  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
+                      [--no-retire] [--force-retire] [--legacy] [--allow-sensitive]
+                      dra tillbaka (RetiredAt) luckor som lämnat urvalet eller har blockerat innehåll, och återställ de som kommit med igen (ADR 0021);
+                      stoppar om mer än 30 % av kursens aktiva luckor skulle dras tillbaka (--force-retire hoppar över skyddet); --legacy/--no-retire drar inget tillbaka
+      retire       Dra tillbaka luckor i en befintlig databas utan ny inläsning                  [--dry-run] [--blocklist] [--force-retire] [--allow-sensitive] [--course 1] [--connection ...]
+                      --blocklist: bara blocklistan (svordomar m.m., blockerade ord), kräver inga arbetsfiler; utan: också luckor som inte ingår i urvalet i --work
+                      --dry-run: skriv antal per orsak, ändra ingenting
       all          Kör 2–9 i ordning (fetch körs separat; gloss hoppas över om es-en.data saknas)
 
     Gemensamt: --work <katalog> (standard ./work)
@@ -68,6 +74,7 @@ try
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
         case "load": await Load(); break;
+        case "retire": await Retire(); break;
         case "audit": Audit(auditMode); break;
         case "all":
             Pair();
@@ -216,5 +223,17 @@ async Task Load()
     var conn = opts.Get("connection")
                ?? Environment.GetEnvironmentVariable("ConnectionStrings__Cloze")
                ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze";
-    await LoadStep.RunAsync(work, conn, !opts.Has("no-migrate"), opts.GetInt("course") ?? Cloze.Data.Course.SpanishFromEnglishId, cts.Token);
+    // --legacy (som i cloze/grammar): innehållsreglerna var av när filen byggdes, så blocklistan prövas inte och ingenting dras tillbaka.
+    var legacy = opts.Has("legacy");
+    var retire = new RetireOptions(Retire: !opts.Has("no-retire") && !legacy, Blocklist: !legacy, AllowSensitive: opts.Has("allow-sensitive"), Force: opts.Has("force-retire"));
+    await LoadStep.RunAsync(work, conn, !opts.Has("no-migrate"), opts.GetInt("course") ?? Cloze.Data.Course.SpanishFromEnglishId, cts.Token, retire);
+}
+
+async Task Retire()
+{
+    var conn = opts.Get("connection")
+               ?? Environment.GetEnvironmentVariable("ConnectionStrings__Cloze")
+               ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze";
+    await RetireStep.RunCommandAsync(work, conn, opts.GetInt("course") ?? Cloze.Data.Course.SpanishFromEnglishId, opts.Has("blocklist"),
+        new RetireOptions(AllowSensitive: opts.Has("allow-sensitive"), Force: opts.Has("force-retire"), DryRun: opts.Has("dry-run")), cts.Token);
 }

@@ -292,7 +292,7 @@ public static class Endpoints
         api.MapGet("/collections", async (int? course, ClozeDb db, MyWordsService myWords, CourseContext courses, CancellationToken ct) =>
             {
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
-                var totals = await db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId)
+                var totals = await db.Clozes.AsNoTracking().Where(z => z.Sentence.CourseId == courseId && (z.RetiredAt == null || db.Cards.Any(c => c.ClozeId == z.Id)))
                     .GroupBy(z => z.Collection)
                     .Select(g => new { Slug = g.Key, Total = g.Count(), MinRank = g.Min(z => z.Rank) })
                     .ToListAsync(ct);

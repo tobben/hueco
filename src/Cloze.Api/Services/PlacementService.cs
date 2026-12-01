@@ -27,7 +27,7 @@ public class PlacementService(ClozeDb db, ICurrentUser currentUser, TimeProvider
             var (from, to) = Placement.Bands[band];
             var rows = await db.Clozes.AsNoTracking()
                 .Where(z => z.Sentence.CourseId == courseId && z.GrammarTag == null && z.Rank >= from && z.Rank <= to)
-                .Where(z => !z.Disabled && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id))
+                .Where(z => !z.Disabled && z.RetiredAt == null && !db.HiddenClozes.Any(h => h.ClozeId == z.Id) && !db.Cards.Any(c => c.ClozeId == z.Id))
                 .OrderBy(_ => EF.Functions.Random())
                 .Take(Placement.ItemsPerBand)
                 .Select(z => new { z.Id, z.Answer, z.Distractors, z.Sentence.Text, z.CharStart, z.CharLength, z.Sentence.Translation })
