@@ -292,6 +292,59 @@ public class CostAndLimitTests
         Assert.Equal(HttpStatusCode.OK, (await b.Http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = 1, mode = "type", answer = "ord1", elapsedMs = 1000, clientId = "y1" })).StatusCode);   // egen kvot
     }
 
+    private static readonly string[] ReadPaths =
+    [
+        "/api/v1/session?mode=choice&size=3", "/api/v1/stats", "/api/v1/stats/grammar", "/api/v1/stats/errors",
+        "/api/v1/me/words", "/api/v1/me/achievements", "/api/v1/collections",
+    ];
+
+    [Fact]
+    public async Task Reads_are_limited_per_user_with_one_shared_counter_and_do_not_affect_writes_or_other_users()
+    {
+        using var f = new ApiFactory { ReadRateLimitPerMinute = 7, UserRateLimitPerMinute = 100 };
+        f.Init(db => Seed.Clozes(db, 10));
+        var a = await f.RegisterAsync("a@example.se");
+        var b = await f.RegisterAsync("b@example.se");
+
+        // Sju läsningar över sju olika endpoints delar en räknare.
+        foreach (var path in ReadPaths) Assert.Equal(HttpStatusCode.OK, (await a.Http.GetAsync(path)).StatusCode);
+        foreach (var path in ReadPaths)
+        {
+            var blocked = await a.Http.GetAsync(path);
+            Assert.Equal(HttpStatusCode.TooManyRequests, blocked.StatusCode);
+            Assert.InRange(int.Parse(blocked.Headers.GetValues("Retry-After").Single()), 1, 60);
+            Assert.Equal("rate_limited", await Code(blocked));
+        }
+
+        // Skrivande, ordslagning och export har egna gränser; en annan användare har egen kvot.
+        Assert.Equal(HttpStatusCode.OK, (await a.Http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = 1, mode = "type", answer = "ord1", elapsedMs = 1000, clientId = "r1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await a.Http.GetAsync("/api/v1/me/export")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await a.Http.GetAsync("/api/v1/settings")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await b.Http.GetAsync("/api/v1/stats")).StatusCode);
+        Assert.Equal(240, new Cloze.Api.SecurityOptions().ReadRateLimitPerMinute);                           // standardvärdet
+    }
+
+    [Fact]
+    public async Task Writes_do_not_consume_the_read_quota()
+    {
+        using var f = new ApiFactory { ReadRateLimitPerMinute = 2, UserRateLimitPerMinute = 100 };
+        f.Init(db => Seed.Clozes(db, 10));
+        var a = await f.RegisterAsync("a@example.se");
+        for (var i = 0; i < 5; i++)
+            Assert.Equal(HttpStatusCode.OK, (await a.Http.PostAsJsonAsync("/api/v1/reviews", new { clozeId = 1, mode = "type", answer = "ord1", elapsedMs = 1000, clientId = "w" + i })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await a.Http.GetAsync("/api/v1/stats")).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_read_limit_of_zero_turns_the_limit_off()
+    {
+        using var f = new ApiFactory { ReadRateLimitPerMinute = 0 };
+        f.Init(db => Seed.Clozes(db, 10));
+        var a = await f.RegisterAsync("a@example.se");
+        for (var i = 0; i < 30; i++)
+            Assert.Equal(HttpStatusCode.OK, (await a.Http.GetAsync("/api/v1/stats")).StatusCode);
+    }
+
     [Fact]
     public async Task The_data_export_is_limited_to_one_per_minute_and_user()
     {

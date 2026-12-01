@@ -602,6 +602,36 @@ describe('mock-servern följer docs/openapi.json', () => {
     }
   }, 20000);
 
+  it('läsande endpoints delar en gräns per användare med 429, Retry-After och rate_limited, och skrivande påverkas inte', async () => {
+    const port = PORT + 4;
+    const c = spawn(process.execPath, [mockPath], { env: { ...process.env, PORT: String(port), MOCK_READ_LIMIT: '4' }, stdio: ['ignore', 'pipe', 'inherit'] });
+    await new Promise<void>((resolve, reject) => {
+      const t = setTimeout(() => reject(new Error('mocken startade inte')), 8000);
+      c.stdout!.on('data', (d: Buffer) => { if (String(d).includes('Hueco-mock')) { clearTimeout(t); resolve(); } });
+      c.on('error', reject);
+    });
+    try {
+      const base = `http://127.0.0.1:${port}`;
+      const pw = 'ett-langt-losenord';
+      const tokenFor = async (email: string) => ((await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { base, body: { email, password: pw, displayName: 'L' }, expect: 201 })).body as { accessToken: string }).accessToken;
+      const a = await tokenFor('rl1@example.com');
+      const b = await tokenFor('rl2@example.com');
+      await call('GET', '/api/v1/stats', '/api/v1/stats', { base, token: a, expect: 200 });
+      await call('GET', '/api/v1/collections', '/api/v1/collections', { base, token: a, expect: 200 });
+      await call('GET', '/api/v1/me/words', '/api/v1/me/words', { base, token: a, expect: 200 });
+      await call('GET', '/api/v1/me/achievements', '/api/v1/me/achievements', { base, token: a, expect: 200 });
+      for (const [spec, actual] of [['/api/v1/stats', '/api/v1/stats'], ['/api/v1/stats/grammar', '/api/v1/stats/grammar'], ['/api/v1/stats/errors', '/api/v1/stats/errors'], ['/api/v1/session', '/api/v1/session?mode=choice']] as const) {
+        const limited = await call('GET', spec, actual, { base, token: a, expect: 429 });
+        expect((limited.body as { code: string }).code).toBe('rate_limited');
+        expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
+      }
+      await call('GET', '/api/v1/settings', '/api/v1/settings', { base, token: a, expect: 200 });   // inte en läsande endpoint i gränsen
+      await call('GET', '/api/v1/stats', '/api/v1/stats', { base, token: b, expect: 200 });          // den andra användarens budget är orörd
+    } finally {
+      c.kill();
+    }
+  }, 20000);
+
   it('registreringslägen invite och closed ger 403 med felkoderna i schemat, och administratörens adress får alltid registrera sig', async () => {
     const code = 'kontraktskod-12345';
     const spawnMock = async (port: number, env: Record<string, string>) => {

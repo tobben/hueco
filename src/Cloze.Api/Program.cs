@@ -226,6 +226,15 @@ builder.Services.AddRateLimiter(o =>
         return RateLimitPartition.GetFixedWindowLimiter(UserKey(ctx),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
     });
+    // Läsande endpoints (sessioner, statistik, mina ord, prestationer, samlingar): per inloggad användare, egen räknare. 0 = av.
+    o.AddPolicy(Policies.UserReads, ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<SecurityOptions>>().Value.ReadRateLimitPerMinute;
+        return limit <= 0
+            ? RateLimitPartition.GetNoLimiter("reads-off")
+            : RateLimitPartition.GetFixedWindowLimiter("reads:" + UserKey(ctx),
+                _ => new FixedWindowRateLimiterOptions { PermitLimit = limit, Window = TimeSpan.FromMinutes(1) });
+    });
     // Ordslagning läser bara, men en användare kan skriva ett script som tömmer ordboken: 60 uppslag per minut och användare räcker gott
     // för att trycka sig igenom en mening i taget.
     o.AddPolicy(Policies.Lookup, ctx =>

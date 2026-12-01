@@ -2,6 +2,7 @@ import { api } from '../api';
 import { setActiveCollection } from './activeCollection';
 import { clearSeen } from './achievementsSeen';
 import { getAuth, signOut } from './auth';
+import { clearSavedWords } from './savedWords';
 import { flushQueue, purgeUser, queueSize } from './queue';
 
 /**
@@ -46,6 +47,7 @@ export async function leaveAccount(everywhere: boolean): Promise<LeaveResult> {
     for (const courseId of courseIds) setActiveCollection(null, { userId, courseId });
     clearSeen(userId, courseIds);   // sedda prestationer är kontots, inte enhetens (E6)
   }
+  clearSavedWords();
   signOut();
   return { kept };
 }

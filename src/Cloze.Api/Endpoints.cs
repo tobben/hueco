@@ -50,12 +50,12 @@ public static class Endpoints
                 await courses.ResolveAsync(course, ct) is { } courseId
                     ? Results.Ok(await achievements.GetAsync(courseId, ct))
                     : NoCourse())
-            .WithTags("Statistik").Produces<AchievementsDto>().Produces<ErrorDto>(404);
+            .WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<AchievementsDto>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         // Mina ord (ADR 0014): sparade ord ur ordboken. Samlingen "mina-ord" syns i /collections och tränas via /session?collection=mina-ord.
         api.MapGet("/me/words", async (int? course, MyWordsService words, CourseContext courses, CancellationToken ct) =>
                 await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await words.ListAsync(courseId, ct)) : NoCourse())
-            .WithTags("Mina ord").Produces<UserWordsDto>().Produces<ErrorDto>(404);
+            .WithTags("Mina ord").RequireRateLimiting(Policies.UserReads).Produces<UserWordsDto>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
         api.MapPut("/me/words/{word}", async (string word, long? clozeId, int? course, MyWordsService words, CourseContext courses, CancellationToken ct) =>
             {
                 if (LookupService.Normalize(word) is null) return Results.BadRequest(new ErrorDto($"Skriv ett ord på högst {LookupService.MaxWordLength} tecken.", "invalid_word"));
@@ -97,8 +97,8 @@ public static class Endpoints
                 }
                 if (smart == true) return Results.Ok(await smartRound.BuildAsync(m, size, courseId, ct, clientSpeech: tts == true));
                 return Results.Ok(await sessions.BuildAsync(m, size, collection, courseId, ct, hardOnly: focus == "hard", clientSpeech: tts == true));
-            }).WithTags("Övning")
-            .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+            }).WithTags("Övning").RequireRateLimiting(Policies.UserReads)
+            .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         // Skrivande endpoints delar en gräns per användare (Security:UserRateLimitPerMinute).
         var writes = Policies.UserWrites;
@@ -244,7 +244,7 @@ public static class Endpoints
                 await courses.ResolveAsync(course, ct) is { } courseId
                     ? Results.Ok(await stats.GetAsync(courseId, progress == true, ct))
                     : NoCourse())
-            .WithTags("Statistik").Produces<StatsDto>().Produces<ErrorDto>(404);
+            .WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<StatsDto>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         // Ordslagning (E3): bara orden i en besvarad mening ska gå att trycka på (klientens ansvar, ADR 0012). Per användare: 60/min.
         api.MapGet("/lookup", async (string? word, int? course, LookupService lookup, CourseContext courses, CancellationToken ct) =>
@@ -260,14 +260,14 @@ public static class Endpoints
             .Produces<LookupDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
         api.MapGet("/stats/grammar", async (int? course, StatsService stats, CourseContext courses, CancellationToken ct) =>
                 await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await stats.WeakPointsAsync(courseId, ct)) : NoCourse())
-            .WithTags("Statistik").Produces<List<WeakPointDto>>().Produces<ErrorDto>(404);
+            .WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<List<WeakPointDto>>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         // Dina vanligaste fel (ADR 0015): härlett ur ReviewLog.ErrorKind. days = 30 (standard) eller 90.
         api.MapGet("/stats/errors", async (int? days, int? course, ErrorStatsService errors, CourseContext courses, CancellationToken ct) =>
             {
                 if (days is not (null or 30 or 90)) return Results.BadRequest(new ErrorDto("days måste vara 30 eller 90."));
                 return await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await errors.GetAsync(courseId, days ?? 30, ct)) : NoCourse();
-            }).WithTags("Statistik").Produces<ErrorStatsDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+            }).WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<ErrorStatsDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         api.MapGet("/collections", async (int? course, ClozeDb db, MyWordsService myWords, CourseContext courses, CancellationToken ct) =>
             {
@@ -296,7 +296,7 @@ public static class Endpoints
                         : new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList();
                 if (mine is not null) list.Insert(0, mine);
                 return Results.Ok(list);
-            }).WithTags("Samlingar").Produces<List<CollectionDto>>().Produces<ErrorDto>(404);
+            }).WithTags("Samlingar").RequireRateLimiting(Policies.UserReads).Produces<List<CollectionDto>>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         api.MapGet("/settings", async (SettingsService settings, CancellationToken ct) =>
                 Results.Ok(SettingsService.ToDto(await settings.GetAsync(ct))))
