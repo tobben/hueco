@@ -377,6 +377,101 @@
         },
         "type": "object"
       },
+      "ConjugationFormDto": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "person": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tense": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConjugationItemDto": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "gloss": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "lemma": {
+            "type": "string"
+          },
+          "otherForms": {
+            "items": {
+              "$ref": "#/components/schemas/ConjugationFormDto"
+            },
+            "type": "array"
+          },
+          "person": {
+            "nullable": true,
+            "type": "string"
+          },
+          "tense": {
+            "type": "string"
+          },
+          "tenseName": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ConjugationSetDto": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConjugationItemDto"
+            },
+            "type": "array"
+          },
+          "tenses": {
+            "items": {
+              "$ref": "#/components/schemas/ConjugationTenseDto"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ConjugationTenseDto": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "forms": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "tense": {
+            "type": "string"
+          },
+          "verbs": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weak": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "CourseInfoDto": {
         "additionalProperties": false,
         "properties": {
@@ -2964,6 +3059,84 @@
         },
         "tags": [
           "Samlingar"
+        ]
+      }
+    },
+    "/api/v1/conjugation": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "tense",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "skip",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "retry",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConjugationSetDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Övning"
         ]
       }
     },

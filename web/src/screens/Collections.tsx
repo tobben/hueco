@@ -61,8 +61,24 @@ export function Collections() {
           {grammar.map((c) => <CollectionCard key={c.slug} c={c} active={active === c.slug} onTrain={train} />)}
         </section>
       )}
+      {cols && (
+        <section aria-labelledby="conj-h" data-testid="conj-section" className="coll-section">
+          <h2 className="sec-title" id="conj-h">Böj verbet</h2>
+          <ConjugateCard />
+        </section>
+      )}
       {cols && cols.length === 0 && <p className="muted" data-testid="coll-empty">Inga samlingar finns än. En samling är en grupp meningar att öva på. Under tiden väljer Dagens runda på Hem åt dig.</p>}
     </Shell>
+  );
+}
+
+/** Böj verbet (ADR 0017): en egen övning, inte en samling. Därför ett eget avsnitt efter grammatikspåren, inte ett spår bland dem. */
+function ConjugateCard() {
+  return (
+    <div className="card" data-testid="conj-card" style={{ gap: 8, padding: 16 }}>
+      <div style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>Skriv rätt form av ett verb i ett visst tempus och en viss person, till exempel <span lang="es">hablar</span>, pretérito indefinido, <span lang="es">nosotros</span>. Accenten räknas.</div>
+      <Link className="btn-ghost" to="/bojning" style={{ minHeight: 44 }}>Öva böjning</Link>
+    </div>
   );
 }
 

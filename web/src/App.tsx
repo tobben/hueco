@@ -2,6 +2,7 @@ import { useEffect, type ReactElement } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { RequireAuth, VERIFY_GATE_PATH } from './components/RequireAuth';
 import { Collections } from './screens/Collections';
+import { Conjugate } from './screens/Conjugate';
 import { Home } from './screens/Home';
 import { MyWords } from './screens/MyWords';
 import { Login } from './screens/Login';
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/" element={guard(<Home />)} />
         <Route path="/samlingar" element={guard(<Collections />)} />
         <Route path="/mina-ord" element={guard(<MyWords />)} />
+        <Route path="/bojning" element={guard(<Conjugate />)} />
         <Route path="/statistik" element={guard(<Stats />)} />
         <Route path="/vecka" element={guard(<Week />)} />
         <Route path="/runda/:mode" element={guard(<Round />)} />

@@ -327,6 +327,20 @@ public record ExportUsageDto(string Kind, DateTime At, int InputTokens, int Outp
 public record UserWordDto(string Lemma, string Form, string PartOfSpeech, IReadOnlyList<string> Glosses, DateTime SavedAt, int Sentences, long? SourceClozeId);
 public record UserWordsDto(IReadOnlyList<UserWordDto> Words, int Max);
 
+/// <summary>En annan bekräftad form av samma verb (för rättningens "det där är imperfekt"). <c>Person</c> är 1s, 2s, 3s, 1p, 2p, 3p eller null (participio, gerundio).</summary>
+public record ConjugationFormDto(string Form, string Tense, string? Person);
+
+/// <summary>
+/// Ett "Böj verbet"-kort (ADR 0017). <c>Id</c> är stabilt (<c>hablar|preteritum|3s</c>) så att klienten kan minnas vad som gick bra. <c>Gloss</c> är betydelsen på engelska ur ordboken, eller null.
+/// <c>Answer</c> följer med (som på rundornas kort): rättningen görs i klienten, med accent som krav.
+/// </summary>
+public record ConjugationItemDto(string Id, string Lemma, string? Gloss, string Tense, string TenseName, string? Person, string Answer, IReadOnlyList<ConjugationFormDto> OtherForms);
+
+/// <summary>Ett tempus i "Böj verbet": hur många bekräftade former och verb det har, och om det är en svag punkt (ur <c>/stats/grammar</c>).</summary>
+public record ConjugationTenseDto(string Tense, string Name, string Description, int Forms, int Verbs, bool Weak);
+
+public record ConjugationSetDto(IReadOnlyList<ConjugationItemDto> Items, IReadOnlyList<ConjugationTenseDto> Tenses);
+
 public record HealthDto(string Status);
 
 public record VerifyEmailRequest(string? Token);

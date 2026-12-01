@@ -1129,6 +1129,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/conjugation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    tense?: string;
+                    size?: number;
+                    skip?: string;
+                    retry?: string;
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ConjugationSetDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/courses/{courseId}/start-rank": {
         parameters: {
             query?: never;
@@ -2948,6 +3007,35 @@ export interface components {
         };
         ConfirmEmailChangeRequest: {
             token: string | null;
+        };
+        ConjugationFormDto: {
+            form: string;
+            person: string | null;
+            tense: string;
+        };
+        ConjugationItemDto: {
+            answer: string;
+            gloss: string | null;
+            id: string;
+            lemma: string;
+            otherForms: components["schemas"]["ConjugationFormDto"][];
+            person: string | null;
+            tense: string;
+            tenseName: string;
+        };
+        ConjugationSetDto: {
+            items: components["schemas"]["ConjugationItemDto"][];
+            tenses: components["schemas"]["ConjugationTenseDto"][];
+        };
+        ConjugationTenseDto: {
+            description: string;
+            /** Format: int32 */
+            forms: number;
+            name: string;
+            tense: string;
+            /** Format: int32 */
+            verbs: number;
+            weak: boolean;
         };
         CourseInfoDto: {
             cefr: string | null;

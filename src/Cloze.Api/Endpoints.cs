@@ -100,6 +100,19 @@ public static class Endpoints
             }).WithTags("Övning").RequireRateLimiting(Policies.UserReads)
             .Produces<SessionDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
+        // Böj verbet (E15-06, ADR 0017): verbformer bekräftade i datat. Ingen skrivning; klienten rättar och minns. `tense` utelämnad = Anpassat.
+        api.MapGet("/conjugation", async (string? tense, int? size, string? skip, string? retry, int? course, ConjugationService conj, CourseContext courses, CancellationToken ct) =>
+            {
+                if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                return await conj.BuildAsync(courseId, tense, size, skip, retry, ct) switch
+                {
+                    ConjugationService.Outcome.Ok ok => Results.Ok(ok.Set),
+                    ConjugationService.Outcome.InvalidTense => Results.BadRequest(new ErrorDto("tense är okänt.", "invalid_tense")),
+                    _ => Results.BadRequest(new ErrorDto("skip och retry är kommaseparerade id:n, högst 150 respektive 10.", "invalid_list")),
+                };
+            }).WithTags("Övning")
+            .Produces<ConjugationSetDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+
         // Skrivande endpoints delar en gräns per användare (Security:UserRateLimitPerMinute).
         var writes = Policies.UserWrites;
 

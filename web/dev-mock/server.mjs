@@ -14,6 +14,7 @@
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { conjugationSet } from './conjugation.mjs';
 import { classifyError, confusableFor, ERROR_KINDS, grade, gradeDictation, isErrorKind, norm, rate, wordsOf, strip } from './grading.mjs';
 import { suggestWeek } from './week.mjs';
 
@@ -1239,6 +1240,8 @@ const server = http.createServer(async (req, res) => {
     if (o !== null && o !== '0' && o !== '-1' && o !== '-2') return send(400, { error: 'offset måste vara 0, -1 eller -2.' });
     return send(200, weekReport(st, Number(o ?? 0)));
   }
+  // Böj verbet (ADR 0017): ingen skrivning, så ingen state utöver svagpunkterna.
+  if (req.method === 'GET' && p === '/conjugation') { const [status, body] = conjugationSet(url.searchParams, weakPoints(st)); return send(status, body); }
   if (req.method === 'GET' && p === '/stats/errors') {
     const d = url.searchParams.get('days');
     if (d !== null && d !== '30' && d !== '90') return send(400, { error: 'days måste vara 30 eller 90.' });

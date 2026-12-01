@@ -765,6 +765,43 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect(prev).toMatchObject({ answers: 6, prevAnswers: 0, accuracyPct: 0, playedDays: 1 });
   });
 
+  it('böj verbet (ADR 0017): /conjugation följer schemat och reglerna', async () => {
+    const reg = (await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email: 'boj@example.com', password: 'ett-langt-losenord', displayName: 'Böj' }, expect: 201 })).body as { accessToken: string };
+    const token = reg.accessToken;
+    type Item = { id: string; lemma: string; gloss: string | null; tense: string; tenseName: string; person: string | null; answer: string; otherForms: { form: string; tense: string; person: string | null }[] };
+    type Set = { items: Item[]; tenses: { tense: string; name: string; forms: number; verbs: number; weak: boolean }[] };
+    const get = async (q: string, expect = 200) => (await call('GET', '/api/v1/conjugation', `/api/v1/conjugation${q}`, { token, expect })).body as Set & { error?: string; code?: string };
+
+    const set = await get('');
+    expect(set.items.length).toBe(10);
+    expect(set.tenses.map((t) => t.tense)).toEqual(['presens', 'preteritum', 'imperfekt', 'futurum', 'konditionalis', 'presens-konjunktiv', 'participio', 'gerundio']);
+    expect(new Set(set.items.map((i) => i.lemma)).size, 'alla sex verb först, sedan samma verb igen i annat tempus').toBe(6);
+    expect(new Set(set.items.map((i) => i.id)).size, 'aldrig samma kort två gånger').toBe(10);
+    // Pretéritum: bara de personer som finns bekräftade (ingen 1:a person plural), med övriga former av verbet för rättningen.
+    const pret = await get('?tense=preteritum&size=20');
+    expect(pret.items.every((i) => i.tense === 'preteritum' && i.person !== '1p')).toBe(true);
+    const hablar = pret.items.find((i) => i.lemma === 'hablar' && i.person === '3s')!;
+    expect(hablar.answer).toBe('habló');
+    expect(hablar.otherForms.map((f) => f.form)).toContain('hablaba');
+    expect(hablar.otherForms.map((f) => f.form)).not.toContain('habló');
+    // Participio och gerundio har ingen person.
+    expect((await get('?tense=participio&size=5')).items.every((i) => i.person === null)).toBe(true);
+    // Nyligen rätt kommer sist, om-försök först, och en runda blir aldrig tom bara för att allt nyligen varit rätt.
+    const all = (await get('?tense=preteritum&size=20')).items.map((i) => i.id);
+    const skipFirst = (await get(`?tense=preteritum&size=5&skip=${encodeURIComponent(all.slice(0, 3).join(','))}`)).items.map((i) => i.id);
+    expect(skipFirst.some((id) => all.slice(0, 3).includes(id))).toBe(false);
+    expect((await get(`?tense=preteritum&size=5&retry=${encodeURIComponent(all[all.length - 1])}`)).items.map((i) => i.id)).toContain(all[all.length - 1]);
+    expect((await get(`?tense=preteritum&size=20&skip=${encodeURIComponent(all.join(','))}`)).items.length).toBe(all.length);
+    // Gränser och fel.
+    expect((await get('?size=1')).items.length).toBe(5);
+    expect((await get('?size=500')).items.length).toBe(20);
+    expect((await get('?tense=imperativ', 400)).code).toBe('invalid_tense');
+    expect((await get(`?skip=${Array.from({ length: 151 }, (_, i) => `a%7Cb%7C${i}`).join(',')}`, 400)).code).toBe('invalid_list');
+    expect((await get(`?retry=${Array.from({ length: 11 }, (_, i) => `a%7Cb%7C${i}`).join(',')}`, 400)).code).toBe('invalid_list');
+    await call('GET', '/api/v1/conjugation', '/api/v1/conjugation?course=999', { token, expect: 404 });
+    await call('GET', '/api/v1/conjugation', '/api/v1/conjugation', { expect: 401 });
+  });
+
   it('alla endpoints i schemat är täckta av kontraktstesterna, utom de som uttryckligen står som ännu inte mockade', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
     expect(all.filter((k) => !covered.has(k) && !NOT_MOCKED_YET.includes(k)), 'endpoints i schemat som testet inte anropar och som inte står i NOT_MOCKED_YET').toEqual([]);
