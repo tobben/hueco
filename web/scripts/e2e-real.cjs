@@ -10,7 +10,7 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5082';
 const LOG = process.argv[2];
 if (!LOG) { console.error('Ange sökvägen till API:ts loggfil som första argument.'); process.exit(2); }
 const { chromium } = require('playwright');
-const { openSections } = require('./settings-helper.cjs');
+const { openSections, passFirstRound } = require('./settings-helper.cjs');
 const fs = require('fs');
 
 const PW = 'correct-horse-battery', PW2 = 'en-helt-ny-hemlighet-1';
@@ -41,7 +41,7 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   await p.getByLabel('E-postadress').fill(EMAIL);
   await p.getByLabel('Lösenord').fill(PW);
   await p.getByRole('button', { name: 'Skapa konto', exact: true }).last().click();
-  await p.waitForSelector('text=Starta runda');
+  await passFirstRound(p);   // nytt konto: förstagångsläget (ADR 0019) först
   ok('registrerad, hälsning med namn', /Anna/.test(await body()));
   await p.waitForSelector('text=Bekräfta din e-postadress', { timeout: 5000 }).catch(() => {});   // bannern kommer när /me har svarat
   ok('banner: bekräfta din e-postadress syns', /Bekräfta din e-post/i.test(await body()));

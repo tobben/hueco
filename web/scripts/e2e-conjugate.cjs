@@ -158,12 +158,19 @@ const prompt = async (p) => ({
     await p.getByRole('button', { name: 'Infoga ñ' }).click();
     ok(await input.inputValue() === 'íñ', 'en accentknapp infogar tecknet i fältet');
     await input.fill('');
+    // Vänta tills fältet är tomt och Reacts tillstånd hunnit följa med; under last skickade klicket annars det gamla värdet.
+    await p.waitForFunction(() => document.querySelector('[data-testid=conj-input]')?.value === '');
+    await sleep(200);
     const btns = await p.evaluate(() => [...document.querySelectorAll('[data-testid=conj-round] button')].filter((b) => b.getBoundingClientRect().height < 44).length);
     ok(btns === 0, 'alla knappar i frågan har tryckytor på minst 44 px');
 
     // Tomt svar ger ett besked, inte ett fel.
     await p.getByRole('button', { name: 'Svara' }).click();
-    ok(await p.getByText('Skriv en form först').isVisible() && await p.locator('[data-testid=conj-feedback]').count() === 0, 'ett tomt svar ber om en form i stället för att rätta');
+    // Vänta in beskedet (React hinner efter klicket på en långsam körning); en omedelbar isVisible() flakade i kedjan.
+    await p.getByText('Skriv en form först').waitFor({ timeout: 8000 }).catch(() => undefined);
+    const emptyOk = await p.getByText('Skriv en form först').isVisible() && await p.locator('[data-testid=conj-feedback]').count() === 0;
+    if (!emptyOk) console.log('DIAG fältvärde=' + JSON.stringify(await input.inputValue().catch(() => '?')) + ' sida=' + JSON.stringify((await p.locator('[data-testid=conj-round]').innerText().catch(() => '?')).slice(0, 300)));
+    ok(emptyOk, 'ett tomt svar ber om en form i stället för att rätta');
 
     // Fråga 1: rätt (Enter skickar).
     await input.fill(items[0].answer);

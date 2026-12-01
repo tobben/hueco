@@ -12,4 +12,25 @@ async function openSections(p, ...ids) {
   }
 }
 
-module.exports = { openSections };
+/**
+ * Ett helt nytt konto ser förstagångsläget på Hem ("Börja", ADR 0019) i stället för den vanliga startsidan. Klarar den första rundan om den
+ * visas (fem meningar i Flerval) och landar på vanliga Hem; ett konto som redan svarat går rakt igenom.
+ */
+async function passFirstRound(p) {
+  const kind = await Promise.any([
+    p.waitForSelector('[data-testid=first-start]', { timeout: 15000 }).then(() => 'first'),
+    p.waitForSelector('text=Starta runda', { timeout: 15000 }).then(() => 'normal')
+  ]).catch(() => 'none');
+  if (kind !== 'first') return kind;
+  await p.getByTestId('first-start').click();
+  for (let i = 0; i < 5; i++) {
+    await p.waitForSelector('.option');
+    await p.locator('.option').first().click();
+    await p.getByRole('button', { name: /^(Fortsätt|Avsluta)/ }).click();
+  }
+  await p.getByRole('link', { name: 'Till startsidan' }).click();
+  await p.waitForSelector('text=Starta runda', { timeout: 10000 });
+  return 'passed';
+}
+
+module.exports = { openSections, passFirstRound };

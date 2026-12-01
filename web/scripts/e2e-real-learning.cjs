@@ -10,7 +10,7 @@
 // OBS: kräver en FÄRSK databas för varje körning. Den delade förklaringscachen och inlästa konton bevaras annars mellan körningar,
 // och kontrollen "förklaringen kom ur den delade cachen" förutsätter att ingen förklaring finns sedan tidigare.
 const { chromium } = require('playwright');
-const { openSections } = require('./settings-helper.cjs');
+const { openSections, passFirstRound } = require('./settings-helper.cjs');
 const http = require('http');
 
 const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5082';
@@ -84,7 +84,7 @@ const register = async (email, name) => {
     await p.goto(BASE + '/logga-in');
     await p.getByLabel('E-postadress').fill(email); await p.getByLabel('Lösenord').fill(PW);
     await p.getByRole('button', { name: 'Logga in', exact: true }).click();
-    await p.waitForSelector('text=Starta runda', { timeout: 10000 });
+    await passFirstRound(p);
   };
   const logout = async () => { await p.goto(BASE + '/installningar'); await p.waitForSelector('text=Konto'); await openSections(p, 'konto'); await p.getByRole('button', { name: 'Logga ut', exact: true }).click(); await p.waitForURL(/logga-in/); };
 
