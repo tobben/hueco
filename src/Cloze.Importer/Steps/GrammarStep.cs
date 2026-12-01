@@ -30,7 +30,7 @@ public static class GrammarStep
 
     public sealed record Options(int MaxPerCollection = 1500, int PerLemma = 3, int PerForm = 40, int MaxPerPreposition = 500);
 
-    private sealed record Candidate(long SentenceId, int Index, string Tag, string Morph, TokenRecord Token, int Rank, string Lemma, FormInfo? Info);
+    private sealed record Candidate(long SentenceId, int Index, string Tag, string Morph, TokenRecord Token, int Rank, string Lemma, FormInfo? Info, bool Negative = false);
 
     internal sealed record FormEntry(string Form, FormInfo Info, int Count);
 
@@ -51,9 +51,10 @@ public static class GrammarStep
         IReadOnlyList<SentenceTokens> sentences,
         IReadOnlyDictionary<string, int> lemmaRanks,
         DistractorFilter? filter = null,
-        AlternativeFinder? finder = null)
+        AlternativeFinder? finder = null,
+        ContentFilters? content = null)
     {
-        var pools = ClozeStep.BuildPools(sentences, lemmaRanks);
+        var pools = ClozeStep.BuildPools(sentences, lemmaRanks, content);
 
         // Alla verbformer som korpusen belägger, per lemma: underlag för "andra former av samma verb".
         var forms = new Dictionary<string, Dictionary<string, FormEntry>>(StringComparer.Ordinal);
@@ -72,6 +73,7 @@ public static class GrammarStep
         var perTag = GrammarTags.All.ToDictionary(t => t, _ => new List<Candidate>());
         foreach (var s in sentences)
         {
+            if (content is not null && !content.SentenceOk(s.Id)) continue;
             var formCounts = s.Tokens.GroupBy(t => t.Text.ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Count());
             var best = new Dictionary<string, Candidate>();
             for (var i = 0; i < s.Tokens.Count; i++)
@@ -79,6 +81,7 @@ public static class GrammarStep
                 var t = s.Tokens[i];
                 if (!t.IsAlpha || t.Text.Length < ClozeStep.MinAnswerLength || !string.IsNullOrEmpty(t.Ent)) continue;
                 if (formCounts[t.Text.ToLowerInvariant()] > 1) continue;
+                if (content is not null && (content.IsNameLike(t.Text) || ContentRules.IsBlockedWord(t.Text) || ContentRules.IsBlockedWord(t.Lemma))) continue;
                 var matches = new List<GrammarMatch>();
                 var info = GrammarTagger.Analyze(s.Tokens, i);
                 if (GrammarTagger.Classify(s.Tokens, i) is { } m) matches.Add(m);
@@ -90,7 +93,9 @@ public static class GrammarStep
                     var lem = match.Tag == GrammarTags.Imperativ && info is not null ? info.Lemma : t.Lemma.ToLowerInvariant();
                     if (!lemmaRanks.TryGetValue(lem, out var rank)) continue;
                     if (GrammarTags.Verbal.Contains(match.Tag) && rank > MaxVerbRank) continue;
-                    var cand = new Candidate(s.Id, i, match.Tag, match.Morph, t, rank, lem, info);
+                    if (content is not null && match.Tag == GrammarTags.Imperativ && ContentRules.IsDiscourseMarker(s.Tokens, i)) continue;
+                    var negative = i > 0 && s.Tokens[i - 1].IsAlpha && s.Tokens[i - 1].Text.Equals("no", StringComparison.OrdinalIgnoreCase);
+                    var cand = new Candidate(s.Id, i, match.Tag, match.Morph, t, rank, lem, info, negative);
                     // Det mest sällsynta tillåtna verbet i meningen (som frekvenssamlingarna); för ser/estar och por/para första.
                     if (!best.TryGetValue(match.Tag, out var prev) || (GrammarTags.Verbal.Contains(match.Tag) && rank > prev.Rank))
                         best[match.Tag] = cand;
@@ -111,17 +116,22 @@ public static class GrammarStep
             foreach (var c in perTag[tag])
             {
                 var siblings = finder?.Find(c.SentenceId, c.Token.Start) ?? [];
-                bool Rejects(string d) => siblings.Contains(d) || (filter?.Rejects(c.SentenceId, c.Token.Start, d) ?? false);
+                // En imperativ utan tilltalsform är lika rätt som tú-, usted- och ustedes-form: de är alternativ och därmed aldrig distraktorer.
+                var impAlts = content is not null && tag == GrammarTags.Imperativ && content.TextOf(c.SentenceId) is { } sentenceText && !ContentRules.HasAddresseeCue(sentenceText)
+                    ? ContentRules.ImperativeAlternatives(c.Token.Text, c.Lemma, c.Negative) : [];
+                bool Rejects(string d) => siblings.Contains(d) || impAlts.Contains(d.ToLowerInvariant()) || (filter?.Rejects(c.SentenceId, c.Token.Start, d) ?? false);
 
                 List<string> distractors;
                 var fallback = false;
                 if (tag == GrammarTags.SerEstar) distractors = SerEstarDistractors(c.Token, c.SentenceId, Rejects);
                 else if (tag == GrammarTags.PorPara) distractors = PorParaDistractors(c.Token, c.SentenceId, Rejects);
-                else distractors = PickVerbForms(tag, c.Info!, c.Token, c.Rank, forms, pools, Rejects, out fallback);
+                else distractors = PickVerbForms(tag, c.Info!, c.Token, c.Rank, forms, pools, Rejects, out fallback, ExcludedKinds(content, tag, c.SentenceId));
                 if (distractors.Count < 3) { st.DroppedNoDistractors++; continue; }
                 if (fallback) { st.FallbackUsed++; fallbacks.Add((c.SentenceId, GrammarTags.Collection(tag))); }
 
                 var alternatives = ClozeStep.AcceptableAlternatives(c.Token, siblings, distractors, pools.MorphsOfForm);
+                if (impAlts.Count > 0)
+                    alternatives = alternatives.Concat(impAlts).Where(a => !distractors.Contains(a, StringComparer.OrdinalIgnoreCase)).Distinct().Take(ClozeStep.MaxAlternatives).ToList();
                 result.Add(new ClozeRecord(
                     c.SentenceId, c.Lemma, c.Token.Text.ToLowerInvariant(), c.Token.Pos, c.Index, c.Token.Start, c.Token.End - c.Token.Start,
                     c.Token.Text, distractors.Select(d => ClozeStep.MatchCase(d, c.Token.Text)).ToList(), c.Rank, GrammarTags.Collection(tag),
@@ -131,6 +141,24 @@ public static class GrammarStep
             st.FilterRejected = (filter?.Stats.Rejected ?? 0) - rejectedBefore;
         }
         return (result, stats, fallbacks);
+    }
+
+    /// <summary>
+    /// Tempus som inte får vara distraktor eftersom de också är rätt i just den här meningen (E16): pretéritum mot imperfekt avgörs bara av en tidsangivelse
+    /// (ayer, siempre), presens är lika naturligt som futurum när meningen har en framtida tidsangivelse (mañana, dentro de), och i indirekt tal passar
+    /// presens, futurum och imperfekt lika bra som villkorsformen om meningen inte har en villkorssats med "si".
+    /// </summary>
+    public static ISet<string>? ExcludedKinds(ContentFilters? content, string tag, long sentenceId)
+    {
+        if (content?.TextOf(sentenceId) is not { } text) return null;
+        return tag switch
+        {
+            GrammarTags.Preteritum => ContentRules.HasAspectCue(text) ? null : new HashSet<string> { "imp" },
+            GrammarTags.Imperfekt => ContentRules.HasAspectCue(text) ? null : new HashSet<string> { "pret" },
+            GrammarTags.Futurum => ContentRules.HasFutureMarker(text) ? new HashSet<string> { "pres" } : null,
+            GrammarTags.Konditionalis => ContentRules.HasIfClause(text) ? null : new HashSet<string> { "imp", "fut", "pres" },
+            _ => null,
+        };
     }
 
     /// <summary>I pretéritum-spåret är hablamos/vivimos en dålig distraktor: samma form är pretéritum.</summary>
@@ -144,7 +172,7 @@ public static class GrammarStep
     /// <summary>Tre former av samma verb i andra tempus/modus; helst samma person och tal så att tempuset är det enda som skiljer.</summary>
     internal static List<string> PickVerbForms(
         string tag, FormInfo answer, TokenRecord token, int rank, Dictionary<string, Dictionary<string, FormEntry>> forms,
-        ClozeStep.Pools pools, Func<string, bool> rejects, out bool fallbackUsed)
+        ClozeStep.Pools pools, Func<string, bool> rejects, out bool fallbackUsed, ISet<string>? excludedKinds = null)
     {
         fallbackUsed = false;
         var answerForm = token.Text.ToLowerInvariant();
@@ -154,7 +182,8 @@ public static class GrammarStep
 
         if (forms.TryGetValue(Plain(answer.Lemma), out var own))
         {
-            var all = own.Values.Where(e => e.Form != answerForm && e.Info.Kind != answer.Kind && Array.IndexOf(order, e.Info.Kind) >= 0).ToList();
+            var all = own.Values.Where(e => e.Form != answerForm && e.Info.Kind != answer.Kind && Array.IndexOf(order, e.Info.Kind) >= 0
+                                            && excludedKinds?.Contains(e.Info.Kind) != true).ToList();
             bool Same(FormEntry e) => e.Info.Number.Length == 0 || answer.Number.Length == 0 || e.Info.SamePerson(answer);
 
             void Pass(Func<FormEntry, bool> include, bool onePerKind)
@@ -256,10 +285,13 @@ public static class GrammarStep
     /// <see cref="ClozeStep.IdealWords"/> först, och sedan de vanligaste verben först upp till taket. Ser/estar och por/para får en ordning som växlar mellan
     /// formerna (annars kommer alla <i>ser</i> före alla <i>estar</i>).
     /// </summary>
-    public static List<ClozeRecord> Curate(IEnumerable<ClozeRecord> clozes, IReadOnlyDictionary<long, PairRecord> pairs, Options? options = null, ISet<(long SentenceId, string Collection)>? fallbacks = null)
+    public static List<ClozeRecord> Curate(IEnumerable<ClozeRecord> clozes, IReadOnlyDictionary<long, PairRecord> pairs, Options? options = null, ISet<(long SentenceId, string Collection)>? fallbacks = null,
+        bool qualityPenalty = false)
     {
         options ??= new Options();
-        int Words(ClozeRecord c) => pairs.TryGetValue(c.SentenceId, out var p) ? PairStep.WordCount(p.Text) : ClozeStep.IdealWords;
+        // Med innehållsreglerna ersätter kvalitetspoängen (längd, egennamn, siffror, översättning som följer meningen) ren närhet till åtta ord.
+        int Words(ClozeRecord c) => !pairs.TryGetValue(c.SentenceId, out var p) ? ClozeStep.IdealWords
+            : qualityPenalty ? ContentRules.QualityPenalty(p) + ClozeStep.IdealWords : PairStep.WordCount(p.Text);
         // Luckor som fick reservdistraktorer (för få belagda former av verbet) väljs bara bort när spåret har tillräckligt många utan dem, och kommer annars sist inom sitt verb.
         int Weak(ClozeRecord c) => fallbacks?.Contains((c.SentenceId, c.Collection)) == true ? 1 : 0;
         var result = new List<ClozeRecord>();
@@ -306,7 +338,19 @@ public static class GrammarStep
     }
 
     /// <summary>Läser om clozes.jsonl, tar bort gamla grammatikluckor och lägger till de nya. Frekvenssamlingarna lämnas orörda.</summary>
-    public static void Run(WorkDir work, Options? options = null, DistractorCheckOptions? check = null)
+    /// <summary>Tar bort nästan-dubbletter inom varje spår (en mening med nästan samma ord som en redan vald), i den ordning urvalet gav.</summary>
+    internal static List<ClozeRecord> DropNearDuplicates(IEnumerable<ClozeRecord> picked, IReadOnlyDictionary<long, PairRecord> pairs)
+    {
+        var result = new List<ClozeRecord>();
+        foreach (var g in picked.GroupBy(c => c.Collection))
+        {
+            var index = new ContentRules.DuplicateIndex();
+            result.AddRange(g.Where(c => !pairs.TryGetValue(c.SentenceId, out var p) || index.TryAdd(p.Text)));
+        }
+        return result;
+    }
+
+    public static void Run(WorkDir work, Options? options = null, DistractorCheckOptions? check = null, ContentOptions? content = null, bool legacy = false)
     {
         var ranks = JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) ?? [];
         var sentences = Jsonl.Read<SentenceTokens>(work.Tokens).ToList();
@@ -314,9 +358,11 @@ public static class GrammarStep
         var filter = check is { Mode: not DistractorCheckMode.Off } ? new DistractorFilter(pairList, check) : null;
         var finder = new AlternativeFinder(pairList);
 
-        var (all, stats, fallbacks) = Select(sentences, ranks, filter, finder);
+        var contentFilters = legacy ? null : ContentFilters.ForWork(work, pairList, sentences, content);
+        var (all, stats, fallbacks) = Select(sentences, ranks, filter, finder, contentFilters);
         var pairs = pairList.ToDictionary(p => p.Id);
-        var picked = Curate(all, pairs, options, fallbacks);
+        var picked = Curate(all, pairs, options, fallbacks, qualityPenalty: !legacy);
+        if (!legacy) picked = DropNearDuplicates(picked, pairs);
 
         var existing = File.Exists(work.Clozes) ? Jsonl.Read<ClozeRecord>(work.Clozes).Where(c => !GrammarTags.IsGrammarCollection(c.Collection)).ToList() : [];
         Jsonl.Write(work.ClozesGrammar, all);
