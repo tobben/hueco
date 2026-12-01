@@ -16,6 +16,7 @@ const string Usage = """
       lemmatize    3  Tokenisera och lemmatisera med spaCy                                   [--python python3] [--script sökväg]
       rank         4  Ranka lemman mot frekvenslistan (topp 20 000); skriver också antalen (täckningens nämnare)
       cloze        5  Välj lucka och distraktorer, tilldela samling och gör urval                [--max 10000] [--per-lemma 2]
+                      [--legacy] hoppar över innehållsreglerna (E16: olämpligt, egennamn, nästan-dubbletter, distraktorkrav); [--allow-sensitive] släpper igenom sex/nakenhet/självmord
                       [--distractor-check trigram|bigrams|sentence|off] [--distractor-min-count 1]
                       avvisar distraktorer vars sammanhang finns i korpusen (standard trigram)
       grammar      5b Grammatikspår: luckor för tempus/modus, ser/estar och por/para (samlingar gram-*)  [--max-per-collection 1500] [--per-lemma 3] [--distractor-check ...]
@@ -23,6 +24,10 @@ const string Usage = """
       filter       6  LLM-filter, betyg 0–3 (Anthropic batch)                                 [--limit N] [--no-llm [--strict|--no-heuristics]] [--force]
       audio        7  Generera MP3 med Azure Neural TTS                                      [--limit N] [--voices a,b] [--audio-base-url URL]
       gloss        8  Bygg ordboken för ordslagning ur es-en.data (kräver fetch --source wiktionary) för de ord som behövs
+      audit        Innehållsgranskning: audit sample|report|scan (se docs/CONTENT-QUALITY.md)
+                      sample --out fil [--per-collection 75] [--per-track 20] [--seed q3-2026]   drar ett upprepbart stickprov
+                      report --verdicts fil [--per-collection 75] [--per-track 20] [--seed ..]    felandel per kategori ur granskarens bedömningar
+                      scan   [--out fil]                                                         de automatiska reglerna över hela urvalet
       load         9  Skriv till Postgres                                                    [--connection ...] [--no-migrate] [--course 1]
       all          Kör 2–9 i ordning (fetch körs separat; gloss hoppas över om es-en.data saknas)
 
@@ -39,7 +44,8 @@ const string Usage = """
 if (args.Length == 0 || args[0] is "-h" or "--help" or "help") { Console.WriteLine(Usage); return 0; }
 
 var command = args[0];
-var opts = Args.Parse(args.Skip(1));
+var auditMode = command == "audit" && args.Length > 1 ? args[1] : null;
+var opts = Args.Parse(args.Skip(auditMode is null ? 1 : 2));
 var work = new WorkDir(opts.Get("work") ?? "work");
 using var cts = new CancellationTokenSource();
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
@@ -62,6 +68,7 @@ try
         case "filter": await Filter(); break;
         case "audio": await Audio(); break;
         case "load": await Load(); break;
+        case "audit": Audit(auditMode); break;
         case "all":
             Pair();
             await LemmatizeStep.RunAsync(work, opts.Get("python") ?? "python3", opts.Get("script"));
@@ -103,7 +110,8 @@ void RunCloze()
     if (opts.Get("distractor-check") is { } m && !DistractorCheckOptions.TryParseMode(m, out mode))
         throw new ArgumentException("--distractor-check måste vara trigram, bigrams, sentence eller off.");
     var check = new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1);
-    ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma, check);
+    ClozeStep.Run(work, opts.GetInt("max") ?? ClozeStep.DefaultMaxSentences, opts.GetInt("per-lemma") ?? ClozeStep.DefaultPerLemma, check,
+        new ContentOptions(opts.Has("allow-sensitive")), opts.Has("legacy"));
 }
 
 void RunGrammar()
@@ -114,7 +122,40 @@ void RunGrammar()
     var defaults = new GrammarStep.Options();
     GrammarStep.Run(work,
         new GrammarStep.Options(opts.GetInt("max-per-collection") ?? defaults.MaxPerCollection, opts.GetInt("per-lemma") ?? defaults.PerLemma, defaults.PerForm, defaults.MaxPerPreposition),
-        new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1));
+        new DistractorCheckOptions(mode, opts.GetInt("distractor-min-count") ?? 1),
+        new ContentOptions(opts.Has("allow-sensitive")), opts.Has("legacy"));
+}
+
+void Audit(string? sub)
+{
+    var pairs = Jsonl.Read<PairRecord>(work.Pairs).ToDictionary(p => p.Id);
+    var clozes = Jsonl.Read<ClozeRecord>(work.Clozes).ToList();
+    var seed = opts.Get("seed") ?? ContentAudit.DefaultSeed;
+    var sample = ContentAudit.Sample(clozes, pairs, opts.GetInt("per-collection") ?? 75, opts.GetInt("per-track") ?? 20, seed);
+    switch (sub)
+    {
+        case "sample":
+            File.WriteAllLines(opts.Get("out") ?? throw new ArgumentException("--out saknas."), sample.Select(ContentAudit.ReviewLine));
+            Console.WriteLine($"{sample.Count} luckor i stickprovet (frö {seed}).");
+            break;
+        case "report":
+            var verdicts = ContentAudit.ParseVerdicts(File.ReadLines(opts.Get("verdicts") ?? throw new ArgumentException("--verdicts saknas.")));
+            Console.WriteLine(ContentAudit.Report(sample, verdicts));
+            break;
+        case "scan":
+            Console.WriteLine(ContentAudit.ScanReport(ContentAudit.Scan(clozes, pairs)));
+            break;
+        case "compare":
+            var vd = ContentAudit.ParseVerdicts(File.ReadLines(opts.Get("verdicts") ?? throw new ArgumentException("--verdicts saknas.")));
+            var afterPath = opts.Get("after") ?? throw new ArgumentException("--after (clozes.jsonl efter ändringen) saknas.");
+            var cmp = ContentAudit.Compare(sample, vd, Jsonl.Read<ClozeRecord>(afterPath));
+            Console.WriteLine($"Bedömda {cmp.Judged}: borta {cmp.Removed}, ändrade {cmp.Changed}, oförändrade {cmp.Unchanged}.");
+            Console.WriteLine($"Med fel före: {cmp.ErrorsBefore} -> borta {cmp.ErrorsRemoved}, ändrade (måste bedömas om) {cmp.ErrorsChanged}, kvar oförändrade {cmp.ErrorsKept}.");
+            Console.WriteLine($"Utan fel före: borta {cmp.CleanRemoved}, ändrade {cmp.CleanChanged}.");
+            break;
+        default:
+            throw new ArgumentException("audit kräver sample, report, compare eller scan.");
+    }
 }
 
 async Task Filter()

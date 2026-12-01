@@ -32,7 +32,7 @@ public sealed record HeuristicOptions(
 /// <list type="bullet">
 /// <item>2 = inga varningar.</item>
 /// <item>1 = minst en mjuk varning (ovanlig längd, ovanligt längdförhållande mot översättningen, bara versaler; strikt: siffror).</item>
-/// <item>0 = minst en hård varning (URL eller markup, andra skriftsystem, oöversatt, förkastat längdförhållande; strikt: många egennamn).</item>
+/// <item>0 = minst en hård varning (URL eller markup, andra skriftsystem, oöversatt, förkastat längdförhållande, svordomar, avvikande tecken; strikt: många egennamn).</item>
 /// </list>
 /// Eftersom <see cref="FilterStep.MinScore"/> är 2 slängs både 0 och 1; skillnaden finns för att se hur allvarligt det är i noteringen.
 /// Reglerna fångar bara formella brister. Längdförhållandet är den regel som visat sig hitta något verkligt (fria översättningar,
@@ -81,6 +81,14 @@ public sealed partial class HeuristicScorer(HeuristicOptions? options = null) : 
             hard.Add("tecken från andra skriftsystem än latinska");
         if (LettersOnly(spanish) == LettersOnly(english))
             hard.Add("översättningen är identisk med den spanska texten");
+        // E16: svordomar och könsord är en hård varning, känsligt innehåll (sex, nakenhet, självmord) en mjuk; avvikande tecken (hårda blanksteg,
+        // nollbreddstecken, trasig kodning) är hårda eftersom de ger fel rättning och konstiga mellanrum.
+        switch (ContentRules.Assess(spanish, english))
+        {
+            case Offense.Blocked: hard.Add("svordomar, könsord eller annat olämpligt språk"); break;
+            case Offense.Sensitive: soft.Add("känsligt innehåll (sex, nakenhet eller självmord)"); break;
+        }
+        if (ContentRules.HasOddCharacters(spanish) || ContentRules.HasOddCharacters(english)) hard.Add("avvikande tecken (hårt blanksteg, nollbreddstecken, trasig kodning)");
 
         var es = PairStep.WordCount(spanish);
         var en = Math.Max(1, PairStep.WordCount(english));

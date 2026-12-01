@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Cloze.Importer.Steps;
 
 public record LoadSummary(int Sentences, int NewClozes, int UpdatedClozes, int ResetCards, int SkippedLowQuality, int AlternativesAdded = 0, int AlternativesRemoved = 0, int KnownForms = 0,
-    int LemmaFrequencies = 0, int GlossRows = 0, int WordCounts = 0);
+    int LemmaFrequencies = 0, int GlossRows = 0, int WordCounts = 0, int StaleClozes = 0);
 
 /// <summary>
 /// Steg 8: skriv till Postgres. Matchar på Tatoeba-id (och samling) så att en ny import kan köras om utan att
@@ -41,6 +41,7 @@ public static class LoadStep
 
         int newClozes = 0, updated = 0, reset = 0, lowQuality = 0;
         var touched = new HashSet<long>();
+        var seen = new HashSet<(long, string)>();
         var withAlternatives = new List<(Cloze.Data.Cloze Cloze, List<string> Forms)>();
 
         foreach (var c in clozes)
@@ -73,6 +74,7 @@ public static class LoadStep
             }
             word.FrequencyRank = c.FrequencyRank;
             word.PartOfSpeech = c.PartOfSpeech;
+            seen.Add((c.SentenceId, c.Collection));
 
             // --- lucka ---
             if (existing.TryGetValue((c.SentenceId, c.Collection), out var cloze))
@@ -108,12 +110,16 @@ public static class LoadStep
         }
 
         await db.SaveChangesAsync(ct);
+        // Luckor som finns i databasen men inte längre i urvalet (en strängare regel, ett annat urval). De tas inte bort: ett kort kan ha historik,
+        // och att dra tillbaka en lucka kräver ett medvetet beslut (docs/CONTENT-QUALITY.md). Bara de samlingar som filen innehåller räknas.
+        var collections = existing.Keys.Where(k => seen.Any(x => x.Item2 == k.Collection)).Select(k => k.Collection).ToHashSet();
+        var stale = existing.Keys.Count(k => collections.Contains(k.Collection) && !seen.Contains((k.SentenceId, k.Collection)));
         var (altAdded, altRemoved) = await SyncAlternativesAsync(db, withAlternatives, ct);
         var known = knownForms is null ? 0 : await SyncKnownFormsAsync(db, courseId, knownForms, ct);
         var wordCounts = lemmaCounts is null ? 0 : await SetWordCountsAsync(db, courseId, lemmaCounts, ct);
         var lemmaFreq = lemmaRanks is null || lemmaCounts is null ? 0 : await SyncLemmaFrequenciesAsync(db, courseId, lemmaRanks, lemmaCounts, ct);
         var glossRows = glosses is null ? 0 : await SyncGlossesAsync(db, courseId, glosses, ct);
-        return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality, altAdded, altRemoved, known, lemmaFreq, glossRows, wordCounts);
+        return new LoadSummary(touched.Count, newClozes, updated, reset, lowQuality, altAdded, altRemoved, known, lemmaFreq, glossRows, wordCounts, stale);
     }
 
     /// <summary>Sätter <c>FrequencyCount</c> på kursens alla ord (även de som inte är med i den här körningens luckor). Ger antal ord som fick ett värde.</summary>
@@ -264,5 +270,7 @@ public static class LoadStep
                           $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen; " +
                           $"alternativ: {summary.AlternativesAdded} nya, {summary.AlternativesRemoved} borttagna; {summary.KnownForms} kända former; " +
                           $"täckning: {summary.LemmaFrequencies} lemman med frekvens, {summary.WordCounts} ord med antal; ordbok: {summary.GlossRows} rader");
+        if (summary.StaleClozes > 0)
+            Console.WriteLine($"Obs: {summary.StaleClozes} luckor i databasen ingår inte längre i urvalet (strängare regler eller annat urval). De ligger kvar och tas inte bort av load.");
     }
 }

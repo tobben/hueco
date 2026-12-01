@@ -14,6 +14,17 @@ public class HeuristicScorerTests : IDisposable
 
     private static TokenRecord Tok(string text, string pos) => new(text, text.ToLowerInvariant(), pos, "", 0, text.Length, true, "");
 
+    [Theory]
+    [InlineData("Esa puta me fastidia todos los días.", "That bitch annoys me every day.", 0, "olämpligt")]
+    [InlineData("Quiero hablar de sexo con mi médico hoy.", "I want to talk about sex with my doctor today.", 1, "känsligt")]
+    [InlineData("Quiero comer una manzana\u00A0roja hoy.", "I want to eat a red apple today.", 0, "avvikande tecken")]
+    public void Offensive_sensitive_and_odd_character_sentences_are_scored_down(string es, string en, int score, string note)
+    {
+        var v = _default.Evaluate(es, en);
+        Assert.Equal(score, v.Score);
+        Assert.Contains(note, v.Note);
+    }
+
     [Fact]
     public void A_normal_sentence_gets_2_without_warnings()
     {
