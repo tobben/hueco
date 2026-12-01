@@ -100,6 +100,16 @@ describe('offline-kö', () => {
     expect(await queueSize()).toBe(0);
   });
 
+  it.each([408, 425])('behåller svaret vid övergående %i (tidsgräns i en proxy) i stället för att kasta det', async (status) => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response('{"error":"senare"}', { status }));
+    await enqueue(review(40, 'u1'));
+    expect(await flushQueue()).toBe(0);
+    expect(await queueSize()).toBe(1);
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => ok());
+    expect(await flushQueue()).toBe(1);
+    expect(await queueSize()).toBe(0);
+  });
+
   it('skickar ingenting när ingen är inloggad, och behåller kön', async () => {
     const f = vi.spyOn(globalThis, 'fetch');
     await enqueue(review(5, 'u1'));

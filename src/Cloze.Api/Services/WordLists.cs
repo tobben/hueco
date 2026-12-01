@@ -25,7 +25,7 @@ public sealed class WordLists(IServiceScopeFactory scopes, TimeProvider clock)
         public DateTime At { get; } = at;
         public SetWordList List { get; } = list;
         /// <summary>Formerna per längd (utan accent), med accentlös variant, för närsökning.</summary>
-        public Dictionary<int, List<(string Form, string Plain)>> ByLength { get; } = [];
+        public Dictionary<int, List<(string Form, string Plain, byte[] Sig)>> ByLength { get; } = [];
         public ConcurrentDictionary<string, string[]> Confusables { get; } = new(StringComparer.Ordinal);
     }
 
@@ -49,7 +49,7 @@ public sealed class WordLists(IServiceScopeFactory scopes, TimeProvider clock)
             {
                 var plain = AnswerChecker.StripAccents(f);
                 if (!loaded.ByLength.TryGetValue(plain.Length, out var l)) loaded.ByLength[plain.Length] = l = [];
-                l.Add((f, plain));
+                l.Add((f, plain, Signature(plain)));
             }
             _cache[courseId] = loaded;
             return loaded;
@@ -73,18 +73,40 @@ public sealed class WordLists(IServiceScopeFactory scopes, TimeProvider clock)
             var plainTarget = AnswerChecker.StripAccents(key);
             var max = AnswerChecker.MaxTypos(plainTarget.Length);
             if (max == 0) return [];
+            var targetSig = Signature(plainTarget);
             var found = new List<(string Form, int Dist)>();
             for (var len = Math.Max(1, plainTarget.Length - max); len <= plainTarget.Length + max; len++)
             {
                 if (!loaded.ByLength.TryGetValue(len, out var bucket)) continue;
-                foreach (var (form, plain) in bucket)
+                foreach (var (form, plain, sig) in bucket)
                 {
                     if (plain == plainTarget) continue;   // samma ord med annan accent är verdict accent, inte ett stavfel
+                    if (!MayBeWithin(sig, targetSig, max)) continue;   // billigt förfilter: de allra flesta former är långt ifrån
                     var d = AnswerChecker.DamerauLevenshtein(plain, plainTarget);
                     if (d <= max) found.Add((form, d));
                 }
             }
             return found.OrderBy(f => f.Dist).ThenBy(f => f.Form, StringComparer.Ordinal).Take(MaxConfusables).Select(f => f.Form).ToArray();
         });
+    }
+
+    /// <summary>Hur många av varje (grov) bokstav ordet har. Bokstäver som delar fack (tecknets värde modulo 32) gör bara förfiltret mildare, aldrig fel.</summary>
+    private static byte[] Signature(string plain)
+    {
+        var sig = new byte[32];
+        foreach (var c in plain) { ref var n = ref sig[c & 31]; if (n < byte.MaxValue) n++; }
+        return sig;
+    }
+
+    /// <summary>
+    /// Nödvändigt villkor för att Damerau-Levenshtein-avståndet ska vara högst <paramref name="max"/>: varje redigeringssteg ändrar bokstavsantalen med
+    /// högst två (ett byte tar bort en bokstav och lägger till en, en omkastning ändrar inget), så skillnaden i antal får vara högst 2 * max.
+    /// Sparar den dyra matrisberäkningen för nästan alla former (annars 100 000 matriser per nytt kort när ordlistan är stor).
+    /// </summary>
+    internal static bool MayBeWithin(byte[] a, byte[] b, int max)
+    {
+        var diff = 0;
+        for (var i = 0; i < 32; i++) diff += Math.Abs(a[i] - b[i]);
+        return diff <= 2 * max;
     }
 }

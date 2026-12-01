@@ -45,6 +45,7 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
         if (req.ElapsedMs < 0) return new Outcome.Invalid("elapsedMs får inte vara negativ.");
         if (req.ClientId is { Length: > 64 }) return new Outcome.Invalid("clientId är för långt.");
         if (req.Answer is { Length: > 200 }) return new Outcome.Invalid("answer är för långt.");
+        if (req.Answer?.Contains('\0') == true || req.ClientId?.Contains('\0') == true) return new Outcome.Invalid("answer och clientId får inte innehålla NUL-tecken.");   // Postgres kan inte lagra dem (annars 12 omförsök och sedan 500)
 
         var userId = currentUser.Required();
         var cloze = await db.Clozes.AsNoTracking().Where(c => c.Id == req.ClozeId)

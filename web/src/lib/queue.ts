@@ -158,6 +158,8 @@ export async function flushQueue(): Promise<number> {
         // Obekräftad e-post: svaren är inte fel, de får vänta tills adressen är bekräftad.
         if (e instanceof ApiError && e.code === EMAIL_NOT_VERIFIED) break;
         if (e instanceof ApiError && e.status === 429) break; // fortfarande bromsad efter flera försök: ligger kvar till nästa tömning
+        // 408 (tidsgräns i en proxy) och 425 är övergående, inte ett nej från servern: svaret ligger kvar och skickas om.
+        if (e instanceof ApiError && (e.status === 408 || e.status === 425)) break;
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 401) {
           await queue.del(it.id);
           continue;
