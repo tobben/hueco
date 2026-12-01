@@ -88,6 +88,8 @@ builder.Services.AddScoped<LookupService>();
 builder.Services.AddScoped<MyWordsService>();
 builder.Services.AddScoped<SessionService>();
 builder.Services.AddScoped<SmartRoundService>();
+builder.Services.AddSingleton<ConjugationBank>();
+builder.Services.AddScoped<ConjugationService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.Section));

@@ -1,6 +1,7 @@
 import { clearAuth, getActiveCourseId, getAuth, setTokens } from './lib/auth';
 import { EMAIL_NOT_VERIFIED, markEmailBlocked } from './lib/gate';
 import { getSettings } from './lib/settings';
+import { conjugationQuery } from './lib/conjugation';
 import { cleanInviteCode, parseMode, registerErrorMessage, type RegistrationMode } from './lib/registration';
 import type { components } from './api/schema';
 import type {
@@ -8,6 +9,7 @@ import type {
   Achievements,
   AuthResponse,
   CollectionInfo,
+  ConjugationSet,
   WeakPoint,
   ErrorStats,
   AdminReport,
@@ -325,6 +327,9 @@ export const api = {
   /** Svagaste grammatikpunkterna de senaste 30 dagarna (minst 10 svar per spår), svagast först. Egen endpoint så att /stats förblir snabb. */
   weakPoints: () => req<WeakPoint[]>(`${V1}/stats/grammar${course(true)}`),
   /** Dina vanligaste fel (ADR 0015): felklasser de senaste 30 eller 90 dagarna. Tomt (`enough: false`) tills minst `minErrors` fel loggats. */
+  /** Böj verbet (ADR 0017): en runda verbformer. `skip` och `retry` är det enheten minns (id:n). Kräver nät (köas aldrig). */
+  conjugation: (opts: { tense?: string; size?: number; skip?: string[]; retry?: string[] } = {}) =>
+    req<ConjugationSet>(`${V1}/conjugation${conjugationQuery({ ...opts, course: getActiveCourseId() })}`),
   errorStats: (days: 30 | 90 = 30) => req<ErrorStats>(`${V1}/stats/errors?days=${days}${course(false)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),

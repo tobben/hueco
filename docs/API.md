@@ -574,6 +574,30 @@ Felklasserna (`kind`, i fast ordning): `accent` (rätt ord, fel eller saknad acc
 `por-para` (i spåret: den andra prepositionen), `other-word` (ett annat riktigt ord) och `wrong` (inget känt ord). `tense` och `person` kräver att den skrivna formen finns i ordtabellen (`Words`) för samma lemma och att
 någon lucka med formen har en böjning (`Cloze.Morph`); annars blir klassen `inflection` (samma lemma) eller `other-word`/`wrong`. Klassificeringen ändrar aldrig `verdict`, `rating` eller `points`.
 
+## GET /api/v1/conjugation
+
+Böj verbet (E15-06, ADR 0017): en runda verbformer att skriva (verb, tempus och person visas, användaren skriver formen). Formerna härleds ur de befintliga luckornas `Morph` och `Word.Lemma`
+(ingen extern källa, ingen ny tabell): en kombination (lemma, tempus, person) finns bara om en eller flera meningar bekräftar formen, och alla är överens (presens kräver två meningar). **Ingen skrivning:**
+rundan skapar inga kort och ingen `ReviewLog`-rad, och rättningen görs i klienten (exakt, accent som krav). Per användare läses bara de svaga tempusen (ur `ReviewLog`, som `GET /stats/grammar`).
+
+Parametrar (alla valfria): `tense` (`presens`, `preteritum`, `imperfekt`, `futurum`, `konditionalis`, `presens-konjunktiv`, `participio`, `gerundio`; utelämnad = Anpassat, där svaga tempus kommer först och räknas dubbelt; okänt värde, till exempel `imperativ`, är `400` med `code: "invalid_tense"`),
+`size` (5–20, standard 10), `skip` (id:n som användaren nyligen svarat rätt på, tas sist) och `retry` (id:n som nyligen gick fel, tas först, högst hälften av rundan): kommaseparerade, högst 150 respektive 10 id:n och högst 48 tecken styck, annars `400` med `code: "invalid_list"`.
+`course` som övriga (ej inskriven kurs: `404`).
+
+```json
+{ "items": [ { "id": "hablar|preteritum|3s", "lemma": "hablar", "gloss": "to speak, to talk", "tense": "preteritum", "tenseName": "Pretérito indefinido",
+               "person": "3s", "answer": "habló",
+               "otherForms": [ { "form": "hablaba", "tense": "imperfekt", "person": "3s" }, { "form": "hablado", "tense": "participio", "person": null } ] } ],
+  "tenses": [ { "tense": "preteritum", "name": "Pretérito indefinido", "description": "Avslutade händelser i det förflutna: hablé, comió, fueron.", "forms": 412, "verbs": 87, "weak": false } ] }
+```
+
+* `id` är stabilt (`lemma|tempus|person`, person `-` för participio och gerundio) och är det klienten minns och skickar tillbaka som `skip` och `retry`.
+* `person`: `1s`, `2s`, `3s`, `1p`, `2p`, `3p`, eller `null` (participio, gerundio). Former som är desamma för 1:a och 3:e person (`hablaba`) bekräftar båda. En person som inte finns bekräftad frågas aldrig.
+* `gloss`: högst två engelska översättningar ur ordboken (`WordGlosses`), eller `null`. `answer` följer med som på rundornas kort. `otherForms` är de övriga bekräftade formerna av verbet (högst 30, annan form än svaret), så att klienten kan säga *vilken* annan form man skrev.
+* `tenses` innehåller alltid alla åtta tempus (även med `forms: 0`), så att valet av tempus och det tomma läget kommer ur samma svar. `weak` är samma bedömning som Dagens runda: minst 10 svar de senaste 30 dagarna i spåret och under 80 % rätt.
+* Tomt läge: utan bekräftade former är `items` tom och alla `forms` 0 (en ouppdaterad databas, eller tempus utan meningar).
+* Ordningen i `items` är blandad; urvalet är deterministiskt (vanligaste verb först, ett verb en gång per runda så länge det finns andra).
+
 ## GET /api/v1/settings · PUT /api/v1/settings
 
 ```json

@@ -13,6 +13,7 @@
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { conjugationSet } from './conjugation.mjs';
 import { classifyError, confusableFor, ERROR_KINDS, grade, gradeDictation, isErrorKind, norm, rate, wordsOf, strip } from './grading.mjs';
 
 /** Mockens "byggtid": när mocken startade (servern svarar med sin riktiga byggtid). */
@@ -1164,6 +1165,8 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/stats/grammar') return send(200, weakPoints(st));
+  // Böj verbet (ADR 0017): ingen skrivning, så ingen state utöver svagpunkterna.
+  if (req.method === 'GET' && p === '/conjugation') { const [status, body] = conjugationSet(url.searchParams, weakPoints(st)); return send(status, body); }
   if (req.method === 'GET' && p === '/stats/errors') {
     const d = url.searchParams.get('days');
     if (d !== null && d !== '30' && d !== '90') return send(400, { error: 'days måste vara 30 eller 90.' });
