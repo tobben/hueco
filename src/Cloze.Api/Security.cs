@@ -89,6 +89,30 @@ public sealed class SecurityHeadersMiddleware(RequestDelegate next, Microsoft.Ex
 }
 
 /// <summary>
+/// Text med ett NUL-tecken (<c>\0</c>) i en fråga, en rutt eller en JSON-kropp kan Postgres inte lagra eller jämföra mot (22021). Utan det här blev det ett
+/// anonymt 500 (och ett stackspår i loggen per anrop), och för en köad repetition i klienten ett 5xx som stoppar hela offline-kön. Nu ett vanligt 400.
+/// </summary>
+public sealed class InvalidTextMiddleware(RequestDelegate next)
+{
+    public async Task InvokeAsync(HttpContext ctx)
+    {
+        try { await next(ctx); }
+        catch (Exception ex) when (!ctx.Response.HasStarted && IsInvalidText(ex))
+        {
+            ctx.Response.Clear();
+            await Results.Json(new ErrorDto("Texten innehåller ett tecken som inte går att hantera."), statusCode: StatusCodes.Status400BadRequest).ExecuteAsync(ctx);
+        }
+    }
+
+    private static bool IsInvalidText(Exception ex)
+    {
+        for (var e = ex; e is not null; e = e.InnerException)
+            if (e is Npgsql.PostgresException { SqlState: "22021" }) return true;   // invalid byte sequence for encoding UTF8: 0x00
+        return false;
+    }
+}
+
+/// <summary>
 /// Bakom en reverse proxy ser servern annars alla anrop komma från proxyns adress, och hastighetsgränsen mot /auth skulle då
 /// gälla alla användare gemensamt. Med <see cref="SecurityOptions.TrustForwardedHeaders"/> används klientadressen och
 /// protokollet som <b>närmaste proxy</b> lagt till (sista värdet i X-Forwarded-*). Läses vid varje anrop, så det går att

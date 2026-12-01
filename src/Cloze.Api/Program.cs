@@ -313,6 +313,7 @@ if (demo.Enabled || !string.IsNullOrWhiteSpace(demo.Email))
 app.UseMiddleware<TrustedProxyMiddleware>();
 if (app.Environment.IsProduction()) app.UseHsts();   // header läggs bara till på https-anrop
 app.UseMiddleware<SecurityHeadersMiddleware>();
+app.UseMiddleware<InvalidTextMiddleware>();
 
 if (origins.Length > 0) app.UseCors();
 

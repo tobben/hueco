@@ -145,6 +145,26 @@ public class PostgresTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await a.GetAsync("/api/v1/me")).StatusCode);
     }
 
+    /// <summary>R2: ett NUL-tecken i en fråga eller kropp gav 500 (Postgres 22021). Nu 400, och hela offline-kön i klienten stannar inte på en sådan post.</summary>
+    [SkippableFact]
+    public async Task A_nul_character_in_text_is_a_400_not_a_500_on_real_postgres()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        using var f = new PgApiFactory(pg.ConnectionString);
+        f.Seed(db => Cloze.Tests.Api.Seed.Clozes(db, 5));
+        var (a, _) = await f.RegisterAsync("a@example.se");
+        var id = J(await a.GetAsync("/api/v1/session?mode=type&size=1")).GetProperty("cards")[0].GetProperty("clozeId").GetInt64();
+
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.GetAsync("/api/v1/lookup?word=a%00b")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.GetAsync("/api/v1/session?mode=type&collection=a%00b")).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode = "type", answer = "a\0b", elapsedMs = 1000, clientId = "c1" })).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await a.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode = "type", answer = "x", elapsedMs = 1000, clientId = "c\02" })).StatusCode);
+        // Och vanliga anrop fungerar som förut.
+        Assert.Equal(HttpStatusCode.OK, (await a.GetAsync("/api/v1/session?mode=type&size=1")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await a.PostAsJsonAsync("/api/v1/reviews", new { clozeId = id, mode = "type", answer = "x", elapsedMs = 1000, clientId = "c3" })).StatusCode);
+    }
+
     [SkippableFact]
     public async Task Error_classes_are_logged_grouped_and_trained_on_real_postgres_and_stay_private()
     {

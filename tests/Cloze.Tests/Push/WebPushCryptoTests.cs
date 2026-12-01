@@ -225,6 +225,87 @@ public class WebPushCryptoTests
     public void Only_public_addresses_are_allowed_as_push_endpoints(string ip, bool expected) =>
         Assert.Equal(expected, WebPushSender.IsPublic(IPAddress.Parse(ip)));
 
+    [Theory]
+    [InlineData("64:ff9b::a9fe:a9fe", false)]   // NAT64 mot 169.254.169.254
+    [InlineData("64:ff9b::7f00:1", false)]      // NAT64 mot 127.0.0.1
+    [InlineData("64:ff9b::a00:1", false)]       // NAT64 mot 10.0.0.1
+    [InlineData("64:ff9b::808:808", true)]      // NAT64 mot en publik adress (8.8.8.8)
+    [InlineData("64:ff9b:1::1", false)]         // NAT64, lokalt bruk
+    [InlineData("2002:7f00:1::", false)]        // 6to4 mot 127.0.0.1
+    [InlineData("2002:a9fe:a9fe::1", false)]    // 6to4 mot metadata-adressen
+    [InlineData("2002:808:808::1", true)]       // 6to4 mot 8.8.8.8
+    [InlineData("2001::1", false)]              // Teredo
+    [InlineData("2001:db8::1", false)]          // dokumentation
+    [InlineData("::127.0.0.1", false)]          // IPv4-kompatibel
+    [InlineData("::10.0.0.1", false)]
+    [InlineData("::ffff:169.254.169.254", false)]
+    [InlineData("::ffff:127.0.0.1", false)]
+    [InlineData("100::1", false)]
+    [InlineData("192.0.2.1", false)]            // dokumentationsnät
+    [InlineData("198.51.100.7", false)]
+    [InlineData("203.0.113.9", false)]
+    [InlineData("255.255.255.255", false)]
+    public void Addresses_that_embed_or_alias_private_ones_are_refused(string ip, bool expected) =>
+        Assert.Equal(expected, WebPushSender.IsPublic(IPAddress.Parse(ip)));
+
+    [Theory]
+    [InlineData("https://localhost:9/")]
+    [InlineData("https://localhost.:9/")]            // namn med avslutande punkt
+    [InlineData("https://LOCALHOST:9/")]
+    [InlineData("https://[::1]:9/")]
+    [InlineData("https://[::ffff:7f00:1]:9/")]       // IPv4-mappad loopback
+    [InlineData("https://2130706433:9/")]            // 127.0.0.1 som heltal
+    [InlineData("https://0x7f.1:9/")]                // hex/förkortad skrivning
+    [InlineData("https://0177.0.0.1:9/")]            // oktal skrivning
+    [InlineData("https://169.254.169.254/latest/meta-data/")]
+    [InlineData("https://[fd00:ec2::254]/")]         // AWS IPv6-metadata
+    public async Task Loopback_and_metadata_spellings_are_blocked_at_connect_time(string url)
+    {
+        using var http = new HttpClient(WebPushSender.CreateHandler(new PushOptions { TimeoutSeconds = 5 }));
+        var ex = await Assert.ThrowsAnyAsync<HttpRequestException>(() => http.GetAsync(url));
+        // Antingen nekas adressen vid anslutningen, eller så går namnet inte att slå upp (t.ex. "localhost." på vissa system): i inget fall blir det en anslutning.
+        Assert.True(ex.GetBaseException() is PushEndpointBlockedException or System.Net.Sockets.SocketException, ex.GetBaseException().ToString());
+    }
+
+    [Fact]
+    public async Task Redirects_are_never_followed()
+    {
+        // En låtsasserver på loopback (AllowLocalEndpoints, bara för tester) svarar med omdirigering till ett "internt" mål. Målet får aldrig nås.
+        var hits = new List<string>();
+        using var listener = new HttpListener();
+        var port = FreePort();
+        listener.Prefixes.Add($"http://127.0.0.1:{port}/");
+        listener.Start();
+        var loop = Task.Run(async () =>
+        {
+            while (listener.IsListening)
+            {
+                HttpListenerContext c;
+                try { c = await listener.GetContextAsync(); } catch { return; }
+                lock (hits) hits.Add(c.Request.Url!.AbsolutePath);
+                if (c.Request.Url!.AbsolutePath == "/start") { c.Response.StatusCode = 307; c.Response.RedirectLocation = $"http://127.0.0.1:{port}/internal"; }
+                else c.Response.StatusCode = 200;
+                c.Response.Close();
+            }
+        });
+        using var http = new HttpClient(WebPushSender.CreateHandler(new PushOptions { TimeoutSeconds = 5, AllowLocalEndpoints = true }));
+        using var resp = await http.PostAsync($"http://127.0.0.1:{port}/start", new ByteArrayContent([1, 2, 3]));
+        Assert.Equal(HttpStatusCode.TemporaryRedirect, resp.StatusCode);
+        Assert.Equal(PushOutcome.Rejected, WebPushSender.Classify(resp.StatusCode, null, DateTimeOffset.UtcNow).Outcome);   // 3xx är ett avvisat, inte ett levererat meddelande
+        listener.Stop();
+        await loop;
+        lock (hits) Assert.Equal(["/start"], hits);
+    }
+
+    private static int FreePort()
+    {
+        var l = new System.Net.Sockets.TcpListener(IPAddress.Loopback, 0);
+        l.Start();
+        var port = ((IPEndPoint)l.LocalEndpoint).Port;
+        l.Stop();
+        return port;
+    }
+
     [Fact]
     public async Task A_private_endpoint_is_never_connected_to()
     {
