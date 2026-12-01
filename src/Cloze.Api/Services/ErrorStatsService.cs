@@ -29,7 +29,10 @@ public class ErrorStatsService(ClozeDb db, TimeProvider clock)
             .Select(g => new { Kind = g.Key, Count = g.Count() })
             .ToListAsync(ct);
         var total = counts.Sum(c => c.Count);
-        if (total < MinErrors) return new ErrorStatsDto(days, total, MinErrors, false, []);
+        // Samma träffsäkerhet som veckorapporten och grammatikens svaga punkter (ADR 0020): rätt av alla svar i fönstret.
+        var tally = await AccuracyQuery.TallyAsync(db, db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= since), ct);
+        var accuracy = tally.Percent(Accuracy.MinAnswersToShow);
+        if (total < MinErrors) return new ErrorStatsDto(days, total, MinErrors, false, [], tally.Answers, tally.Nearly, accuracy);
 
         var order = ErrorKinds.All.Select(k => k.Kind).ToList();
         var top = counts.Where(c => ErrorKinds.IsValid(c.Kind))
@@ -44,7 +47,7 @@ public class ErrorStatsService(ClozeDb db, TimeProvider clock)
             var meta = ErrorKinds.All.First(k => k.Kind == c.Kind);
             kinds.Add(new ErrorKindDto(c.Kind, meta.Name, meta.Description, c.Count, (int)Math.Round(100.0 * c.Count / total), examples));
         }
-        return new ErrorStatsDto(days, total, MinErrors, true, kinds);
+        return new ErrorStatsDto(days, total, MinErrors, true, kinds, tally.Answers, tally.Nearly, accuracy);
     }
 
     private async Task<List<ErrorExampleDto>> ExamplesAsync(int courseId, DateTime since, string kind, CancellationToken ct)

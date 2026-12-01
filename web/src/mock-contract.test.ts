@@ -688,7 +688,7 @@ describe('mock-servern följer docs/openapi.json', () => {
 
     // Tomt läge: inga fel, gränsen står i svaret, och bara 30 och 90 dagar är giltiga.
     const none = (await call('GET', '/api/v1/stats/errors', `/api/v1/stats/errors?${course}`, { token, expect: 200 })).body as Errors;
-    expect(none).toEqual({ days: 30, total: 0, minErrors: 10, enough: false, kinds: [] });
+    expect(none).toEqual({ days: 30, total: 0, minErrors: 10, enough: false, kinds: [], answers: 0, nearly: 0, accuracyPct: null });
     await call('GET', '/api/v1/stats/errors', '/api/v1/stats/errors?days=7', { token, expect: 400 });
     await call('GET', '/api/v1/stats/errors', '/api/v1/stats/errors?course=999', { token, expect: 404 });
 

@@ -8,6 +8,7 @@ import { WeekDots } from '../components/WeekDots';
 import { ProgressCharts } from '../components/ProgressCharts';
 import { CoverageCard } from '../components/CoverageCard';
 import { ErrorsCard } from '../components/ErrorsCard';
+import { HowWeCount } from '../components/HowWeCount';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
@@ -169,7 +170,7 @@ export function Stats() {
                       <div style={{ minWidth: 0 }}>
                         <h3 style={{ fontSize: '0.8824rem', fontWeight: 600 }}>{splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}</h3>
                         <div className="bar" role="progressbar" aria-label={`Träffsäkerhet ${w.name}`} aria-valuenow={w.accuracyPct} aria-valuemin={0} aria-valuemax={100} aria-valuetext={`${w.accuracyPct} %`}><div style={{ width: `${w.accuracyPct}%` }} /></div>
-                        <div className="muted" style={{ fontSize: '0.7647rem' }} lang="sv" data-testid="weak-acc">{accuracyText(w.correct, w.answers)}</div>
+                        <div className="muted" style={{ fontSize: '0.7647rem' }} lang="sv" data-testid="weak-acc">{accuracyText(w.correct, w.answers, w.nearly)}</div>
                       </div>
                       <button className="btn-ghost" style={{ minHeight: 44 }} data-testid={`train-${w.tag}`} onClick={() => { setActiveCollection(w.collection); nav(`/runda/${mode}${roundQuery(w.collection)}`); }}>
                         Träna {splitName(w.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}
@@ -178,6 +179,7 @@ export function Stats() {
                   ))}
                 </ul>
               )}
+              <HowWeCount testid="how-we-count-weak" />
             </section>
           )}
 

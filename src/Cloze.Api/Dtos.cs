@@ -163,13 +163,19 @@ public record CollectionDto(string Slug, string Name, int Total, int Seen, int L
 
 /// <summary>En av användarens grammatikpunkter med träffsäkerhet de senaste 30 dagarna (minst <c>WeakPoints.MinAnswers</c> svar).</summary>
 /// <param name="Collection">Samlingen att träna (<c>gram-preteritum</c>), för "Träna <paramref name="Name"/>".</param>
-public record WeakPointDto(string Tag, string Collection, string Name, int Answers, int Correct, int AccuracyPct);
+/// <param name="Correct">Antal svar som räknas som rätt enligt <see cref="Cloze.Core.Grading.Accuracy"/> (ADR 0020).</param>
+/// <param name="AccuracyPct"><paramref name="Correct"/> av <paramref name="Answers"/>, samma definition som veckorapporten och felstatistiken.</param>
+/// <param name="Nearly">Av de övriga: stavfel och saknad accent (i grammatiken avgör accenten formen). Räknas inte i <paramref name="AccuracyPct"/>.</param>
+public record WeakPointDto(string Tag, string Collection, string Name, int Answers, int Correct, int AccuracyPct, int Nearly = 0);
 
 /// <summary>"Dina vanligaste fel" (ADR 0015): de vanligaste felklasserna de senaste <paramref name="Days"/> dagarna.</summary>
 /// <param name="Total">Alla klassificerade fel i fönstret (inte bara de som visas).</param>
 /// <param name="MinErrors">Så många fel krävs innan något visas. Under det är <paramref name="Enough"/> falskt och <paramref name="Kinds"/> tom.</param>
 /// <param name="Kinds">Högst fem klasser, flest fel först.</param>
-public record ErrorStatsDto(int Days, int Total, int MinErrors, bool Enough, List<ErrorKindDto> Kinds);
+/// <param name="Answers">Alla svar i fönstret (rätta och felaktiga), nämnaren för <paramref name="AccuracyPct"/>.</param>
+/// <param name="Nearly">Av dem: nästan rätt (stavfel, saknad accent i grammatik), ADR 0020.</param>
+/// <param name="AccuracyPct">Procent rätt enligt den gemensamma definitionen (<see cref="Cloze.Core.Grading.Accuracy"/>). Null under <see cref="Cloze.Core.Grading.Accuracy.MinAnswersToShow"/> svar.</param>
+public record ErrorStatsDto(int Days, int Total, int MinErrors, bool Enough, List<ErrorKindDto> Kinds, int Answers = 0, int Nearly = 0, int? AccuracyPct = null);
 
 /// <param name="Kind">Sluggen (<c>accent</c>, <c>typo</c>, <c>tense</c>, <c>person</c>, <c>inflection</c>, <c>ser-estar</c>, <c>por-para</c>, <c>other-word</c>, <c>wrong</c>); värdet för <c>?errorKind=</c> på /session.</param>
 /// <param name="SharePct">Andel av alla klassificerade fel i fönstret, avrundad.</param>
@@ -192,7 +198,8 @@ public record ErrorExampleDto(string Before, string Given, string Expected, stri
 /// <param name="GoalDays">Veckomålet ur inställningarna (1–7).</param>
 /// <param name="Answers">Antal svar i veckan.</param>
 /// <param name="PrevAnswers">Antal svar veckan före (jämförelsen).</param>
-/// <param name="AccuracyPct">Andel rätta svar (rätt, godtaget alternativ, saknad accent) i veckan. Null under <see cref="Cloze.Api.Services.WeekReportService.MinAnswersForAccuracy"/> svar.</param>
+/// <param name="AccuracyPct">Andel rätta svar i veckan enligt den gemensamma definitionen (<see cref="Cloze.Core.Grading.Accuracy"/>, ADR 0020). Null under <see cref="Cloze.Core.Grading.Accuracy.MinAnswersToShow"/> svar.</param>
+/// <param name="Nearly">Av veckans svar: nästan rätt (stavfel, saknad accent i grammatik). Räknas inte i <paramref name="AccuracyPct"/>.</param>
 /// <param name="PrevAccuracyPct">Samma för veckan före. Null under gränsen.</param>
 /// <param name="NewWords">Antal lemman som blev inlärda (stabilitet minst 60 dagar) i veckan och inte var det vid föregående veckas slut.</param>
 /// <param name="NewWordSamples">Upp till åtta av dem, i alfabetisk ordning.</param>
@@ -218,6 +225,7 @@ public record WeekReportDto(
     int PrevAnswers,
     int? AccuracyPct,
     int? PrevAccuracyPct,
+    int Nearly,
     int NewWords,
     IReadOnlyList<string> NewWordSamples,
     double? CoverageChangePp,

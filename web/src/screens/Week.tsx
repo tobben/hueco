@@ -5,6 +5,8 @@ import { Shell } from '../components/Shell';
 import { LoadError } from '../components/LoadError';
 import { Medal } from '../components/Icons';
 import { WeekDots } from '../components/WeekDots';
+import { HowWeCountBody } from '../components/HowWeCount';
+import { nearlyText } from '../lib/accuracy';
 import { getActiveCollection, roundQuery, setActiveCollection } from '../lib/activeCollection';
 import { useAuth } from '../lib/auth';
 import { thousands } from '../lib/format';
@@ -125,6 +127,7 @@ export function Week() {
                     )}
                   </div>
                 </dl>
+                {report.nearly > 0 && <p className="muted wk-note" style={{ margin: 0 }} data-testid="week-nearly">{nearlyText(report.nearly)}. De räknas inte som rätt.</p>}
               </section>
 
               <section className="card wk-card" aria-labelledby="wk-words-h">
@@ -208,7 +211,8 @@ export function Week() {
           <details className="wk-how" data-testid="week-how">
             <summary>Så räknar vi</summary>
             <p>Veckan går från måndag till söndag i den tidszon du valt i inställningarna. Allt räknas ur dina egna svar; ingen jämför dig med någon annan.</p>
-            <p>Rätt är svar som gav poäng: rätt ord, ett annat ord som också passar och rätt ord med saknad accent. Stavfel och visade svar räknas inte. Träffsäkerhet visas först från fem svar i en vecka.</p>
+            <HowWeCountBody />
+            <p>Träffsäkerhet visas först från fem svar i en vecka.</p>
             <p>Nya ord är ord som blev inlärda under veckan. Äldre veckor räknas ut ur din svarshistorik. Täckningen visar hur mycket av orden i vanlig text de nya orden tillför, som en uppskattning.</p>
             <p>Svagaste punkter och förslaget gäller nuläget och visas därför bara för den pågående veckan.</p>
           </details>

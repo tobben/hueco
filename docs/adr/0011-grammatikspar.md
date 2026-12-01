@@ -43,7 +43,7 @@ Por/para: den andra prepositionen plus två av en, de, con (rotation på meninge
 ser/estar och por/para, en kort regel. Före svar visas bara "Verb: entrar" i verbspåren (aldrig i ser/estar och por/para, där lemmat skulle avslöja svaret) och ingenting ur `Morph`.
 
 **Svagpunkter.** `GET /api/v1/stats/grammar`: träffsäkerhet per spår senaste 30 dagarna, `ReviewLog` joinad mot `Cloze.GrammarTag`, minst 10 svar, svagast först. Ingen ny tabell. Egen endpoint (inte `?progress=true`) eftersom
-Statistik är den enda skärm som behöver dem och `GET /stats`, som Hem anropar, då får ingen extra fråga. En träff är `correct`, `alternative` eller `almost`; `accent`, `wrong` och `shown` är missar.
+Statistik är den enda skärm som behöver dem och `GET /stats`, som Hem anropar, då får ingen extra fråga. En träff är `correct`, `alternative` eller `almost`; `accent`, `wrong` och `shown` är missar. *(Träffdefinitionen är ersatt av ADR 0020: rätt = `correct`/`alternative`, stavfel och saknad accent är "nästan", resten fel.)*
 
 **Rättvisa i betygen.** Grammatikluckor förlåter aldrig en saknad accent, i något accentläge (`GradingContext.AccentsMatter`, klientens `accentsMatter`, delade fall i `tests/shared/grading-cases.json`):
 `entro` (jag) för `entró` (hon) är en annan form, `hable`/`hablé` ett annat tempus. Verdict `accent`, betyg Hard, och feedbacken säger "Accenten avgör formen". Alternativet var att lägga *entró/entro* i betydelsepar-listan, men listan är ord för ord och

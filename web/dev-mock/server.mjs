@@ -14,6 +14,7 @@
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
 import crypto from 'node:crypto';
 import http from 'node:http';
+import { MIN_ANSWERS_TO_SHOW, percent, tally } from './accuracy.mjs';
 import { conjugationSet } from './conjugation.mjs';
 import { classifyError, confusableFor, ERROR_KINDS, grade, gradeDictation, isErrorKind, norm, rate, wordsOf, strip } from './grading.mjs';
 import { suggestWeek } from './week.mjs';
@@ -665,22 +666,24 @@ function wordDto(st, w) {
   return { lemma: w.lemma, form: w.form, partOfSpeech: first?.pos ?? '', glosses: first?.glosses ?? [], savedAt: w.savedAt, sentences: mineClozes(st).filter((c) => c.lemma === w.lemma).length, sourceClozeId: w.sourceClozeId };
 }
 
-/** Svagpunkter (GET /stats/grammar): träffsäkerhet per spår de senaste 30 dagarna ur svarsloggen, som servern. Träff = correct, alternative eller almost. */
+/** Rätt/nästan/fel för loggrader (ADR 0020): grammatikluckan avgör hur saknad accent räknas. */
+const tallyLog = (rows) => tally(rows.map((l) => ({ verdict: l.verdict, grammarGap: !!cloze.find((x) => x.clozeId === l.clozeId)?.grammarTag })));
+
+/** Svagpunkter (GET /stats/grammar): träffsäkerhet per spår de senaste 30 dagarna ur svarsloggen, som servern. Rätt enligt accuracy.mjs (ADR 0020). */
 function weakPoints(state) {
   const since = Date.now() - 30 * 864e5;
   const per = new Map();
   for (const l of state.reviewLog) {
     const c = cloze.find((x) => x.clozeId === l.clozeId);
     if (!c?.grammarTag || Date.parse(l.reviewedAt) < since) continue;
-    const e = per.get(c.grammarTag) ?? { answers: 0, correct: 0 };
-    e.answers++;
-    if (l.verdict === 'correct' || l.verdict === 'alternative' || l.verdict === 'almost') e.correct++;
+    const e = per.get(c.grammarTag) ?? [];
+    e.push({ verdict: l.verdict, grammarGap: true });
     per.set(c.grammarTag, e);
   }
-  return [...per.entries()].filter(([, e]) => e.answers >= GRAMMAR_MIN_ANSWERS)
+  return [...per.entries()].map(([tag, rows]) => [tag, tally(rows)]).filter(([, e]) => e.answers >= GRAMMAR_MIN_ANSWERS)
     .map(([tag, e]) => {
       const t = GRAMMAR_TRACKS.find((x) => x[0] === tag);
-      return { tag, collection: `gram-${tag}`, name: t[1], answers: e.answers, correct: e.correct, accuracyPct: Math.round(100 * e.correct / e.answers) };
+      return { tag, collection: `gram-${tag}`, name: t[1], answers: e.answers, correct: e.right, accuracyPct: percent(e.right, e.answers), nearly: e.nearly };
     })
     .sort((a, b) => a.accuracyPct - b.accuracyPct || b.answers - a.answers || (a.tag < b.tag ? -1 : 1));
 }
@@ -689,9 +692,13 @@ function weakPoints(state) {
 const MIN_ERRORS = 10;
 function errorStats(state, days) {
   const since = Date.now() - days * 864e5;
-  const rows = state.reviewLog.filter((l) => l.errorKind && Date.parse(l.reviewedAt) >= since);
+  const inWindow = state.reviewLog.filter((l) => Date.parse(l.reviewedAt) >= since);
+  const rows = inWindow.filter((l) => l.errorKind);
   const total = rows.length;
-  if (total < MIN_ERRORS) return { days, total, minErrors: MIN_ERRORS, enough: false, kinds: [] };
+  // Samma träffsäkerhet som veckorapporten och svagpunkterna (ADR 0020).
+  const t = tallyLog(inWindow);
+  const acc = { answers: t.answers, nearly: t.nearly, accuracyPct: percent(t.right, t.answers, MIN_ANSWERS_TO_SHOW) };
+  if (total < MIN_ERRORS) return { days, total, minErrors: MIN_ERRORS, enough: false, kinds: [], ...acc };
   const counts = new Map();
   for (const l of rows) counts.set(l.errorKind, (counts.get(l.errorKind) ?? 0) + 1);
   const order = ERROR_KINDS.map((k) => k[0]);
@@ -710,7 +717,7 @@ function errorStats(state, days) {
     }
     return { kind, name: meta[1], description: meta[2], count, sharePct: Math.round(100 * count / total), examples };
   });
-  return { days, total, minErrors: MIN_ERRORS, enough: true, kinds };
+  return { days, total, minErrors: MIN_ERRORS, enough: true, kinds, ...acc };
 }
 
 // ---------- veckorapporten (E15-07, ADR 0018) ----------
@@ -718,7 +725,6 @@ function errorStats(state, days) {
 // (nya ord, täckningsändring, rekord) styrs av tester via POST /__mock/game: weekNewWords, weekNewWordSamples, weekCoverageChange, weekRecord.
 const pad2 = (n) => String(n).padStart(2, '0');
 const localDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const WEEK_HITS = new Set(['correct', 'alternative', 'accent']);
 
 function weekReport(state, offset) {
   const g = state.game;
@@ -729,7 +735,8 @@ function weekReport(state, offset) {
   const monday = shift(midnight, -dayIndex + 7 * offset), next = shift(monday, 7), prev = shift(monday, -7);
   const between = (from, to) => state.reviewLog.filter((l) => { const t = Date.parse(l.reviewedAt); return t >= from.getTime() && t < to.getTime(); });
   const rows = between(monday, next), prevRows = between(prev, monday);
-  const accuracy = (r) => (r.length >= 5 ? Math.round((100 * r.filter((l) => WEEK_HITS.has(l.verdict)).length) / r.length) : null);
+  const thisT = tallyLog(rows), prevT = tallyLog(prevRows);
+  const accuracy = (t) => percent(t.right, t.answers, MIN_ANSWERS_TO_SHOW);
 
   const playedSet = new Set(state.reviewLog.map((l) => localDay(new Date(l.reviewedAt))));
   const todayIso = localDay(now);
@@ -757,7 +764,7 @@ function weekReport(state, offset) {
 
   return {
     weekStart: mondayIso, weekEnd: sunday, offset, inProgress, hasData: rows.length > 0, days, playedDays, goalDays: state.settings.weeklyDays,
-    answers: rows.length, prevAnswers: prevRows.length, accuracyPct: accuracy(rows), prevAccuracyPct: accuracy(prevRows),
+    answers: rows.length, prevAnswers: prevRows.length, accuracyPct: accuracy(thisT), prevAccuracyPct: accuracy(prevT), nearly: thisT.nearly,
     newWords: inProgress ? g.weekNewWords ?? 0 : 0, newWordSamples: inProgress ? (g.weekNewWordSamples ?? []).slice(0, 8) : [],
     coverageChangePp: inProgress ? g.weekCoverageChange ?? 0 : 0, coveragePct: inProgress ? coverage(learned).pct : null,
     streakEnd, bestStreak: Math.max(g.streak, streakEnd), newRecord: inProgress && !!g.weekRecord,

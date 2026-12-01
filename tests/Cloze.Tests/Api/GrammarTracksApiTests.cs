@@ -200,7 +200,7 @@ public class GrammarTracksApiTests
     }
 
     [Fact]
-    public async Task A_missing_accent_counts_as_a_miss_but_a_typo_counts_as_a_hit_in_weak_points()
+    public async Task A_missing_accent_and_a_typo_are_both_nearly_not_right_in_weak_points()
     {
         using var f = new ApiFactory();
         f.Init(db =>
@@ -209,11 +209,11 @@ public class GrammarTracksApiTests
             for (var i = 2; i <= 10; i++) Add(db, i, "gram-preteritum", "pret" + i, "v" + i, 100 + i, "preteritum", Past3);
         });
         var http = (await f.RegisterAsync()).Http;
-        await Answer(http, 1, "entro");                                        // saknad accent: miss
-        await Answer(http, 2, "pret22");                                       // ett extra tecken (almost): man kunde formen
+        await Answer(http, 1, "entro");                                        // saknad accent: nästan (ADR 0020), inte rätt
+        await Answer(http, 2, "pret22");                                       // ett extra tecken (almost): nästan, inte rätt
         for (var i = 3; i <= 10; i++) await Answer(http, i, "pret" + i);
         var w = J(await http.GetAsync("/api/v1/stats/grammar")).EnumerateArray().Single();
-        Assert.Equal((10, 9), (w.GetProperty("answers").GetInt32(), w.GetProperty("correct").GetInt32()));
+        Assert.Equal((10, 8, 2, 80), (w.GetProperty("answers").GetInt32(), w.GetProperty("correct").GetInt32(), w.GetProperty("nearly").GetInt32(), w.GetProperty("accuracyPct").GetInt32()));
     }
 
     [Fact]

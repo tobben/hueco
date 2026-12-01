@@ -1,5 +1,6 @@
 using Cloze.Core.Fsrs;
 using Cloze.Core.Game;
+using Cloze.Core.Grading;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -19,15 +20,12 @@ public class WeekReportService(
     TimeProvider clock)
 {
     /// <summary>Under så här många svar i en vecka visas ingen träffsäkerhet: några få svar säger mer om slump än om veckan.</summary>
-    public const int MinAnswersForAccuracy = 5;
+    public const int MinAnswersForAccuracy = Accuracy.MinAnswersToShow;
     public const int MaxWordSamples = 8;
     /// <summary>Grammatikpunkter under den här träffsäkerheten (30 dagar) föreslås som mål när veckomålet redan är nått.</summary>
     public const int WeakGrammarBelowPct = 75;
     /// <summary>En felklass med minst så här stor andel av felen föreslås som mål.</summary>
     public const int FrequentErrorSharePct = 30;
-    /// <summary>Ett svar räknas som rätt om det gav poäng: rätt, ett godtaget alternativ eller en saknad accent (ADR 0009/0010). Ett stavfel och "visa svaret" gör det inte.</summary>
-    private static readonly string[] HitVerdicts = ["correct", "alternative", "accent"];
-
     public async Task<WeekReportDto> GetAsync(int courseId, int offset, CancellationToken ct)
     {
         var settings = await settingsService.GetAsync(ct);
@@ -52,9 +50,9 @@ public class WeekReportService(
         var playedDays = weekDays.Count(d => d.Played);
 
         // --- svar och träffsäkerhet, den här veckan och veckan före ---
-        var (answers, hits) = await CountAsync(courseId, week.StartUtc, week.EndUtc, ct);
-        var (prevAnswers, prevHits) = await CountAsync(courseId, week.PrevStartUtc, week.StartUtc, ct);
-        int? Accuracy(int n, int h) => n >= MinAnswersForAccuracy ? (int)Math.Round(100.0 * h / n, MidpointRounding.AwayFromZero) : null;
+        // Rätt/nästan/fel enligt Accuracy (ADR 0020), samma räkning som /stats/grammar och /stats/errors.
+        var thisWeek = await CountAsync(courseId, week.StartUtc, week.EndUtc, ct);
+        var prevWeek = await CountAsync(courseId, week.PrevStartUtc, week.StartUtc, ct);
 
         // --- nya ord och täckning (rekonstruktion som i Statistik: LearnedHistory) ---
         var (thisSet, prevSet) = await LearnedSetsAsync(courseId, window, week, ct);
@@ -87,9 +85,9 @@ public class WeekReportService(
         var suggestion = inProgress ? Suggest(window.Today, played.Contains(window.Today), playedDays, goal, weakGrammar, weakError) : null;
 
         return new WeekReportDto(
-            Iso(week.Monday), Iso(week.Sunday), offset, inProgress, answers > 0,
+            Iso(week.Monday), Iso(week.Sunday), offset, inProgress, thisWeek.Answers > 0,
             weekDays, playedDays, goal,
-            answers, prevAnswers, Accuracy(answers, hits), Accuracy(prevAnswers, prevHits),
+            thisWeek.Answers, prevWeek.Answers, thisWeek.Percent(MinAnswersForAccuracy), prevWeek.Percent(MinAnswersForAccuracy), thisWeek.Nearly,
             gained.Count, gained.Take(MaxWordSamples).ToList(), coverageChange, coverageNow,
             atEnd.Streak, best.BestStreak, newRecord,
             earned, weakGrammar, weakError, suggestion);
@@ -97,15 +95,8 @@ public class WeekReportService(
 
     private static string Iso(DateOnly d) => d.ToString("yyyy-MM-dd");
 
-    private async Task<(int Answers, int Hits)> CountAsync(int courseId, DateTime fromUtc, DateTime toUtc, CancellationToken ct)
-    {
-        var rows = await db.ReviewLogs.AsNoTracking()
-            .Where(l => l.CourseId == courseId && l.ReviewedAt >= fromUtc && l.ReviewedAt < toUtc)
-            .GroupBy(l => l.Verdict)
-            .Select(g => new { Verdict = g.Key, N = g.Count() })
-            .ToListAsync(ct);
-        return (rows.Sum(r => r.N), rows.Where(r => HitVerdicts.Contains(r.Verdict)).Sum(r => r.N));
-    }
+    private Task<AccuracyTally> CountAsync(int courseId, DateTime fromUtc, DateTime toUtc, CancellationToken ct) =>
+        AccuracyQuery.TallyAsync(db, db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= fromUtc && l.ReviewedAt < toUtc), ct);
 
     /// <summary>
     /// Mängderna inlärda lemman (stabilitet minst 60 dagar) vid slutet av veckan och av veckan före. Samma rekonstruktion som <c>perWeek</c> i /stats

@@ -1,5 +1,6 @@
 using Cloze.Core.Fsrs;
 using Cloze.Core.Game;
+using Cloze.Core.Grading;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -118,30 +119,21 @@ public class StatsService(ClozeDb db, SettingsService settingsService, SessionSe
     /// <summary>
     /// Svagaste grammatikpunkterna (ADR 0011): träffsäkerhet per grammatikspår de senaste <see cref="GrammarTracks.WindowDays"/> dagarna, svagast först,
     /// bara spår med minst <see cref="GrammarTracks.MinAnswers"/> svar. Rent härlett ur <c>ReviewLog</c> och <c>Cloze.GrammarTag</c>: ingen egen tabell.
-    /// En träff är rätt, ett godtaget alternativ eller ett stavfel (man kunde formen); en saknad accent räknas som miss i grammatiken, eftersom den ofta
-    /// är hela skillnaden (entro/entró). Egen endpoint så att /stats, som Hem anropar, förblir snabb.
+    /// Vad som är rätt avgörs av <see cref="Accuracy"/> (ADR 0020), samma som veckorapporten och felstatistiken: stavfel och saknad accent är "nästan" och
+    /// räknas inte som rätt. Egen endpoint så att /stats, som Hem anropar, förblir snabb.
     /// </summary>
     public async Task<List<WeakPointDto>> WeakPointsAsync(int courseId, CancellationToken ct)
     {
         var since = clock.GetUtcNow().UtcDateTime.AddDays(-GrammarTracks.WindowDays);
-        var rows = await db.ReviewLogs.AsNoTracking()
-            .Where(l => l.CourseId == courseId && l.ReviewedAt >= since)
-            .Join(db.Clozes.Where(z => z.GrammarTag != null), l => l.ClozeId, z => z.Id, (l, z) => new { Tag = z.GrammarTag!, l.Verdict })
-            .GroupBy(x => x.Tag)
-            .Select(g => new
-            {
-                Tag = g.Key,
-                Answers = g.Count(),
-                Correct = g.Count(x => x.Verdict == "correct" || x.Verdict == "alternative" || x.Verdict == "almost"),
-            })
-            .ToListAsync(ct);
+        var rows = await AccuracyQuery.GroupAsync(db, db.ReviewLogs.AsNoTracking().Where(l => l.CourseId == courseId && l.ReviewedAt >= since), ct);
 
-        return rows
-            .Where(r => r.Answers >= GrammarTracks.MinAnswers && GrammarTracks.All.Any(t => t.Tag == r.Tag))
+        return rows.Where(r => r.Tag != null).GroupBy(r => r.Tag!)
+            .Select(g => (Tag: g.Key, Tally: AccuracyQuery.Tally(g)))
+            .Where(r => r.Tally.Answers >= GrammarTracks.MinAnswers && GrammarTracks.All.Any(t => t.Tag == r.Tag))
             .Select(r =>
             {
                 var track = GrammarTracks.All.First(t => t.Tag == r.Tag);
-                return new WeakPointDto(r.Tag, track.Collection, track.Name, r.Answers, r.Correct, (int)Math.Round(100.0 * r.Correct / r.Answers));
+                return new WeakPointDto(r.Tag, track.Collection, track.Name, r.Tally.Answers, r.Tally.Right, r.Tally.Percent()!.Value, r.Tally.Nearly);
             })
             .OrderBy(w => w.AccuracyPct).ThenByDescending(w => w.Answers).ThenBy(w => w.Tag, StringComparer.Ordinal)
             .ToList();

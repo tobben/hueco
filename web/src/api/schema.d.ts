@@ -3106,11 +3106,17 @@ export interface components {
         };
         ErrorStatsDto: {
             /** Format: int32 */
+            accuracyPct: number | null;
+            /** Format: int32 */
+            answers: number;
+            /** Format: int32 */
             days: number;
             enough: boolean;
             kinds: components["schemas"]["ErrorKindDto"][];
             /** Format: int32 */
             minErrors: number;
+            /** Format: int32 */
+            nearly: number;
             /** Format: int32 */
             total: number;
         };
@@ -3562,6 +3568,8 @@ export interface components {
             /** Format: int32 */
             correct: number;
             name: string;
+            /** Format: int32 */
+            nearly: number;
             tag: string;
         };
         WeekAchievementDto: {
@@ -3610,6 +3618,8 @@ export interface components {
             goalDays: number;
             hasData: boolean;
             inProgress: boolean;
+            /** Format: int32 */
+            nearly: number;
             newRecord: boolean;
             newWordSamples: string[];
             /** Format: int32 */

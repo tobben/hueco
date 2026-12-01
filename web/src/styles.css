@@ -516,3 +516,14 @@ dl.version dd { margin: 0; }
 .wk-how { border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; font-size: 0.7647rem; line-height: 1.5; color: var(--muted); }
 .wk-how summary { min-height: 44px; display: flex; align-items: center; font-size: 0.8235rem; color: var(--text); }
 .wk-how p { margin: 0 0 10px; }
+.wk-how dl.how-dl { margin: 0 0 8px; display: flex; flex-direction: column; gap: 8px; }
+.wk-how dl.how-dl > div { display: flex; flex-direction: column; gap: 2px; }
+.wk-how dt { font-size: 0.8235rem; font-weight: 600; color: var(--text); }
+.wk-how dd { margin: 0; overflow-wrap: anywhere; }
+.wk-how p { overflow-wrap: anywhere; }
+.err-acc { font-size: 0.8235rem; font-variant-numeric: tabular-nums; }
+
+/* ---------- feedback i första rundan: bara det nödvändiga, resten bakom "Mer" (ADR 0019) ---------- */
+.sentence .filled { font-weight: 600; text-decoration: underline solid var(--accent); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+.fb-more { display: flex; justify-content: center; padding-right: var(--sar, 0); padding-left: var(--sal, 0); margin-top: 8px; }
+.fb-more .btn-text { min-width: 44px; padding: 0 18px; }

@@ -1,0 +1,47 @@
+{
+  "_": "Träffsäkerhet (ADR 0020). Körs mot servern (AccuracyTests, AccuracyConsistencyTests) och mocken (web/src/mock-accuracy.test.ts). gap: freq = vanlig lucka, grammar = grammatiklucka.",
+  "classify": [
+    { "verdict": "correct", "gap": "freq", "outcome": "right" },
+    { "verdict": "correct", "gap": "grammar", "outcome": "right" },
+    { "verdict": "alternative", "gap": "freq", "outcome": "right" },
+    { "verdict": "alternative", "gap": "grammar", "outcome": "right" },
+    { "verdict": "accent", "gap": "freq", "outcome": "right" },
+    { "verdict": "accent", "gap": "grammar", "outcome": "nearly" },
+    { "verdict": "almost", "gap": "freq", "outcome": "nearly" },
+    { "verdict": "almost", "gap": "grammar", "outcome": "nearly" },
+    { "verdict": "wrong", "gap": "freq", "outcome": "miss" },
+    { "verdict": "wrong", "gap": "grammar", "outcome": "miss" },
+    { "verdict": "shown", "gap": "freq", "outcome": "miss" },
+    { "verdict": "shown", "gap": "grammar", "outcome": "miss" }
+  ],
+  "percent": [
+    { "right": 0, "answers": 0, "min": 1, "pct": null },
+    { "right": 0, "answers": 10, "min": 1, "pct": 0 },
+    { "right": 4, "answers": 10, "min": 1, "pct": 40 },
+    { "right": 1, "answers": 8, "min": 1, "pct": 13 },
+    { "right": 3, "answers": 8, "min": 1, "pct": 38 },
+    { "right": 1, "answers": 40, "min": 1, "pct": 3 },
+    { "right": 1, "answers": 200, "min": 1, "pct": 1 },
+    { "right": 4, "answers": 4, "min": 5, "pct": null },
+    { "right": 5, "answers": 5, "min": 5, "pct": 100 }
+  ],
+  "histories": [
+    { "name": "bara vanliga luckor: saknad accent är rätt, stavfel är nästan",
+      "rows": [ { "verdict": "correct", "gap": "freq", "n": 6 }, { "verdict": "accent", "gap": "freq", "n": 2 }, { "verdict": "almost", "gap": "freq", "n": 1 }, { "verdict": "wrong", "gap": "freq", "n": 1 } ],
+      "all": { "answers": 10, "right": 8, "nearly": 1, "pct": 80 }, "grammar": null },
+    { "name": "bara grammatikluckor: accent och stavfel är nästan",
+      "rows": [ { "verdict": "correct", "gap": "grammar", "n": 5 }, { "verdict": "alternative", "gap": "grammar", "n": 1 }, { "verdict": "accent", "gap": "grammar", "n": 2 },
+                { "verdict": "almost", "gap": "grammar", "n": 1 }, { "verdict": "wrong", "gap": "grammar", "n": 1 } ],
+      "all": { "answers": 10, "right": 6, "nearly": 3, "pct": 60 }, "grammar": { "answers": 10, "right": 6, "nearly": 3, "pct": 60 } },
+    { "name": "blandat: veckan och felstatistiken räknar allt, grammatiken bara sina luckor",
+      "rows": [ { "verdict": "correct", "gap": "freq", "n": 4 }, { "verdict": "accent", "gap": "freq", "n": 2 }, { "verdict": "shown", "gap": "freq", "n": 1 },
+                { "verdict": "correct", "gap": "grammar", "n": 3 }, { "verdict": "accent", "gap": "grammar", "n": 4 }, { "verdict": "almost", "gap": "grammar", "n": 1 }, { "verdict": "wrong", "gap": "grammar", "n": 2 } ],
+      "all": { "answers": 17, "right": 9, "nearly": 5, "pct": 53 }, "grammar": { "answers": 10, "right": 3, "nearly": 5, "pct": 30 } },
+    { "name": "halvtal avrundas uppåt överallt (2,5 % blir 3 %)",
+      "rows": [ { "verdict": "correct", "gap": "grammar", "n": 1 }, { "verdict": "wrong", "gap": "grammar", "n": 39 } ],
+      "all": { "answers": 40, "right": 1, "nearly": 0, "pct": 3 }, "grammar": { "answers": 40, "right": 1, "nearly": 0, "pct": 3 } },
+    { "name": "under fem svar visas ingen procent",
+      "rows": [ { "verdict": "correct", "gap": "freq", "n": 3 }, { "verdict": "wrong", "gap": "freq", "n": 1 } ],
+      "all": { "answers": 4, "right": 3, "nearly": 0, "pct": null }, "grammar": null }
+  ]
+}

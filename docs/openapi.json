@@ -660,6 +660,15 @@
       "ErrorStatsDto": {
         "additionalProperties": false,
         "properties": {
+          "accuracyPct": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "answers": {
+            "format": "int32",
+            "type": "integer"
+          },
           "days": {
             "format": "int32",
             "type": "integer"
@@ -674,6 +683,10 @@
             "type": "array"
           },
           "minErrors": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "nearly": {
             "format": "int32",
             "type": "integer"
           },
@@ -1953,6 +1966,10 @@
           "name": {
             "type": "string"
           },
+          "nearly": {
+            "format": "int32",
+            "type": "integer"
+          },
           "tag": {
             "type": "string"
           }
@@ -2084,6 +2101,10 @@
           },
           "inProgress": {
             "type": "boolean"
+          },
+          "nearly": {
+            "format": "int32",
+            "type": "integer"
           },
           "newRecord": {
             "type": "boolean"

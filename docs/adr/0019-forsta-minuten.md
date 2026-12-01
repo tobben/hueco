@@ -21,6 +21,11 @@ testet kändes som ett hinder. Mätt i Chromium (iPhone 15) var Hem 2 780 px hö
   profilen av sig själv när man kommer tillbaka till appen efter att ha öppnat mejlet (`lifecycle.onResume`), så att man går vidare utan ett tryck. Är spärren av ser en obekräftad användare ingen skärm alls, bara en banner efter första rundan.
 * **Text.** Kort svenska utan jargong. "Läge" och "samling" förklaras i en rad under "Välj själv". Tomma lägen (Hem utan kort, Samlingar utan samlingar, Mina ord) säger vad man gör härnäst.
 
+* **Lugn feedback i första rundan.** Efter första svaret visar `FeedbackView` (`simple`, bara i `?first=1`) rätt/fel med rätt svar, meningen med luckan ifylld (luckan understruken i accentfärg), översättningen och en stor Fortsätt, samt en diskret "Mer"
+  (en tryckyta, minst 44 px, VoiceOver-etikett "Mer: förklaring, anteckning, ordslagning och fler val"). "Mer" öppnar den fulla feedbacken oförändrad (Förklara, Min anteckning, Kan redan, Slå upp ord, ljud, behärskning, Ångra, fler val);
+  nästa kort börjar lugnt igen. Vanliga rundor visar alltid allt. Orden i den lugna meningen är vanlig text, inte knappar, så skärmen har tre synliga knappar: Avsluta rundan, Mer, Fortsätt. Mäts i `e2e-first.cjs` (högst 3, på 390 och 320 px).
+  Ingen API-ändring. *Ångra* ligger bakom "Mer" (erbjuds i 10 s); en nybörjare som tryckt fel i Flerval kommer alltså åt den med ett tryck till.
+
 ## Mått
 
 Tryck från registrerad (Hem visas) till första rättade svar: **2** (Börja, ett alternativ); före ändringen också 2 men bara för den som hittade den sekundära knappen under nivåkortet. Från "Skapa konto" (flik + knapp) blir det 4.

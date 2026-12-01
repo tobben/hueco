@@ -541,15 +541,15 @@ Spåren: `gram-preteritum` (pretérito indefinido), `gram-imperfekt`, `gram-part
 ## GET /api/v1/stats/grammar
 
 Svagaste grammatikpunkterna (E14-04): träffsäkerhet per grammatikspår de senaste 30 dagarna, **svagast först**. Rent härlett ur `ReviewLog` joinad mot `Cloze.GrammarTag`
-(ingen egen tabell), per användare och kurs. Ett spår tas med först vid minst **10 svar** i fönstret. En träff är verdict `correct`, `alternative` eller `almost` (man kunde formen,
-ett tryckfel är ingen miss); `accent`, `wrong` och `shown` är missar. Att en saknad accent räknas som miss är avsiktligt: i grammatiken är den ofta hela skillnaden (*entro*/*entró*).
+(ingen egen tabell), per användare och kurs. Ett spår tas med först vid minst **10 svar** i fönstret. Vad som är rätt avgörs av den gemensamma definitionen (ADR 0020, `Cloze.Core.Grading.Accuracy`, samma som veckorapporten och `/stats/errors`): `correct` och `alternative` är rätt, `almost` (stavfel) och
+`accent` (saknad accent: i grammatiken är den ofta hela skillnaden, *entro*/*entró*) är **nästan** och räknas inte som rätt, `wrong` och `shown` är fel. `accuracyPct` = rätt / alla svar, .5 uppåt.
 Egen endpoint så att `GET /stats`, som Hem anropar, inte får en extra fråga.
 
 ```json
-[ { "tag": "imperfekt", "collection": "gram-imperfekt", "name": "Pretérito imperfecto", "answers": 10, "correct": 4, "accuracyPct": 40 } ]
+[ { "tag": "imperfekt", "collection": "gram-imperfekt", "name": "Pretérito imperfecto", "answers": 10, "correct": 4, "accuracyPct": 40, "nearly": 2 } ]
 ```
 
-`collection` är samlingen som knappen "Träna <spår>" startar en runda i. Sortering: lägst `accuracyPct` först, därefter flest svar, därefter `tag`.
+`correct` är antalet rätt, `nearly` antalet nästan rätt (ingår inte i `accuracyPct`). `collection` är samlingen som knappen "Träna <spår>" startar en runda i. Sortering: lägst `accuracyPct` först, därefter flest svar, därefter `tag`.
 
 ## GET /api/v1/stats/errors
 
@@ -557,12 +557,13 @@ Dina vanligaste fel (E15-04, ADR 0015). Varje felaktigt eller nästan rätt svar
 Endpointen räknar klasserna ur loggen för den inloggade användaren och kursen. `?days=30` (standard) eller `90`; annat värde ger `400`. Svar från före felanalysen har ingen klass och räknas inte.
 
 ```json
-{ "days": 30, "total": 31, "minErrors": 10, "enough": true,
+{ "days": 30, "total": 31, "minErrors": 10, "enough": true, "answers": 180, "nearly": 12, "accuracyPct": 72,
   "kinds": [ { "kind": "accent", "name": "Accent", "description": "Rätt ord, men accenten saknas eller är fel (está/esta, habló/hablo).",
                "count": 14, "sharePct": 45,
                "examples": [ { "before": "¿Dónde ", "given": "esta", "expected": "está", "after": " la estación?" } ] } ] }
 ```
 
+* `answers`, `nearly` och `accuracyPct`: alla svar i fönstret, hur många som var nästan rätt och procent rätt enligt den gemensamma definitionen (ADR 0020; null under 5 svar). De påverkas inte av `minErrors`.
 * **Minst 10 fel** (`minErrors`) i fönstret krävs. Under det är `enough` falskt, `kinds` tom och `total` är antalet hittills, så att klienten kan säga "hittills 7 fel". Inte ens fördelningen läcker under gränsen.
 * `kinds`: högst fem klasser, flest fel först (lika antal: klassernas fasta ordning nedan). `sharePct` är andelen av **alla** klassificerade fel i fönstret (inte av de fem), avrundad, så de fem kan summera till under 100.
 * `examples`: upp till tre, de senaste först, **en per lucka**, med meningen runt luckan (`before` + lucka + `after`), det användaren skrev (`given`, trimmat) och facit (`expected`). Bara användarens egna svar; meningarna är korpusens (Tatoeba) och delas av alla.
@@ -583,7 +584,7 @@ samma gräns som `perWeek` i `/stats`. Allt är härlett ur svarsloggen och kort
 { "weekStart": "2026-11-23", "weekEnd": "2026-11-29", "offset": 0, "inProgress": true, "hasData": true,
   "days": [ { "date": "2026-11-23", "played": true, "saved": false, "future": false }, … 7 st ],
   "playedDays": 3, "goalDays": 4,
-  "answers": 142, "prevAnswers": 124, "accuracyPct": 78, "prevAccuracyPct": 73,
+  "answers": 142, "prevAnswers": 124, "accuracyPct": 78, "prevAccuracyPct": 73, "nearly": 9,
   "newWords": 5, "newWordSamples": ["comer", "hablar", "vivir", "caminar", "trabajar"],
   "coverageChangePp": 0.43, "coveragePct": 61.2,
   "streakEnd": 9, "bestStreak": 12, "newRecord": false,
@@ -594,8 +595,8 @@ samma gräns som `perWeek` i `/stats`. Allt är härlett ur svarsloggen och kort
 ```
 
 * `days`: veckans sju dagar, måndag först. `played` = minst ett svar; `saved` = räddad av ett streakskydd (räknas inte som spelad); `future` = dagen har inte kommit. `playedDays` räknar `played`. `goalDays` är veckomålet (`weeklyDays`).
-* `answers` och `prevAnswers`: antal svar i veckan och veckan före. `accuracyPct` är andelen **rätta** svar (verdict `correct`, `alternative` eller `accent`, det vill säga svar som gav poäng; stavfel `almost`, fel och "visa svaret" räknas inte), **null under 5 svar**.
-  `prevAccuracyPct` är samma för veckan före. Klienten jämför bara när båda finns. (Skillnaden mot `/stats/grammar`, där `almost` är en träff och `accent` en miss, är avsiktlig; se ADR 0018.)
+* `answers` och `prevAnswers`: antal svar i veckan och veckan före. `accuracyPct` är andelen **rätta** svar enligt den gemensamma definitionen (ADR 0020: `correct`, `alternative`, och `accent` i en vanlig lucka; stavfel och saknad accent i en grammatiklucka är `nearly`, fel och "visa svaret" är fel), **null under 5 svar**.
+  `nearly` är antalet nästan rätta svar i veckan (ingår inte i procenten). `prevAccuracyPct` är samma för veckan före. Klienten jämför bara när båda finns. Samma historik ger samma procent som `/stats/grammar` och `/stats/errors`.
 * `newWords`: lemman som blev inlärda (stabilitet minst 60 dagar, samma definition som `learnedLemmas`) under veckan och inte var det vid föregående veckas slut; `newWordSamples` upp till åtta av dem, alfabetiskt. Rekonstrueras som `perWeek` (`LearnedHistory`), så äldre veckor är en uppskattning.
 * `coverageChangePp`: täckningens ändring i **procentenheter** av vanlig text (ADR 0012), två decimaler; summan av de nya lemmanas frekvensandel (negativ om ord glömts). `null` om kursen saknar frekvensdata. `coveragePct` är nuvarande täckning och finns bara för pågående vecka (det finns ingen täckningshistorik).
 * `streakEnd`: streaken vid veckans slut (pågående vecka: nu). `bestStreak`: längsta streak (inom streakhorisonten, ADR 0010). `newRecord`: den längsta streaken nåddes den här veckan och är minst tre dagar.

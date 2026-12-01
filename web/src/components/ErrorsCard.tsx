@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { roundQuery } from '../lib/activeCollection';
+import { periodAccuracyText } from '../lib/accuracy';
 import { barWidth, emptyText, exampleSentence, kindSummary, trainMode } from '../lib/errors';
 import { useSettings } from '../lib/settings';
 import type { ErrorKindStat, ErrorStats } from '../lib/types';
+import { HowWeCount } from './HowWeCount';
 
 /**
  * "Dina vanligaste fel" (ADR 0015) i Statistik. Varje klass är en rad med namn, antal och andel som text (stapeln är bara en bild av samma tal),
@@ -37,6 +39,10 @@ export function ErrorsCard({ courseId, attempt }: { courseId: number | null | un
           <button type="button" aria-pressed={days === 90} data-testid="err-days-90" onClick={() => setDays(90)}>90 dagar</button>
         </div>
       </div>
+
+      {periodAccuracyText(data.accuracyPct, data.answers, data.nearly) && (
+        <p className="err-acc" style={{ margin: 0 }} data-testid="errors-accuracy">{periodAccuracyText(data.accuracyPct, data.answers, data.nearly)} de senaste {data.days} dagarna.</p>
+      )}
 
       {!data.enough ? (
         <p className="muted err-empty" style={{ fontSize: '0.7647rem', lineHeight: 1.5, margin: 0 }} role="status" data-testid="errors-empty">{emptyText(data.total, data.minErrors, data.days)}</p>
@@ -71,6 +77,7 @@ export function ErrorsCard({ courseId, attempt }: { courseId: number | null | un
           </ul>
         </>
       )}
+      <HowWeCount testid="how-we-count-errors" errors />
     </section>
   );
 }

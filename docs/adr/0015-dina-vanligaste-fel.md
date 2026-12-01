@@ -40,6 +40,8 @@ Priset: **gamla rader har ingen klass och räknas inte om** (avsiktligt; tomt l�
 *Ändrar inget i rättningen.* Klassificeringen körs efter `AnswerChecker.Grade` och `RatingDeriver.Derive`, läser bara, och dess resultat går bara till `ReviewLog.ErrorKind`. Ett undantag i klassificeringen (till exempel ett databasfel i uppslaget)
 fångas och ger bara `null`: ett svar förloras aldrig av att felanalysen misslyckas. Verdict, betyg, poäng och schemaläggning är oförändrade (test: `The_error_class_is_logged_at_answer_time_and_never_changes_verdict_rating_or_points`).
 
+*ADR 0020: `/stats/errors` har fått `answers`, `nearly` och `accuracyPct` med samma träffsäkerhetsdefinition som veckan och Svaga punkter. Felklasserna nedan är oförändrade.*
+
 **`GET /stats/errors?days=30|90`.** Gruppering av `ErrorKind` för användaren och kursen, högst fem klasser, flest först, `sharePct` av *alla* klassificerade fel i fönstret, upp till tre exempel per klass
 (en per lucka, senaste först; meningen med luckan, det som skrevs och facit). **Minst 10 fel** i fönstret krävs: under det är `enough` falskt, `kinds` tom och `total` antalet hittills.
 Varken fördelningen eller exempel visas under gränsen (färre fel säger mer om slump än om mönster). Egen endpoint, som `/stats/grammar`, i stället för fält i `GET /stats`: Hem anropar `/stats` och ska inte betala

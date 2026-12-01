@@ -135,8 +135,8 @@ export function splitName(name: string): TextPart[] {
   return parts.flatMap((p, i) => (i === 0 ? [{ text: p, es: true }] : [{ text: ' eller ', es: false }, { text: p, es: true }]));
 }
 
-/** Träffsäkerhet som text: "40 % rätt, 4 av 10 svar". */
-export function accuracyText(correct: number, answers: number): string {
+/** Träffsäkerhet som text: "40 % rätt, 4 av 10 svar" (och "2 nästan" om något var nästan rätt, ADR 0020). */
+export function accuracyText(correct: number, answers: number, nearly = 0): string {
   const pct = answers ? Math.round((correct / answers) * 100) : 0;
-  return `${pct} % rätt, ${correct} av ${answers} svar`;
+  return `${pct} % rätt, ${correct} av ${answers} svar${nearly > 0 ? `, ${nearly} nästan` : ''}`;
 }

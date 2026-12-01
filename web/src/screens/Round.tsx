@@ -440,8 +440,16 @@ function DictationDiffView({ given, reference }: { given: string; reference: str
 
 /* ---------- efter svaret ---------- */
 
-function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, onNote, onSkipped }: { card: Card; res: Result; accents: AccentMode; n: number; total: number; onKnown: () => void; onUndo: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
+/**
+ * `simple` (första rundan, ADR 0019): en nybörjare ser bara rätt/fel, rätt svar, meningen med luckan ifylld och en stor Fortsätt. Resten (förklaring,
+ * anteckning, "Kan redan", "Slå upp ord", ljud, Ångra och fler val) ligger bakom "Mer" och är oförändrat när det öppnas. Vanliga rundor ser alltid allt.
+ */
+function FeedbackView({ card, res, accents, n, total, simple = false, onKnown, onUndo, onNext, onNote, onSkipped }: { card: Card; res: Result; accents: AccentMode; n: number; total: number; simple?: boolean; onKnown: () => void; onUndo: () => void; onNext: () => void; onNote: (t: string | null) => void; onSkipped: (message: string) => void }) {
   const [slow, setSlow] = useState(false);
+  const [more, setMore] = useState(false);
+  const lean = simple && !more;
+  // "Mer" tar bort sin egen knapp ur trädet: fokus flyttas till resultatet så att det inte tappas (VoiceOver läser upp det igen).
+  useEffect(() => { if (more) document.querySelector<HTMLElement>('.screen.fb .banner')?.focus({ preventScroll: true }); }, [more]);
   // "Ångra" erbjuds i 10 sekunder, och först när svaret är bekräftat av servern eller ligger i offline-kön.
   const [undoOpen, setUndoOpen] = useState(true);
   useEffect(() => { const t = setTimeout(() => setUndoOpen(false), 10_000); return () => clearTimeout(t); }, []);
@@ -546,16 +554,40 @@ function FeedbackView({ card, res, accents, n, total, onKnown, onUndo, onNext, o
     return () => { clearTimeout(t); window.removeEventListener('keydown', onKey); };
   }, [onNext]);
 
+  const banner = (
+    <div className={`banner ${tone}`} role="status" tabIndex={-1} data-focus-target="" style={{ marginTop: 24 }}>
+      {tone === 'good' ? <Check /> : <Info />}
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="t">{title}{(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned">{pointsText(res.outcome.points!)}</span>}</div>
+        <div className="d">{detail}</div>
+      </div>
+    </div>
+  );
+
+  if (lean) {
+    return (
+      <>
+        <TopBar n={n} total={total} />
+        {banner}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }} data-testid="first-feedback">
+          <p className="sentence" lang="es" data-testid="first-sentence">{card.before}<span className="filled">{card.answer}</span>{card.after}</p>
+          <p className="translation" lang="en">{card.translation}</p>
+        </div>
+        <div style={{ flex: 1 }} />
+        <div className="fb-more">
+          <button type="button" className="btn-text" data-testid="first-more" aria-expanded={false} aria-label="Mer: förklaring, anteckning, ordslagning och fler val" onClick={() => setMore(true)}>Mer</button>
+        </div>
+        <div className="sticky-next">
+          <button className="btn-primary" data-testid="first-continue" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
+        </div>
+      </>
+    );
+  }
+
   return (
     <>
       <TopBar n={n} total={total} />
-      <div className={`banner ${tone}`} role="status" tabIndex={-1} data-focus-target="" style={{ marginTop: 24 }}>
-        {tone === 'good' ? <Check /> : <Info />}
-        <div style={{ flex: 1, minWidth: 0 }}>
-          <div className="t">{title}{(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned">{pointsText(res.outcome.points!)}</span>}</div>
-          <div className="d">{detail}</div>
-        </div>
-      </div>
+      {banner}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
         {res.mode === 'dictate' && <h2 className="sec-title" data-testid="dictate-heading">Så här lät meningen</h2>}
@@ -895,7 +927,7 @@ export function Round() {
   return (
     <main className={`screen${phase === 'feedback' ? ' fb' : ''}`} key={`${idx}-${phase}`}>
       {phase === 'feedback' && res ? (
-        <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
+        <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} simple={first} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
       ) : (
         <>
           <TopBar n={idx + 1} total={cards.length} />
