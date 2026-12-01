@@ -3,6 +3,8 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, ApiError } from '../api';
 import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
+import { FIRST_ROUND_SIZE } from '../lib/firstRun';
+import { roundQuery } from '../lib/activeCollection';
 import { RoundRewardView, seedAchievementBaseline, useRoundReward } from '../components/RoundReward';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { SentenceWords } from '../components/SentenceWords';
@@ -639,6 +641,8 @@ export function Round() {
   const focus: 'hard' | null = sp.get('focus') === 'hard' ? 'hard' : null;
   /** Dagens runda (`?smart=1`, ADR 0016): servern väljer blandningen. Samling och fokus gäller inte då. */
   const smart = sp.get('smart') === '1';
+  /** Första rundan (ADR 0019): fem meningar i Flerval från Hems stora "Börja". Hämtas utan cache (cachenyckeln känner inte till storleken). */
+  const first = sp.get('first') === '1' && !smart;
   /** Träna ett felmönster (`?errorKind=accent`, ADR 0015). Servern avvisar okända värden; här släpps bara enkla slugs igenom. */
   const errorKind: string | null = /^[a-z-]{1,16}$/.test(sp.get('errorKind') ?? '') ? sp.get('errorKind') : null;
 
@@ -683,10 +687,10 @@ export function Round() {
     let r: SessionResponse | undefined;
     try {
       // Utan size: servern använder rundstorleken ur inställningarna.
-      r = await api.session(mode, undefined, collection, smart ? null : focus, speech, smart, errorKind);
-      void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, smart ? null : focus, speech, smart, errorKind), r);
+      r = await api.session(mode, first ? FIRST_ROUND_SIZE : undefined, collection, smart ? null : focus, speech, smart, errorKind);
+      if (!first) void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, smart ? null : focus, speech, smart, errorKind), r);
     } catch (e) {
-      if (e instanceof ApiError && e.network) {
+      if (e instanceof ApiError && e.network && !first) {
         r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, smart ? null : focus, speech, smart, errorKind));
         if (r) setOfflineNote(true);
       }
@@ -698,7 +702,7 @@ export function Round() {
     setAccents(r.accents === 'strict' ? 'strict' : 'forgiving');
     shownAt.current = Date.now();
     setPhase(list.length ? 'question' : 'empty');
-  }, [mode, collection, focus, speech, smart, errorKind]);
+  }, [mode, collection, focus, speech, smart, errorKind, first]);
 
   useEffect(() => { void load(); }, [load]);
   // Prestationer (E6): baslinjen (vad som var uppnått före rundan) sparas med rundan, så att en återupptagen runda firar det som uppnåddes före omladdningen.
@@ -846,6 +850,20 @@ export function Round() {
     const hard = tally.filter((r) => r === 'hard').length;
     const again = tally.filter((r) => r === 'again').length;
     const sum = roundSum;
+    if (first) return (
+      <div className="screen">
+        <div className="center">
+          <h1 className="title" style={{ fontSize: '2rem' }} tabIndex={-1} data-focus-target="" data-testid="first-done">Snyggt, där satt den första rundan!</h1>
+          <p style={{ lineHeight: 1.5 }} data-testid="first-done-line">{good} av {tally.length} rätt. {again === 0 ? 'Inga missar. ' : ''}Ord du missade kommer tillbaka snart, så att de fastnar.</p>
+          {sum.unconfirmed > 0 && <p className="muted" style={{ fontSize: '0.7647rem' }}>{sum.unconfirmed} svar väntar på synk. Poäng visas när de är skickade.</p>}
+          {reward.ready && <RoundRewardView sum={sum} total={tally.length} missed={again} data={reward.data} />}
+        </div>
+        <div className="sticky-next done-actions">
+          <Link to={`/runda/${mode}${roundQuery(null, { smart: true })}`} className="btn-primary" data-testid="first-next">Dagens runda</Link>
+          <Link to="/" className="btn-ghost">Till startsidan</Link>
+        </div>
+      </div>
+    );
     return (
       <div className="screen">
         <div className="center">

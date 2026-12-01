@@ -288,9 +288,9 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 
 /* startsidan: nivå, dagligt mål */
 .placement-card { gap: 8px; text-decoration: none; color: inherit; }
-/* Förstagångsflödet: "Hitta din nivå" är det primära kortet tills testet är gjort eller avfärdat. */
-.placement-card.primary { gap: 10px; padding: 16px; border: 2px solid var(--accent); background: var(--accent-soft); }
-.placement-card.primary .btn-primary { margin-top: 4px; }
+/* Förstagångsflödet (ADR 0019): ett stort "Börja". */
+.first-card { gap: 14px; padding: 20px; border: 2px solid var(--accent); background: var(--accent-soft); }
+.first-start { min-height: 64px; font-size: 1.1765rem; }
 .verify .actions { display: flex; flex-wrap: wrap; column-gap: 16px; align-items: center; }
 .verify .addr { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
 .placement-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--border); text-decoration: none; color: inherit; }

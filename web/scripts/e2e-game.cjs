@@ -70,8 +70,6 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
       await fetch(`${api}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: mail.token }) });
       await p.reload();
       await p.waitForSelector('text=Starta runda');
-      const skip = p.getByTestId('placement-skip');
-      if (await skip.count()) await skip.click();
     }
     return email;
   }
@@ -296,9 +294,9 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
 
         const n = await newPage({ w, h, theme });
         await register(n.p);
-        const btn = await n.p.getByTestId('placement-card').getByText('Gör testet').boundingBox();
+        const btn = await n.p.getByTestId('smart-start').boundingBox();
         const nav2 = await n.p.locator('.nav').boundingBox();
-        ok(btn.y + btn.height <= nav2.y, `Nytt konto ${w}×${h} ${theme}: "Gör testet" syns utan scroll (botten ${Math.round(btn.y + btn.height)}, navigering ${Math.round(nav2.y)})`);
+        ok(btn.y + btn.height <= nav2.y, `Nytt konto ${w}×${h} ${theme}: "Dagens runda" syns utan scroll (botten ${Math.round(btn.y + btn.height)}, navigering ${Math.round(nav2.y)}); nivåtestet är bara ett tips längre ner`);
         await shot(n.p, `home-${w}-${theme}-nytt`);
         await n.ctx.close();
       }

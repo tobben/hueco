@@ -9,7 +9,7 @@ import { EmailBanner } from '../components/EmailBanner';
 import { InstallHint } from '../components/InstallHint';
 import { StorageWarning } from '../components/StorageWarning';
 import { LoadError } from '../components/LoadError';
-import { skipPlacement, usePlacementSkipped } from '../lib/placementSkip';
+import { FIRST_ROUND_PATH, isFirstRun } from '../lib/firstRun';
 import { CollectionProgress } from '../components/CollectionProgress';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
@@ -34,33 +34,19 @@ const MODES: { id: Mode; label: string }[] = [
 /** Hur många lägessegment som visas styr layouten (se .seg i styles.css): tre eller färre i en rad, fyra i en rad (två rader under 360 px), fem som 3 + 2. */
 const SEG_CLASS: Record<number, string> = { 4: 'seg four', 5: 'seg five' };
 
-/**
- * "Hitta din nivå". Utan gjort eller avfärdat test är det Hems primära kort (`primary`): tydligt vad testet är (under 5 minuter,
- * startar på rätt nivå) och att man kan hoppa över det. Därefter ligger samma kort längre ner som ett lugnt tips.
- */
 /** Ett helt nytt konto (inga poäng, ingen streak) ser ingen spelrad: förstagångsflödet hålls kort. */
 const showStrip = (s: Stats) => s.points.total > 0 || s.streak > 0;
 
-function PlacementCard({ primary, onSkip }: { primary?: boolean; onSkip?: () => void }) {
-  if (!primary) {
-    return (
-      <Link to="/placering" className="card placement-card" data-testid="placement-card">
-        <h2 className="sec-title">Hitta din nivå</h2>
-        <div className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.</div>
-        <span className="btn-text" style={{ alignSelf: 'flex-start' }}>Gör testet <Arrow /></span>
-      </Link>
-    );
-  }
+/** Placeringstestet är valfritt och aldrig ett hinder: ett lugnt kort. `intro` = förstagångsvyn, med frågan i klartext. */
+function PlacementCard({ intro }: { intro?: boolean }) {
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <Link to="/placering" className="card placement-card primary" data-testid="placement-card">
-        <div className="eyebrow">Börja här</div>
-        <h2 className="sec-title" style={{ fontSize: '1.1765rem' }}>Hitta din nivå</h2>
-        <div style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>Ett test på under 5 minuter (cirka 20 frågor). Då startar du på rätt nivå och slipper ord du redan kan. Du kan hoppa över det och göra det senare.</div>
-        <span className="btn-primary">Gör testet <Arrow /></span>
-      </Link>
-      <button className="btn-text" style={{ alignSelf: 'center' }} onClick={onSkip} data-testid="placement-skip">Hoppa över för nu</button>
-    </div>
+    <Link to="/placering" className="card placement-card" data-testid="placement-card">
+      <h2 className="sec-title">{intro ? 'Kan du redan lite spanska?' : 'Hitta din nivå'}</h2>
+      <div className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>
+        {intro ? 'Gör ett kort test (under 5 minuter) så börjar du på rätt nivå och slipper ord du redan kan. Du kan också göra det senare.' : 'Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.'}
+      </div>
+      <span className="btn-text" style={{ alignSelf: 'flex-start' }}>{intro ? 'Hitta min nivå' : 'Gör testet'} <Arrow /></span>
+    </Link>
   );
 }
 
@@ -128,9 +114,8 @@ export function Home() {
   const activeName = cols.find((c) => c.slug === active)?.name ?? null;
   const placed = auth.me?.courses.find((c) => c.id === courseId) ?? auth.me?.courses[0];
   const hasPlacement = placed?.estimatedVocabulary != null;
-  const skipped = usePlacementSkipped(auth.user?.id);
-  /** Förstagångsflödet: testet är det primära kortet tills det är gjort eller avfärdat. */
-  const placementFirst = !hasPlacement && !skipped;
+  /** Förstagångsflödet (ADR 0019): ett konto utan besvarat kort ser bara ett stort "Börja". Okänt (stats saknas) räknas inte som nytt. */
+  const firstRun = !!stats && isFirstRun(stats);
   const goalInfo = stats?.goal ? goalText(stats.goal) : null;
   // Dagens runda: antal kort, vad den innehåller, om dagens mål är klart, och en påbörjad (sparad) runda som återupptas som vanligt.
   const planInfo = plan ? planCounts(plan.cards) : null;
@@ -147,6 +132,37 @@ export function Home() {
     if ((!s.sound && s.mode === 'listen') || (!(s.sound && speaks) && s.mode === 'dictate')) updateSettings({ mode: 'choice' });
   }, [s.sound, speaks, s.mode]);
 
+  // Tills statistiken kommit vet vi inte om kontot är nytt: visa bara hälsningen, så att nya konton inte ser den fulla startsidan blinka förbi.
+  if (!stats && !error) return (
+    <Shell>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div className="logo">hueco<span>_</span></div>
+        <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
+      </div>
+      <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
+      <p className="muted" role="status">Hämtar…</p>
+    </Shell>
+  );
+
+  if (firstRun) return (
+    <Shell>
+      <div className="row" style={{ justifyContent: 'space-between' }}>
+        <div className="logo">hueco<span>_</span></div>
+        <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
+      </div>
+      <div>
+        <h1 className="hello">Hej{first ? `, ${first}` : ''}!</h1>
+        <p className="muted" style={{ fontSize: '0.8824rem', lineHeight: 1.5, marginTop: 6 }}>Du lär dig spanska genom att fylla i ordet som saknas i en mening.</p>
+      </div>
+      <div className="card first-card" data-testid="first-run">
+        <h2 className="sec-title">Din första runda</h2>
+        <p style={{ margin: 0, lineHeight: 1.5 }}>Fem korta meningar. Välj det ord som passar i luckan. Det tar ungefär en minut, och det gör inget om du svarar fel.</p>
+        <button className="btn-primary first-start" data-testid="first-start" onClick={() => nav(FIRST_ROUND_PATH)}>Börja <Arrow /></button>
+      </div>
+      <PlacementCard intro />
+    </Shell>
+  );
+
   return (
     <Shell>
       <div className="row" style={{ justifyContent: 'space-between' }}>
@@ -160,7 +176,6 @@ export function Home() {
       </div>
 
       <SyncBadge />
-      {placementFirst && <PlacementCard primary onSkip={() => skipPlacement(auth.user?.id)} />}
       {error && !stats && <LoadError message="Kunde inte hämta dagens runda. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
 
       <div className="card home-card">
@@ -181,17 +196,18 @@ export function Home() {
           </div>
         </div>
         <div className="smart-block" data-testid="smart-block">
-          <button className={placementFirst ? 'btn-ghost smart-start' : 'btn-primary smart-start'} data-testid="smart-start" aria-describedby="smart-plan"
+          <button className="btn-primary smart-start" data-testid="smart-start" aria-describedby="smart-plan"
             onClick={() => nav(`/runda/${s.mode}${roundQuery(null, { smart: true })}`)}>{smartText} <Arrow /></button>
           <p className="smart-plan" id="smart-plan" data-testid="smart-plan">
             {savedLeft ? 'Du har en påbörjad runda. ' : ''}
             {done && !savedLeft ? 'Bra jobbat, dagens mål är klart. Vill du köra en till? ' : ''}
-            {planInfo && planInfo.total > 0 ? `Appen har valt åt dig: ${planText(planInfo)}.` : planInfo ? 'Inget väntar just nu.' : 'Appen väljer kort åt dig: repetitioner, svaga punkter och nya ord.'}
+            {planInfo && planInfo.total > 0 ? `Appen har valt åt dig: ${planText(planInfo)}.` : planInfo ? 'Inget väntar just nu. Välj själv nedan, eller kom tillbaka senare.' : 'Appen väljer kort åt dig: repetitioner, svaga punkter och nya ord.'}
           </p>
         </div>
         {stats && !compact && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
         {stats && !compact && showStrip(stats) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
         <h2 className="sec-title own-choice" id="own-choice">Välj själv</h2>
+        <p className="muted own-help" style={{ margin: 0, fontSize: '0.7647rem', lineHeight: 1.45 }}>Läge är hur du svarar. En samling är en grupp ord eller meningar att öva på.</p>
         <div className={SEG_CLASS[modes.length] ?? 'seg'} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
@@ -237,7 +253,7 @@ export function Home() {
           </span>
           <span className="btn-text">Gör om</span>
         </Link>
-      ) : !placementFirst && <PlacementCard />}
+      ) : <PlacementCard />}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -253,6 +269,7 @@ export function Home() {
 
       <div>
         <h2 className="sec-title" style={{ marginBottom: 8 }}>Samlingar</h2>
+        {cols.length === 0 && <p className="muted" style={{ margin: 0, fontSize: '0.8235rem', lineHeight: 1.45 }}>Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {cols.map((c) => (
             <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}

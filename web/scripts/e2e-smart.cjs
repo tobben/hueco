@@ -56,8 +56,7 @@ async function register(ctx, name, email) {
   await p.getByLabel('Lösenord').fill(PW);
   await p.getByRole('button', { name: 'Skapa konto' }).click();
   await p.waitForSelector('[data-testid=smart-start]');
-  // Ett nytt konto ser "Hitta din nivå" som primärt kort; avfärdat blir Dagens runda den stora knappen.
-  await p.getByTestId('placement-skip').click();
+  // Dagens runda är alltid den stora knappen (nivåtestet är bara ett tips).
   await p.waitForFunction(() => /btn-primary/.test(document.querySelector('[data-testid=smart-start]')?.className ?? ''));
   return { p, state, email };
 }
