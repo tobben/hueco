@@ -2667,6 +2667,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/week": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    offset?: number;
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["WeekReportDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -3357,12 +3413,79 @@ export interface components {
             name: string;
             tag: string;
         };
+        WeekAchievementDto: {
+            description: string;
+            earnedOn: string | null;
+            id: string;
+            name: string;
+        };
+        WeekDayDto: {
+            date: string;
+            future: boolean;
+            played: boolean;
+            saved: boolean;
+        };
         WeekDto: {
             /** Format: int32 */
             learnedLemmas: number;
             /** Format: int32 */
             points: number;
             weekStart: string;
+        };
+        WeekErrorDto: {
+            /** Format: int32 */
+            count: number;
+            kind: string;
+            name: string;
+            /** Format: int32 */
+            sharePct: number;
+            /** Format: int32 */
+            total: number;
+        };
+        WeekReportDto: {
+            /** Format: int32 */
+            accuracyPct: number | null;
+            achievements: components["schemas"]["WeekAchievementDto"][];
+            /** Format: int32 */
+            answers: number;
+            /** Format: int32 */
+            bestStreak: number;
+            /** Format: double */
+            coverageChangePp: number | null;
+            /** Format: double */
+            coveragePct: number | null;
+            days: components["schemas"]["WeekDayDto"][];
+            /** Format: int32 */
+            goalDays: number;
+            hasData: boolean;
+            inProgress: boolean;
+            newRecord: boolean;
+            newWordSamples: string[];
+            /** Format: int32 */
+            newWords: number;
+            /** Format: int32 */
+            offset: number;
+            /** Format: int32 */
+            playedDays: number;
+            /** Format: int32 */
+            prevAccuracyPct: number | null;
+            /** Format: int32 */
+            prevAnswers: number;
+            /** Format: int32 */
+            streakEnd: number;
+            suggestion: components["schemas"]["WeekSuggestionDto"] | null;
+            weakError: components["schemas"]["WeekErrorDto"] | null;
+            weakGrammar: components["schemas"]["WeakPointDto"] | null;
+            weekEnd: string;
+            weekStart: string;
+        };
+        WeekSuggestionDto: {
+            collection: string | null;
+            /** Format: int32 */
+            days: number | null;
+            errorKind: string | null;
+            kind: string;
+            text: string;
         };
     };
     responses: never;

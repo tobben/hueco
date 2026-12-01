@@ -698,6 +698,43 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=accent&focus=hard', { token, expect: 400 });
   });
 
+  it('veckorapporten (ADR 0018): /stats/week följer schemat, veckogränserna och reglerna', async () => {
+    const email = 'vecka@example.com', pw = 'ett-langt-losenord';
+    const reg = (await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email, password: pw, displayName: 'Vecka' }, expect: 201 })).body as { accessToken: string };
+    const token = reg.accessToken;
+    type Week = {
+      weekStart: string; weekEnd: string; offset: number; inProgress: boolean; hasData: boolean; days: { date: string; played: boolean; future: boolean }[];
+      playedDays: number; goalDays: number; answers: number; prevAnswers: number; accuracyPct: number | null; prevAccuracyPct: number | null;
+      newWords: number; coveragePct: number | null; suggestion: { kind: string; days: number | null } | null; weakGrammar: unknown; weakError: unknown;
+    };
+    const get = async (q = '') => (await call('GET', '/api/v1/stats/week', `/api/v1/stats/week${q}`, { token, expect: 200 })).body as Week;
+
+    // Tomt läge: sju dagar måndag–söndag, inget spelat, ingen träffsäkerhet, förslag bara för pågående vecka.
+    const empty = await get();
+    expect(empty).toMatchObject({ offset: 0, inProgress: true, hasData: false, playedDays: 0, goalDays: 4, answers: 0, prevAnswers: 0, accuracyPct: null, newWords: 0 });
+    expect(empty.days).toHaveLength(7);
+    expect(new Date(`${empty.weekStart}T12:00:00Z`).getUTCDay()).toBe(1);
+    expect(new Date(`${empty.weekEnd}T12:00:00Z`).getUTCDay()).toBe(0);
+    expect(empty.suggestion).not.toBeNull();
+    const last = await get('?offset=-1');
+    expect(last).toMatchObject({ offset: -1, inProgress: false, suggestion: null, weakGrammar: null, weakError: null, coveragePct: null });
+    expect(new Date(`${empty.weekStart}T12:00:00Z`).getTime() - new Date(`${last.weekStart}T12:00:00Z`).getTime()).toBe(7 * 864e5);
+    expect((await get('?offset=-2')).offset).toBe(-2);
+    for (const bad of ['1', '-3', 'x']) await call('GET', '/api/v1/stats/week', `/api/v1/stats/week?offset=${bad}`, { token, expect: 400 });
+    await call('GET', '/api/v1/stats/week', '/api/v1/stats/week?course=999', { token, expect: 404 });
+
+    // Svar i veckan räknas (fem svar ger träffsäkerhet), förra veckans svar jämförs.
+    const sess = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&size=10', { token, expect: 200 })).body as { cards: { clozeId: number; answer: string }[] };
+    for (const c of sess.cards.slice(0, 5)) await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: c.clozeId, mode: 'type', answer: c.answer, elapsedMs: 5000, hintUsed: false }, expect: 200 });
+    const week = await get();
+    expect(week).toMatchObject({ hasData: true, answers: 5, accuracyPct: 100, prevAccuracyPct: null });
+    expect(week.playedDays).toBe(1);
+    expect(week.days.filter((d) => d.played)).toHaveLength(1);
+    await fetch(`${BASE}/__mock/grammar`, { method: 'POST', body: JSON.stringify({ email, tag: 'preteritum', answers: 6, correct: 0, daysAgo: 8 }) });
+    const prev = await get('?offset=-1');
+    expect(prev).toMatchObject({ answers: 6, prevAnswers: 0, accuracyPct: 0, playedDays: 1 });
+  });
+
   it('alla endpoints i schemat är täckta av kontraktstesterna, utom de som uttryckligen står som ännu inte mockade', () => {
     const all = Object.entries(spec.paths).flatMap(([p, ops]) => Object.keys(ops).map((m) => `${m.toUpperCase()} ${p}`));
     expect(all.filter((k) => !covered.has(k) && !NOT_MOCKED_YET.includes(k)), 'endpoints i schemat som testet inte anropar och som inte står i NOT_MOCKED_YET').toEqual([]);

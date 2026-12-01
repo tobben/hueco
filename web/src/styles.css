@@ -491,3 +491,28 @@ dl.version dd { margin: 0; }
 .err-line { color: var(--muted); font-size: 0.7647rem; }
 .err-line b { color: var(--text); font-weight: 600; }
 .err-train { min-height: 44px; align-self: flex-start; }
+
+/* Så gick din vecka (E15-07, ADR 0018). Ingen hover; tryckytor minst 44 px; text bryts så att 320 px inte får sidscroll. */
+.wk-back { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; min-height: 44px; color: var(--muted); font-size: 0.8235rem; text-decoration: none; }
+.wk-range { margin: 0; font-size: 0.8235rem; }
+.wk-card { padding: 16px; gap: 10px; border-radius: 16px; min-width: 0; }
+.wk-card > * { min-width: 0; }
+.wk-big { font-size: 1.4118rem; font-weight: 600; }
+.wk-note { font-size: 0.7647rem; line-height: 1.5; overflow-wrap: anywhere; }
+.wk-stats { margin: 0; display: flex; flex-direction: column; gap: 14px; }
+.wk-stat { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding-top: 12px; border-top: 1px solid var(--border); }
+.wk-stat:first-child { padding-top: 0; border-top: 0; }
+.wk-stat dt { font-size: 0.7647rem; color: var(--muted); }
+.wk-stat dd { margin: 0; }
+.wk-val { font-size: 1.2941rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.wk-delta { color: var(--text); }
+.wk-delta[data-dir='up'] { color: var(--accent-ink); }
+.wk-chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.wk-chips .chip { padding: 4px 10px; font-size: 0.8824rem; }
+.wk-record { color: var(--accent-ink); }
+.wk-weak { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.wk-weak li { display: flex; flex-direction: column; gap: 2px; font-size: 0.8235rem; line-height: 1.45; overflow-wrap: anywhere; }
+.wk-suggest { border-color: var(--accent); }
+.wk-how { border: 1px solid var(--border); border-radius: 12px; padding: 0 14px; font-size: 0.7647rem; line-height: 1.5; color: var(--muted); }
+.wk-how summary { min-height: 44px; display: flex; align-items: center; font-size: 0.8235rem; color: var(--text); }
+.wk-how p { margin: 0 0 10px; }

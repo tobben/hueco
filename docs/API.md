@@ -574,6 +574,38 @@ Felklasserna (`kind`, i fast ordning): `accent` (rätt ord, fel eller saknad acc
 `por-para` (i spåret: den andra prepositionen), `other-word` (ett annat riktigt ord) och `wrong` (inget känt ord). `tense` och `person` kräver att den skrivna formen finns i ordtabellen (`Words`) för samma lemma och att
 någon lucka med formen har en böjning (`Cloze.Morph`); annars blir klassen `inflection` (samma lemma) eller `other-word`/`wrong`. Klassificeringen ändrar aldrig `verdict`, `rating` eller `points`.
 
+## GET /api/v1/stats/week
+
+Veckorapporten, "Så gick din vecka" (E15-07, ADR 0018). `?offset=0` (standard, pågående vecka), `-1` (förra) eller `-2` (veckan före förra); annat värde ger `400`. `?course=` som övriga stats. Veckan är **måndag–söndag i användarens tidszon** (`settings.timeZone`),
+samma gräns som `perWeek` i `/stats`. Allt är härlett ur svarsloggen och korten för den inloggade användaren (inga topplistor, ingen annans data); ingen egen tabell.
+
+```json
+{ "weekStart": "2026-11-23", "weekEnd": "2026-11-29", "offset": 0, "inProgress": true, "hasData": true,
+  "days": [ { "date": "2026-11-23", "played": true, "saved": false, "future": false }, … 7 st ],
+  "playedDays": 3, "goalDays": 4,
+  "answers": 142, "prevAnswers": 124, "accuracyPct": 78, "prevAccuracyPct": 73,
+  "newWords": 5, "newWordSamples": ["comer", "hablar", "vivir", "caminar", "trabajar"],
+  "coverageChangePp": 0.43, "coveragePct": 61.2,
+  "streakEnd": 9, "bestStreak": 12, "newRecord": false,
+  "achievements": [ { "id": "streak-7", "name": "En hel vecka", "description": "…", "earnedOn": "2026-11-26" } ],
+  "weakGrammar": { "tag": "preteritum", "collection": "gram-preteritum", "name": "Pretérito indefinido", "answers": 14, "correct": 8, "accuracyPct": 57 },
+  "weakError": { "kind": "accent", "name": "Accent", "count": 12, "sharePct": 38, "total": 31 },
+  "suggestion": { "kind": "finish-week", "text": "Öva 1 dag till i veckan så når du veckomålet.", "days": 1, "collection": null, "errorKind": null } }
+```
+
+* `days`: veckans sju dagar, måndag först. `played` = minst ett svar; `saved` = räddad av ett streakskydd (räknas inte som spelad); `future` = dagen har inte kommit. `playedDays` räknar `played`. `goalDays` är veckomålet (`weeklyDays`).
+* `answers` och `prevAnswers`: antal svar i veckan och veckan före. `accuracyPct` är andelen **rätta** svar (verdict `correct`, `alternative` eller `accent`, det vill säga svar som gav poäng; stavfel `almost`, fel och "visa svaret" räknas inte), **null under 5 svar**.
+  `prevAccuracyPct` är samma för veckan före. Klienten jämför bara när båda finns. (Skillnaden mot `/stats/grammar`, där `almost` är en träff och `accent` en miss, är avsiktlig; se ADR 0018.)
+* `newWords`: lemman som blev inlärda (stabilitet minst 60 dagar, samma definition som `learnedLemmas`) under veckan och inte var det vid föregående veckas slut; `newWordSamples` upp till åtta av dem, alfabetiskt. Rekonstrueras som `perWeek` (`LearnedHistory`), så äldre veckor är en uppskattning.
+* `coverageChangePp`: täckningens ändring i **procentenheter** av vanlig text (ADR 0012), två decimaler; summan av de nya lemmanas frekvensandel (negativ om ord glömts). `null` om kursen saknar frekvensdata. `coveragePct` är nuvarande täckning och finns bara för pågående vecka (det finns ingen täckningshistorik).
+* `streakEnd`: streaken vid veckans slut (pågående vecka: nu). `bestStreak`: längsta streak (inom streakhorisonten, ADR 0010). `newRecord`: den längsta streaken nåddes den här veckan och är minst tre dagar.
+* `achievements`: prestationer vars datum ligger i veckan, plus ordtrösklarna (`words-*`, som saknar datum, `earnedOn: null`) när antalet inlärda ord passerade tröskeln under veckan.
+* `weakGrammar`, `weakError` och `suggestion` gäller **nuläget** och är `null` för äldre veckor. `weakGrammar` är första raden ur `/stats/grammar` (minst 10 svar i spåret, 30 dagar), `weakError` första klassen ur `/stats/errors?days=30` (minst 10 fel).
+* `suggestion` är ETT förslag, deterministiskt, första träffen av: `finish-week` (veckomålet kan fortfarande nås: "öva N dagar till", `days`), `days` (målet nås inte: en dag mer än hittills, högst målet), `grammar` (målet nått, svagaste grammatikpunkten under 75 %: `collection` att träna),
+  `errors` (målet nått, en felklass med minst 30 % av felen: `errorKind` att träna), `days` (målet nått: en dag mer, högst sju), `keep` (redan sju: fortsätt). `text` är färdig svenska.
+* `hasData` är falskt när veckan saknar svar; klienten visar då ett tomt läge. Siffrorna är då noll och `accuracyPct` `null`.
+* Isolering: allt läses genom frågefiltren på användaren (tester i `WeekReportTests`, bland annat att en annan användare inte ser något).
+
 ## GET /api/v1/settings · PUT /api/v1/settings
 
 ```json

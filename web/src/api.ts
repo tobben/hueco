@@ -10,6 +10,7 @@ import type {
   CollectionInfo,
   WeakPoint,
   ErrorStats,
+  WeekReport,
   AdminReport,
   ExplainStatus,
   Explanation,
@@ -326,6 +327,8 @@ export const api = {
   weakPoints: () => req<WeakPoint[]>(`${V1}/stats/grammar${course(true)}`),
   /** Dina vanligaste fel (ADR 0015): felklasser de senaste 30 eller 90 dagarna. Tomt (`enough: false`) tills minst `minErrors` fel loggats. */
   errorStats: (days: 30 | 90 = 30) => req<ErrorStats>(`${V1}/stats/errors?days=${days}${course(false)}`),
+  /** Veckorapporten (E15-07, ADR 0018): `offset` 0 = pågående vecka, -1 = förra, -2 = veckan före den. Måndag–söndag i kontots tidszon. */
+  weekReport: (offset: 0 | -1 | -2 = 0) => req<WeekReport>(`${V1}/stats/week?offset=${offset}${course(false)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
   about: () => req<About>(`${V1}/about`),

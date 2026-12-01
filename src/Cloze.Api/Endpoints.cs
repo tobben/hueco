@@ -269,6 +269,13 @@ public static class Endpoints
                 return await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await errors.GetAsync(courseId, days ?? 30, ct)) : NoCourse();
             }).WithTags("Statistik").Produces<ErrorStatsDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
 
+        // Veckorapporten (E15-07, ADR 0018). offset = 0 (pågående vecka, standard), -1 (förra) eller -2 (förra-förra); veckan är måndag–söndag i användarens tidszon.
+        api.MapGet("/stats/week", async (int? offset, int? course, WeekReportService report, CourseContext courses, CancellationToken ct) =>
+            {
+                if (!WeekWindow.IsValidOffset(offset ?? 0)) return Results.BadRequest(new ErrorDto("offset måste vara 0, -1 eller -2."));
+                return await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await report.GetAsync(courseId, offset ?? 0, ct)) : NoCourse();
+            }).WithTags("Statistik").Produces<WeekReportDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404);
+
         api.MapGet("/collections", async (int? course, ClozeDb db, MyWordsService myWords, CourseContext courses, CancellationToken ct) =>
             {
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();

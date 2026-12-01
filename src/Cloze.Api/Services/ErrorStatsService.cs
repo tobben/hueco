@@ -17,7 +17,10 @@ public class ErrorStatsService(ClozeDb db, TimeProvider clock)
     /// <summary>Fönstret som "Träna det här" hämtar luckor ur (<see cref="SessionService.BuildErrorPracticeAsync"/>).</summary>
     public const int PracticeWindowDays = 90;
 
-    public async Task<ErrorStatsDto> GetAsync(int courseId, int days, CancellationToken ct)
+    public Task<ErrorStatsDto> GetAsync(int courseId, int days, CancellationToken ct) => GetAsync(courseId, days, true, ct);
+
+    /// <param name="withExamples">Falskt hoppar över exemplen (en fråga per klass): veckorapporten behöver bara klassen och siffrorna.</param>
+    public async Task<ErrorStatsDto> GetAsync(int courseId, int days, bool withExamples, CancellationToken ct)
     {
         var since = clock.GetUtcNow().UtcDateTime.AddDays(-days);
         var counts = await db.ReviewLogs.AsNoTracking()
@@ -37,22 +40,27 @@ public class ErrorStatsService(ClozeDb db, TimeProvider clock)
         foreach (var c in top)
         {
             // De senaste felen först, en per lucka; ett exempel utan svar (tomt svar) säger inget.
-            var rows = await db.ReviewLogs.AsNoTracking()
-                .Where(l => l.CourseId == courseId && l.ReviewedAt >= since && l.ErrorKind == c.Kind && l.Answer != null)
-                .OrderByDescending(l => l.ReviewedAt).ThenByDescending(l => l.Id)
-                .Take(30)
-                .Join(db.Clozes.Where(z => !z.Disabled), l => l.ClozeId, z => z.Id,
-                    (l, z) => new { l.ClozeId, Given = l.Answer, Expected = z.Answer, z.CharStart, z.CharLength, Text = z.Sentence.Text })
-                .ToListAsync(ct);
-            var examples = rows.DistinctBy(r => r.ClozeId).Take(ExamplesPerKind).Select(r =>
-            {
-                var start = Math.Clamp(r.CharStart, 0, r.Text.Length);
-                var len = Math.Clamp(r.CharLength, 0, r.Text.Length - start);
-                return new ErrorExampleDto(r.Text[..start], r.Given!.Trim(), r.Expected, r.Text[(start + len)..]);
-            }).ToList();
+            var examples = withExamples ? await ExamplesAsync(courseId, since, c.Kind, ct) : [];
             var meta = ErrorKinds.All.First(k => k.Kind == c.Kind);
             kinds.Add(new ErrorKindDto(c.Kind, meta.Name, meta.Description, c.Count, (int)Math.Round(100.0 * c.Count / total), examples));
         }
         return new ErrorStatsDto(days, total, MinErrors, true, kinds);
+    }
+
+    private async Task<List<ErrorExampleDto>> ExamplesAsync(int courseId, DateTime since, string kind, CancellationToken ct)
+    {
+        var rows = await db.ReviewLogs.AsNoTracking()
+            .Where(l => l.CourseId == courseId && l.ReviewedAt >= since && l.ErrorKind == kind && l.Answer != null)
+            .OrderByDescending(l => l.ReviewedAt).ThenByDescending(l => l.Id)
+            .Take(30)
+            .Join(db.Clozes.Where(z => !z.Disabled), l => l.ClozeId, z => z.Id,
+                (l, z) => new { l.ClozeId, Given = l.Answer, Expected = z.Answer, z.CharStart, z.CharLength, Text = z.Sentence.Text })
+            .ToListAsync(ct);
+        return rows.DistinctBy(r => r.ClozeId).Take(ExamplesPerKind).Select(r =>
+        {
+            var start = Math.Clamp(r.CharStart, 0, r.Text.Length);
+            var len = Math.Clamp(r.CharLength, 0, r.Text.Length - start);
+            return new ErrorExampleDto(r.Text[..start], r.Given!.Trim(), r.Expected, r.Text[(start + len)..]);
+        }).ToList();
     }
 }
