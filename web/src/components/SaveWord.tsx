@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
-import { hasLemma, myWordsErrorMessage } from '../lib/myWords';
+import { myWordsErrorMessage } from '../lib/myWords';
+import { isWordSaved } from '../lib/savedWords';
 
 type Saved = 'unknown' | 'no' | 'yes';
 
@@ -17,7 +18,7 @@ export function SaveWord({ lemma, word, clozeId }: { lemma: string; word: string
   useEffect(() => {
     let live = true;
     setSaved('unknown'); setMsg(''); setErr('');
-    api.myWords().then((r) => live && setSaved(hasLemma(r.words, lemma) ? 'yes' : 'no')).catch(() => live && setSaved('no'));
+    isWordSaved(lemma, () => api.myWords()).then((yes) => live && setSaved(yes ? 'yes' : 'no')).catch(() => live && setSaved('no'));
     return () => { live = false; };
   }, [lemma]);
 

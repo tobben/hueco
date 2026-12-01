@@ -8,6 +8,7 @@ import { roundQuery, setActiveCollection } from '../lib/activeCollection';
 import { useAuth } from '../lib/auth';
 import { dictPosLabel } from '../lib/lookup';
 import { MY_WORDS, myWordsErrorMessage, sentencesText, totalSentences } from '../lib/myWords';
+import { primeSavedWords } from '../lib/savedWords';
 import { useSettings } from '../lib/settings';
 import type { UserWord } from '../lib/types';
 
@@ -30,7 +31,7 @@ export function MyWords() {
 
   useEffect(() => {
     setError(false);
-    api.myWords().then((r) => { setWords([...r.words]); setMax(r.max); }).catch(() => setError(true));
+    api.myWords().then((r) => { primeSavedWords(r.words); setWords([...r.words]); setMax(r.max); }).catch(() => setError(true));
   }, [courseId, attempt]);
 
   const remove = useCallback(async (w: UserWord) => {

@@ -248,6 +248,7 @@ Allt sätts som miljövariabler (`Avsnitt__Nyckel`) eller i `appsettings.json`. 
 | `Security__UserRateLimitPerMinute` | `120` | Skrivande anrop per minut och inloggad användare (svar, anteckning, dölj, rapportera, ångra) |
 | `Security__LookupRateLimitPerMinute` | `60` | Ordslagningar (`GET /lookup`) per minut och användare (okända ord räknas också; `429` med `Retry-After`) |
 | `Security__ExportRateLimitPerMinute` | `1` | Dataexporter per minut och användare (gäller både `/me/export` och Anki-exporten, som delar gränsen) |
+| `Security__ReadRateLimitPerMinute` | `240` | Läsande anrop per minut och användare (`/session`, `/stats*`, `/me/words`, `/me/achievements`, `/collections`); `0` = av |
 | `Security__AnkiExportMaxRows` | `20000` | Högst så många rader i en Anki-export (fler ger `422 export_too_large`) |
 | `Audio__Directory`, `Web__Directory` | tomt | Mappar för ljud och byggd PWA |
 | `Demo__Enabled`, `Demo__Email`, `Demo__Password` | av, tomma | **Tillfälligt demokonto.** Se *Demo-konto (tillfälligt)* nedan. Inga standardvärden. |

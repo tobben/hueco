@@ -571,6 +571,9 @@ const DICT_FORMS = new Map([
   ['niños', ['niño', 'plural av niño', 'noun']], ['limpia', ['limpio', 'femininum singular av limpio', 'adj']], ['esta', ['este', 'femininum singular av este', 'det']]
 ]);
 const LOOKUP_LIMIT = Number(process.env.MOCK_LOOKUP_LIMIT ?? 60);
+// Läsgränsen (Security:ReadRateLimitPerMinute, 240 som standard, 0 = av): en räknare per användare över alla läsande endpoints.
+const READ_LIMIT = Number(process.env.MOCK_READ_LIMIT ?? 240);
+const READ_PATHS = new Set(['/session', '/stats', '/stats/grammar', '/stats/errors', '/me/words', '/me/achievements', '/collections']);
 const MOCK_SOURCE = { name: 'Wiktionary via doozan/spanish_data', license: 'CC BY-SA 3.0', url: 'https://github.com/doozan/spanish_data', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/' };
 
 /** [status, body]: som GET /lookup på servern (400 invalid_word, 404 unknown_word). */
@@ -1179,6 +1182,15 @@ const server = http.createServer(async (req, res) => {
     if (!b || b.password !== user.password) return send(403, { error: 'Fel lösenord.' }); // 401 betyder alltid ogiltig token
     revokeUser(user.id); users.delete(user.id); byEmail.delete(user.email);
     return send(204);
+  }
+
+  if (req.method === 'GET' && READ_LIMIT > 0 && READ_PATHS.has(p)) {
+    const t = Date.now();
+    const w = (user.readWindow = user.readWindow && t - user.readWindow.start < 60000 ? user.readWindow : { start: t, n: 0 });
+    if (++w.n > READ_LIMIT) {
+      const wait = Math.max(1, Math.ceil((w.start + 60000 - t) / 1000));
+      return send(429, { error: `För många anrop. Försök igen om ${wait} sekunder.`, code: 'rate_limited' }, { 'Retry-After': String(wait) });
+    }
   }
 
   // ----- innehåll: kurs -----

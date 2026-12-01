@@ -1,3 +1,4 @@
+import { noteWordRemoved, noteWordSaved } from './lib/savedWords';
 import { clearAuth, getActiveCourseId, getAuth, setTokens } from './lib/auth';
 import { EMAIL_NOT_VERIFIED, markEmailBlocked } from './lib/gate';
 import { getSettings } from './lib/settings';
@@ -350,9 +351,9 @@ export const api = {
     const id = getActiveCourseId();
     if (id !== undefined) q.set('course', String(id));
     const qs = q.toString();
-    return req<UserWord>(`${V1}/me/words/${encodeURIComponent(word)}${qs ? `?${qs}` : ''}`, { method: 'PUT' });
+    return req<UserWord>(`${V1}/me/words/${encodeURIComponent(word)}${qs ? `?${qs}` : ''}`, { method: 'PUT' }).then((w) => { noteWordSaved(w.lemma); return w; });
   },
-  removeWord: (lemma: string) => req<void>(`${V1}/me/words/${encodeURIComponent(lemma)}${course(true)}`, { method: 'DELETE' }),
+  removeWord: (lemma: string) => req<void>(`${V1}/me/words/${encodeURIComponent(lemma)}${course(true)}`, { method: 'DELETE' }).then(() => noteWordRemoved(lemma)),
 
   // --- placeringstest och startrang ---
   placement: () => req<PlacementStart>(`${V1}/placement${course(true)}`),

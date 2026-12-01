@@ -659,7 +659,7 @@ export function Round() {
   const shownAt = useRef(0);
   /** Satt när fokus ska flyttas efter nästa vyombyte (svar, Fortsätt, Ångra). Se effekten nedan. */
   const moveFocus = useRef(false);
-  const [offlineNote, setOfflineNote] = useState(false);
+  const [offlineNote, setOfflineNote] = useState<false | 'offline' | 'throttled'>(false);
   const [baseline, setBaseline] = useState<string[] | null>(null);
   /** Kort besked på nästa kort, till exempel att en mening dolts. */
   const [toast, setToast] = useState('');
@@ -690,9 +690,10 @@ export function Round() {
       r = await api.session(mode, first ? FIRST_ROUND_SIZE : undefined, collection, smart ? null : focus, speech, smart, errorKind);
       if (!first) void cacheSet(sessionCacheKey(mode, undefined, undefined, collection, smart ? null : focus, speech, smart, errorKind), r);
     } catch (e) {
-      if (e instanceof ApiError && e.network && !first) {
+      // Offline, eller servern bromsar läsningarna (429): spela den hämtade rundan i stället för att visa ett fel. Första rundan hämtas utan cache.
+      if (e instanceof ApiError && (e.network || e.status === 429) && !first) {
         r = await cacheGet<SessionResponse>(sessionCacheKey(mode, undefined, undefined, collection, smart ? null : focus, speech, smart, errorKind));
-        if (r) setOfflineNote(true);
+        if (r) setOfflineNote(e.network ? 'offline' : 'throttled');
       }
       if (!r) { setError((e as Error).message); setPhase('error'); return; }
     }
@@ -898,7 +899,7 @@ export function Round() {
       ) : (
         <>
           <TopBar n={idx + 1} total={cards.length} />
-          {offlineNote && idx === 0 && <div className="toast" style={{ marginTop: 12 }}>Offline – spelar den hämtade rundan.</div>}
+          {offlineNote && idx === 0 && <div className="toast" style={{ marginTop: 12 }}>{offlineNote === 'throttled' ? 'Servern behöver en paus – spelar den hämtade rundan.' : 'Offline – spelar den hämtade rundan.'}</div>}
           {toast && <div className="toast" role="status" style={{ marginTop: 12 }} data-testid="round-toast">{toast}</div>}
           {card.note && <div className="note-line" data-testid="card-note">Din anteckning: {card.note}</div>}
           <SyncBadge />

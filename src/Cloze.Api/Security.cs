@@ -19,6 +19,12 @@ public class SecurityOptions
     /// <summary>Högst så många ordslagningar (GET /lookup) per minut och användare.</summary>
     public int LookupRateLimitPerMinute { get; set; } = 60;
 
+    /// <summary>
+    /// Högst så många läsande anrop per minut och inloggad användare (/session, /stats*, /me/words, /me/achievements, /collections).
+    /// Mycket generös: en skärmöppning gör bara en handfull läsningar, så bara en skript-loop når taket. 0 = av.
+    /// </summary>
+    public int ReadRateLimitPerMinute { get; set; } = 240;
+
     /// <summary>Högst så många dataexporter (GET /me/export) per minut och användare.</summary>
     public int ExportRateLimitPerMinute { get; set; } = 1;
 
@@ -38,6 +44,7 @@ public static class Policies
     public const string UserWrites = "user-writes";
     public const string Export = "export";
     public const string Lookup = "lookup";
+    public const string UserReads = "user-reads";
 }
 
 /// <summary>Säkerhetsrubriker på alla svar, och en strikt Content-Security-Policy på HTML-sidor (PWA:n).</summary>

@@ -29,10 +29,12 @@ const PW = 'ett-langt-losenord';
 
 async function register(ctx, name, email) {
   const p = await ctx.newPage();
-  const state = { cards: [], replies: [], puts: [], deletes: [], errors: [] };
+  const state = { cards: [], replies: [], puts: [], deletes: [], errors: [], wordGets: 0, reads: 0 };
   p.on('pageerror', (e) => state.errors.push(e.message));
   p.on('request', (r) => {
     if (/\/api\/v1\/me\/words\//.test(r.url()) && r.method() === 'PUT') state.puts.push(r.url());
+    if (r.method() === 'GET' && /\/api\/v1\/me\/words(\?|$)/.test(r.url())) state.wordGets++;
+    if (r.method() === 'GET' && /\/api\/v1\/(session|stats|stats\/grammar|stats\/errors|me\/words|me\/achievements|collections)(\?|$)/.test(r.url())) state.reads++;
     if (/\/api\/v1\/me\/words\//.test(r.url()) && r.method() === 'DELETE') state.deletes.push(r.url());
   });
   p.on('response', async (r) => {
@@ -90,6 +92,7 @@ const text = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
     // ================================================================ 2) Slå upp, spara
     await p.goto(base + '/runda/type');
     await p.waitForSelector('#answer');
+    const getsBeforeSheets = state.wordGets;
     ok(state.cards[0].clozeId === 6 && state.cards[0].answer === 'vives', 'första kortet är "¿Dónde vives ahora?"');
     ok(await p.getByTestId('save-word').count() === 0, 'frågefasen: ingen ordbok och ingen sparaknapp');
     await answerAs(user, 'vives');
@@ -115,6 +118,8 @@ const text = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
     await p.waitForSelector('[data-testid=save-word-btn][data-saved=true]');
     await p.keyboard.press('Escape');
     await p.getByRole('dialog').waitFor({ state: 'detached' });
+    // Sparade-listan hämtas en gång och cachas: två ordblad, spara och ta bort ger inte fler hämtningar av hela listan.
+    ok(state.wordGets - getsBeforeSheets === 1, `två ordblad hämtade Mina ord-listan en gång (${state.wordGets - getsBeforeSheets})`);
 
     // ================================================================ 3) Samlingar och listan
     await p.goto(base + '/samlingar');
@@ -158,9 +163,11 @@ const text = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim();
     ok(c0.lemma === 'vivir' && c0.answer === 'vive' && c0.isNew === true, `rundan har en ny mening med det sparade ordet som lucka: "${c0.before}[${c0.answer}]${c0.after}"`);
     ok(state.cards.every((c) => c.lemma === 'vivir'), 'inga andra ord i rundan');
     await answerAs(user, 'vive');
+    const getsBeforeRoundSheet = state.wordGets;
     await wordNamed(p, 'vive').click();
     await p.waitForSelector('[data-testid=save-word-btn]:not([disabled])');
     ok((await text(p.getByTestId('save-word-btn'))).startsWith('Sparat.'), 'ordbladet vet att ordet redan är sparat');
+    ok(state.wordGets === getsBeforeRoundSheet, 'Mina ord-listan hämtades inte igen när ordbladet öppnades i rundan (cache fylld av Mina ord-skärmen)');
     await p.keyboard.press('Escape');
     await p.getByRole('dialog').waitFor({ state: 'detached' });
 
