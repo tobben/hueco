@@ -14,6 +14,7 @@
 import crypto from 'node:crypto';
 import http from 'node:http';
 import { classifyError, confusableFor, ERROR_KINDS, grade, gradeDictation, isErrorKind, norm, rate, wordsOf, strip } from './grading.mjs';
+import { suggestWeek } from './week.mjs';
 
 /** Mockens "byggtid": när mocken startade (servern svarar med sin riktiga byggtid). */
 const MOCK_BUILD_TIME = new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -704,6 +705,59 @@ function errorStats(state, days) {
   return { days, total, minErrors: MIN_ERRORS, enough: true, kinds };
 }
 
+// ---------- veckorapporten (E15-07, ADR 0018) ----------
+// Som servern (WeekReportService), ur svarsloggen: veckan är måndag–söndag i processens tidszon. Det som servern räknar ur kortens historik
+// (nya ord, täckningsändring, rekord) styrs av tester via POST /__mock/game: weekNewWords, weekNewWordSamples, weekCoverageChange, weekRecord.
+const pad2 = (n) => String(n).padStart(2, '0');
+const localDay = (d) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+const WEEK_HITS = new Set(['correct', 'alternative', 'accent']);
+
+function weekReport(state, offset) {
+  const g = state.game;
+  const now = new Date();
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const dayIndex = (midnight.getDay() + 6) % 7;
+  const shift = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
+  const monday = shift(midnight, -dayIndex + 7 * offset), next = shift(monday, 7), prev = shift(monday, -7);
+  const between = (from, to) => state.reviewLog.filter((l) => { const t = Date.parse(l.reviewedAt); return t >= from.getTime() && t < to.getTime(); });
+  const rows = between(monday, next), prevRows = between(prev, monday);
+  const accuracy = (r) => (r.length >= 5 ? Math.round((100 * r.filter((l) => WEEK_HITS.has(l.verdict)).length) / r.length) : null);
+
+  const playedSet = new Set(state.reviewLog.map((l) => localDay(new Date(l.reviewedAt))));
+  const todayIso = localDay(now);
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const date = localDay(shift(monday, i));
+    const played = playedSet.has(date);
+    return { date, played, saved: !played && (g.shields.savedDays ?? []).includes(date), future: date > todayIso };
+  });
+  const playedDays = days.filter((d) => d.played).length;
+  const inProgress = offset === 0;
+
+  let run = 0;
+  for (let d = shift(monday, 6); playedSet.has(localDay(d)); d = shift(d, -1)) run++;
+  const streakEnd = inProgress ? g.streak : run;
+
+  const sunday = localDay(shift(monday, 6)), mondayIso = localDay(monday);
+  const earned = achievements(state).items.filter((a) => a.earned && a.earnedOn && a.earnedOn >= mondayIso && a.earnedOn <= sunday)
+    .map((a) => ({ id: a.id, name: a.name, description: a.description, earnedOn: a.earnedOn }));
+
+  const grammar = inProgress ? weakPoints(state)[0] ?? null : null;
+  const errs = inProgress ? errorStats(state, 30) : null;
+  const top = errs?.enough ? errs.kinds[0] : null;
+  const weakError = top ? { kind: top.kind, name: top.name, count: top.count, sharePct: top.sharePct, total: errs.total } : null;
+  const learned = g.learned + state.cards.size;
+
+  return {
+    weekStart: mondayIso, weekEnd: sunday, offset, inProgress, hasData: rows.length > 0, days, playedDays, goalDays: state.settings.weeklyDays,
+    answers: rows.length, prevAnswers: prevRows.length, accuracyPct: accuracy(rows), prevAccuracyPct: accuracy(prevRows),
+    newWords: inProgress ? g.weekNewWords ?? 0 : 0, newWordSamples: inProgress ? (g.weekNewWordSamples ?? []).slice(0, 8) : [],
+    coverageChangePp: inProgress ? g.weekCoverageChange ?? 0 : 0, coveragePct: inProgress ? coverage(learned).pct : null,
+    streakEnd, bestStreak: Math.max(g.streak, streakEnd), newRecord: inProgress && !!g.weekRecord,
+    achievements: earned, weakGrammar: grammar, weakError,
+    suggestion: inProgress ? suggestWeek(dayIndex, days[dayIndex].played, playedDays, state.settings.weeklyDays, grammar, weakError) : null
+  };
+}
+
 // 1 s sinuston som WAV, så ljudspelaren går att testa.
 function wav(seed) {
   const rate = 16000, n = rate, buf = Buffer.alloc(44 + n * 2);
@@ -1164,6 +1218,11 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/stats/grammar') return send(200, weakPoints(st));
+  if (req.method === 'GET' && p === '/stats/week') {
+    const o = url.searchParams.get('offset');
+    if (o !== null && o !== '0' && o !== '-1' && o !== '-2') return send(400, { error: 'offset måste vara 0, -1 eller -2.' });
+    return send(200, weekReport(st, Number(o ?? 0)));
+  }
   if (req.method === 'GET' && p === '/stats/errors') {
     const d = url.searchParams.get('days');
     if (d !== null && d !== '30' && d !== '90') return send(400, { error: 'days måste vara 30 eller 90.' });

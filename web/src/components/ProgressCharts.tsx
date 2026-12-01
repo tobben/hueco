@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { thousands } from '../lib/format';
 import { barChart, GEOMETRY, hasProgress, learnedAria, learnedChange, lineChart, pointsAria, signed, tableRows, weekLabel, type Week } from '../lib/progress';
 
@@ -95,6 +96,8 @@ export function ProgressCharts({ weeks }: { weeks: Week[] }) {
         Äldre veckor räknas ut ur din svarshistorik, så de är en rekonstruktion och inte ett sparat facit. Ord du markerat som &quot;kan redan&quot; räknas från ungefär den vecka du markerade dem.
         En veckas poäng är summan av poängen för svaren den veckan (måndag till söndag, din tidszon).
       </div>
+
+      <Link to="/vecka" className="btn-ghost" data-testid="week-link">Så gick din vecka</Link>
     </div>
   );
 }

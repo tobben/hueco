@@ -179,6 +179,74 @@ public record ErrorKindDto(string Kind, string Name, string Description, int Cou
 /// <summary>Meningen med luckan (<paramref name="Before"/> + lucka + <paramref name="After"/>), det användaren skrev och facit.</summary>
 public record ErrorExampleDto(string Before, string Given, string Expected, string After);
 
+/// <summary>
+/// Veckorapporten (E15-07, ADR 0018): en vänlig sammanfattning av en vecka, måndag–söndag i användarens tidszon. Allt är härlett ur svarsloggen och korten
+/// (ingen egen tabell) och gäller bara den inloggade användaren. <paramref name="Offset"/> 0 = pågående vecka, -1 = förra, -2 = förra-förra.
+/// </summary>
+/// <param name="WeekStart">Måndagen (lokalt datum, yyyy-MM-dd).</param>
+/// <param name="WeekEnd">Söndagen (lokalt datum).</param>
+/// <param name="InProgress">Veckan pågår (offset 0): siffrorna är hittills och förslaget gäller resten av veckan eller nästa.</param>
+/// <param name="HasData">Minst ett svar i veckan. Annars visar klienten tomt läge (förslaget finns kvar för pågående vecka).</param>
+/// <param name="Days">Veckans sju dagar, måndag först.</param>
+/// <param name="PlayedDays">Dagar med minst ett svar (räddade dagar räknas inte).</param>
+/// <param name="GoalDays">Veckomålet ur inställningarna (1–7).</param>
+/// <param name="Answers">Antal svar i veckan.</param>
+/// <param name="PrevAnswers">Antal svar veckan före (jämförelsen).</param>
+/// <param name="AccuracyPct">Andel rätta svar (rätt, godtaget alternativ, saknad accent) i veckan. Null under <see cref="Cloze.Api.Services.WeekReportService.MinAnswersForAccuracy"/> svar.</param>
+/// <param name="PrevAccuracyPct">Samma för veckan före. Null under gränsen.</param>
+/// <param name="NewWords">Antal lemman som blev inlärda (stabilitet minst 60 dagar) i veckan och inte var det vid föregående veckas slut.</param>
+/// <param name="NewWordSamples">Upp till åtta av dem, i alfabetisk ordning.</param>
+/// <param name="CoverageChangePp">Ändring av täckningen i procentenheter av vanlig text (ADR 0012), två decimaler; null om kursen saknar frekvensdata.</param>
+/// <param name="CoveragePct">Täckningen nu. Bara för pågående vecka (annars null: det finns ingen täckningshistorik).</param>
+/// <param name="StreakEnd">Streaken vid veckans slut (för pågående vecka: nu).</param>
+/// <param name="BestStreak">Längsta streak i historiken (inom horisonten, ADR 0010).</param>
+/// <param name="NewRecord">Den längsta streaken nåddes den här veckan (och är minst tre dagar).</param>
+/// <param name="Achievements">Prestationer som tjänades i veckan.</param>
+/// <param name="WeakGrammar">Svagaste grammatikpunkten just nu (som <c>/stats/grammar</c>). Bara för pågående vecka.</param>
+/// <param name="WeakError">Vanligaste felklassen just nu (som <c>/stats/errors</c>, 30 dagar). Bara för pågående vecka och när det finns nog med fel.</param>
+/// <param name="Suggestion">Ett litet förslag. Bara för pågående vecka.</param>
+public record WeekReportDto(
+    string WeekStart,
+    string WeekEnd,
+    int Offset,
+    bool InProgress,
+    bool HasData,
+    IReadOnlyList<WeekDayDto> Days,
+    int PlayedDays,
+    int GoalDays,
+    int Answers,
+    int PrevAnswers,
+    int? AccuracyPct,
+    int? PrevAccuracyPct,
+    int NewWords,
+    IReadOnlyList<string> NewWordSamples,
+    double? CoverageChangePp,
+    double? CoveragePct,
+    int StreakEnd,
+    int BestStreak,
+    bool NewRecord,
+    IReadOnlyList<WeekAchievementDto> Achievements,
+    WeakPointDto? WeakGrammar,
+    WeekErrorDto? WeakError,
+    WeekSuggestionDto? Suggestion);
+
+/// <param name="Saved">Räddad av ett streakskydd (inte spelad).</param>
+/// <param name="Future">Dagen har inte kommit än.</param>
+public record WeekDayDto(string Date, bool Played, bool Saved, bool Future);
+
+/// <param name="EarnedOn">Datum om det går att härleda; ordtrösklarna (<c>words-*</c>) har inget och är null.</param>
+public record WeekAchievementDto(string Id, string Name, string Description, string? EarnedOn);
+
+/// <summary>Vanligaste felklassen: <paramref name="Total"/> klassificerade fel de senaste 30 dagarna, varav <paramref name="Count"/> (<paramref name="SharePct"/> %) av klassen.</summary>
+public record WeekErrorDto(string Kind, string Name, int Count, int SharePct, int Total);
+
+/// <param name="Kind"><c>finish-week</c>, <c>days</c>, <c>grammar</c>, <c>errors</c> eller <c>keep</c>.</param>
+/// <param name="Text">Förslaget som mening på svenska.</param>
+/// <param name="Days">Antal dagar (för <c>finish-week</c> och <c>days</c>), annars null.</param>
+/// <param name="Collection">Samlingen att träna (<c>grammar</c>), annars null.</param>
+/// <param name="ErrorKind">Felklassen att träna (<c>errors</c>), annars null.</param>
+public record WeekSuggestionDto(string Kind, string Text, int? Days, string? Collection, string? ErrorKind);
+
 public record SettingsDto(
     int NewPerDay,
     int MaxReviewsPerDay,

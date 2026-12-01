@@ -100,5 +100,27 @@ public sealed class CoverageService(IServiceScopeFactory scopes, TimeProvider cl
         return new CoverageDto(pct, agg?.N ?? 0, curve.Cumulative.Length, goals, points);
     }
 
+    /// <summary>
+    /// Täckningens ändring i procentenheter när lemmana i <paramref name="gained"/> blev inlärda och de i <paramref name="lost"/> slutade vara det
+    /// (veckorapporten, ADR 0018). Räknas bara på de lemman som ändrats: täljaren är en summa, så ändringen är summan av deras
+    /// <c>FrequencyCount</c> (bara topp <see cref="LemmaFrequency.MaxRank"/>, som i <see cref="GetAsync"/>) delat med samma nämnare. Två decimaler.
+    /// Null om kursen saknar frekvensdata.
+    /// </summary>
+    public async Task<double?> ChangeAsync(ClozeDb db, int courseId, IReadOnlyCollection<string> gained, IReadOnlyCollection<string> lost, CancellationToken ct)
+    {
+        var curve = await LoadAsync(courseId, ct);
+        if (curve.Total <= 0) return null;
+        var lemmas = gained.Concat(lost).Distinct().ToList();
+        if (lemmas.Count == 0) return 0;
+        // Alla former av ett lemma har samma antal (se GetAsync), så ett värde per lemma räcker.
+        var rows = await db.Words.AsNoTracking()
+            .Where(w => w.CourseId == courseId && lemmas.Contains(w.Lemma) && w.FrequencyRank >= 1 && w.FrequencyRank <= LemmaFrequency.MaxRank)
+            .Select(w => new { w.Lemma, w.FrequencyCount })
+            .ToListAsync(ct);
+        var counts = rows.GroupBy(r => r.Lemma).ToDictionary(g => g.Key, g => g.Max(r => r.FrequencyCount));
+        var delta = gained.Sum(l => counts.GetValueOrDefault(l)) - lost.Sum(l => counts.GetValueOrDefault(l));
+        return Math.Round(100.0 * delta / curve.Total, 2, MidpointRounding.AwayFromZero);
+    }
+
     private static double Percent(long part, long total) => total <= 0 ? 0 : Math.Round(100.0 * part / total, 1, MidpointRounding.AwayFromZero);
 }

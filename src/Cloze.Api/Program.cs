@@ -110,6 +110,7 @@ builder.Services.AddScoped<ReviewService>();
 builder.Services.AddScoped<StatsService>();
 builder.Services.AddScoped<ErrorStatsService>();
 builder.Services.AddScoped<AchievementService>();
+builder.Services.AddScoped<WeekReportService>();
 builder.Services.AddScoped<AnkiExportService>();
 
 // E-post: "log" bara för utveckling (länkarna är hemligheter), "smtp" på riktigt. Produktion kräver ett uttryckligt val.

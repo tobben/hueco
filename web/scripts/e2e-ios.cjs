@@ -103,7 +103,7 @@ let uid = 0;
     ok(metas.length === 2 && metas.every((m) => m.endsWith('=' + want)), `valt ${theme} tema: theme-color i båda metataggarna är ${want} (${metas.join(' ')})`);
 
     const screens = [
-      ['Hem', '/', 'text=Starta runda'], ['Samlingar', '/samlingar', 'h1'], ['Statistik', '/statistik', 'h1'], ['Inställningar', '/installningar', 'h1'],
+      ['Hem', '/', 'text=Starta runda'], ['Samlingar', '/samlingar', 'h1'], ['Statistik', '/statistik', 'h1'], ['Vecka', '/vecka', 'h1'], ['Inställningar', '/installningar', 'h1'],
       ['Skriv', '/runda/type', '#answer'], ['Flerval', '/runda/choice', '.option'], ['Lyssna', '/runda/listen', '#heard'], ['Översätt', '/runda/translate', '#answer'], ['Diktamen', '/runda/dictate', '#dictation']
     ];
     for (const [name, url, sel] of screens) {

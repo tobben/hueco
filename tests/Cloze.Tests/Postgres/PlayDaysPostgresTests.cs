@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Text.Json;
 using Cloze.Api.Services;
+using Cloze.Core.Fsrs;
 using Cloze.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -88,5 +89,46 @@ public class PlayDaysPostgresTests
         var ach = await (await http.GetAsync("/api/v1/me/achievements")).Content.ReadFromJsonAsync<JsonElement>();
         Assert.Contains(ach.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetString() == "shield-used" && i.GetProperty("earned").GetBoolean());
         Assert.Contains(ach.GetProperty("items").EnumerateArray(), i => i.GetProperty("id").GetString() == "first-translate" && i.GetProperty("earned").GetBoolean());
+    }
+
+    /// <summary>Veckorapporten (ADR 0018) på riktig Postgres: grupperingen på dom, <c>AT TIME ZONE</c>, lemma-mängder och täckningsändringen översätts och ger samma svar som på SQLite.</summary>
+    [SkippableFact]
+    public async Task The_week_report_works_end_to_end_on_postgres_across_the_week_boundary_in_a_time_zone()
+    {
+        Skip.If(PgDatabase.Admin is null, "HUECO_TEST_PG är inte satt");
+        using var pg = new PgDatabase();
+        var clock = new Cloze.Tests.Api.FakeClock(new DateTimeOffset(2026, 11, 29, 20, 0, 0, TimeSpan.Zero));
+        using var f = new PgApiFactory(pg.ConnectionString, s =>
+        {
+            s.RemoveAll<TimeProvider>();
+            s.AddSingleton<TimeProvider>(clock);
+        });
+        f.Seed(db =>
+        {
+            Cloze.Tests.Api.Seed.Clozes(db, 4);
+            foreach (var w in db.Words.Local) { w.FrequencyRank = w.Id; w.FrequencyCount = 100 / w.Id; }
+            for (var i = 1; i <= 4; i++) db.LemmaFrequencies.Add(new LemmaFrequency { Lemma = $"lemma{i}", Rank = i, Count = 100 / i });
+        });
+        var (http, auth) = await f.RegisterAsync("w@example.se");
+        var now = clock.Now.UtcDateTime;
+        f.Seed(db =>
+        {
+            // Söndag 22 nov 22:59 UTC = 23:59 i Stockholm (förra veckan), 23:00 UTC = måndag 00:00 (den här). Plus tre dagar i veckan och ett fel.
+            foreach (var (at, verdict, kind) in new (DateTime, string, string?)[]
+            {
+                (new DateTime(2026, 11, 22, 22, 59, 0, DateTimeKind.Utc), "correct", null), (new DateTime(2026, 11, 22, 23, 0, 0, DateTimeKind.Utc), "wrong", "wrong"),
+                (new DateTime(2026, 11, 25, 12, 0, 0, DateTimeKind.Utc), "correct", null), (new DateTime(2026, 11, 27, 12, 0, 0, DateTimeKind.Utc), "accent", "accent"), (new DateTime(2026, 11, 29, 12, 0, 0, DateTimeKind.Utc), "almost", "typo"),
+            })
+                db.ReviewLogs.Add(new ReviewLog { UserId = auth.User.Id, CourseId = 1, ClozeId = 1, Mode = "type", Rating = 3, Verdict = verdict, ErrorKind = kind, Answer = kind is null ? null : "x", ReviewedAt = at, Points = verdict == "correct" ? 4 : 0, ClientId = $"w{at:ddHHmm}" });
+            db.Cards.Add(new Card { UserId = auth.User.Id, ClozeId = 1, State = CardState.Review, Stability = 90, Difficulty = 4, Due = now.AddDays(30), LastReview = now.AddDays(-30), Reps = 5 });
+            db.Cards.Add(new Card { UserId = auth.User.Id, ClozeId = 2, State = CardState.Review, Stability = 90, Difficulty = 4, Due = now.AddDays(30), LastReview = now.AddDays(-3), Reps = 5 });
+        });
+
+        var w = await (await http.GetAsync("/api/v1/stats/week")).Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal((4, 1, 4), (w.GetProperty("answers").GetInt32(), w.GetProperty("prevAnswers").GetInt32(), w.GetProperty("playedDays").GetInt32()));
+        Assert.Equal([true, false, true, false, true, false, true], w.GetProperty("days").EnumerateArray().Select(d => d.GetProperty("played").GetBoolean()));
+        Assert.Equal(1, w.GetProperty("newWords").GetInt32());
+        Assert.Equal("lemma2", w.GetProperty("newWordSamples")[0].GetString());
+        Assert.Equal(24.04, w.GetProperty("coverageChangePp").GetDouble());          // lemma2: 50 av 208 (100 + 50 + 33 + 25)
     }
 }

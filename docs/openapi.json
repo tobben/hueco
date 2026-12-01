@@ -1864,6 +1864,43 @@
         },
         "type": "object"
       },
+      "WeekAchievementDto": {
+        "additionalProperties": false,
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "earnedOn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WeekDayDto": {
+        "additionalProperties": false,
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "future": {
+            "type": "boolean"
+          },
+          "played": {
+            "type": "boolean"
+          },
+          "saved": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "WeekDto": {
         "additionalProperties": false,
         "properties": {
@@ -1876,6 +1913,170 @@
             "type": "integer"
           },
           "weekStart": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WeekErrorDto": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sharePct": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "WeekReportDto": {
+        "additionalProperties": false,
+        "properties": {
+          "accuracyPct": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "achievements": {
+            "items": {
+              "$ref": "#/components/schemas/WeekAchievementDto"
+            },
+            "type": "array"
+          },
+          "answers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "bestStreak": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "coverageChangePp": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "coveragePct": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/WeekDayDto"
+            },
+            "type": "array"
+          },
+          "goalDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "hasData": {
+            "type": "boolean"
+          },
+          "inProgress": {
+            "type": "boolean"
+          },
+          "newRecord": {
+            "type": "boolean"
+          },
+          "newWordSamples": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "newWords": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "offset": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "playedDays": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "prevAccuracyPct": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "prevAnswers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "streakEnd": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "suggestion": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeekSuggestionDto"
+              }
+            ],
+            "nullable": true
+          },
+          "weakError": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeekErrorDto"
+              }
+            ],
+            "nullable": true
+          },
+          "weakGrammar": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WeakPointDto"
+              }
+            ],
+            "nullable": true
+          },
+          "weekEnd": {
+            "type": "string"
+          },
+          "weekStart": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "WeekSuggestionDto": {
+        "additionalProperties": false,
+        "properties": {
+          "collection": {
+            "nullable": true,
+            "type": "string"
+          },
+          "days": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "errorKind": {
+            "nullable": true,
+            "type": "string"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "text": {
             "type": "string"
           }
         },
@@ -4194,6 +4395,63 @@
               }
             },
             "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Statistik"
+        ]
+      }
+    },
+    "/api/v1/stats/week": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WeekReportDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {

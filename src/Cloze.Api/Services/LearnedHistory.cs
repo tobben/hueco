@@ -44,6 +44,42 @@ public static class LearnedHistory
         IEnumerable<LearnedLog> logs,
         FsrsScheduler scheduler)
     {
+        var perLemma = Reconstruct(weekCount, bucketOf, touchedCards, logs, scheduler);
+        var result = new int[weekCount];
+        for (var w = 0; w < weekCount; w++)
+            result[w] = baselineLemmas.Count + perLemma.Count(kv => kv.Value[w] && !baselineLemmas.Contains(kv.Key));
+        return result;
+    }
+
+    /// <summary>
+    /// Samma rekonstruktion som <see cref="CountPerWeek"/>, men de inlärda lemmana själva (veckorapporten behöver veta <i>vilka</i>, inte bara hur många).
+    /// <c>result[w]</c> är mängden lemman som var inlärda i slutet av vecka w; <c>result[w].Count</c> är lika med <see cref="CountPerWeek"/> för w.
+    /// </summary>
+    public static HashSet<string>[] LemmasPerWeek(
+        int weekCount,
+        Func<DateTime, int> bucketOf,
+        ISet<string> baselineLemmas,
+        IReadOnlyCollection<LearnedCard> touchedCards,
+        IEnumerable<LearnedLog> logs,
+        FsrsScheduler scheduler)
+    {
+        var perLemma = Reconstruct(weekCount, bucketOf, touchedCards, logs, scheduler);
+        var result = new HashSet<string>[weekCount];
+        for (var w = 0; w < weekCount; w++)
+        {
+            result[w] = new HashSet<string>(baselineLemmas);
+            foreach (var kv in perLemma) if (kv.Value[w]) result[w].Add(kv.Key);
+        }
+        return result;
+    }
+
+    private static Dictionary<string, bool[]> Reconstruct(
+        int weekCount,
+        Func<DateTime, int> bucketOf,
+        IReadOnlyCollection<LearnedCard> touchedCards,
+        IEnumerable<LearnedLog> logs,
+        FsrsScheduler scheduler)
+    {
         var logsByCard = logs.GroupBy(l => l.ClozeId).ToDictionary(g => g.Key, g => g.OrderBy(l => l.Id).ToList());
         var perLemma = new Dictionary<string, bool[]>();
 
@@ -61,11 +97,7 @@ public static class LearnedHistory
                 sum[w] |= w == weekCount - 1 ? IsLearned(card.State, card.Stability) : current;
             }
         }
-
-        var result = new int[weekCount];
-        for (var w = 0; w < weekCount; w++)
-            result[w] = baselineLemmas.Count + perLemma.Count(kv => kv.Value[w] && !baselineLemmas.Contains(kv.Key));
-        return result;
+        return perLemma;
     }
 
     private static (bool Initial, List<Change> Changes) Timeline(LearnedCard card, List<LearnedLog> logs, Func<DateTime, int> bucketOf, FsrsScheduler scheduler)

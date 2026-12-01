@@ -14,6 +14,7 @@ import { Placement } from './screens/Placement';
 import { Round } from './screens/Round';
 import { Settings } from './screens/Settings';
 import { Stats } from './screens/Stats';
+import { Week } from './screens/Week';
 import { AboutPage } from './screens/AboutPage';
 import { useAuth } from './lib/auth';
 import { flushQueue } from './lib/queue';
@@ -55,6 +56,7 @@ export function App() {
         <Route path="/samlingar" element={guard(<Collections />)} />
         <Route path="/mina-ord" element={guard(<MyWords />)} />
         <Route path="/statistik" element={guard(<Stats />)} />
+        <Route path="/vecka" element={guard(<Week />)} />
         <Route path="/runda/:mode" element={guard(<Round />)} />
         <Route path="/admin/rapporter" element={guard(<AdminReports />)} />
         <Route path="/placering" element={guard(<Placement />)} />
