@@ -51,7 +51,8 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/6
     const attrs = await p.evaluate(() => ({ email: document.getElementById('email').getAttribute('inputmode'), ek: document.getElementById('email').getAttribute('enterkeyhint'), ac: document.getElementById('password').getAttribute('autocomplete'), fs: parseFloat(getComputedStyle(document.getElementById('email')).fontSize), h: document.getElementById('email').getBoundingClientRect().height }));
     ok(attrs.email === 'email' && attrs.ek === 'next' && attrs.ac === 'current-password' && attrs.fs >= 16 && attrs.h >= 44, `${label} px: rätt tangentbord, enterkeyhint, autocomplete, 16 px-fält (${attrs.fs} px, ${Math.round(attrs.h)} px högt)`);
     const toggle = p.getByRole('button', { name: 'Visa', exact: true });
-    ok((await toggle.boundingBox()).height >= 44, `${label} px: Visa-knappen är minst 44 px`);
+    // Layoutmått: boundingBox skalas av pågående övergångar (sidans uppfade) och kan ge 43,x mitt i rörelsen.
+    ok(await toggle.evaluate((e) => e.offsetHeight) >= 44, `${label} px: Visa-knappen är minst 44 px`);
     await p.locator('#password').fill('hemligt-ord');
     await toggle.click();
     ok(await p.locator('#password').getAttribute('type') === 'text' && await p.getByRole('button', { name: 'Dölj', exact: true }).getAttribute('aria-pressed') === 'true', `${label} px: Visa visar lösenordet (aria-pressed)`);
