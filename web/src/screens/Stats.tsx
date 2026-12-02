@@ -128,7 +128,7 @@ export function Stats() {
           {/* 4. Framsteg över tid. */}
           <ProgressCharts weeks={s.perWeek} />
 
-          <section className="card st-section" aria-labelledby="reps-h">
+          <section className="card st-section st-reps" aria-labelledby="reps-h">
             <div className="st-head">
               <h2 className="sec-title" id="reps-h">Repetitioner per dag</h2>
               <div className="muted st-count">30 dagar</div>
@@ -145,12 +145,11 @@ export function Stats() {
             <p className="st-small" data-testid="reps-summary">
               <b>{thousands(total30)}</b> repetitioner på <b>{active30}</b> av 30 dagar. Idag: <b>{todayCount}</b>.
             </p>
+            <div className="tiles two st-tiles" data-testid="stat-tiles">
+              <div className="tile" data-testid="stat-retention"><b>{s.retentionPct == null ? '–' : `${s.retentionPct} %`}</b><span>minns (mål {s.targetRetentionPct} %)</span></div>
+              <div className="tile" data-testid="stat-tomorrow"><b>{thousands(s.tomorrow.due)}</b><span>kort i morgon, {s.tomorrow.new} nya</span></div>
+            </div>
           </section>
-
-          <div className="tiles two st-tiles" data-testid="stat-tiles">
-            <div className="tile" data-testid="stat-retention"><b>{s.retentionPct == null ? '–' : `${s.retentionPct} %`}</b><span>minns (mål {s.targetRetentionPct} %)</span></div>
-            <div className="tile" data-testid="stat-tomorrow"><b>{thousands(s.tomorrow.due)}</b><span>kort i morgon, {s.tomorrow.new} nya</span></div>
-          </div>
 
           {/* 5. Prestationer. */}
           {ach && <AchievementsGrid ach={ach} />}
@@ -161,7 +160,7 @@ export function Stats() {
           <HowWeCount testid="how-we-count" errors />
 
           {s.hardest.length > 0 && (
-            <section className="card flat st-section" aria-labelledby="hard-h">
+            <section className="card flat st-section st-hardest" aria-labelledby="hard-h">
               <h2 className="sec-title" id="hard-h">Svårast just nu</h2>
               <div className="chips">{s.hardest.map((h) => <span className="chip" lang="es" key={h}>{h}</span>)}</div>
             </section>

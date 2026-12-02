@@ -152,3 +152,28 @@
   .st-errs .err-top { flex-wrap: wrap; }
   .st-flame b { font-size: 1.7647rem; }
 }
+
+/* ==========================================================================
+   Varv 5A: kompakta "Så räknar vi", diagram som inte skalar typen, jämna kort (rutnätet ligger i wide.css).
+   ========================================================================== */
+/* "Så räknar vi" (Statistik, Vecka): en kompakt rad med pil, inte ett tomt fält. Stängd har den innehållets bredd på bred skärm. */
+.st-page .wk-how > summary, .wk2-page .wk-how > summary { justify-content: space-between; gap: 0.75rem; list-style: none; cursor: pointer; }
+.st-page .wk-how > summary::-webkit-details-marker, .wk2-page .wk-how > summary::-webkit-details-marker { display: none; }
+.st-page .wk-how > summary::after, .wk2-page .wk-how > summary::after { content: ''; flex: none; width: 8px; height: 8px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); margin: -3px 2px 0 0; transition: transform var(--d-base) var(--ease-out); }
+.st-page .wk-how[open] > summary::after, .wk2-page .wk-how[open] > summary::after { transform: rotate(-135deg); margin-top: 3px; }
+.st-page .wk-how > summary:focus-visible, .wk2-page .wk-how > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: var(--r-md); }
+
+/* Diagram: SVG-typen (11 enheter i en 320 bred viewBox) får aldrig växa över ca 1,4 gånger. */
+.st-page .chart { max-width: 28rem; margin-inline: auto; }
+.st-page .st-charts > div { margin-inline: auto; width: 100%; max-width: 28rem; }
+.st-page .st-more-body .chart { margin-inline: 0; }
+
+/* Mobil: kortare statistik utan att tappa information. Repetitionsrutorna ligger i repetitionskortet, prestationsrutorna är lägre. */
+.st-reps .st-tiles { margin-top: 2px; }
+.st-reps .st-tiles .tile { background: var(--surface-2); box-shadow: none; }
+@media (max-width: 599px) {
+  .st-page { gap: 12px; }
+  .st-page .st-hero { padding-bottom: 2px; }
+  .ach-tile { min-height: 84px; padding-top: 6px; gap: 4px; }
+  .st-page .st-weak > li, .st-page .st-errs > li { padding-block: 8px; }
+}

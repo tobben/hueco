@@ -107,11 +107,15 @@ export function Login() {
   const alert = (msg: string, id?: string) => <div className="notice" id={id} role="alert"><Icon name="alert" /><span>{msg}</span></div>;
   return (
     <div className="app">
-      <main className="page tall auth auth-page">
-        <div className="auth-brand"><Wordmark animate /></div>
-        <div className="card hero auth-hero">
-          <GapSentence before="Yo " word="hablo" after=" español." translation="Jag talar spanska." />
+      <main className="page tall auth auth-page auth-split">
+        <div className="auth-aside">
+          <div className="auth-brand"><Wordmark animate /></div>
+          <div className="card hero auth-hero">
+            <GapSentence before="Yo " word="hablo" after=" español." translation="Jag talar spanska." />
+          </div>
+          <p className="auth-tagline serif">Lär dig spanska en lucka i taget.</p>
         </div>
+        <div className="auth-panel">
         <div className="auth-head">
           <h1 className="auth-title">{register ? 'Skapa konto' : 'Välkommen tillbaka'}</h1>
           <p className="auth-sub">{register ? 'Dina framsteg sparas på kontot och följer med mellan enheter.' : 'Logga in för att fortsätta träna.'}</p>
@@ -165,6 +169,7 @@ export function Login() {
         <div className="auth-links">
           {!register && <Link className="auth-link" to="/glomt-losenord">Glömt lösenord?</Link>}
           <Link className="auth-link quiet" to="/om">Om Hueco och källor</Link>
+        </div>
         </div>
       </main>
     </div>
