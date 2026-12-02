@@ -209,7 +209,7 @@ const ctl = (b, port = MOCK) => fetch(`http://127.0.0.1:${port}/__mock/support`,
     {
       const hem = (p) => visit(p, '/', '[data-testid=smart-start]');
       const nudge = (p) => p.getByTestId('support-nudge');
-      const tops = (p) => p.evaluate(() => ({ smart: Math.round(document.querySelector('[data-testid=smart-start]').getBoundingClientRect().top), own: Math.round(document.querySelector('.own-card').getBoundingClientRect().top), words: Math.round(document.querySelector('.words-card').getBoundingClientRect().top), coll: Math.round(document.querySelector('.coll-section').getBoundingClientRect().top) }));
+      const tops = (p) => p.evaluate(() => ({ smart: Math.round(document.querySelector('[data-testid=smart-start]').getBoundingClientRect().top), own: Math.round(document.querySelector('.own-card').getBoundingClientRect().top), words: Math.round(document.querySelector('.words-card').getBoundingClientRect().top), coll: Math.round(document.querySelector('[data-testid=placement-row], [data-testid=placement-card]').getBoundingClientRect().top) }));
       const homeMetrics = (p) => p.evaluate(() => ({ sh: document.documentElement.scrollHeight, vh: innerHeight, cls: Math.round(window.__cls * 1000) / 1000 }));
       const addCls = (ctx) => ctx.addInitScript(() => { window.__cls = 0; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true }); } catch { /* inget stöd */ } });
 
@@ -247,8 +247,8 @@ const ctl = (b, port = MOCK) => fetch(`http://127.0.0.1:${port}/__mock/support`,
       const onTops = await tops(p);
       const onM = await homeMetrics(p);
       ok(JSON.stringify(baseTops) === JSON.stringify(onTops), `Hem: raden flyttar inget ovanför (${JSON.stringify(baseTops)} mot ${JSON.stringify(onTops)})`);
-      const geo = await p.evaluate(() => { const r = document.querySelector('[data-testid=support-nudge]').getBoundingClientRect(); const c = document.querySelector('.coll-section').getBoundingClientRect(); const nav = document.querySelector('nav.nav').getBoundingClientRect(); return { top: Math.round(r.top + scrollY), collBottom: Math.round(c.bottom + scrollY), h: document.querySelector('[data-testid=support-nudge]').offsetHeight, navTop: Math.round(nav.top) }; });
-      ok(geo.top >= geo.collBottom, `Hem: raden ligger under allt befintligt innehåll (rad ${geo.top} px, samlingar slutar ${geo.collBottom} px)`);
+      const geo = await p.evaluate(() => { const r = document.querySelector('[data-testid=support-nudge]').getBoundingClientRect(); const c = document.querySelector('[data-testid=placement-row], [data-testid=placement-card]').getBoundingClientRect(); const nav = document.querySelector('nav.nav').getBoundingClientRect(); return { top: Math.round(r.top + scrollY), collBottom: Math.round(c.bottom + scrollY), h: document.querySelector('[data-testid=support-nudge]').offsetHeight, navTop: Math.round(nav.top) }; });
+      ok(geo.top >= geo.collBottom, `Hem: raden ligger under allt befintligt innehåll (rad ${geo.top} px, nivåraden slutar ${geo.collBottom} px)`);
       console.log(`INFO Hem 390x844: ${baseM.sh} px (${(baseM.sh / baseM.vh).toFixed(2)} skärmhöjder) utan raden, ${onM.sh} px (${(onM.sh / onM.vh).toFixed(2)}) med raden; radens höjd ${geo.h} px; CLS ${baseM.cls} utan, ${onM.cls} med (laddad om, två sidladdningar)`);
       ok(onM.sh / onM.vh <= 2.5, `Hem med raden är högst 2,5 skärmhöjder (${(onM.sh / onM.vh).toFixed(2)})`);
       ok(onM.cls <= 0.1 && onM.cls <= baseM.cls + 0.001, `Hem: raden ger inget layoutsprång (CLS ${onM.cls}, utan raden ${baseM.cls})`);

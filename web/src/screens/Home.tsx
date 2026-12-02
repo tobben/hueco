@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Arrow, Chevron, Gear, Shield } from '../components/Icons';
-import { Button, Card, Icon, ListRow, Sheet, Wordmark, type IconName } from '../ui';
+import { Button, Card, Icon, ListRow, ProgressRing, Sheet, Wordmark, type IconName } from '../ui';
 import { GapSentence, IllusStairs } from '../components/Illustrations';
 import { haptics, kv } from '../platform';
 import { GameStrip } from '../components/GameStrip';
@@ -37,8 +37,8 @@ const MODES: { id: Mode; label: string; icon: IconName; help: string }[] = [
   { id: 'translate', label: 'Översätt', icon: 'language', help: 'Översätt en engelsk mening till spanska.' }
 ];
 
-/** Så många samlingar visas direkt på Hem (plus den valda); resten nås via "Alla samlingar" på Samlingar. Håller Hem kort. */
-const HOME_COLLECTIONS = 3;
+/** Så många samlingar visas i arket "Fler val" (plus den valda); resten nås via "Visa alla" på Samlingar. */
+const HOME_COLLECTIONS = 4;
 
 /** Hemmets övre rad: logotyp, streak (när den finns) och inställningar. */
 function TopRow({ streak, ph }: { streak?: number; ph?: boolean }) {  // streak visas här bara när hjältekortets spelrad inte gör det (liten skärm, inga poäng än)
@@ -76,8 +76,8 @@ function PlacementCard({ intro }: { intro?: boolean }) {
     <Link to="/placering" className="card placement-card intro" data-testid="placement-card">
       <IllusStairs />
       <h2 className="sec-title">Kan du redan lite spanska?</h2>
-      <div className="muted placement-intro-t">Gör ett kort test (under 5 minuter) så börjar du på rätt nivå och slipper ord du redan kan. Du kan också göra det senare.</div>
-      <span className="btn-text placement-intro-b">Hitta min nivå <Arrow /></span>
+      <div className="muted placement-intro-t">Ett kort test, under 5 minuter.</div>
+      <span className="placement-intro-b" aria-hidden="true"><Chevron /></span>
     </Link>
   );
 }
@@ -102,6 +102,45 @@ function OwnHelp({ modes, onClose }: { modes: typeof MODES; onClose: () => void 
   );
 }
 
+/** "Fler val": samling (med framsteg), svåra ord och vägen till alla samlingar. Samlar det som förut var ett eget avsnitt på Hem i ett ark. */
+function OwnMore({ cols, shown, hidden, active, hasHard, onPick, onHard, onClose }: {
+  cols: CollectionInfo[]; shown: CollectionInfo[]; hidden: number; active: string | null; hasHard: boolean;
+  onPick: (slug: string | null) => void; onHard: () => void; onClose: () => void;
+}) {
+  return (
+    <Sheet onClose={onClose} labelledBy="own-more-h" testId="own-more-sheet" className="sheet-own">
+      {(close) => (
+        <>
+          <div className="sheet-head">
+            <h2 id="own-more-h" className="own-help-h">Fler val</h2>
+            <button type="button" className="icon-btn plain" onClick={close} aria-label="Stäng"><Icon name="close" /></button>
+          </div>
+          <div className="own-more-list" role="group" aria-label="Samling att öva på">
+            <button type="button" className="coll-row" data-testid="coll-all" aria-pressed={active === null} onClick={() => { haptics.selection(); onPick(null); close(); }}>
+              <span className="coll-row-top"><span className="coll-row-n">Alla samlingar</span><span className="coll-row-p muted">Dagens mix</span></span>
+            </button>
+            {cols.length === 0 && <p className="muted coll-empty-note">Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
+            {shown.map((c) => (
+              <button key={c.slug} type="button" className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}
+                onClick={() => { haptics.selection(); onPick(active === c.slug ? null : c.slug); close(); }}>
+                <span className="coll-row-top">
+                  <span className="coll-row-n">{c.name}</span>
+                  <span className="num coll-row-p">{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
+                </span>
+                <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
+              </button>
+            ))}
+            {hidden > 0 && <Link to="/samlingar" className="more-link" data-testid="all-collections" onClick={close}>Visa alla {cols.length} samlingar <Chevron /></Link>}
+          </div>
+          {hasHard && (
+            <button type="button" className="own-row" data-testid="own-hard" onClick={() => { close(); onHard(); }}><Icon name="target" width={18} height={18} /><span className="own-row-t">Träna mina svåra ord</span><Chevron /></button>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
 /**
  * Smala eller låga skärmar (under 360 px bredd eller 600 px höjd, till exempel iPhone SE 1:a gen): där får "Starta runda" inte skjutas ner av
  * spelraden. Nivå, vecka och streakskydd flyttas då till ett eget block under kortet, och kortets rubrik har kvar bara streak och poäng.
@@ -116,6 +155,9 @@ function useCompact(): boolean {
 }
 
 const SHAPE_KEY = 'hueco.homeShape';
+
+/** Hemmets lilla välkomströrelse (streaklågan tänds, målringen fylls) spelas en gång per appstart, inte varje gång man byter flik. */
+let introPlayed = false;
 
 /**
  * Skelettet har huvudkortets verkliga struktur (samma klasser, samma textrader) men genomskinlig text, så att höjden blir exakt densamma som innehållets
@@ -158,6 +200,8 @@ export function Home() {
   const [cols, setCols] = useState<CollectionInfo[]>([]);
   const [error, setError] = useState(false);
   const [help, setHelp] = useState(false);
+  const [more, setMore] = useState(false);
+  const [intro] = useState(() => !introPlayed);
   const [roundSize, setRoundSize] = useState<number | null>(null);
   const [weeklyDays, setWeeklyDays] = useState(4);
   /** Dagens runda (ADR 0016): den förhämtade blandningen, för "12 kort" och vad den innehåller. Null tills den hämtats (eller offline utan cache). */
@@ -194,6 +238,7 @@ export function Home() {
     return () => { live = false; };
   }, [s.mode, courseId, attempt]);
 
+  useEffect(() => { if (stats) introPlayed = true; }, [stats]);
   useEffect(() => { if (stats) kv.set(SHAPE_KEY, showStrip(stats) && !isFirstRun(stats) ? 'strip' : 'plain'); }, [stats]);
 
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
@@ -247,8 +292,8 @@ export function Home() {
         <h2 className="sec-title">Din första runda</h2>
         <ul className="ob-points">
           <li><span className="p-ico"><Icon name="choice" /></span><span>Fem korta meningar. Välj det ord som passar i luckan.</span></li>
-          <li><span className="p-ico"><Icon name="clock" /></span><span>Det tar ungefär en minut.</span></li>
-          <li><span className="p-ico"><Icon name="heart" /></span><span>Det gör inget om du svarar fel.</span></li>
+          <li><span className="p-ico"><Icon name="clock" /></span><span>Ca 1 minut</span></li>
+          <li><span className="p-ico"><Icon name="heart" /></span><span>Fel är okej</span></li>
         </ul>
         <Button className="first-start ob-start" data-testid="first-start" haptic="light" iconRight={<Arrow />} onClick={() => nav(FIRST_ROUND_PATH)}>Börja</Button>
       </Card>
@@ -260,7 +305,7 @@ export function Home() {
   const hiddenCols = cols.length - shownCols.length;
 
   return (
-    <Shell wide className="home-page">
+    <Shell wide className={`home-page${intro ? ' home-intro' : ''}`}>
       <TopRow streak={compact || (stats && !showStrip(stats)) ? stats?.streak : undefined} />
 
       <div>
@@ -308,21 +353,20 @@ export function Home() {
         </div>
         <div className={`${SEG_CLASS[modes.length] ?? 'seg'} modes`} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
-            <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => { haptics.selection(); updateSettings({ mode: m.id }); }}><Icon name={m.icon} width={20} height={20} />{m.label}</button>
+            <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => { haptics.selection(); updateSettings({ mode: m.id }); }}><Icon name={m.icon} width={20} height={20} /><span className="m-l">{m.label}</span></button>
           ))}
-        </div>
-        <div className="active-chip">
-          <span className="chip" data-testid="active-collection">Övar: {active ? (activeName ?? active) : 'Alla samlingar'}</span>
-          {active && <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>}
         </div>
         <div className="own-rows">
           <button className="own-row" onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}><Icon name="play" width={18} height={18} /><span className="own-row-t">Starta runda{roundSize ? ` · ${roundSize} kort` : ''}</span><Chevron /></button>
-          {stats && stats.hardest.length > 0 && (
-            <button className="own-row" onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}><Icon name="target" width={18} height={18} /><span className="own-row-t">Träna mina svåra ord</span><Chevron /></button>
-          )}
+          <button className="own-row own-more" data-testid="own-more" aria-haspopup="dialog" onClick={() => setMore(true)}>
+            <Icon name="collections" width={18} height={18} />
+            <span className="own-row-t"><span className="own-row-k">Fler val</span><span className={`own-row-v${active ? ' on' : ''}`} data-testid="active-collection">Övar: {active ? (activeName ?? active) : 'Alla samlingar'}</span></span>
+            <Chevron />
+          </button>
         </div>
       </div>
       {help && <OwnHelp modes={modes} onClose={() => setHelp(false)} />}
+      {more && <OwnMore cols={cols} shown={shownCols} hidden={hiddenCols} active={active} hasHard={!!stats && stats.hardest.length > 0} onPick={setActiveCollection} onHard={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)} onClose={() => setMore(false)} />}
 
       {stats && compact && showStrip(stats) && (
         <div className="game-below">
@@ -339,50 +383,34 @@ export function Home() {
       <InstallHint />
 
       <div className="card flat words-card">
-        <div className="row spread base">
-          <h2 className="sec-title">Inlärda ord</h2>
-          <div className="muted words-goal">mot {thousands(goal)}</div>
-        </div>
-        <div className="row words-line">
-          <span className="num words-n">{stats ? thousands(stats.learnedLemmas) : '–'}</span>
-          {stats && <span className="gain">+{stats.learnedThisWeek} denna vecka</span>}
-        </div>
-        <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
         {goalInfo && (
           <div className="goal-block" data-testid="daily-goal">
-            <div className="row spread">
+            <ProgressRing value={goalInfo.pct} size={60} stroke={6} labelledBy="goal-label" valueText={`${goalInfo.label}${goalInfo.reached ? '. Målet är nått' : ''}`}>
+              <span className="goal-pct">{goalInfo.pct}<small>%</small></span>
+            </ProgressRing>
+            <div className="goal-text">
               <h2 className="sec-title" id="goal-label">{goalInfo.label}</h2>
               {goalInfo.reached && <span className="goal-done" data-testid="goal-reached">Målet är nått</span>}
             </div>
-            <div className="bar" role="progressbar" aria-labelledby="goal-label" aria-valuetext={`${goalInfo.label}${goalInfo.reached ? '. Målet är nått' : ''}`} aria-valuenow={goalInfo.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${goalInfo.pct}%` }} /></div>
           </div>
         )}
+        <div className="learn-block">
+          <div className="row spread base">
+            <h2 className="sec-title">Inlärda ord</h2>
+            <div className="muted words-goal">mot {thousands(goal)}</div>
+          </div>
+          <div className="row words-line">
+            <span className="num words-n">{stats ? thousands(stats.learnedLemmas) : '–'}</span>
+            {stats && <span className="gain">+{stats.learnedThisWeek} denna vecka</span>}
+          </div>
+          <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+        </div>
       </div>
 
       {hasPlacement ? (
         <ListRow to="/placering" data-testid="placement-row" icon={<Icon name="target" />} title={<>{estimateText(placed!.estimatedVocabulary!)}{placed!.cefr && <span className="muted"> · {cefrLabel(placed!.cefr)}</span>}</>}
           subtitle="Din uppskattade nivå" trailing={<span className="btn-text lrow-act">Gör om</span>} />
       ) : <PlacementCard />}
-
-      <div className="coll-section">
-        <h2 className="sec-title">Samlingar</h2>
-        {cols.length === 0 && <p className="muted coll-empty-note">Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
-        <div className="coll-list">
-          {shownCols.map((c) => (
-            <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}
-              onClick={() => { haptics.selection(); setActiveCollection(active === c.slug ? null : c.slug); }}>
-              <span className="coll-row-top">
-                <span className="coll-row-n">{c.name}</span>
-                <span className="num coll-row-p">{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
-              </span>
-              <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
-            </button>
-          ))}
-          {hiddenCols > 0 && (
-            <Link to="/samlingar" className="more-link" data-testid="all-collections">Visa alla {cols.length} samlingar <Chevron /></Link>
-          )}
-        </div>
-      </div>
 
       <SupportNudge stats={stats} createdAt={auth.me?.createdAt} />
       </div>

@@ -302,8 +302,11 @@ export function Round() {
 
   if (!card) return null;
   const combo = comboOf(tally);
+  // Långa meningar: tre steg som minskar typstorleken i frågan och feedbacken (round.css, `len-l`/`len-xl`), så att Översätt och Diktamen ryms på små skärmar.
+  const len = Math.max((card.before + card.answer + card.after).length, card.translation.length);
+  const lenClass = len > 130 ? ' len-xl' : len > 85 ? ' len-l' : '';
   return (
-    <main className={`screen${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}${reveal ? ' answering' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
+    <main className={`screen${lenClass}${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}${reveal ? ' answering' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
       <h1 className="sr-only">Runda</h1>
       {phase === 'feedback' && res ? (
         <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} combo={combo} topBar={<TopBar n={idx + 1} total={cards.length} from={idx + 1} />}

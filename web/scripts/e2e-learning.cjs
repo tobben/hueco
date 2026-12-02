@@ -103,7 +103,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await fetch(`${api}/auth/verify-email`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: larsMail.token }) });
   ok(await p.getByTestId('placement-card').isVisible(), 'Hem: kortet "Hitta din nivå" visas när inget test är gjort');
   ok((await bodyText()).includes('Dagens mål: 0 av 100 poäng'), 'Hem: dagens mål visas som "0 av 100 poäng"');
+  await p.getByTestId('own-more').click();   // Varv 5B: svåra ord ligger i arket "Fler val"
   ok(await p.getByRole('button', { name: 'Träna mina svåra ord' }).isVisible(), 'Hem: "Träna mina svåra ord" visas när det finns svåra ord');
+  await p.keyboard.press('Escape'); await p.getByTestId('own-more-sheet').waitFor({ state: 'detached' });
   await shot('23-hem-nivakort-mal');
 
   await p.getByTestId('placement-card').click();
@@ -281,6 +283,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
   // ---------------------------------------------------------------- 3) svåra ord
   await p.goto(base + '/');
+  await p.getByTestId('own-more').click();
   await p.getByRole('button', { name: 'Träna mina svåra ord' }).click();
   await p.waitForURL('**/runda/choice?focus=hard');
   await p.waitForSelector('.option');

@@ -282,7 +282,9 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(/112 poäng idag/.test(await p.locator('[data-testid=points-today]').innerText()), 'Hem visar dagens poäng bredvid streak');
 
   // ======================= A7: samlingar =======================
-  ok(await seen(/Topp 1\s000\sord\s+21\s%/) && /inlärda 212 av 1\s?000/.test(await p.locator('.coll-row').first().getAttribute('aria-label')), 'Hem visar procent och förlopp per samling (detaljerna "inlärda X av Y" i etiketten, och på Samlingar)');
+  await p.getByTestId('own-more').click();   // Varv 5B: samlingarna ligger i arket "Fler val"
+  await p.getByTestId('own-more-sheet').waitFor();
+  ok(await seen(/Topp 1\s000\sord\s+21\s%/) && /inlärda 212 av 1\s?000/.test(await p.locator('.coll-row[aria-label]').first().getAttribute('aria-label')), 'Hem visar procent och förlopp per samling (detaljerna "inlärda X av Y" i etiketten, och på Samlingar)');
   ok(await p.locator('.cprog').count() >= 2, 'varje samling har en tvåfärgad förloppsstapel');
   await p.getByRole('button', { name: /Topp 1 000 ord: inlärda/ }).click();
   await p.waitForFunction(() => document.querySelector('[data-testid=active-collection]')?.textContent?.includes('Topp 1 000 ord'));
@@ -297,7 +299,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(new URL(p.url()).searchParams.get('collection') === 'top-1000', 'Starta runda skickar ?collection=top-1000');
   ok(await seen(/Topp 1[  ]000/), 'rundans kort kommer ur vald samling');
   await p.goto(baseA + '/');
-  await p.getByRole('button', { name: 'Alla samlingar' }).first().click();
+  await p.getByTestId('own-more').click();
+  await p.getByTestId('coll-all').click();
   await p.waitForFunction(() => document.querySelector('[data-testid=active-collection]')?.textContent?.includes('Alla samlingar'));
   ok(true, '"Alla samlingar" nollställer valet');
   await p.goto(baseA + '/samlingar');

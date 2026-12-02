@@ -292,7 +292,7 @@ let uid = 0;
     await p.goto(base + '/');
     await p.waitForSelector('text=Inlärda ord');
     ok(await p.getByRole('heading', { level: 1 }).count() === 1, 'Hem: exakt en h1');
-    for (const n of ['Inlärda ord', 'Samlingar', 'Idag', 'Välj själv']) ok(await p.getByRole('heading', { level: 2, name: n, exact: true }).count() === 1, `Hem: "${n}" är en h2`);
+    for (const n of ['Inlärda ord', 'Idag', 'Välj själv']) ok(await p.getByRole('heading', { level: 2, name: n, exact: true }).count() === 1, `Hem: "${n}" är en h2`);
     ok(await p.getByRole('heading', { level: 2, name: /^Dagens mål: / }).count() === 1, 'Hem: "Dagens mål" är en h2');
     ok(/ av .* ord$/.test(await p.getByRole('progressbar', { name: 'Framsteg mot nästa milstolpe' }).getAttribute('aria-valuetext') ?? ''), 'Hem: milstolpens progressbar har aria-valuetext');
     await p.goto(base + '/statistik');
