@@ -19,6 +19,9 @@ public class SmartRoundService(ClozeDb db, SettingsService settingsService, Sess
     /// <summary>Högst så här många spår tas med som källa för svaga punkter (de svagaste).</summary>
     public const int MaxWeakTracks = 2;
 
+    /// <summary>Mål-temats grammatikspår lyfts som nya kort först efter så här många besvarade kort (ADR 0024).</summary>
+    public const int ThemeGrammarAfterAnswers = 30;
+
     public const string DueLabel = "repetition";
     public const string NewLabel = "nytt ord";
     public const string MineLabel = "mina ord";
@@ -57,7 +60,9 @@ public class SmartRoundService(ClozeDb db, SettingsService settingsService, Sess
 
         // 2) Svaga grammatikpunkter: de svagaste spåren (minst GrammarTracks.MinAnswers svar de senaste 30 dagarna, under WeakBelowPct %).
         var weak = new List<SmartCandidate>();
-        var tracks = (await stats.WeakPointsAsync(courseId, ct)).Where(w => w.AccuracyPct < WeakBelowPct).Take(MaxWeakTracks).ToList();
+        // Mål-temat (ADR 0024) lyfter sina spår först bland de svaga; kvoten och tröskeln är oförändrade.
+        var theme = settings.GoalTheme;
+        var tracks = GoalThemes.PreferThemed((await stats.WeakPointsAsync(courseId, ct)).Where(w => w.AccuracyPct < WeakBelowPct), w => w.Collection, theme).Take(MaxWeakTracks).ToList();
         foreach (var t in tracks)
         {
             var label = WeakLabel(t.Name);
@@ -90,6 +95,22 @@ public class SmartRoundService(ClozeDb db, SettingsService settingsService, Sess
             var frequency = (await sessions.NewRows(sessions.NewQuery(null, needAudio, courseId, startRank).OrderBy(z => z.Rank).ThenBy(z => z.Id).Take(size * 4)).ToListAsync(ct))
                 .Select(r => Add(r, SmartReason.New, NewLabel, uniqueLemma: true)).ToList();
             fresh = SmartRound.Interleave(mine, frequency);
+
+            // Mål-temat (ADR 0024): ett nytt kort ur temats band eller spår för vart annat nytt kort (milt: högst hälften av nya-kvoten).
+            // Spåren (grammatik) lyfts först när man svarat på en handfull kort, så att en nybörjare inte möter pretéritum i första veckan.
+            var themed = new List<SmartCandidate>();
+            foreach (var col in GoalThemes.VocabularyCollections(theme))
+            {
+                var rowsOf = await sessions.NewRows(sessions.NewQuery(col, needAudio, courseId, startRank).OrderBy(z => z.Rank).ThenBy(z => z.Id).Take(size)).ToListAsync(ct);
+                themed.AddRange(rowsOf.Select(r => Add(r, SmartReason.New, NewLabel, uniqueLemma: true)));
+            }
+            if (GoalThemes.GrammarTags(theme).Count > 0 && await db.ReviewLogs.CountAsync(l => l.CourseId == courseId, ct) >= ThemeGrammarAfterAnswers)
+                foreach (var track in GoalThemes.GrammarTags(theme).Select(t => GrammarTracks.All.FirstOrDefault(g => g.Tag == t)).OfType<GrammarTrack>())
+                {
+                    var rowsOf = await sessions.NewRows(sessions.NewQuery(track.Collection, needAudio, courseId, startRank).OrderBy(z => z.Rank).ThenBy(z => z.Id).Take(size)).ToListAsync(ct);
+                    themed.AddRange(rowsOf.Select(r => Add(r, SmartReason.New, $"nytt: {track.Name}")));
+                }
+            if (themed.Count > 0) fresh = SmartRound.Interleave(fresh, themed);
         }
 
         var picked = SmartRound.Compose(size, maxRepetitions, newCap, due, weak, fresh);

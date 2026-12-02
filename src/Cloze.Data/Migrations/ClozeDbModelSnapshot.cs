@@ -37,6 +37,13 @@ namespace Cloze.Data.Migrations
                     b.Property<int>("DailyGoalPoints")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("DailyMinutes")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("GoalTheme")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<int>("MaxReviewsPerDay")
                         .HasColumnType("integer");
 

@@ -1684,6 +1684,15 @@
             "format": "int32",
             "type": "integer"
           },
+          "dailyMinutes": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "goalTheme": {
+            "nullable": true,
+            "type": "string"
+          },
           "maxReviewsPerDay": {
             "format": "int32",
             "type": "integer"

@@ -135,3 +135,9 @@
   .seg.modes button { position: relative; }
   .own-card { padding: var(--sp-3); }
 }
+
+/* Din plan (ADR 0024): en liten rad längst ner i målkortet. "Ändra" och "Välj mål" har 44 px tryckyta utan att höja raden. */
+.plan-line { margin: var(--sp-1) 0 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--sp-3); font-size: var(--fs-small); line-height: 1.35; color: var(--muted); }
+.plan-text { flex: 1 1 auto; min-width: 0; }
+.plan-edit { position: relative; flex: none; color: var(--accent-ink); font-size: var(--fs-small); font-weight: 650; background: none; border: 0; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.plan-edit::after { content: ''; position: absolute; inset: -14px -8px; }

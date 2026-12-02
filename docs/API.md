@@ -635,13 +635,14 @@ Parametrar (alla valfria): `tense` (`presens`, `preteritum`, `imperfekt`, `futur
 ```json
 { "newPerDay": 20, "maxReviewsPerDay": 200, "targetRetention": 0.9,
   "preferredVoice": "es-ES-ElviraNeural", "timeZone": "Europe/Stockholm",
-  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100, "accents": "forgiving", "weeklyDays": 4 }
+  "roundSize": 10, "maxReviewsPerRound": 50, "dailyGoalPoints": 100, "accents": "forgiving", "weeklyDays": 4, "goalTheme": null, "dailyMinutes": null }
 ```
 
 `roundSize` 5–50 (meningar per runda). `maxReviewsPerRound` 0–50 (högst så många förfallna kort per runda, 0 = bara nya).
 `dailyGoalPoints` 0–10 000 (0 = inget mål, standard 100). Utelämnas de vid `PUT` blir de 10, 50 respektive 100.
 `accents` är `forgiving` (standard) eller `strict` (se *Rättning*); annat värde ger `400`, utelämnat värde i `PUT` lämnar valet oförändrat.
 `weeklyDays` 1–7 (veckomål, standard 4); utanför intervallet ger `400`, och utelämnat värde i `PUT` lämnar det oförändrat (som `accents`), så en äldre klient återställer det inte.
+`goalTheme` (ADR 0024): `resa`, `jobb`, `vanner` eller `skoj`, annars `null` (ej valt, standard). `dailyMinutes`: `5`, `10` eller `20`, annars `null`. Annat värde ger `400`. Utelämnat eller `null` i `PUT` lämnar dem oförändrade (äldre klienter rör dem inte); tom sträng respektive `0` rensar. Temat styr bara vad Dagens runda föreslår först (kvoten 60/20/20 är densamma); `dailyMinutes` visas bara i planen på Hem, poängmålet och rundstorleken är de vanliga inställningarna.
 
 ## Dagliga påminnelser och push (E13-06, ADR 0013)
 
