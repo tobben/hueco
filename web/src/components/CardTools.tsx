@@ -96,7 +96,7 @@ export function NoteEditor({ clozeId, initial, onSaved }: { clozeId: number; ini
 }
 
 /** "Mer": dölj meningen eller rapportera den. Kräver nät. `onDone` får texten att visa när rundan går vidare. */
-export function MoreMenu({ clozeId, onDone, flat = false }: { clozeId: number; onDone: (message: string) => void; /** Utan egen "Mer"-knapp: innehållet visas direkt (används i rundans Mer-ark). */ flat?: boolean }) {
+export function MoreMenu({ clozeId, onDone, flat = false, onFeedback }: { clozeId: number; onDone: (message: string) => void; /** Utan egen "Mer"-knapp: innehållet visas direkt (används i rundans Mer-ark). */ flat?: boolean; /** Visar "Något annat är fel?" som öppnar Ge feedback för den här meningen (arket som äger menyn stänger sig själv). */ onFeedback?: () => void }) {
   const [open, setOpen] = useState(flat);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<ReportReason | ''>('');
@@ -132,6 +132,7 @@ export function MoreMenu({ clozeId, onDone, flat = false }: { clozeId: number; o
             <>
               <button className="btn-ghost" disabled={busy} onClick={() => void hide()}>Dölj den här meningen</button>
               <button className="btn-ghost" disabled={busy} onClick={() => setReporting(true)}>Rapportera meningen…</button>
+              {onFeedback && <button className="btn-text" style={{ minHeight: 44 }} onClick={onFeedback} data-testid="more-feedback">Något annat är fel? Berätta</button>}
             </>
           ) : (
             <form onSubmit={(e) => { e.preventDefault(); void report(); }}>

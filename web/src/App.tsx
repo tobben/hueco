@@ -9,7 +9,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { RouteFallback } from './components/RouteFallback';
 import { RouteA11y, SkipLink } from './components/RouteA11y';
 import {
-  AboutScreen, AdminReportsScreen, CollectionsScreen, ConfirmEmailChangeScreen, ConjugateScreen, ForgotPasswordScreen, MyWordsScreen, PlacementScreen,
+  AboutScreen, AdminFeedbackScreen, AdminReportsScreen, CollectionsScreen, ConfirmEmailChangeScreen, ConjugateScreen, ForgotPasswordScreen, MyWordsScreen, PlacementScreen,
   ResetPasswordScreen, SettingsScreen, StatsScreen, VerifyEmailScreen, VerifyGateScreen, WeekScreen, prefetchScreens
 } from './lib/lazyScreens';
 import { RootRoute } from './landing/RootRoute';
@@ -18,6 +18,7 @@ import { flushQueue } from './lib/queue';
 import { startAppLifecycle } from './lib/resume';
 import { renewReminderSubscription } from './lib/reminders';
 import { UpdateBanner } from './components/UpdateBanner';
+import { FeedbackHost } from './components/FeedbackSheet';
 import { loadMe } from './lib/session';
 import { applyTheme, useSettings } from './lib/settings';
 
@@ -51,6 +52,7 @@ export function App() {
       <SkipLink />
       <RouteA11y />
       <UpdateBanner />
+      <FeedbackHost />
       <RoutedBoundary>
       <Routes>
         <Route path="/logga-in" element={<Login />} />
@@ -68,6 +70,7 @@ export function App() {
         <Route path="/vecka" element={guard(later(<WeekScreen />))} />
         <Route path="/runda/:mode" element={guard(<Round />)} />
         <Route path="/admin/rapporter" element={guard(later(<AdminReportsScreen />))} />
+        <Route path="/admin/feedback" element={guard(later(<AdminFeedbackScreen />))} />
         <Route path="/placering" element={guard(later(<PlacementScreen />))} />
         <Route path="/installningar" element={guard(later(<SettingsScreen />))} />
         <Route path="*" element={<NotFound />} />

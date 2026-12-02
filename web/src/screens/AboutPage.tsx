@@ -8,6 +8,7 @@ import { appUpdate } from '../lib/appUpdate';
 import { updates, type CheckResult } from '../platform';
 import { Group, Row } from '../components/SettingsRows';
 import { SupportCard } from '../components/SupportCard';
+import { FeedbackLink } from '../components/FeedbackSheet';
 import { supportOf } from '../lib/support';
 import type { About } from '../lib/types';
 import { Wordmark } from '../ui';
@@ -75,6 +76,7 @@ export function AboutPage() {
           </div>
         ))}
         <SupportCard support={supportOf(about)} />
+        <div className="fb-link-row"><FeedbackLink testId="about-feedback">Ge feedback eller berätta vad som är fel</FeedbackLink></div>
       </main>
     </div>
   );

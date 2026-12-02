@@ -163,6 +163,14 @@ public static class Endpoints
             .Produces<List<AdminReportDto>>().Produces(StatusCodes.Status403Forbidden);
         admin.MapPost("/reports/{clozeId:long}/resolve", async (long clozeId, CardMetaService svc, CancellationToken ct) =>
             { await svc.ResolveReportsAsync(clozeId, ct); return Results.NoContent(); }).Produces(StatusCodes.Status204NoContent).Produces(StatusCodes.Status403Forbidden);
+        admin.MapGet("/feedback", async (string? kind, bool? handled, int? page, int? pageSize, FeedbackService svc, CancellationToken ct) =>
+            {
+                if (kind is not null && !Feedback.Kinds.Contains(kind)) return Results.BadRequest(new ErrorDto($"kind måste vara någon av: {string.Join(", ", Feedback.Kinds)}."));
+                return Results.Ok(await svc.ListAsync(kind, handled ?? false, page ?? 1, pageSize ?? 20, ct));
+            }).Produces<AdminFeedbackPageDto>().Produces<ErrorDto>(400).Produces(StatusCodes.Status403Forbidden);
+        admin.MapPost("/feedback/{id:long}/handled", async (long id, FeedbackService svc, CancellationToken ct) =>
+                await svc.MarkHandledAsync(id, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Feedbacken finns inte.")))
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
         admin.MapPut("/clozes/{clozeId:long}/disabled", async (long clozeId, SetDisabledRequest r, CardMetaService svc, CancellationToken ct) =>
             await svc.SetDisabledAsync(clozeId, r.Disabled, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Meningen finns inte.")))
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
@@ -173,6 +181,15 @@ public static class Endpoints
         admin.MapDelete("/clozes/{clozeId:long}/alternatives/{form}", async (long clozeId, string form, CardMetaService svc, CancellationToken ct) =>
                 await svc.RemoveAlternativeAsync(clozeId, form, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Alternativet finns inte.")))
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
+
+        api.MapPost("/feedback", async (FeedbackRequest r, HttpContext http, FeedbackService svc, CancellationToken ct) =>
+                await svc.SubmitAsync(r, http.Request.Headers.UserAgent.ToString(), ct) switch
+                {
+                    FeedbackService.Outcome.Ok => Results.NoContent(),
+                    FeedbackService.Outcome.Invalid i => Results.BadRequest(new ErrorDto(i.Error, i.Code)),
+                    _ => Results.BadRequest(new ErrorDto("Något gick fel.")),
+                }).WithTags("Feedback").RequireRateLimiting(Policies.Feedback).RejectDemoAccount()
+            .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(400).Produces<ErrorDto>(429);
 
         api.MapPost("/cards/{clozeId:long}/known", async (long clozeId, ReviewService reviews, CancellationToken ct) =>
                 await reviews.MarkKnownAsync(clozeId, ct) is { } r
@@ -489,10 +506,12 @@ public static class Endpoints
             var hidden = await db.HiddenClozes.AsNoTracking().OrderBy(h => h.ClozeId).Select(h => h.ClozeId).ToListAsync(ct);
             var reports = await db.SentenceReports.AsNoTracking().Where(r => r.UserId == id).OrderBy(r => r.CreatedAt)
                 .Select(r => new ExportReportDto(r.ClozeId, r.Reason, r.Comment, r.CreatedAt, r.Resolved)).ToListAsync(ct);
+            var feedback = await db.Feedbacks.AsNoTracking().Where(f => f.UserId == id).OrderBy(f => f.CreatedAt)
+                .Select(f => new ExportFeedbackDto(f.Kind, f.Message, f.Context, f.CreatedAt, f.Handled)).ToListAsync(ct);
             var placements = await placementSvc.ListAllAsync(ct);
             var usage = await db.LlmUsages.AsNoTracking().OrderBy(x => x.At).Select(x => new ExportUsageDto(x.Kind, x.At, x.InputTokens, x.OutputTokens)).ToListAsync(ct);
             var export = new ExportDto(clock.GetUtcNow().UtcDateTime, new UserDto(u.Id, u.Email, u.DisplayName, RoleResolver.For(u, authOptions.Value)),
-                SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage, await myWords.ExportAsync(ct));
+                SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage, await myWords.ExportAsync(ct), feedback);
             return Results.File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }),
                 "application/json", "hueco-data.json");
         }).RequireRateLimiting(Policies.Export).Produces<ExportDto>().Produces<ErrorDto>(429);

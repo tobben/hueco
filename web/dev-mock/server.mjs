@@ -152,6 +152,7 @@ function newState() {
     words: new Map(),          // Mina ord (ADR 0014): lemma -> { lemma, form, savedAt, sourceClozeId }
     hidden: new Map(),         // clozeId -> hiddenAt (ISO)
     reports: [],               // { clozeId, reason, comment, createdAt, resolved }
+    feedback: [],              // Ge feedback: { id, kind, message, context, createdAt, handled, handledAt }
     explainLog: []             // { at: ms } nya (inte cachade) förklaringar
   };
 }
@@ -199,6 +200,8 @@ const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowe
 const REGISTRATION = process.env.MOCK_REGISTRATION ?? 'open';
 if (!['open', 'invite', 'closed'].includes(REGISTRATION)) throw new Error(`MOCK_REGISTRATION måste vara open, invite eller closed (fick ${REGISTRATION})`);
 const INVITE_CODE = process.env.MOCK_INVITE_CODE ?? 'mock-inbjudan-2026';
+const FEEDBACK_KINDS = ['bug', 'idea', 'content', 'praise'];
+let feedbackSeq = 0;
 const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other', 'alternative-answer'];
 const visible = (c, state) => !disabledClozes.has(c.clozeId) && !state.hidden.has(c.clozeId);
 const explainLeft = (state) => {
@@ -1188,6 +1191,7 @@ const server = http.createServer(async (req, res) => {
       reviews: st.reviewLog.map(({ errorKind: _k, ...r }) => r),   // felklassen (ADR 0015) är härledd och ingår inte i exporten, som på servern
       notes: [...st.notes].map(([clozeId, n]) => ({ clozeId, text: n.text, updatedAt: n.updatedAt })),
       reports: st.reports.map((r) => ({ clozeId: r.clozeId, reason: r.reason, comment: r.comment, createdAt: r.createdAt, resolved: r.resolved })),
+      feedback: st.feedback.map((f) => ({ kind: f.kind, message: f.message, context: JSON.stringify(f.context), createdAt: f.createdAt, handled: f.handled })),
       hiddenClozeIds: [...st.hidden.keys()],
       llmUsage: st.explainLog.map((e) => ({ at: iso(new Date(e.at)), kind: 'explain', inputTokens: 120, outputTokens: 180 })),
       placementResults: st.placements,
@@ -1378,6 +1382,37 @@ const server = http.createServer(async (req, res) => {
     return send(200, { text, language, cached, aiGenerated: true, remainingToday: explainLeft(st) });
   }
 
+  // ----- ge feedback (som FeedbackService: sort, längd, inga kontrolltecken eller HTML, 10 per timme, sammanhanget byggs rent) -----
+  if (req.method === 'POST' && p === '/feedback') {
+    const b = await readBody(req);
+    if (!FEEDBACK_KINDS.includes(b?.kind)) return send(400, { error: `kind måste vara någon av: ${FEEDBACK_KINDS.join(', ')}.`, code: 'invalid_kind' });
+    const message = String(b?.message ?? '').trim();
+    if (!message) return send(400, { error: 'Skriv något först.', code: 'empty' });
+    if (message.length > 2000) return send(400, { error: 'Meddelandet får vara högst 2000 tecken.', code: 'too_long' });
+    if (/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(message)) return send(400, { error: 'Texten innehåller ett tecken som inte går att hantera.', code: 'invalid_text' });
+    if (/<\s*\/?\s*[a-zA-Z!?]/.test(message)) return send(400, { error: 'Skriv vanlig text, utan HTML-taggar.', code: 'no_html' });
+    const hourAgo = Date.now() - 36e5;
+    const recent = st.feedback.filter((f) => Date.parse(f.createdAt) >= hourAgo);
+    if (recent.length >= 10) {
+      const wait = Math.max(1, Math.ceil((Date.parse(recent[0].createdAt) + 36e5 - Date.now()) / 1000));
+      return send(429, { error: `För många anrop. Försök igen om ${wait} sekunder.`, code: 'rate_limited' }, { 'Retry-After': String(wait) });
+    }
+    const route = typeof b.route === 'string' ? b.route.split(/[?#]/)[0] : '';
+    const ua = String(req.headers['user-agent'] ?? '');
+    const os = /iPhone|iPad|iPod/.test(ua) ? 'iOS' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh|Mac OS X/.test(ua) ? 'macOS' : /Linux|X11/.test(ua) ? 'Linux' : 'okänd enhet';
+    const browser = /Edg\/|EdgA\/|EdgiOS\//.test(ua) ? 'Edge' : /Firefox\/|FxiOS\//.test(ua) ? 'Firefox' : /Chrome\/|CriOS\//.test(ua) ? 'Chrome' : /Safari\/|AppleWebKit/.test(ua) ? 'Safari' : 'okänd webbläsare';
+    const context = {};
+    if (/^\/[A-Za-z0-9/_\-.:]{0,119}$/.test(route)) context.route = route;
+    if (typeof b.build === 'string' && /^[A-Za-z0-9._-]{1,40}$/.test(b.build)) context.build = b.build;
+    context.device = `${os} ${browser}`;
+    if (Number.isInteger(b.clozeId) && cloze.some((c) => c.clozeId === b.clozeId)) context.clozeId = b.clozeId;
+    const word = typeof b.word === 'string' ? b.word.trim() : '';
+    if (word && word.length <= 60) context.word = word;
+    feedbackSeq += 1;
+    st.feedback.push({ id: feedbackSeq, userId: user.id, from: user.displayName, kind: b.kind, message, context, createdAt: iso(new Date()), handled: false, handledAt: null });
+    return send(204);
+  }
+
   // ----- anteckning, dölj, rapportera -----
   const cardAct = /^\/cards\/(\d+)\/(note|hide|report)$/.exec(p);
   if (cardAct) {
@@ -1429,6 +1464,28 @@ const server = http.createServer(async (req, res) => {
   // ----- administration -----
   if (p.startsWith('/admin/')) {
     if (user.role !== 'admin') return send(403, { error: 'Bara administratörer.' });
+    if (req.method === 'GET' && p === '/admin/feedback') {
+      const kind = url.searchParams.get('kind');
+      if (kind && !FEEDBACK_KINDS.includes(kind)) return send(400, { error: `kind måste vara någon av: ${FEEDBACK_KINDS.join(', ')}.` });
+      const handled = url.searchParams.get('handled') === 'true';
+      const page = Math.max(1, Number(url.searchParams.get('page') ?? 1) || 1);
+      const pageSize = Math.min(50, Math.max(1, Number(url.searchParams.get('pageSize') ?? 20) || 20));
+      const all = [...users.values()].flatMap((u) => u.state.feedback);
+      const rows = all.filter((f) => f.handled === handled && (!kind || f.kind === kind)).sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id - a.id);
+      const items = rows.slice((page - 1) * pageSize, page * pageSize).map((f) => ({
+        id: f.id, createdAt: f.createdAt, kind: f.kind, message: f.message,
+        context: { route: f.context.route ?? null, build: f.context.build ?? null, device: f.context.device ?? null, clozeId: f.context.clozeId ?? null, word: f.context.word ?? null },
+        from: f.from, handled: f.handled, handledAt: f.handledAt
+      }));
+      return send(200, { items, total: rows.length, page, pageSize, unhandled: all.filter((f) => !f.handled).length });
+    }
+    const afb = /^\/admin\/feedback\/(\d+)\/handled$/.exec(p);
+    if (afb && req.method === 'POST') {
+      const f = [...users.values()].flatMap((u) => u.state.feedback).find((x) => x.id === Number(afb[1]));
+      if (!f) return send(404, { error: 'Feedbacken finns inte.' });
+      if (!f.handled) { f.handled = true; f.handledAt = iso(new Date()); }
+      return send(204);
+    }
     if (req.method === 'GET' && p === '/admin/reports') {
       const wantResolved = url.searchParams.get('resolved') === 'true';
       const groups = new Map();

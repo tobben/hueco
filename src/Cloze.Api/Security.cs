@@ -25,6 +25,9 @@ public class SecurityOptions
     /// </summary>
     public int ReadRateLimitPerMinute { get; set; } = 240;
 
+    /// <summary>Högst så många feedbackmeddelanden (POST /feedback) per timme och användare.</summary>
+    public int FeedbackRateLimitPerHour { get; set; } = 10;
+
     /// <summary>Högst så många dataexporter (GET /me/export) per minut och användare.</summary>
     public int ExportRateLimitPerMinute { get; set; } = 1;
 
@@ -43,6 +46,7 @@ public static class Policies
 {
     public const string UserWrites = "user-writes";
     public const string Export = "export";
+    public const string Feedback = "feedback";
     public const string Lookup = "lookup";
     public const string UserReads = "user-reads";
 }

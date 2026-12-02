@@ -618,6 +618,24 @@ Allt under `web/src/landing/` plus `e2e-landing`, `scripts/make-og.cjs` och OG-b
 * **Ljust läge** granskat på 390 och 1440: telefonramen är alltid mörk titan (en enhet, inte tema), glöden är ljusare, kontrasten provas av `e2e-landing` i båda teman.
 * **Mått** (`scripts/perf-landing.cjs`, 4 × CPU, Slow 4G, kall cache, median av 5; maskinen var belastad, så spridningen mellan körningar är ca ±100 ms). 390 px: FCP 892 → 888 ms, LCP 1 960 → 1 970 till 2 100 ms (brus), CLS 0,0018 oförändrat. 1440 px: FCP 876 → 888 ms, LCP 1 980 → ca 2 115 ms (+6 %, större hjältebild), CLS 0,0014 → 0,0013. Landningschunken: JS 31,7 → 33,5 kB (gzip 8,9 → 9,4), CSS 33,8 → 43,6 kB (gzip ca 8 → 9,1); "Så ser det ut" är en egen delchunk (6,7 kB, gzip 1,5) som laddas först 800 px före sektionen, med reserverad höjd. Appens huvudchunk oförändrad (143,8 kB).
 
+## Ge feedback
+
+En lätt kanal från användaren till den som bygger appen. **Ett enda ark** (`FeedbackHost` i `App.tsx`, `components/FeedbackSheet.tsx`, stil i `feedback.css`, logik i `lib/feedback.ts`) som öppnas med
+`openFeedback({ kind?, clozeId?, word?, title? })` från var som helst. Visas bara för inloggade. Innehåll: fyra sorter som chips (Något är fel, Idé, Innehåll, Tack; ingen är vald från början om
+anroparen inte föreslår en), ett textfält (16 px, högst 2000 tecken, versalt i början av meningen, rättstavning på), en rad som säger vad som skickas med (skärm, appversion, enhetens typ, inget annat)
+och **Skicka**; därefter en tack-vy (`role="status"`). Det kräver nät: offline visas att det kräver nät och texten blir kvar (köas inte; en halvskriven text finns bara i minnet).
+
+| Ingång | Hur |
+|---|---|
+| Om-sidan | `FeedbackLink` under Stötta-kortet. |
+| Inställningar → Om | Raden `ActionRow` "Ge feedback" (i det hopfällda avsnittet, räknas inte i Inställningars höjd). Administratörer får också "Läs feedback". |
+| Rundans Mer-ark | "Något annat är fel? Berätta" under "Rapportera meningen…" (`MoreMenu onFeedback`); stänger Mer-arket och förväljer Innehåll med meningen och ordet. Rapportvägen (dölj och rapportera, `POST /cards/{id}/report`) är oförändrad och återanvänds, inte duplicerad. |
+| Felvyer | `LoadError` har en liten "Berätta vad som hände" (inte vid offline, där det inte går att skicka). |
+| Ordbladet | `openFeedback({ kind: 'content', word, clozeId, title: 'Fel i ordboken?' })` från en "Fel i ordboken?"-länk i `WordSheet`. **Ännu inte inkopplad** (WordSheet ägs av uppslagningsspåret): en rad `<FeedbackLink target={{ kind: 'content', word, clozeId, title: 'Fel i ordboken?' }}>Fel i ordboken?</FeedbackLink>`. |
+
+Administratörens vy (`screens/AdminFeedback.tsx`, `/admin/feedback`) delar flikrad (`AdminTabs`) med Rapporter. Regler som för övriga ark: ingen hover utan `(hover: hover)`, safe areas via `Sheet`,
+tryckytor >= 44 px, inga egna animationer. e2e: `web/scripts/e2e-feedback.cjs`.
+
 ## Stötta Hueco (S2)
 
 Frivilliga donationer som en vanlig extern länk (Ko-fi, Buy Me a Coffee, Swish-sida). Allt är **dolt när servern inte har `Support__Url`** (`GET /about` ger `supportUrl: null`); adressen sätts utan att klienten byggs om (`docs/DEPLOY.md` avsnitt 3.2). Ingen spårning, ingen räknare, ingen blockerande dialog, ingen inbäddning eller tredjepartskod (CSP oförändrad). Gäller bara webben: ingen donationslänk i en framtida App Store-version utan eget beslut.

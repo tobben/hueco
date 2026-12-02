@@ -169,6 +169,20 @@ curl -s https://din-domän/api/v1/about | grep -o '"supportUrl":[^,]*'     # kon
 * Gäller bara webben: Apple kräver i regel köp i appen för native-appar, så länken ska inte med i en framtida App Store-version utan eget beslut.
 * Steg för steg: `docs/DEPLOY.md` avsnitt 3.2.
 
+## 7d. Feedback från användare ("Ge feedback")
+
+Användare skickar en rad via **Ge feedback** (Om-sidan, Inställningar → Om, rundans Mer-ark, felvyer). Du läser den i appen som administratör:
+**Inställningar → Om → Läs feedback** (`/admin/feedback`, flik bredvid Rapporter). Där finns "Nya" och "Hanterade", filter på sort (fel, idé, innehåll, tack),
+skärm, appversion, enhetstyp och avsändarens visningsnamn, och **Markera som hanterad**. Flödet kräver ingen konfiguration.
+
+* **Mejlnotis (valfri, av som standard):** sätt `EMAIL_ADMIN_NOTIFY=du@example.com` i `.env` (i compose `Email__AdminNotify`) och `docker compose up -d`. Kräver att e-post är påslaget
+  (`EMAIL_PROVIDER=smtp`). Du får **högst ett mejl i timmen** med antal per sort och en länk till `/admin/feedback`. Ämnet är `Hueco: N ny feedback`; varken texten, avsändarens namn eller
+  e-postadress står i mejlet. Töm värdet för att stänga av. En omstart kan ge ett extra mejl; samma meddelande aviseras aldrig två gånger.
+* **Direkt i databasen** (om appen inte är tillgänglig): `docker compose exec db psql -U cloze -d cloze -c "select \"Id\",\"CreatedAt\",\"Kind\",\"Message\",\"Context\" from \"Feedbacks\" where not \"Handled\" order by \"CreatedAt\" desc"`.
+* **Gräns:** 10 meddelanden per timme och användare (`Security__FeedbackRateLimitPerHour`). Demokontot kan inte skicka.
+* **Integritet:** feedbacken hör till användaren, raderas med kontot och ingår i "Hämta mina data". Skärm, appversion och enhetens webbläsarfamilj följer med; ingen IP-adress. Inget skickas till tredje part.
+  Texten sparas inte på enheten (en halvskriven text finns bara i minnet tills sidan laddas om).
+
 ## 8. Felsökning
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true` i dev-compose; i `docker-compose.prod.yml` är det alltid på) eller den riktiga klientadressen når inte proxyn, så att alla ser ut att komma från proxyn.

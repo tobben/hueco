@@ -98,6 +98,9 @@ builder.Services.AddSingleton<ConjugationBank>();
 builder.Services.AddScoped<ConjugationService>();
 builder.Services.AddScoped<PlacementService>();
 builder.Services.AddScoped<CardMetaService>();
+builder.Services.AddScoped<FeedbackService>();
+builder.Services.AddSingleton<FeedbackDigest>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<FeedbackDigest>());
 builder.Services.Configure<PushOptions>(builder.Configuration.GetSection(PushOptions.Section));
 builder.Services.AddScoped<PushService>();
 // Utskicket: en vaktpost per minut. Egen HttpClient med tidsgräns, utan omdirigeringar och utan anslutning till privata adresser.
@@ -258,6 +261,13 @@ builder.Services.AddRateLimiter(o =>
         var limit = ctx.RequestServices.GetRequiredService<IOptions<SecurityOptions>>().Value.ExportRateLimitPerMinute;
         return RateLimitPartition.GetFixedWindowLimiter("export:" + UserKey(ctx),
             _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromMinutes(1) });
+    });
+    // Feedback till administratören: 10 per timme och användare (Security:FeedbackRateLimitPerHour). Ett meddelande är fritext, så gränsen är snål.
+    o.AddPolicy(Policies.Feedback, ctx =>
+    {
+        var limit = ctx.RequestServices.GetRequiredService<IOptions<SecurityOptions>>().Value.FeedbackRateLimitPerHour;
+        return RateLimitPartition.GetFixedWindowLimiter("feedback:" + UserKey(ctx),
+            _ => new FixedWindowRateLimiterOptions { PermitLimit = Math.Max(1, limit), Window = TimeSpan.FromHours(1) });
     });
     // IP-gräns för /auth/* (utom /refresh) och känsliga kontoåtgärder. IPv6 räknas per /64. Per-adress-gränsen ligger i EmailThrottle.
     o.AddPolicy("auth", ctx =>

@@ -15,6 +15,7 @@ import type {
   ErrorStats,
   WeekReport,
   AdminReport,
+  AdminFeedbackPage,
   ExplainStatus,
   Explanation,
   HiddenCloze,
@@ -383,7 +384,13 @@ export const api = {
   report: (clozeId: number, reason: string, comment: string) =>
     req<void>(`${V1}/cards/${clozeId}/report`, { method: 'POST', body: JSON.stringify({ reason, comment: comment.trim() || null } satisfies Schemas['ReportRequest']) }),
 
+  /** Ge feedback: kräver nät (köas inte). Servern lägger själv till enhetsfamiljen; skärm och appversion skickas med. */
+  feedback: (body: Schemas['FeedbackRequest']) => req<void>(`${V1}/feedback`, { method: 'POST', body: JSON.stringify(body) }),
+
   // --- administration (roll admin) ---
+  adminFeedback: (opts: { kind?: string | null; handled?: boolean; page?: number } = {}) =>
+    req<AdminFeedbackPage>(`${V1}/admin/feedback?handled=${opts.handled ? 'true' : 'false'}${opts.kind ? `&kind=${encodeURIComponent(opts.kind)}` : ''}&page=${opts.page ?? 1}&pageSize=20`),
+  adminFeedbackHandled: (id: number) => req<void>(`${V1}/admin/feedback/${id}/handled`, { method: 'POST' }),
   adminReports: (resolved: boolean) => req<AdminReport[]>(`${V1}/admin/reports?resolved=${resolved}`),
   adminResolve: (clozeId: number) => req<void>(`${V1}/admin/reports/${clozeId}/resolve`, { method: 'POST' }),
   adminAddAlternative: (clozeId: number, answer: string) =>

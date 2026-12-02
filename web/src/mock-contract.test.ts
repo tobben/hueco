@@ -410,6 +410,28 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('PUT', '/api/v1/admin/clozes/{clozeId}/disabled', `/api/v1/admin/clozes/${repId}/disabled`, { token: adm.accessToken, body: { disabled: false }, expect: 204 });
     await call('POST', '/api/v1/admin/reports/{clozeId}/resolve', `/api/v1/admin/reports/${repId}/resolve`, { token: adm.accessToken, expect: 204 });
 
+    // --- ge feedback ---
+    const FB = '/api/v1/feedback';
+    await call('POST', FB, FB, { body: { kind: 'bug', message: 'Hej' }, expect: 401 });
+    await call('POST', FB, FB, { token, body: { kind: 'konstig', message: 'Hej' }, expect: 400 });
+    await call('POST', FB, FB, { token, body: { kind: 'bug', message: '   ' }, expect: 400 });
+    await call('POST', FB, FB, { token, body: { kind: 'bug', message: 'x'.repeat(2001) }, expect: 400 });
+    await call('POST', FB, FB, { token, body: { kind: 'bug', message: '<b>fet</b>' }, expect: 400 });
+    await call('POST', FB, FB, { token, body: { kind: 'bug', message: 'ett\u0000nul' }, expect: 400 });
+    await call('POST', FB, FB, { token, body: { kind: 'content', message: 'Fel ord i ordboken', route: '/runda/type?x=1', build: '20261202.1415', clozeId: repId, word: 'comer' }, expect: 204 });
+    expect((await asUser('GET', '/api/v1/admin/feedback')).status).toBe(403);
+    expect((await asUser('POST', '/api/v1/admin/feedback/1/handled')).status).toBe(403);
+    const fbList = (await call('GET', '/api/v1/admin/feedback', '/api/v1/admin/feedback', { token: adm.accessToken, expect: 200 })).body as { total: number; unhandled: number; items: { id: number; message: string; context: { route: string; build: string; device: string; clozeId: number; word: string } }[] };
+    expect(fbList.total).toBe(1);
+    expect(fbList.items[0].context).toMatchObject({ route: '/runda/type', build: '20261202.1415', clozeId: repId, word: 'comer' });
+    await call('GET', '/api/v1/admin/feedback', '/api/v1/admin/feedback?kind=konstig', { token: adm.accessToken, expect: 400 });
+    await call('POST', '/api/v1/admin/feedback/{id}/handled', '/api/v1/admin/feedback/999/handled', { token: adm.accessToken, expect: 404 });
+    await call('POST', '/api/v1/admin/feedback/{id}/handled', `/api/v1/admin/feedback/${fbList.items[0].id}/handled`, { token: adm.accessToken, expect: 204 });
+    expect(((await call('GET', '/api/v1/admin/feedback', '/api/v1/admin/feedback', { token: adm.accessToken, expect: 200 })).body as { total: number }).total).toBe(0);
+    expect(((await call('GET', '/api/v1/admin/feedback', '/api/v1/admin/feedback?handled=true', { token: adm.accessToken, expect: 200 })).body as { total: number }).total).toBe(1);
+    for (let i = 0; i < 9; i++) await call('POST', FB, FB, { token, body: { kind: 'idea', message: `Idé ${i}` }, expect: 204 });
+    await call('POST', FB, FB, { token, body: { kind: 'idea', message: 'För många' }, expect: 429 });
+
     // --- "Mitt svar borde ha godkänts" och godkända alternativ (E15) ---
     const R = '/api/v1/cards/{clozeId}/report';
     const alt = 6;   // "¿Dónde ___ ahora?": vives

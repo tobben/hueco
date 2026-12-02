@@ -326,10 +326,12 @@ public record ExportDto(
     IReadOnlyList<ExportReportDto> Reports,
     IReadOnlyList<PlacementResultDto> PlacementResults,
     IReadOnlyList<ExportUsageDto> LlmUsage,
-    IReadOnlyList<ExportWordDto> Words);
+    IReadOnlyList<ExportWordDto> Words,
+    IReadOnlyList<ExportFeedbackDto> Feedback);
 
 public record ExportNoteDto(long ClozeId, string Text, DateTime UpdatedAt);
 public record ExportReportDto(long ClozeId, string Reason, string? Comment, DateTime CreatedAt, bool Resolved);
+public record ExportFeedbackDto(string Kind, string Message, string? Context, DateTime CreatedAt, bool Handled);
 public record ExportWordDto(int CourseId, string Lemma, string Form, DateTime SavedAt, long? SourceClozeId);
 public record ExportUsageDto(string Kind, DateTime At, int InputTokens, int OutputTokens);
 
@@ -416,3 +418,12 @@ public record ReminderRequest(bool Enabled, string? Time, string? PausedUntil = 
 public record PushSubscriptionRequest(string? Endpoint, string? P256dh, string? Auth, string? Kind = null);
 
 public record PushUnsubscribeRequest(string? Endpoint);
+
+/// <summary>
+/// "Ge feedback". <c>Route</c> och <c>Build</c> är skärmen och appversionen (servern rensar dem); enheten läses ur User-Agent på servern.
+/// <c>ClozeId</c> och <c>Word</c> är valfria: meningen eller ordet som feedbacken gäller.
+/// </summary>
+public record FeedbackRequest(string? Kind, string? Message, string? Route, string? Build, long? ClozeId, string? Word);
+public record FeedbackContextDto(string? Route, string? Build, string? Device, long? ClozeId, string? Word);
+public record AdminFeedbackDto(long Id, DateTime CreatedAt, string Kind, string Message, FeedbackContextDto Context, string? From, bool Handled, DateTime? HandledAt);
+public record AdminFeedbackPageDto(IReadOnlyList<AdminFeedbackDto> Items, int Total, int Page, int PageSize, int Unhandled);

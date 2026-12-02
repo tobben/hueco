@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, ApiError } from '../api';
+import { AdminTabs } from '../components/AdminTabs';
 import { Back } from '../components/Icons';
 import { useAuth } from '../lib/auth';
 import { actionErrorMessage, reasonLabel } from '../lib/learning';
@@ -49,6 +50,7 @@ export function AdminReports() {
   return (
     <main className="screen" style={{ gap: 14 }}>
       {back}
+      <AdminTabs current="reports" />
       <div className="seg two" role="group" aria-label="Visa rapporter">
         <button aria-pressed={!resolved} onClick={() => setResolved(false)}>Att hantera</button>
         <button aria-pressed={resolved} onClick={() => setResolved(true)}>Hanterade</button>

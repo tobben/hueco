@@ -22,6 +22,12 @@ public class EmailOptions
     /// hamnar annars i API-loggen. Slå bara på för ett prov där du själv läser loggen.
     /// </summary>
     public bool AllowLogProviderInProduction { get; set; }
+
+    /// <summary>
+    /// Adress som får en sammanfattning när ny feedback kommit in (Email__AdminNotify). Tom = av, som standard. Högst ett mejl per timme,
+    /// bara antal per sort och en länk till appen: aldrig någons text, namn eller e-postadress.
+    /// </summary>
+    public string AdminNotify { get; set; } = "";
 }
 
 public record EmailMessage(string To, string Subject, string Body);

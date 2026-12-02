@@ -422,6 +422,32 @@ public class SentenceReport
     public bool Resolved { get; set; }
 }
 
+/// <summary>
+/// Fritt meddelande från en användare till administratören ("Ge feedback"). Hör till användaren: raderas med kontot (kaskad) och ingår i
+/// dataexporten. <see cref="Context"/> är en liten JSON-text som servern själv bygger (skärm, appversion, enhetsfamilj, ev. mening/ord),
+/// aldrig ett fingeravtryck. Ingen frågefilter på användare: användarens egna anrop filtrerar uttryckligen, administratörens ser alla.
+/// </summary>
+public class Feedback
+{
+    public const string Bug = "bug";
+    public const string Idea = "idea";
+    public const string Content = "content";
+    public const string Praise = "praise";
+    public static readonly string[] Kinds = [Bug, Idea, Content, Praise];
+    public const int MaxMessageLength = 2000;
+
+    public long Id { get; set; }
+    public Guid? UserId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public string Kind { get; set; } = "";
+    public string Message { get; set; } = "";
+    public string? Context { get; set; }
+    public bool Handled { get; set; }
+    public DateTime? HandledAt { get; set; }
+    /// <summary>När den ingick i en mejlsammanfattning till administratören (null = inte ännu eller aviseringen är av).</summary>
+    public DateTime? NotifiedAt { get; set; }
+}
+
 /// <summary>En enhets push-prenumeration (ADR 0013). Webbpush: endpoint + nycklar. APNs/FCM (Capacitor): endpoint är enhetens token.</summary>
 public class PushSubscription
 {
