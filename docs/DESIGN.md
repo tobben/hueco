@@ -185,3 +185,34 @@ Katalog `…/scratchpad/design/before/` och `…/after/`, filnamn `<bredd>-<tema
 4. **Mikrointeraktioner:** kortbyte med utgång (nu bara ingång), poängtal som räknar upp, streakflamma som tänds, haptik på fler ställen. Bygg på `--ease-spring`, `Confetti` och `ProgressRing`.
 5. **Primitiverna är inte genomgående använda i äldre komponenter** (`EmailBanner`, `InstallHint`, `CardTools` har egen markup). Byt mot `Card`/`Toast`/`Button` när skärmarna tas.
 6. SF Rounded på siffror och backdrop-filter på menyn är inte provade på riktig iOS (Chromium har varken). Lägg till i checklistan i docs/IOS.md vid nästa riktiga enhetstest.
+
+## 10. Varv 2C: Samlingar, Mina ord, Böj verbet, Inställningar
+
+Allt här är additivt: inga tokens eller primitiver ändrades. Ny CSS ligger i `web/src/screens/collections.css` (Samlingar och Mina ord), `settings.css` och `conjugate.css` (omskriven). Nya komponenter: `components/Icons2C.tsx` (egna ikoner, **inte** i `ui/Icon.tsx`-registret, så att varven slås ihop utan konflikt; `trackIcon(slug)` ger spårets ikon), `components/SettingsRows.tsx` (`Group`, `Row`, `GroupRow`, `SwitchRow`, `ActionRow`). `SettingsSection` och `NumberStepper` fick ny markup men samma roller, id:n och namn.
+
+**Beslut**
+* **Samlingar** är ett bibliotek: `Card` per samling med `ProgressRing` (behärskning, procent i ringen, spårets ikon i ringen för grammatik), den tvåfärgade stapeln (inlärda/sedda) och "Träna bara den här". Vald samling: 2 px accentram, tonad yta och `Badge` "Vald" (form + ord, inte bara färg), plus ett band överst "Övar just nu". Grammatikspår är tätare kort (stapel och en kort "Träna"-knapp på samma rad; knappen har `aria-label="Träna bara den här"`). **Svagaste först**: svaga spår (< 80 % rätt de senaste 30 dagarna, ur `/stats/grammar`) får `Badge` "Svag punkt · N % rätt" och en rad "Svagaste först: …" överst i Grammatik som startar spåret. Ordningen på spåren är fast (e2e och minnet förlitar sig på den). Mina ord och Böj verbet är genvägskort överst (Böj verbet som hjältekort). Skelett vid laddning med kortens mått; tomt läge för Mina ord förklarar hur man sparar. Sök/filter byggdes inte: 13 kort är för få för att motivera det.
+* **Mina ord**: hjältekort med antal (stapel mot 500) och en stor primärknapp, sedan en lista där varje ord är en rad: seriford, ordklass som `Badge`, översättning, antal meningar. Hela raden öppnar ordboken; papperskorgen (56 × rad) öppnar ett **`Sheet` med bekräftelse** ("Ta bort X?", "Ta bort ordet" / "Behåll"). Förut raderades ordet direkt. Tomt läge: tre numrerade steg.
+* **Böj verbet**: tempusval som **chips** (radiogrupp, hela chipet är tryckytan, "Svag punkt" som `Badge`, beskrivningen av valt tempus i en panel under; den fulla beskrivningen finns också som `sr-only` i varje chip). Chipsen **radbryts** i stället för att scrolla i sidled: `ios.test.ts` förbjuder horisontella scroll-containrar (kantgesten för bakåt, se docs/IOS.md). Uppgiften är ett kort med verbet stort (2,35 rem serif), betydelse, tempus- och personbricka. Svaret är ett lugnt kort (rätt = grönt och poppande ikon + konfetti, nästan = orange, fel = mjuk korall, aldrig skakning) med rätt form stort och, vid fel accent eller tryckfel, **de tecken som skilde markerade** (`<mark>`, understrykning, inte bara färg). Slutet: ring med andel rätt, konfetti om minst hälften, "Alla rätt!"/"Klart!", missade former som kort.
+* **Inställningar**: samma fem avsnitt, id:n (`ovning`, `utseende`, `konto`, `data`, `ovrigt`), hash-länkar och kv-minne som förut (`lib/settingsSections.ts` är orörd), men varje avsnitt är ett kort med ikon, titel och en **sammanfattningsrad** ("10 meningar per runda · mål 100 p", "Mörkt · Gul · ljud på", e-postadressen …) som ritas som `::after` på knappen (så att `h2`-texten förblir exakt titeln och e2e kan läsa den). Innehållet är iOS-lika grupper: liten versalrubrik över en rundad `--surface-2`-lista med rader (etikett till vänster, kontroll till höger, hjälptext under, 56 px). På (< 360 px) hamnar kontrollen under etiketten. **Brytare** (`role="switch"`, `aria-checked`, hela raden är tryckytan, läget syns på reglagets läge och en bock/ett streck i det): Översättning på frågan, Varför kortet kom med, Ljud (förut segment "Visa/Dölj" och "På/Av"). Segment kvar där valet inte är på/av (Accenter, Tema, Språk). Sällan använda val (högst repetitioner per runda och dag, nya per dag, målretention, röst) ligger i en hopfälld "Fler övningsval". Konto/Data: handlingar är `ActionRow` (ikon, text, pil; `tone="danger"` för Radera). Rubriknivåerna är oförändrade (exakt fem `h2`; `h3` för Nivå, AI-förklaringar, Dolda meningar, Exportera till Anki).
+
+**Ändrade e2e-skript (medvetet)**: `e2e-keys` och `e2e-smart` använder `getByRole('switch', …)` i stället för grupp + Visa/Dölj; `e2e-words` bekräftar raderingen i arket (och provar "Behåll"); `e2e-account` öppnar "Fler övningsval" före fältet "Högst så många repetitioner per runda"; `e2e-settings` väntar på `#goal` i stället för `#newpd` (hopfälld), kontrollerar de tre brytarna och har budgeten **2,3** skärmhöjder (var 2,6; kommentaren om höjd budget är borttagen).
+
+**Mått** (Chromium, iPhone 15-emulering, mocken; sidhöjd i px, före → efter)
+
+| Skärm | 390 × 844 | 320 × 568 |
+|---|---|---|
+| Samlingar (veteran, utan sparade ord) | 3 755 → 3 265 (−13 %) | 3 876 → 3 472 (−10 %) |
+| Samlingar med Mina ord och vald samling | 3 938 → 3 480 | 4 107 → 3 699 |
+| Mina ord med 9 ord | 1 457 → 1 400 | 1 637 → 1 546 |
+| Mina ord, tomt | 844 → 844 (ryms) | 568 → 802 (tre steg + knapp, scrollar) |
+| Böj verbet, val av tempus | 1 299 → 888 (−32 %) | 1 474 → 909 (−38 %) |
+| Inställningar, standard, bekräftad e-post (`e2e-settings`) | 2,50 → 2,27 skärmhöjder | 3,71 skärmhöjder (2 110 px) |
+| Inställningar, obekräftad e-post (Konto tvingas öppet) | 2 706 → 2 634 | 3 036 → 2 968 |
+| Inställningar, alla avsnitt öppna | 4 864 → 4 911 | 5 462 → 5 577 |
+
+Skärmdumpar före/efter: `…/scratchpad/design2c/before|after/<bredd>-<tema>-<id>.png` (`f` = nytt konto, `v` = veteran; `shots2c.cjs` i samma katalog tar dem).
+
+**Skuld och förslag**: Samlingar är fortfarande 3,9 skärmhöjder (tio grammatikkort); nästa steg är att fälla ihop grammatikspår utan svar bakom en rad "Visa alla tio". "Starta runda" i Böj verbet ligger under chipsen på 320 × 568 (scrollar); gör den till en fast knapp. Brytarnas fjäder och bockens form är inte provade på riktig iOS. `ReminderSettings`, `AnkiExport` och `DeviceStorage` har bara fått ny yta via CSS, inte egen radmarkup.
+
+Bundle efter varv 2C (vite): JS 531,03 kB / 161,43 gzip (+10,4 kB mot varv 1), CSS 73,40 kB / 14,06 gzip (+16,5 kB; ny CSS för Samlingar, Inställningar och Böj verbet), förhämtning 1 718,95 KiB (+26 KiB). `npm test` 897 gröna, hela `npm run e2e` grön (e2e-smart föll en gång på att Hem inte hunnit rita under last, grön vid omkörning), `e2e-real` och `e2e-real-learning` gröna mot riktig backend i Production.

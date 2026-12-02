@@ -156,7 +156,11 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
     // ---- Dölj översättning
     await p.goto(base + '/installningar');
-    await p.getByRole('group', { name: 'Översättning på frågan' }).getByRole('button', { name: 'Dölj' }).click();
+    const trSwitch = p.getByRole('switch', { name: 'Översättning på frågan' });
+    await trSwitch.waitFor();
+    ok(await trSwitch.getAttribute('aria-checked') === 'true', 'översättning på frågan är en brytare och är på som standard');
+    await trSwitch.click();
+    await p.waitForFunction(() => document.querySelector('[role=switch][aria-checked=false]'));
     for (const mode of ['choice', 'type']) {
       await p.goto(base + '/runda/' + mode);
       await p.waitForSelector('.sentence, [class*=sentence], .options, input');
@@ -170,7 +174,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
     ok(await p.locator('.translation').count() === 1, 'efter svaret visas översättningen alltid');
     await p.goto(base + '/installningar');
-    await p.getByRole('group', { name: 'Översättning på frågan' }).getByRole('button', { name: 'Visa' }).click();
+    await p.getByRole('switch', { name: 'Översättning på frågan' }).click();
+    await p.waitForFunction(() => document.querySelector('[role=switch][aria-checked=true]'));
     await p.goto(base + '/runda/choice');
     await p.waitForSelector('.option');
     ok(await p.locator('.translation').count() === 1, 'på igen: översättningen visas som vanligt');

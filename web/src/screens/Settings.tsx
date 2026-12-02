@@ -9,6 +9,7 @@ import { EmailBanner } from '../components/EmailBanner';
 import { HiddenList } from '../components/HiddenList';
 import { SettingsSection } from '../components/SettingsSection';
 import { NumberStepper } from '../components/NumberStepper';
+import { ActionRow, Group, GroupRow, Row, SwitchRow } from '../components/SettingsRows';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
 import { keptNotice, leaveAccount } from '../lib/leaveAccount';
@@ -18,6 +19,7 @@ import { actionErrorMessage, estimateText } from '../lib/learning';
 import { initialOpen, loadChoices, saveChoices, sectionForHash, type SectionId } from '../lib/settingsSections';
 import { ACCENTS, updateSettings, useSettings, type ThemePref } from '../lib/settings';
 import type { ServerSettings } from '../lib/types';
+import './settings.css';
 
 const ACCENT_NAMES: Record<string, string> = { '#F2B544': 'Gul', '#FF8A65': 'Korall', '#7CC4F5': 'Blå', '#B8A6FF': 'Violett' };
 const VOICES = [
@@ -185,9 +187,18 @@ export function Settings() {
   const unverified = auth.me?.emailVerified === false;
   useEffect(() => { if (unverified) setOpen((o) => (o.konto ? o : { ...o, konto: true })); }, [unverified]);
 
+  const themeName = { auto: 'Automatiskt tema', dark: 'Mörkt', light: 'Ljust' }[s.theme];
+  const summaries: Record<SectionId, string> = {
+    ovning: srv ? `${srv.roundSize} meningar per runda · ${srv.dailyGoalPoints > 0 ? `mål ${srv.dailyGoalPoints} p` : 'inget dagligt mål'}` : 'Rundor, mål och rättning',
+    utseende: `${themeName} · ${ACCENT_NAMES[s.accent] ?? 'Egen färg'} · ljud ${s.sound ? 'på' : 'av'}`,
+    konto: auth.user?.email ?? 'E-post, lösenord och namn',
+    data: 'Export, Anki och lagring',
+    ovrigt: 'Nivå, förklaringar och om appen'
+  };
+
   return (
     <div className="app">
-      <main className="page tall">
+      <main className="page tall set-page">
         <div className="row" style={{ gap: 8 }}>
           <Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link>
           <h1 className="title">Inställningar</h1>
@@ -195,74 +206,55 @@ export function Settings() {
 
         <EmailBanner />
 
-        <SettingsSection id="ovning" title="Övning" open={open.ovning} onToggle={() => toggle('ovning')}>
+        <SettingsSection id="ovning" title="Övning" icon="sliders" summary={summaries.ovning} open={open.ovning} onToggle={() => toggle('ovning')}>
           {error && <div className="notice" role="alert">{error}</div>}
           {srv && (
             <>
-              <NumberStepper label="Meningar per runda" min={5} max={50} value={srv.roundSize} onChange={(v) => setSrv({ ...srv, roundSize: v })} hint="Så många kort får du i varje runda (5–50)." />
-              <NumberStepper label="Högst så många repetitioner per runda" min={0} max={50} value={srv.maxReviewsPerRound} onChange={(v) => setSrv({ ...srv, maxReviewsPerRound: v })} hint="0 = bara nya meningar. Resten av rundan fylls med nya meningar." />
-              <div className="pair">
-              <div className="field">
-                <label htmlFor="newpd">Nya meningar per dag</label>
-                <input id="newpd" type="number" min={0} max={200} value={srv.newPerDay} onChange={(e) => setSrv({ ...srv, newPerDay: num(e.target.value, 20) })} />
-              </div>
-              <div className="field">
-                <label htmlFor="maxr">Högst repetitioner per dag</label>
-                <input id="maxr" type="number" min={0} max={1000} value={srv.maxReviewsPerDay} onChange={(e) => setSrv({ ...srv, maxReviewsPerDay: num(e.target.value, 200) })} />
-              </div>
-              </div>
-              <div className="field">
-                <label htmlFor="goal">Dagligt mål (poäng)</label>
-                <input id="goal" type="number" inputMode="numeric" min={0} max={10000} value={srv.dailyGoalPoints} onChange={(e) => setSrv({ ...srv, dailyGoalPoints: Math.max(0, Math.min(10000, num(e.target.value, 0))) })} aria-describedby="goal-h" />
-                <span className="hint" id="goal-h">0 = inget dagligt mål. Målet visas som ett framsteg på startsidan.</span>
-              </div>
-              <NumberStepper label="Veckomål (dagar per vecka)" value={srv.weeklyDays ?? 4} min={1} max={7} onChange={(v) => setSrv({ ...srv, weeklyDays: v })} hint="Så många dagar vill du öva varje vecka. Visas som sju prickar på startsidan; en missad dag är ingen förlust." />
-              <div className="field">
-                <span className="lab" id="accents-l">Accenter</span>
-                <div className="seg two" role="group" aria-labelledby="accents-l" aria-describedby="accents-h">
-                  <button aria-pressed={srv.accents !== 'strict'} onClick={() => setSrv({ ...srv, accents: 'forgiving' })}>Förlåtande</button>
-                  <button aria-pressed={srv.accents === 'strict'} onClick={() => setSrv({ ...srv, accents: 'strict' })}>Strikt</button>
-                </div>
-                <span className="hint" id="accents-h" data-testid="accents-hint">
+              <Group title="Rundan">
+                <NumberStepper label="Meningar per runda" min={5} max={50} value={srv.roundSize} onChange={(v) => setSrv({ ...srv, roundSize: v })} hint="Så många kort får du i varje runda (5–50)." />
+                <Row label="Dagligt mål (poäng)" htmlFor="goal" hintId="goal-h" hint="0 = inget mål. Visas på startsidan.">
+                  <input id="goal" className="sr-num" type="number" inputMode="numeric" min={0} max={10000} value={srv.dailyGoalPoints} onChange={(e) => setSrv({ ...srv, dailyGoalPoints: Math.max(0, Math.min(10000, num(e.target.value, 0))) })} aria-describedby="goal-h" />
+                </Row>
+                <NumberStepper label="Veckomål (dagar per vecka)" value={srv.weeklyDays ?? 4} min={1} max={7} onChange={(v) => setSrv({ ...srv, weeklyDays: v })} hint="Visas som sju prickar på startsidan." />
+              </Group>
+              <Group title="Rättning och kort">
+                <GroupRow label="Accenter" labelId="accents-l" hintId="accents-h" hint={<span data-testid="accents-hint">
                   {srv.accents === 'strict'
-                    ? 'Strikt: ett ord med saknad accent räknas som nästan rätt (betyget Svårt).'
-                    : 'Förlåtande: ett ord med saknad accent räknas som rätt, och du ser hur det skrivs. Undantag: när accenten ändrar betydelsen (esta/está, si/sí) räknas det som nästan rätt.'}
-                </span>
-              </div>
-            </>
-          )}
-          <div className="field">
-            <span className="lab" id="tr-l">Översättning på frågan</span>
-            <div className="seg two" role="group" aria-labelledby="tr-l">
-              <button aria-pressed={s.showTranslation} onClick={() => updateSettings({ showTranslation: true })}>Visa</button>
-              <button aria-pressed={!s.showTranslation} onClick={() => updateSettings({ showTranslation: false })}>Dölj</button>
-            </div>
-            <div className="hint">Dölj är svårare övning: du ser bara den spanska meningen, men kan trycka på &quot;Visa översättning&quot;. Efter svaret visas den alltid.</div>
-          </div>
-          <div className="field">
-            <span className="lab" id="reason-l">Varför kortet kom med</span>
-            <div className="seg two" role="group" aria-labelledby="reason-l">
-              <button aria-pressed={s.showReason} onClick={() => updateSettings({ showReason: true })}>Visa</button>
-              <button aria-pressed={!s.showReason} onClick={() => updateSettings({ showReason: false })}>Dölj</button>
-            </div>
-          </div>
-          {srv && (
-            <>
-              <div className="pair wide2">
-              <div className="field">
-                <label htmlFor="ret">Målretention (%)</label>
-                <select id="ret" value={Math.round(srv.targetRetention * 100)} onChange={(e) => setSrv({ ...srv, targetRetention: parseInt(e.target.value, 10) / 100 })}>
-                  {[80, 85, 90, 92, 95].map((v) => <option key={v} value={v}>{v} %</option>)}
-                </select>
-              </div>
-              <div className="field">
-                <label htmlFor="voice">Röst</label>
-                <select id="voice" value={srv.preferredVoice} onChange={(e) => setSrv({ ...srv, preferredVoice: e.target.value })}>
-                  {VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
-                  {!VOICES.some((v) => v.id === srv.preferredVoice) && <option value={srv.preferredVoice}>{srv.preferredVoice}</option>}
-                </select>
-              </div>
-              </div>
+                    ? 'Strikt: saknad accent räknas som nästan rätt (betyget Svårt).'
+                    : 'Förlåtande: saknad accent räknas som rätt. Undantag: när accenten ändrar betydelsen (esta/está, si/sí).'}
+                </span>}>
+                  <div className="seg two" role="group" aria-labelledby="accents-l" aria-describedby="accents-h">
+                    <button aria-pressed={srv.accents !== 'strict'} onClick={() => setSrv({ ...srv, accents: 'forgiving' })}>Förlåtande</button>
+                    <button aria-pressed={srv.accents === 'strict'} onClick={() => setSrv({ ...srv, accents: 'strict' })}>Strikt</button>
+                  </div>
+                </GroupRow>
+                <SwitchRow label="Översättning på frågan" checked={s.showTranslation} onChange={(v) => updateSettings({ showTranslation: v })}
+                  hint="Av: bara den spanska meningen syns. Efter svaret visas översättningen alltid." />
+                <SwitchRow label="Varför kortet kom med" checked={s.showReason} onChange={(v) => updateSettings({ showReason: v })} />
+              </Group>
+              <details className="sg-more">
+                <summary>Fler övningsval</summary>
+                <div className="sg-list">
+                  <NumberStepper label="Högst så många repetitioner per runda" min={0} max={50} value={srv.maxReviewsPerRound} onChange={(v) => setSrv({ ...srv, maxReviewsPerRound: v })} hint="0 = bara nya meningar. Resten av rundan fylls med nya meningar." />
+                  <Row label="Nya meningar per dag" htmlFor="newpd">
+                    <input id="newpd" className="sr-num" type="number" min={0} max={200} value={srv.newPerDay} onChange={(e) => setSrv({ ...srv, newPerDay: num(e.target.value, 20) })} />
+                  </Row>
+                  <Row label="Högst repetitioner per dag" htmlFor="maxr">
+                    <input id="maxr" className="sr-num" type="number" min={0} max={1000} value={srv.maxReviewsPerDay} onChange={(e) => setSrv({ ...srv, maxReviewsPerDay: num(e.target.value, 200) })} />
+                  </Row>
+                  <Row label="Målretention (%)" htmlFor="ret">
+                    <select id="ret" className="sr-select" value={Math.round(srv.targetRetention * 100)} onChange={(e) => setSrv({ ...srv, targetRetention: parseInt(e.target.value, 10) / 100 })}>
+                      {[80, 85, 90, 92, 95].map((v) => <option key={v} value={v}>{v} %</option>)}
+                    </select>
+                  </Row>
+                  <Row label="Röst" htmlFor="voice">
+                    <select id="voice" className="sr-select" value={srv.preferredVoice} onChange={(e) => setSrv({ ...srv, preferredVoice: e.target.value })}>
+                      {VOICES.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+                      {!VOICES.some((v) => v.id === srv.preferredVoice) && <option value={srv.preferredVoice}>{srv.preferredVoice}</option>}
+                    </select>
+                  </Row>
+                </div>
+              </details>
               <button className="btn-primary" onClick={save}>Spara</button>
               {msg && <div className="toast" role="status">{msg}</div>}
             </>
@@ -270,57 +262,49 @@ export function Settings() {
           <ReminderSettings />
         </SettingsSection>
 
-        <SettingsSection id="utseende" title="Utseende och ljud" open={open.utseende} onToggle={() => toggle('utseende')}>
-          <div className="field">
-            <span className="lab" id="theme-l">Tema</span>
-            <div className="seg" role="group" aria-labelledby="theme-l">
-              {(['auto', 'dark', 'light'] as ThemePref[]).map((t) => (
-                <button key={t} aria-pressed={s.theme === t} onClick={() => updateSettings({ theme: t })}>{{ auto: 'Automatiskt', dark: 'Mörkt', light: 'Ljust' }[t]}</button>
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <span className="lab" id="acc-l">Accentfärg</span>
-            <div className="swatches" role="group" aria-labelledby="acc-l">
-              {ACCENTS.map((a) => (
-                <button key={a} className="swatch" style={{ background: a }} aria-label={ACCENT_NAMES[a]} aria-pressed={s.accent === a} onClick={() => updateSettings({ accent: a })} />
-              ))}
-            </div>
-          </div>
-          <div className="field">
-            <span className="lab" id="sound-l">Ljud</span>
-            <div className="seg two" role="group" aria-labelledby="sound-l">
-              <button aria-pressed={s.sound} onClick={() => updateSettings({ sound: true })}>På</button>
-              <button aria-pressed={!s.sound} onClick={() => updateSettings({ sound: false })}>Av</button>
-            </div>
-            <div className="hint">Av: inget ljud spelas och Lyssna-läget döljs. Flerval och Skriv fungerar som vanligt.</div>
-          </div>
+        <SettingsSection id="utseende" title="Utseende och ljud" icon="palette" summary={summaries.utseende} open={open.utseende} onToggle={() => toggle('utseende')}>
+          <Group>
+            <GroupRow label="Tema" labelId="theme-l">
+              <div className="seg" role="group" aria-labelledby="theme-l">
+                {(['auto', 'dark', 'light'] as ThemePref[]).map((t) => (
+                  <button key={t} aria-pressed={s.theme === t} onClick={() => updateSettings({ theme: t })}>{{ auto: 'Automatiskt', dark: 'Mörkt', light: 'Ljust' }[t]}</button>
+                ))}
+              </div>
+            </GroupRow>
+            <GroupRow label="Accentfärg" labelId="acc-l">
+              <div className="swatches" role="group" aria-labelledby="acc-l">
+                {ACCENTS.map((a) => (
+                  <button key={a} className="swatch" style={{ background: a }} aria-label={ACCENT_NAMES[a]} aria-pressed={s.accent === a} onClick={() => updateSettings({ accent: a })} />
+                ))}
+              </div>
+            </GroupRow>
+            <SwitchRow label="Ljud" checked={s.sound} onChange={(v) => updateSettings({ sound: v })} hint="Av: inget ljud spelas och Lyssna-läget döljs." />
+          </Group>
         </SettingsSection>
 
-        <SettingsSection id="konto" title="Konto" open={open.konto} onToggle={() => toggle('konto')}>
-          <div className="field">
-            <span className="lab">Inloggad som</span>
-            <div id="acc-email" style={{ fontSize: '0.9412rem', overflowWrap: 'anywhere' }}>{auth.user?.email}</div>
-            {auth.me && (auth.me.emailVerified
-              ? <span className="status-badge ok" data-testid="verified-status"><Check width={16} height={16} />E-postadressen är bekräftad</span>
-              : <span className="status-badge no" data-testid="verified-status"><Info width={16} height={16} />E-postadressen är inte bekräftad</span>)}
-          </div>
-          <div className="field">
-            <label htmlFor="dname">Visningsnamn (visas i hälsningen)</label>
-            <input id="dname" value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />
-          </div>
-          <button className="btn-ghost" onClick={saveName} disabled={!name.trim() || name.trim() === (auth.me?.displayName ?? '')}>Spara namn</button>
+        <SettingsSection id="konto" title="Konto" icon="user" summary={summaries.konto} open={open.konto} onToggle={() => toggle('konto')}>
+          <Group>
+            <Row label="Inloggad som" stack>
+              <div id="acc-email" className="sr-email">{auth.user?.email}</div>
+              {auth.me && (auth.me.emailVerified
+                ? <span className="status-badge ok" data-testid="verified-status"><Check width={16} height={16} />E-postadressen är bekräftad</span>
+                : <span className="status-badge no" data-testid="verified-status"><Info width={16} height={16} />E-postadressen är inte bekräftad</span>)}
+            </Row>
+            <Row label="Visningsnamn (visas i hälsningen)" htmlFor="dname" stack>
+              <input id="dname" className="sr-text" value={name} maxLength={60} autoComplete="name" onChange={(e) => setName(e.target.value)} />
+              <button className="btn-ghost sm-ghost" onClick={saveName} disabled={!name.trim() || name.trim() === (auth.me?.displayName ?? '')}>Spara namn</button>
+            </Row>
+          </Group>
           {accErr && <div className="notice" role="alert">{accErr}</div>}
           {accMsg && <div className="toast" role="status">{accMsg}</div>}
-          <div className="row" style={{ gap: 10 }}>
-            <button className="btn-ghost" style={{ flex: 1 }} onClick={logout}>Logga ut</button>
-            <button className="btn-ghost" style={{ flex: 1 }} onClick={logoutAll}>Logga ut överallt</button>
-          </div>
-
+          <Group title="Inloggning">
+            <ActionRow icon="logout" label="Logga ut" onClick={logout} />
+            <ActionRow icon="logout" label="Logga ut överallt" onClick={logoutAll} />
+            {!pwOpen && <ActionRow icon="key" label="Byt lösenord" onClick={() => { setPwOpen(true); setPwMsg(''); }} />}
+            {!emOpen && <ActionRow icon="mail" label="Byt e-postadress" onClick={() => { setEmOpen(true); setEmMsg(''); }} />}
+          </Group>
           {pwMsg && <div className="toast" role="status">{pwMsg}</div>}
-          {!pwOpen ? (
-            <button className="btn-ghost" onClick={() => { setPwOpen(true); setPwMsg(''); }}>Byt lösenord</button>
-          ) : (
+          {pwOpen && (
             <form className="sub-section" aria-labelledby="pw-h" onSubmit={changePassword} noValidate>
               <h3 className="sec-title" id="pw-h">Byt lösenord</h3>
               <div className="field"><label htmlFor="cp-cur">Nuvarande lösenord</label><input id="cp-cur" type="password" value={curPw} autoComplete="current-password" onChange={(e) => setCurPw(e.target.value)} /></div>
@@ -331,11 +315,8 @@ export function Settings() {
               <button className="btn-text" type="button" onClick={() => { setPwOpen(false); setPwErr(''); setCurPw(''); setNewPw(''); setRepPw(''); }}>Avbryt</button>
             </form>
           )}
-
           {emMsg && <div className="toast" role="status">{emMsg}</div>}
-          {!emOpen ? (
-            <button className="btn-ghost" onClick={() => { setEmOpen(true); setEmMsg(''); }}>Byt e-postadress</button>
-          ) : (
+          {emOpen && (
             <form className="sub-section" aria-labelledby="em-h" onSubmit={changeEmail} noValidate>
               <h3 className="sec-title" id="em-h">Byt e-postadress</h3>
               <div className="field"><label htmlFor="ce-new">Ny e-postadress</label><input id="ce-new" type="email" value={newEmail} autoComplete="email" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => setNewEmail(e.target.value)} /><span className="hint">Vi skickar en länk till den nya adressen. Den byts först när du öppnar länken.</span></div>
@@ -347,14 +328,18 @@ export function Settings() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="data" title="Mina data" open={open.data} onToggle={() => toggle('data')}>
-          <button className="btn-ghost" onClick={exportData}>Hämta min data</button>
+        <SettingsSection id="data" title="Mina data" icon="download" summary={summaries.data} open={open.data} onToggle={() => toggle('data')}>
+          <Group title="Dina uppgifter">
+            <ActionRow icon="download" label="Hämta min data" onClick={exportData} />
+          </Group>
           {dataErr && <div className="notice" role="alert">{dataErr}</div>}
           {dataMsg && <div className="toast" role="status">{dataMsg}</div>}
           <div id="anki"><AnkiExport /></div>
           <DeviceStorage />
           {!confirmDelete ? (
-            <button className="btn-text" style={{ alignSelf: 'flex-start' }} onClick={() => setConfirmDelete(true)}>Radera mitt konto…</button>
+            <Group title="Farozon">
+              <ActionRow icon="trash" tone="danger" label="Radera mitt konto…" onClick={() => setConfirmDelete(true)} />
+            </Group>
           ) : (
             <div className="danger-zone" role="group" aria-labelledby="del-h">
               <h3 className="sec-title" id="del-h">Radera kontot</h3>
@@ -369,43 +354,44 @@ export function Settings() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="ovrigt" title="Övrigt" open={open.ovrigt} onToggle={() => toggle('ovrigt')}>
-          <h3 className="sec-title" id="niva">Nivå</h3>
-          {course && (
-            <div className="sub-section" data-testid="level-section">
-              <div style={{ fontSize: '0.8824rem' }}>
-                {course.estimatedVocabulary != null ? <>Din uppskattade nivå: <b>{estimateText(course.estimatedVocabulary)}</b>{course.cefr ? ` (${course.cefr})` : ''}.</> : 'Du har inte gjort något placeringstest än.'}
+        <SettingsSection id="ovrigt" title="Övrigt" icon="dots" summary={summaries.ovrigt} open={open.ovrigt} onToggle={() => toggle('ovrigt')}>
+          <Group title="Nivå" heading id="niva">
+            {course && (
+              <div className="sub-section sr-level" data-testid="level-section">
+                <div className="sr-level-line">
+                  {course.estimatedVocabulary != null ? <>Din uppskattade nivå: <b>{estimateText(course.estimatedVocabulary)}</b>{course.cefr ? ` (${course.cefr})` : ''}.</> : 'Du har inte gjort något placeringstest än.'}
+                </div>
+                <div className="muted sr-level-sub" data-testid="start-rank">Nya ord börjar vid frekvensrang {course.startRank.toLocaleString('sv-SE')}{course.startRank === 0 ? ' (från början)' : ''}.</div>
+                <Link to="/placering" className="btn-ghost">{course.estimatedVocabulary != null ? 'Gör om placeringstestet' : 'Gör placeringstest'}</Link>
+                {course.startRank > 0 && <button className="btn-ghost" onClick={() => void resetStartRank()}>Börja från början</button>}
+                {rankMsg && <div className="toast" role="status">{rankMsg}</div>}
+                {rankErr && <div className="notice" role="alert">{rankErr}</div>}
               </div>
-              <div className="muted" style={{ fontSize: '0.8235rem' }} data-testid="start-rank">Nya ord börjar vid frekvensrang {course.startRank.toLocaleString('sv-SE')}{course.startRank === 0 ? ' (från början)' : ''}.</div>
-              <Link to="/placering" className="btn-ghost">{course.estimatedVocabulary != null ? 'Gör om placeringstestet' : 'Gör placeringstest'}</Link>
-              {course.startRank > 0 && <button className="btn-ghost" onClick={() => void resetStartRank()}>Börja från början</button>}
-              {rankMsg && <div className="toast" role="status">{rankMsg}</div>}
-              {rankErr && <div className="notice" role="alert">{rankErr}</div>}
-            </div>
-          )}
+            )}
+          </Group>
 
-          <h3 className="sec-title">AI-förklaringar</h3>
-          <div className="field">
-            <span className="lab" id="exl-l">Språk för förklaringar</span>
-            <div className="seg two" role="group" aria-labelledby="exl-l">
-              <button aria-pressed={s.explainLanguage === 'sv'} onClick={() => updateSettings({ explainLanguage: 'sv' })}>Svenska</button>
-              <button lang="en" aria-pressed={s.explainLanguage === 'en'} onClick={() => updateSettings({ explainLanguage: 'en' })}>English</button>
-            </div>
-            <div className="hint">Gäller knappen Förklara efter ett svar. Valet sparas bara på den här enheten.</div>
-          </div>
+          <Group title="AI-förklaringar" heading>
+            <GroupRow label="Språk för förklaringar" labelId="exl-l" hint="Gäller knappen Förklara efter ett svar. Valet sparas bara på den här enheten.">
+              <div className="seg two" role="group" aria-labelledby="exl-l">
+                <button aria-pressed={s.explainLanguage === 'sv'} onClick={() => updateSettings({ explainLanguage: 'sv' })}>Svenska</button>
+                <button lang="en" aria-pressed={s.explainLanguage === 'en'} onClick={() => updateSettings({ explainLanguage: 'en' })}>English</button>
+              </div>
+            </GroupRow>
+          </Group>
 
           <div id="dolda"><HiddenList /></div>
 
-          {auth.me?.role === 'admin' && <Link to="/admin/rapporter" className="btn-ghost" data-testid="admin-link">Administrera rapporter</Link>}
-
-          <details className="adv">
-            <summary>Avancerat</summary>
-            <div className="field">
-              <label htmlFor="base">API-adress (tom = samma server)</label>
-              <input id="base" value={s.apiBase} placeholder="https://hueco.example.com" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => updateSettings({ apiBase: e.target.value })} />
-            </div>
-          </details>
-          <Link id="om" to="/om" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>Om Hueco och källor</Link>
+          <Group title="Om">
+            {auth.me?.role === 'admin' && <ActionRow icon="flag" label="Administrera rapporter" to="/admin/rapporter" testId="admin-link" />}
+            <ActionRow icon="info" label="Om Hueco och källor" to="/om" id="om" />
+            <details className="adv">
+              <summary>Avancerat</summary>
+              <div className="field">
+                <label htmlFor="base">API-adress (tom = samma server)</label>
+                <input id="base" value={s.apiBase} placeholder="https://hueco.example.com" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={(e) => updateSettings({ apiBase: e.target.value })} />
+              </div>
+            </details>
+          </Group>
         </SettingsSection>
       </main>
     </div>
