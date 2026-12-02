@@ -6,6 +6,7 @@ import { IllusWelcome } from '../components/Illustrations';
 import { APP_BUILD_TIME, buildLabel } from '../lib/buildInfo';
 import { Group, Row } from '../components/SettingsRows';
 import type { About } from '../lib/types';
+import { Wordmark } from '../ui';
 import './settings.css';
 import './about.css';
 
@@ -26,7 +27,7 @@ export function AboutPage() {
         </div>
         <div className="about-hero">
           <IllusWelcome />
-          <div className="logo" style={{ textAlign: 'center' }}>hueco<span>_</span></div>
+          <Wordmark animate />
           <p>Hueco är en personlig app för att träna spanska med luckmeningar. Meningarna kommer från projektet Tatoeba. Ljudet läses upp med enhetens egen röst, eller spelas från en ljudfil när meningen har en.</p>
         </div>
         <h2 className="sec-title">Version</h2>

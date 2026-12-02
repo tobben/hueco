@@ -12,29 +12,38 @@ export default defineConfig({
     VitePWA({
       // 'prompt': ny version visas som "Uppdatera"-banner i stället för att ladda om sidan av sig själv (se docs/IOS.md).
       registerType: 'prompt',
-      includeAssets: ['icon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['icon.svg', 'favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Hueco',
         short_name: 'Hueco',
-        description: 'Cloze-träning i spanska',
+        description: 'Träna spanska med luckmeningar: fyll i luckan, få svar direkt och repetera i rätt tid.',
         lang: 'sv',
         id: '/',
         scope: '/',
         start_url: '/',
         display: 'standalone',
+        categories: ['education'],
+        // Samma färg som sidans bakgrund i mörkt läge (--bg); manifestet har bara en. Ljust läge styrs av theme-color-metan i index.html.
         background_color: '#111315',
         theme_color: '#111315',
         icons: [
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-192.png', sizes: '192x192', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+          { src: 'icon-mono-512.png', sizes: '512x512', type: 'image/png', purpose: 'monochrome' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }
+        ],
+        // Genvägar (långtryck på ikonen, Android/skrivbord). Båda kräver inloggning och leder annars till inloggningen.
+        shortcuts: [
+          { name: 'Dagens runda', short_name: 'Dagens runda', url: '/runda/choice?smart=1', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Statistik', short_name: 'Statistik', url: '/statistik', icons: [{ src: 'icon-192.png', sizes: '192x192', type: 'image/png' }] }
         ]
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Startskärmsbilderna hämtas av iOS vid installation, inte av appen: de ska inte ligga i förhandscachen.
-        globIgnores: ['splash/**', 'apple-touch-icon-*.png', 'og-image.png'],
+        globIgnores: ['splash/**', 'apple-touch-icon-*.png', 'brand/**', 'og-image.png', 'og-hueco.png'],
         // Appskalet förhämtas helt så att appen startar offline från hemskärmen; API-anrop cachas aldrig (offline-kön tar hand om svar).
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/audio\//, /^\/(robots\.txt|sitemap\.xml|og-image\.png)$/],

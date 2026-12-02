@@ -13,4 +13,5 @@ export { ProgressBar, ProgressRing } from './Progress';
 export { Sheet } from './Sheet';
 export { Skeleton } from './Skeleton';
 export { Toast } from './Toast';
+export { Wordmark } from './Wordmark';
 export { CountUp, motionOk, wait } from './motion';
