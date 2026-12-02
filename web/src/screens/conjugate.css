@@ -1,18 +1,68 @@
-/* Böj verbet (E15-06, ADR 0017). Egen fil så att styles.css inte behöver ändras. Bara befintliga färgvariabler (kontrasten är låst i src/lib/contrast.test.ts). */
-.conj-tenses { display: flex; flex-direction: column; gap: 8px; }
-.conj-tense { position: relative; display: flex; align-items: flex-start; gap: 12px; min-height: 56px; padding: 12px 14px 12px 14px; border: 1px solid var(--ctl-border); border-radius: 14px; background: var(--surface); }
-.conj-tense.on { border: 2px solid var(--accent-ink); padding: 11px 13px; }
-.conj-tense.off { opacity: .6; }
-/* Hela raden är tryckytan: själva radioknappen ligger osynlig över raden (fokusringen sätts på raden). */
-.conj-tense input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.conj-tense:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
-.conj-tense::before { content: ''; flex: none; width: 20px; height: 20px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--ctl-border); box-sizing: border-box; }
-.conj-tense.on::before { border-color: var(--accent-ink); background: radial-gradient(circle, var(--accent-ink) 0 4px, transparent 5px); }
-.conj-tense-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
-.conj-tense-name { font-size: 0.9412rem; font-weight: 600; display: flex; flex-wrap: wrap; align-items: center; row-gap: 4px; }
-.conj-tense-detail { font-size: 0.7647rem; line-height: 1.45; }
+/* Böj verbet (E15-06, ADR 0017; omarbetad i varv 2C). Egen fil. Bara tokens; färg bär aldrig ensam en betydelse (ikon + ord). */
+.conj-loading { display: flex; flex-direction: column; gap: var(--sp-4); }
+.conj-chips-skel { display: flex; gap: var(--sp-2); overflow: hidden; }
 
-.conj-prompt { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
-.conj-lemma { font-size: 2.1176rem; line-height: 1.15; font-weight: 600; overflow-wrap: anywhere; max-width: 100%; }
-.conj-task { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-.conj-task .pill { font-size: 0.8235rem; color: var(--text); }
+/* Tempusval: horisontella chips. Hela chipet är tryckytan, radioknappen ligger osynlig över det. Chipsen radbryts (ingen horisontell scroll-container: iOS kantgest för bakåt, se docs/IOS.md). */
+.conj-pick { border: 0; padding: 0; margin: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--sp-3); }
+.conj-legend { padding: 0; margin-bottom: var(--sp-2); }
+.conj-tenses { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.conj-tense { position: relative; flex: 1 1 calc(50% - var(--sp-2)); display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-width: 0; min-height: 64px; padding: var(--sp-2) var(--sp-3); border: 1.5px solid var(--border); border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--e1); transition: transform var(--d-fast) var(--ease-out), background var(--d-fast), border-color var(--d-fast); }
+.conj-tense.on { border: 2px solid var(--accent-ink); padding: calc(var(--sp-2) - 0.5px) calc(var(--sp-3) - 0.5px); background: var(--accent-soft); }
+.conj-tense.off { opacity: .55; box-shadow: none; }
+.conj-tense:active { transform: scale(0.97); }
+.conj-tense input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.conj-tense:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.conj-tense-name { font-family: var(--font-serif); font-size: var(--fs-body); font-weight: 600; line-height: 1.2; }
+.conj-tense.on .conj-tense-name { color: var(--accent-ink); }
+.conj-tense-meta { font-size: var(--fs-small); color: var(--muted); line-height: 1.3; }
+.conj-tense .badge { margin: 2px 0; }
+.conj-detail { margin: 0; min-height: 3.2em; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); background: var(--surface-2); font-size: var(--fs-label); line-height: 1.5; }
+.conj-fine { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
+.conj-empty { align-items: center; text-align: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-5); }
+.conj-empty .btn-ghost { align-self: stretch; }
+.conj-empty-text { margin: 0; line-height: 1.5; font-size: var(--fs-ui); }
+
+/* Rundan */
+.conj-top { gap: var(--sp-3); }
+.conj-count { font-size: var(--fs-small); min-width: 36px; text-align: right; }
+.conj-stage { margin-top: var(--sp-5); }
+.conj-again { margin: var(--sp-3) 0 0; font-size: var(--fs-small); }
+.conj-prompt { align-items: center; text-align: center; gap: var(--sp-1); padding: var(--sp-5) var(--sp-4); background-image: var(--hero); }
+.conj-lemma { font-size: 2.3529rem; line-height: 1.12; font-weight: 600; letter-spacing: -0.015em; overflow-wrap: anywhere; max-width: 100%; }
+.conj-gloss { font-size: var(--fs-label); }
+.conj-task { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.conj-tag { font-size: var(--fs-label); font-weight: 600; padding: 6px 12px; color: var(--text); background: var(--surface); box-shadow: var(--e1); }
+.conj-tag.tense { background: var(--accent-soft); color: var(--accent-ink); font-family: var(--font-serif); font-size: var(--fs-body); }
+.conj-prompt.compact { padding: var(--sp-3) var(--sp-4); flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: var(--sp-3); }
+.conj-prompt.compact .conj-lemma { font-size: 1.7647rem; }
+.conj-prompt.compact .conj-task { margin-top: 0; width: 100%; }
+.conj-field { margin-top: var(--sp-5); }
+.conj-field label { font-size: var(--fs-label); font-weight: 600; color: var(--text); }
+.conj-empty-hint { font-size: var(--fs-small); }
+.conj-actions { gap: var(--sp-3); margin-top: var(--sp-3); }
+@media (max-height: 640px) { .conj-stage { margin-top: var(--sp-3); } .conj-field { margin-top: var(--sp-3); } .conj-prompt { padding: var(--sp-3) var(--sp-4); } .conj-lemma { font-size: 2rem; } .conj-task { margin-top: var(--sp-2); } }
+
+/* Svar: lugnt, tydligt. Rätt = grönt kort med poppande ikon; nästan = orange; fel = mjuk korall; "visa svaret" = neutral. Aldrig skakning. */
+.conj-fb { position: relative; margin-top: var(--sp-4); padding: var(--sp-4) var(--sp-5); border-radius: var(--r-xl); border: 1px solid var(--border); background: var(--surface); box-shadow: var(--e2); display: flex; flex-direction: column; gap: var(--sp-2); }
+.conj-fb.good { background: var(--good-bg); border-color: var(--good-border); color: var(--good); }
+.conj-fb.warn { background: var(--warn-bg); border-color: var(--warn-border); color: var(--warn); }
+.conj-fb.bad { background: var(--bad-bg); border-color: var(--bad-border); color: var(--bad); }
+.conj-fb-head { display: flex; align-items: center; gap: var(--sp-3); }
+.conj-fb-ico { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: 50%; background: color-mix(in srgb, currentColor 16%, transparent); }
+.conj-fb-title { font-size: var(--fs-title); font-weight: 650; font-family: var(--font-ui); color: inherit; }
+.conj-fb-answer { margin: 0; font-size: 2rem; line-height: 1.15; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.conj-fb-answer mark { background: color-mix(in srgb, currentColor 22%, transparent); color: inherit; border-radius: 4px; padding: 0 1px; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.conj-fb-line { margin: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--text); }
+.conj-fb-line.muted { color: var(--muted); font-size: var(--fs-small); }
+@media (prefers-reduced-motion: no-preference) { .conj-fb.good .conj-fb-ico { animation: fb-pop .42s var(--ease-spring) both; } .conj-fb.warn, .conj-fb.bad { animation: fb-settle .32s var(--ease-out) both; } }
+
+/* Slutet */
+.conj-done { gap: var(--sp-3); }
+.conj-score { margin: 0; font-size: var(--fs-lead); font-weight: 650; }
+.conj-done-sub, .conj-done-note { margin: 0; font-size: var(--fs-ui); line-height: 1.45; max-width: 34ch; }
+.conj-done-note { font-size: var(--fs-small); }
+.conj-missed { width: 100%; text-align: left; display: flex; flex-direction: column; gap: var(--sp-2); }
+.conj-missed-list { gap: var(--sp-2); }
+.conj-missed-item { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e1); }
+.conj-missed-answer { font-size: var(--fs-lead); font-weight: 600; }
+.conj-missed-meta { font-size: var(--fs-small); }

@@ -236,6 +236,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   const stepDown = p.getByRole('button', { name: 'Minska: Meningar per runda' });
   for (let i = 0; i < 3; i++) await stepDown.click();
   ok((await p.getByLabel('Meningar per runda', { exact: true }).inputValue()) === '7', 'stepper: 10 → 7 med minus-knappen');
+  await p.getByText('Fler övningsval', { exact: true }).click();
   await p.getByLabel('Högst så många repetitioner per runda', { exact: true }).fill('0');
   await shot('17-ovning-installningar');
   await p.getByRole('button', { name: 'Spara', exact: true }).click();

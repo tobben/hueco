@@ -173,15 +173,17 @@ async function playCurrent({ p, state }, answer) {
 
     // ================================================================ 4) Dölj förklaringen
     await p.goto(base + '/installningar');
-    const hide = p.getByRole('group', { name: 'Varför kortet kom med' }).getByRole('button', { name: 'Dölj' });
-    ok((await hide.boundingBox()).height >= 44, 'Dölj-knappen är minst 44 px hög');
+    const hide = p.getByRole('switch', { name: 'Varför kortet kom med' });
+    ok((await hide.boundingBox()).height >= 44, 'brytaren är minst 44 px hög');
     await hide.click();
+    await p.waitForFunction(() => document.querySelector('[role=switch][aria-checked=false]'));
     await p.goto(base + '/'); await homeReady(p);
     await p.getByTestId('smart-start').click();
     await p.waitForSelector('#answer');
     ok(await p.getByTestId('card-reason').count() === 0, 'avstängd i Inställningar: ingen förklaringsrad på kortet');
     await p.goto(base + '/installningar');
-    await p.getByRole('group', { name: 'Varför kortet kom med' }).getByRole('button', { name: 'Visa' }).click();
+    await p.getByRole('switch', { name: 'Varför kortet kom med' }).click();
+    await p.waitForFunction(() => document.querySelector('[role=switch][aria-checked=true]'));
     await p.goto(base + '/runda/type?smart=1');
     await p.waitForSelector('#answer');
     ok(await p.getByTestId('card-reason').count() === 1, 'Visa igen: förklaringsraden är tillbaka');

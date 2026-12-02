@@ -65,7 +65,7 @@ let uid = 0;
   const btn = (p, id) => p.locator(`#${id} > h2 > button`);
   const expanded = async (p, id) => (await btn(p, id).getAttribute('aria-expanded')) === 'true';
   const states = async (p) => Object.fromEntries(await Promise.all(SECTIONS.map(async ([id]) => [id, await expanded(p, id)])));
-  const gotoSettings = async (p, hash = '') => { await p.goto(base + '/installningar' + hash); await btn(p, 'ovning').waitFor(); await p.waitForSelector('#newpd'); };
+  const gotoSettings = async (p, hash = '') => { await p.goto(base + '/installningar' + hash); await btn(p, 'ovning').waitFor(); await p.waitForSelector('#goal'); };
 
   try {
     // ---------- standardläge (verifierad användare, iPhone 13) ----------
@@ -82,8 +82,8 @@ let uid = 0;
     const screens = m.sh / m.vh;
     console.log(`INFO Inställningar i standardläge på 390x844: ${m.sh} px = ${screens.toFixed(2)} skärmhöjder`);
     // 2,3 före påminnelsesektionen (ADR 0013), som nu är synlig som standard när servern har push på (mocken har det): ca 65 px extra.
-    // Budgeten höjd medvetet från 2,5 till 2,6 i designvarv 1 (docs/DESIGN.md): den nya grunden ger fältens och knapparnas ytor mer luft (radier, 52 px knappar, radavstånd 1,3) och Inställningar mätte 2,50. Inställningar byggs om i varv 2; då ska budgeten tillbaka till 2,5 eller lägre.
-    ok(screens <= 2.6, `skärmens höjd i standardläge är högst 2,6 skärmhöjder (${screens.toFixed(2)}; före ombyggnaden 4,87)`);
+    // Varv 2C: grupperade rader, brytare och "Fler övningsval" hopfällt. Mätt 2,27; före ombyggnaden 2,6 (och 4,87 före hopfällbara avsnitt).
+    ok(screens <= 2.3, `skärmens höjd i standardläge är högst 2,3 skärmhöjder (${screens.toFixed(2)}; före varv 2C 2,6)`);
 
     // Hopfällt innehåll: ingen Tab-stopp, inget i tillgänglighetsträdet, men finns kvar i DOM.
     ok(await p.getByRole('button', { name: 'Logga ut', exact: true }).count() === 0, 'hopfällt: "Logga ut" finns inte i tillgänglighetsträdet');
@@ -152,7 +152,8 @@ let uid = 0;
       const labels = ['Meningar per runda', 'Högst så många repetitioner per runda', 'Nya meningar per dag', 'Högst repetitioner per dag', 'Dagligt mål (poäng)', 'Veckomål (dagar per vecka)', 'Målretention (%)', 'Röst',
         'Visningsnamn (visas i hälsningen)', 'API-adress (tom = samma server)'];
       for (const l of labels) ok(await q.getByLabel(l, { exact: false }).first().count() === 1, `etikett finns: ${l}`);
-      for (const g of ['Accenter', 'Översättning på frågan', 'Tema', 'Accentfärg', 'Ljud', 'Språk för förklaringar']) ok(await q.getByRole('group', { name: g, exact: true }).count() === 1, `grupp finns: ${g}`);
+      for (const sw of ['Översättning på frågan', 'Varför kortet kom med', 'Ljud']) ok(await q.getByRole('switch', { name: sw }).count() === 1, `brytare finns (role=switch): ${sw}`);
+      for (const g of ['Accenter', 'Tema', 'Accentfärg', 'Språk för förklaringar']) ok(await q.getByRole('group', { name: g, exact: true }).count() === 1, `grupp finns: ${g}`);
       for (const b of ['Spara', 'Spara namn', 'Logga ut', 'Logga ut överallt', 'Byt lösenord', 'Byt e-postadress', 'Hämta min data', 'Ladda ner Anki-fil', 'Radera mitt konto…', 'Gör placeringstest', 'Avancerat']) {
         ok(await q.getByRole(b === 'Avancerat' ? 'group' : 'button', { name: b, exact: true }).count() + (b === 'Gör placeringstest' ? await q.getByRole('link', { name: b }).count() : 0) + (b === 'Avancerat' ? await q.getByText('Avancerat', { exact: true }).count() : 0) >= 1, `knapp finns: ${b}`);
       }
