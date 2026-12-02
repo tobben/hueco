@@ -126,7 +126,10 @@ let uid = 0;
     ok(!(await p.getByTestId('first-run').count()), 'efter första rundan visas den vanliga startsidan');
     ok(await p.getByText('Bekräfta din e-postadress').count() === 1, 'e-postpåminnelsen visas först nu');
     ok(await p.getByTestId('placement-card').count() === 1 && !/btn-primary/.test(await p.getByTestId('placement-card').innerHTML()), 'nivåkortet ligger kvar som lugnt tips');
-    ok(/Läge är hur du svarar/.test(await p.locator('body').innerText()), 'läge och samling förklaras i en rad');
+    await p.getByTestId('own-help').click();
+    await p.getByTestId('own-help-sheet').waitFor();
+    ok(/Läge är hur du svarar/.test(await p.getByTestId('own-help-sheet').innerText()), 'läge och samling förklaras bakom frågetecknet (ark)');
+    await p.keyboard.press('Escape');
     await ctx.close();
   }
 

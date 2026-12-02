@@ -1,0 +1,2 @@
+/* Varv 3A: Om-sidans versionsrad (rader som i Inställningar, se settings.css). */
+.sr-val { font-size: var(--fs-label); color: var(--muted); text-align: right; overflow-wrap: anywhere; }

@@ -351,16 +351,8 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 
 .pts { display: inline-flex; align-items: center; margin-left: 8px; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; font-size: 0.7059rem; font-weight: 700; white-space: nowrap; }
 .pill-points { display: flex; align-items: center; padding: 6px 12px; border-radius: 999px; background: var(--surface-2); font-size: var(--fs-small); font-weight: 650; color: var(--text); white-space: nowrap; }
-.coll-row { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 8px; padding: 14px; border-radius: var(--r-lg); border: 1.5px solid var(--border); background: var(--surface); color: var(--text); min-height: 44px; transition: transform var(--d-fast) var(--ease-out), border-color var(--d-fast); }
-.coll-row[aria-pressed='true'] { border-color: var(--accent-ink); background: var(--accent-soft); }
 .active-chip { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .active-chip .chip { border-color: var(--accent); }
-.home-card { gap: 14px; }
-.home-card .active-chip .chip { padding: 5px 12px; font-size: 0.8824rem; }
-.smart-block { display: flex; flex-direction: column; gap: 8px; }
-.smart-start { min-height: 60px; font-size: 1.0588rem; }
-.smart-plan { margin: 0; font-size: 0.7647rem; line-height: 1.45; color: var(--muted); }
-.own-choice { margin-top: 2px; }
 .reason-line { margin: 8px 0 0; font-size: 0.7647rem; line-height: 1.4; color: var(--muted); overflow-wrap: anywhere; }
 .notice-ok { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--good-border); background: var(--good-bg); color: var(--good); font-size: 0.8235rem; line-height: 1.45; }
 .sub-section { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 14px; border: 1px solid var(--border); }
@@ -383,7 +375,6 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .first-start { min-height: 64px; font-size: 1.1765rem; }
 .verify .actions { display: flex; flex-wrap: wrap; column-gap: 16px; align-items: center; }
 .verify .addr { display: inline-block; max-width: 100%; overflow-wrap: anywhere; }
-.placement-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 56px; padding: 12px 16px; border-radius: 14px; border: 1px solid var(--border); text-decoration: none; color: inherit; }
 .goal-done { font-size: 0.7647rem; font-weight: 600; color: var(--good); padding: 2px 10px; border-radius: 999px; border: 1px solid var(--good-border); background: var(--good-bg); }
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .chart { display: block; width: 100%; height: auto; margin-top: 6px; overflow: visible; }
@@ -427,15 +418,9 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 @media (min-width: 480px) { .admin-actions { flex-direction: row; flex-wrap: wrap; } }
 
 /* spelkänsla (E6): streakskydd, nivå, vecka, prestationer, rundans belöning */
-.shield-line { display: flex; align-items: center; gap: 5px; font-size: 0.7647rem; color: var(--muted); white-space: nowrap; }
 .shield-note { display: flex; align-items: flex-start; gap: 8px; margin: 0; font-size: 0.8235rem; line-height: 1.4; color: var(--muted); }
 .shield-note svg { flex: none; margin-top: 3px; }
 .bar.thin { height: 6px; }
-.game-strip { display: flex; flex-direction: column; gap: 8px; justify-content: center; min-height: 44px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface-2); color: var(--text); text-decoration: none; }
-.gs-title { font-size: 0.8235rem; font-weight: 600; overflow-wrap: anywhere; }
-.gs-bar, .gs-week { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.gs-bar .bar { flex: 1 1 60px; }
-.gs-sub { font-size: 0.7059rem; color: var(--muted); line-height: 1.3; }
 .weekdots { display: inline-flex; gap: 5px; align-items: flex-start; }
 .weekdots .wd { display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .weekdots .dot { box-sizing: border-box; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--ctl-border); background: transparent; }
@@ -471,8 +456,6 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .done-actions .btn-primary { flex: 1.4 1 0; width: auto; }
 .done-actions .btn-ghost { flex: 1 1 0; padding: 0 10px; color: var(--text); }
 .reward .r-ach p { margin: 2px 0 0; font-size: 0.7647rem; color: var(--muted); line-height: 1.4; }
-.game-below { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r-lg); border: 1px solid var(--border); }
-.game-below .game-strip { background: transparent; padding: 0; }
 
 /* ---------- Ordslagning (E3) ---------- */
 /* Ordet i en besvarad mening är en riktig knapp som ser ut som text: prickad understrykning, ärver typsnitt och storlek. */
@@ -507,11 +490,6 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .coverage-goals li[data-next='true'] { font-weight: 600; }
 .coverage-how summary { min-height: 44px; display: flex; align-items: center; color: var(--muted); font-size: 0.8235rem; cursor: pointer; }
 .coverage-how p { margin: 0 0 10px; }
-/* Om-sidan: versionsraden */
-dl.version { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 0.8235rem; }
-dl.version > div { display: flex; gap: 8px; flex-wrap: wrap; }
-dl.version dt { color: var(--muted); min-width: 64px; }
-dl.version dd { margin: 0; }
 
 /* ---------- Inställningar: hopfällbara avsnitt ---------- */
 .set-sec { border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
@@ -533,7 +511,6 @@ dl.version dd { margin: 0; }
 @media (max-width: 340px) { .set-body .pair.wide2 { grid-template-columns: 1fr; } }
 
 /* Grammatikspår (ADR 0011) */
-.coll-section { display: flex; flex-direction: column; gap: 12px; }
 .gram-note { border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
 .gram-form { margin: 0; font-size: 0.8824rem; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .gram-rule { margin: 0; font-size: 0.8235rem; line-height: 1.5; color: var(--muted); }
@@ -651,12 +628,6 @@ dl.version dd { margin: 0; }
 .screen > .toast { margin-top: var(--sp-3); }
 
 /* ---------- Hem ---------- */
-.home-top { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 44px; }
-.home-top-r { display: flex; align-items: center; gap: var(--sp-2); }
-.hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }
-.hero-side { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.stats-row { display: flex; gap: var(--sp-6); margin-top: var(--sp-3); align-items: flex-start; }
-.stat-lab { margin-top: 4px; font-size: var(--fs-small); color: var(--muted); white-space: nowrap; }
 /* Låga skärmar (iPhone SE, 568 px): tätare frågekort så att "Svara" syns utan scroll. */
 @media (max-height: 600px) {
   .meta-row { margin-top: var(--sp-3); }
@@ -665,27 +636,7 @@ dl.version dd { margin: 0; }
   .sentence { font-size: 1.5294rem; }
   .text-input { min-height: 56px; }
 }
-.home-card { gap: var(--sp-4); }
-.smart-start { min-height: 60px; font-size: var(--fs-lead); }
-.skeleton-card { min-height: 236px; }
-.own-card { gap: var(--sp-3); }
-.seg.modes button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 60px; font-size: var(--fs-small); }
-.seg.modes button svg { color: var(--muted); }
-.seg.modes button[aria-pressed='true'] svg { color: var(--accent-ink); }
-.goal-card, .words-card { padding: var(--sp-4); gap: var(--sp-3); border-radius: var(--r-lg); }
-.gain { font-size: var(--fs-small); font-weight: 600; color: var(--good); }
-.more-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 48px; color: var(--muted); font-size: var(--fs-label); font-weight: 600; text-decoration: none; }
-.placement-row { background: var(--surface); }
 /* Förstagångsvyn: en mening med en lucka som visar vad appen gör, innan första trycket. */
-.gap-demo { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-5); border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e2); }
-.gap-demo-s { font-size: 1.5294rem; line-height: 1.3; letter-spacing: -0.01em; }
-.gap-demo-gap { display: inline-block; min-width: 4.2em; text-align: center; border-bottom: 3px solid var(--accent-ink); border-radius: 8px 8px 2px 2px; background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
-.gap-demo-t { font-size: var(--fs-label); color: var(--muted); }
-.gap-demo-o { display: none; gap: var(--sp-2); flex-wrap: wrap; }
-@media (min-height: 760px) { .gap-demo-o { display: flex; } }
-@media (max-height: 600px) { .gap-demo { display: none; } }
-.gap-demo-o span { padding: 8px 14px; border-radius: var(--r-md); border: 1.5px solid var(--ctl-border); font-family: var(--font-serif); font-size: var(--fs-body); background: var(--surface); }
-.gap-demo-o span.on { border-color: var(--accent-ink); background: var(--accent-soft); font-weight: 600; }
 .first-h { font-size: var(--fs-display); }
 .first-card.card { background: var(--accent-soft); border-radius: var(--r-xl); }
 

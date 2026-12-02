@@ -73,11 +73,31 @@ let uid = 0;
     await sleep(900);
     const m = await p.evaluate(() => ({ sh: document.documentElement.scrollHeight, vh: innerHeight, btn: document.querySelector('[data-testid=smart-start]').getBoundingClientRect(), nav: document.querySelector('nav.nav').getBoundingClientRect().top }));
     console.log(`INFO Hem ${theme} 390x844: ${m.sh} px = ${(m.sh / m.vh).toFixed(2)} skärmhöjder`);
-    ok(m.sh / m.vh <= 2.8, `Hem (${theme}) är högst 2,8 skärmhöjder (${(m.sh / m.vh).toFixed(2)}; före designlyftet 3,34, med e-postbanner och hemskärmstips)`);
+    ok(m.sh / m.vh <= 2.5, `Hem (${theme}) är högst 2,5 skärmhöjder (${(m.sh / m.vh).toFixed(2)}; före varv 3A 2,80, före designlyftet 3,34, med e-postbanner och hemskärmstips)`);
     ok(m.btn.bottom <= m.nav && m.btn.height >= 56, `Hem (${theme}): "Dagens runda" syns utan scroll och är minst 56 px hög (${Math.round(m.btn.height)} px)`);
     const c = await cls(p);
     ok(c <= 0.1, `Hem (${theme}): layoutsprång (CLS) ${c} <= 0,1`);
     ok(await overflowX(p) <= 0, `Hem (${theme}): ingen sidscroll`);
+    // Varv 3A: streak och nivå delar rad i hjältekortet; läge, samling och förklaring är kompakta
+    const g = await p.evaluate(() => { const r = (t) => document.querySelector(`[data-testid=${t}]`).getBoundingClientRect(); const a = r('streak'), b = r('level-summary'); const seg = document.querySelector('.seg.modes').getBoundingClientRect(); return { overlap: Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top), segH: seg.height, own: document.querySelector('.own-card').getBoundingClientRect().height, help: !!document.querySelector('[data-testid=own-help]'), para: document.querySelector('.own-card p') !== null }; });
+    ok(g.overlap > 10, `Hem (${theme}): streak och nivå ligger på samma rad (överlapp ${Math.round(g.overlap)} px)`);
+    ok(g.segH <= 76 && g.help && !g.para, `Hem (${theme}): lägesväljaren är en rad (${Math.round(g.segH)} px), förklaringen ligger bakom frågetecknet; Välj själv ${Math.round(g.own)} px`);
+    await ctx.close();
+  }
+  // Varv 3A: Samlingar är kompakta rader överst och ihopfällda grammatikspår
+  {
+    const { ctx, p } = await newPage({ theme: 'dark', viewport: { width: 390, height: 844 } });
+    await register(p);
+    await p.goto(base + '/samlingar');
+    await p.waitForSelector('[data-testid=grammar-section]');
+    await sleep(600);
+    const m = await p.evaluate(() => ({ sh: document.documentElement.scrollHeight, vh: innerHeight, mina: document.querySelector('[data-testid^=coll-mina-ord]').getBoundingClientRect().height, conj: document.querySelector('[data-testid=conj-card]').getBoundingClientRect().height, lib: document.querySelector('[data-testid=vocabulary-section]').getBoundingClientRect().top, g: document.querySelectorAll('[data-testid=grammar-section] h3').length }));
+    console.log(`INFO Samlingar 390x844: ${m.sh} px = ${(m.sh / m.vh).toFixed(2)} skärmhöjder`);
+    ok(m.sh / m.vh <= 2.2, `Samlingar är högst 2,2 skärmhöjder (${(m.sh / m.vh).toFixed(2)}; före varv 3A 3,99)`);
+    ok(m.mina <= 100 && m.conj <= 100, `Mina ord och Böj verbet är kompakta rader (${Math.round(m.mina)} och ${Math.round(m.conj)} px)`);
+    ok(m.lib < m.vh, `biblioteket börjar på första skärmen (${Math.round(m.lib)} < ${m.vh})`);
+    ok(m.g === 3, `tre grammatikspår syns, resten bakom "Visa alla" (${m.g})`);
+    ok(await overflowX(p) <= 0, 'Samlingar: ingen sidscroll');
     await ctx.close();
   }
 

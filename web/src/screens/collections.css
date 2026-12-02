@@ -9,27 +9,33 @@
 .coll-active .btn-text { flex: none; color: var(--accent-ink); }
 .coll-section { display: flex; flex-direction: column; gap: var(--sp-3); }
 .coll-h { font-family: var(--font-serif); font-size: var(--fs-title); font-weight: 500; letter-spacing: -0.01em; margin-top: var(--sp-2); }
-.coll-note { margin: 0; font-size: var(--fs-small); line-height: 1.5; }
+.coll-note { margin: 0; font-size: var(--fs-small); line-height: 1.45; }
+.coll-list { display: flex; flex-direction: column; gap: var(--sp-3); }
 
+/* Varv 3A: genvägarna (Mina ord, Böj verbet) är kompakta rader överst; biblioteket syns direkt under. */
+.coll-quick { display: flex; flex-direction: column; gap: var(--sp-2); }
+.coll-quick .lrow { align-items: center; }
+.coll-quick .lrow-sub { line-height: 1.35; }
+
+/* Samlingskort: ring, namn och en kort träningsknapp på en rad, förloppet under. Samma kort för ordförråd och grammatik. */
 .coll-card { gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-xl); }
 .coll-card.on { border: 2px solid var(--accent-ink); padding: calc(var(--sp-4) - 1px); background-image: linear-gradient(var(--accent-soft), var(--accent-soft)); }
 .coll-top { display: flex; align-items: center; gap: var(--sp-3); }
 .coll-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .coll-name { font-size: var(--fs-body); font-weight: 650; line-height: 1.25; overflow-wrap: anywhere; }
-.coll-desc { font-size: var(--fs-label); line-height: 1.4; color: var(--text); }
-.coll-card .coll-desc { color: var(--muted); }
+.coll-desc { font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
+.coll-badges { display: flex; flex-wrap: wrap; gap: var(--sp-1) var(--sp-2); margin-top: var(--sp-1); }
 .coll-pct { font-size: var(--fs-label); line-height: 1; }
 .coll-pct small { font-size: var(--fs-micro); margin-left: 1px; }
-.coll-foot { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); flex-wrap: wrap; }
+.coll-prog { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .coll-stats { font-size: var(--fs-small); line-height: 1.4; min-width: 0; }
 .coll-train { min-height: 44px; }
-.coll-card .btn-text { align-self: center; }
-
-.coll-shortcut { gap: var(--sp-3); padding: var(--sp-4); }
-.coll-sc-head { display: flex; align-items: center; gap: var(--sp-3); }
-.coll-plate { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); }
-.coll-shortcut.hero .coll-plate { background: var(--surface); box-shadow: var(--e1); }
-.coll-shortcut .btn-ghost { min-height: 48px; }
+.coll-train.short { flex: none; min-width: 72px; padding: 0 var(--sp-4); }
+@media (max-width: 359px) { .coll-train.short { min-width: 64px; padding: 0 var(--sp-3); } .coll-top { gap: var(--sp-2); } }
+.coll-more { display: flex; align-items: center; justify-content: center; gap: var(--sp-1); min-height: 48px; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }
+.coll-more:active { opacity: .7; }
+.coll-more-chev { display: flex; transform: rotate(90deg); transition: transform var(--d-base) var(--ease-out); }
+.coll-more[aria-expanded='true'] .coll-more-chev { transform: rotate(-90deg); }
 
 /* Mina ord */
 .mw-hero { gap: var(--sp-4); }
@@ -57,11 +63,3 @@
 .mw-steps li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-lg); background: var(--surface-2); font-size: var(--fs-ui); line-height: 1.4; }
 .mw-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: var(--fs-label); }
 .mw-empty .btn-ghost { align-self: stretch; }
-
-/* Grammatikspår: tätare kort, förloppet och en kort träningsknapp på samma rad */
-.coll-card.compact { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
-.coll-card.compact .coll-name { font-size: var(--fs-ui); }
-.coll-card.compact .coll-desc { font-size: var(--fs-small); }
-.coll-foot { display: flex; align-items: center; gap: var(--sp-3); }
-.coll-prog { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.coll-train.short { flex: none; min-width: 72px; padding: 0 var(--sp-4); }

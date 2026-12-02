@@ -11,12 +11,15 @@ import type { CollectionInfo, WeakPoint } from '../lib/types';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useSettings } from '../lib/settings';
+import { Chevron } from '../components/Icons';
 import { Badge, Button, Card, ListRow, ProgressRing, Skeleton } from '../ui';
 import { haptics } from '../platform';
 import './collections.css';
 
 /** Under den här träffsäkerheten (procent, senaste 30 dagarna) märks ett grammatikspår som svag punkt. */
 const WEAK_BELOW = 80;
+/** Så många grammatikspår syns innan resten fälls ut. */
+const GRAM_PREVIEW = 3;
 
 export function Collections() {
   const [cols, setCols] = useState<CollectionInfo[] | null>(null);
@@ -37,14 +40,21 @@ export function Collections() {
     api.weakPoints().then((w) => setWeak(w ?? [])).catch(() => setWeak([]));
   }, [courseId, attempt]);
   const weakBy = new Map(weak.filter((w) => w.accuracyPct != null && w.accuracyPct < WEAK_BELOW).map((w) => [w.collection, w.accuracyPct as number]));
-  // Svagaste först: spåret med lägst träffsäkerhet (listan kommer sorterad stigande från servern).
-  const weakest = weak.find((w) => w.accuracyPct != null && w.accuracyPct < WEAK_BELOW && grammar.some((g) => g.slug === w.collection));
+
+  // Grammatikspåren är tio: tre syns direkt (den valda, sedan de svagaste, sedan i fast ordning), resten fälls ihop.
+  const [showAll, setShowAll] = useState(false);
+  const folded = grammar.length > GRAM_PREVIEW && !showAll;
+  const previewSlugs = new Set<string>();
+  if (active && grammar.some((g) => g.slug === active)) previewSlugs.add(active);
+  for (const w of weak) { if (previewSlugs.size >= GRAM_PREVIEW) break; if (weakBy.has(w.collection) && grammar.some((g) => g.slug === w.collection)) previewSlugs.add(w.collection); }
+  for (const g of grammar) { if (previewSlugs.size >= GRAM_PREVIEW) break; previewSlugs.add(g.slug); }
+  const shownGrammar = folded ? grammar.filter((g) => previewSlugs.has(g.slug)) : grammar;
 
   return (
     <Shell tall>
       <header className="coll-head">
         <h1 className="title">Samlingar</h1>
-        <p className="muted coll-lead">Ditt bibliotek. Välj en samling att öva på, eller låt Dagens runda på Hem välja åt dig.</p>
+        <p className="muted coll-lead">Ditt bibliotek. Välj en samling att öva på.</p>
       </header>
       {active && (
         <div className="active-chip coll-active" data-testid="coll-active-bar">
@@ -55,24 +65,25 @@ export function Collections() {
       {error && !cols && <LoadError message="Kunde inte hämta samlingarna. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
       {!cols && !error && <CollectionsSkeleton />}
       {cols && (
-        <section className="coll-section" data-testid="mywords-section" aria-label="Mina ord">
-          {mine ? <CollectionCard c={mine} active={active === mine.slug} onTrain={train} manage /> : (
-            <Card tone="flat" className="coll-shortcut" data-testid="coll-mina-ord-empty">
-              <div className="coll-sc-head">
-                <span className="coll-plate"><Ico name="bookmark" /></span>
-                <div className="coll-main"><h3 className="coll-name">Mina ord</h3></div>
-              </div>
-              <div className="muted coll-desc">Spara ord från ordboken (tryck på ett ord efter ett svar) och träna just de orden här.</div>
-              <Button to="/mina-ord" variant="secondary">Så sparar du ord</Button>
-            </Card>
-          )}
-        </section>
-      )}
-      {cols && (
-        <section aria-labelledby="conj-h" data-testid="conj-section" className="coll-section">
-          <h2 className="sec-title coll-h" id="conj-h">Böj verbet</h2>
-          <ConjugateCard />
-        </section>
+        <div className="coll-quick">
+          <section data-testid="mywords-section" aria-label="Mina ord">
+            {mine ? (
+              <ListRow data-testid={`coll-${mine.slug}`} to="/mina-ord" icon={<Ico name="bookmark" />}
+                title="Mina ord"
+                subtitle={mine.total === 0 ? `${mine.description ?? 'Dina sparade ord'}. Inga meningar med dina ord än.` : `${mine.description ?? 'Dina sparade ord'} · inlärda ${thousands(mine.learned)} av ${thousands(mine.total)} meningar`}
+                aria-label={`Mina ord: ${mine.description ?? 'sparade ord'}. Visa, träna och ta bort ord.`} />
+            ) : (
+              <ListRow data-testid="coll-mina-ord-empty" to="/mina-ord" icon={<Ico name="bookmark" />} title="Mina ord"
+                subtitle="Spara ord från ordboken och träna just dem." aria-label="Mina ord: spara ord från ordboken och träna just de orden. Så sparar du ord." />
+            )}
+          </section>
+          <section aria-labelledby="conj-h" data-testid="conj-section">
+            <h2 className="sr-only" id="conj-h">Böj verbet</h2>
+            <ListRow data-testid="conj-card" to="/bojning" icon={<Ico name="verb" />} title="Böj verbet"
+              subtitle={<>Skriv rätt form, till exempel <span lang="es">hablar</span> och <span lang="es">nosotros</span>. Accenten räknas.</>}
+              aria-label="Öva böjning: Böj verbet. Skriv rätt form av ett verb i ett visst tempus och en viss person." />
+          </section>
+        </div>
       )}
       {vocabulary.length > 0 && (
         <section aria-labelledby="vocab-h" data-testid="vocabulary-section" className="coll-section">
@@ -83,12 +94,15 @@ export function Collections() {
       {grammar.length > 0 && (
         <section aria-labelledby="gram-h" data-testid="grammar-section" className="coll-section">
           <h2 className="sec-title coll-h" id="gram-h">Grammatik</h2>
-          <p className="muted coll-note">Öva böjning och grammatiska val. Varje spår har sina egna meningar, och felen visas som svagpunkter i Statistik.</p>
-          {weakest && (
-            <ListRow data-testid="coll-weakest" icon={<Ico name="goal" />} title={<>Svagaste först: <span lang="es">{weakest.name}</span></>} subtitle={`${weakest.accuracyPct} % rätt de senaste 30 dagarna`}
-              trailing={<Badge tone="warn">Träna</Badge>} onClick={() => train(weakest.collection)} aria-label={`Svagaste först: ${weakest.name}, ${weakest.accuracyPct} procent rätt. Träna spåret.`} />
+          <p className="muted coll-note">Böjning och grammatiska val, ett spår i taget. Svaga punkter visas också i Statistik.</p>
+          <div className="coll-list" id="gram-list">
+            {shownGrammar.map((c) => <CollectionCard key={c.slug} c={c} active={active === c.slug} onTrain={train} weakPct={weakBy.get(c.slug)} />)}
+          </div>
+          {grammar.length > GRAM_PREVIEW && (
+            <button type="button" className="coll-more" data-testid="gram-toggle" aria-expanded={showAll} aria-controls="gram-list" onClick={() => { haptics.selection(); setShowAll((v) => !v); }}>
+              {showAll ? 'Visa färre' : `Visa alla ${grammar.length}`}<span className="coll-more-chev" aria-hidden="true"><Chevron /></span>
+            </button>
           )}
-          {grammar.map((c) => <CollectionCard key={c.slug} c={c} active={active === c.slug} onTrain={train} weakPct={weakBy.get(c.slug)} />)}
         </section>
       )}
       {cols && cols.length === 0 && <p className="muted" data-testid="coll-empty">Inga samlingar finns än. En samling är en grupp meningar att öva på. Under tiden väljer Dagens runda på Hem åt dig.</p>}
@@ -100,59 +114,38 @@ function CollectionsSkeleton() {
   return (
     <div role="status" className="coll-section">
       <span className="sr-only">Hämtar samlingarna…</span>
-      <Skeleton h={168} r={28} /><Skeleton h={168} r={28} /><Skeleton h={168} r={28} />
+      <Skeleton h={64} r={20} /><Skeleton h={64} r={20} /><Skeleton h={132} r={28} /><Skeleton h={132} r={28} />
     </div>
   );
 }
 
-/** Böj verbet (ADR 0017): en egen övning, inte en samling. Därför ett eget avsnitt, inte ett spår bland grammatikspåren. */
-function ConjugateCard() {
-  return (
-    <Card tone="hero" className="coll-shortcut" data-testid="conj-card">
-      <div className="coll-sc-head">
-        <span className="coll-plate"><Ico name="verb" /></span>
-        <div className="coll-main"><div className="coll-name">Skriv rätt form</div></div>
-      </div>
-      <div className="coll-desc">Skriv rätt form av ett verb i ett visst tempus och en viss person, till exempel <span lang="es">hablar</span>, pretérito indefinido, <span lang="es">nosotros</span>. Accenten räknas.</div>
-      <Button to="/bojning" variant="secondary">Öva böjning</Button>
-    </Card>
-  );
-}
-
-function CollectionCard({ c, active, onTrain, manage, weakPct }: { c: CollectionInfo; active: boolean; onTrain: (slug: string) => void; manage?: boolean; weakPct?: number }) {
+function CollectionCard({ c, active, onTrain, weakPct }: { c: CollectionInfo; active: boolean; onTrain: (slug: string) => void; weakPct?: number }) {
   const pct = c.total ? Math.round((c.learned / c.total) * 100) : 0;
   const grammar = c.kind === 'grammar';
-  const personal = c.kind === 'personal';
-  const stats = <div className="muted coll-stats">inlärda {thousands(c.learned)} av {thousands(c.total)} meningar · {pct} % · Sedda {thousands(c.seen)}</div>;
   return (
-    <Card className={`coll-card${active ? ' on' : ''}${grammar ? ' compact' : ''}`} data-testid={`coll-${c.slug}`} data-active={active || undefined}>
+    <Card className={`coll-card${active ? ' on' : ''}`} data-testid={`coll-${c.slug}`} data-active={active || undefined}>
       <div className="coll-top">
-        <ProgressRing value={pct} size={grammar ? 48 : 56} stroke={6}>
-          {grammar ? <Ico name={trackIcon(c.slug)} size={20} /> : personal ? <Ico name="bookmark" size={22} /> : <span className="coll-pct">{pct}<small>%</small></span>}
+        <ProgressRing value={pct} size={52} stroke={5}>
+          {grammar ? <Ico name={trackIcon(c.slug)} size={20} /> : <span className="coll-pct">{pct}<small>%</small></span>}
         </ProgressRing>
         <div className="coll-main">
           <h3 className="coll-name">
             {grammar ? splitName(c.name).map((p, i) => <span key={i} {...(p.es ? { lang: 'es' } : { lang: 'sv' })}>{p.text}</span>) : c.name}
           </h3>
-          {c.description && <div className="coll-desc" lang="sv" data-testid="coll-desc">{c.description}</div>}
-          {!grammar && stats}
+          {(active || weakPct != null) && (
+            <div className="coll-badges">
+              {active && <Badge tone="accent">Vald</Badge>}
+              {weakPct != null && <Badge tone="warn">Svag punkt · {weakPct} % rätt</Badge>}
+            </div>
+          )}
         </div>
-        {active && <Badge tone="accent">Vald</Badge>}
+        <Button variant="secondary" className="coll-train short" aria-label="Träna bara den här" onClick={() => onTrain(c.slug)}>Träna</Button>
       </div>
-      {weakPct != null && <div><Badge tone="warn">Svag punkt · {weakPct} % rätt</Badge></div>}
-      {grammar ? (
-        <div className="coll-foot">
-          <div className="coll-prog"><CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />{stats}</div>
-          <Button variant="secondary" className="coll-train short" aria-label="Träna bara den här" onClick={() => onTrain(c.slug)}>Träna</Button>
-        </div>
-      ) : (
-        <>
-          <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
-          <Button variant="secondary" full className="coll-train" onClick={() => onTrain(c.slug)} disabled={manage && c.total === 0}>{manage ? 'Träna dessa ord' : 'Träna bara den här'}</Button>
-        </>
-      )}
-      {manage && c.total === 0 && <div className="muted coll-stats">Inga meningar med dina ord än.</div>}
-      {manage && <Button to="/mina-ord" variant="text">Visa och ta bort ord</Button>}
+      {c.description && <div className="coll-desc" lang="sv" data-testid="coll-desc">{c.description}</div>}
+      <div className="coll-prog">
+        <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
+        <div className="muted coll-stats">inlärda {thousands(c.learned)} av {thousands(c.total)} meningar · sedda {thousands(c.seen)}</div>
+      </div>
     </Card>
   );
 }

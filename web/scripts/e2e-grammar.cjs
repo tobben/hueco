@@ -94,6 +94,9 @@ const textOf = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim(
     await p.waitForSelector('[data-testid=grammar-section]');
     ok(await p.getByRole('heading', { level: 2, name: 'Grammatik' }).isVisible(), 'Samlingar har en h2 "Grammatik"');
     ok(await p.getByRole('heading', { level: 2, name: 'Ordförråd' }).isVisible(), 'ordförrådssamlingarna har en egen h2 "Ordförråd"');
+    ok(await p.locator('[data-testid=grammar-section] h3').count() === 3, 'tre spår syns direkt, resten är ihopfällda');
+    await p.getByTestId('gram-toggle').click();
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid=grammar-section] h3').length === 10);
     const names = await p.locator('[data-testid=grammar-section] h3').allInnerTexts();
     ok(names.join('|') === TRACKS.join('|'), `alla tio spår visas i fast ordning (${names.join(' | ')})`);
     const desc = await p.locator('[data-testid=coll-gram-preteritum] [data-testid=coll-desc]').innerText();

@@ -281,7 +281,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(/112 poäng idag/.test(await p.locator('[data-testid=points-today]').innerText()), 'Hem visar dagens poäng bredvid streak');
 
   // ======================= A7: samlingar =======================
-  ok(await seen(/inlärda 212 av 1 000 · sedda/), 'Hem visar "inlärda X av Y" per samling');
+  ok(await seen(/Topp 1\s000\sord\s+21\s%/) && /inlärda 212 av 1\s?000/.test(await p.locator('.coll-row').first().getAttribute('aria-label')), 'Hem visar procent och förlopp per samling (detaljerna "inlärda X av Y" i etiketten, och på Samlingar)');
   ok(await p.locator('.cprog').count() >= 2, 'varje samling har en tvåfärgad förloppsstapel');
   await p.getByRole('button', { name: /Topp 1 000 ord: inlärda/ }).click();
   await p.waitForFunction(() => document.querySelector('[data-testid=active-collection]')?.textContent?.includes('Topp 1 000 ord'));
@@ -300,7 +300,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await p.waitForFunction(() => document.querySelector('[data-testid=active-collection]')?.textContent?.includes('Alla samlingar'));
   ok(true, '"Alla samlingar" nollställer valet');
   await p.goto(baseA + '/samlingar');
-  await p.waitForSelector('text=Träna bara den här');
+  await p.getByRole('button', { name: 'Träna bara den här' }).first().waitFor();
   ok(await seen(/inlärda 212 av 1 000 meningar/), 'Samlingar visar inlärda X av Y');
   await shot('22-samlingar');
 

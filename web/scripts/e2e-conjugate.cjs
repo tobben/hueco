@@ -99,7 +99,7 @@ const prompt = async (p) => ({
     ok(await p.locator('[data-testid=conj-section] [data-testid=conj-card]').count() === 1 && await p.locator('[data-testid=grammar-section] [data-testid=conj-card]').count() === 0, 'kortet ligger i ett eget avsnitt, inte som ett grammatikspår');
     ok(await p.getByRole('heading', { level: 2, name: 'Böj verbet' }).isVisible(), 'avsnittet har en h2 "Böj verbet"');
     ok(await p.locator('[data-testid=conj-card] [lang=es]').count() >= 2, 'de spanska exemplen i kortet är märkta lang="es"');
-    await p.locator('[data-testid=conj-card]').getByRole('link', { name: 'Öva böjning' }).click();
+    await p.getByRole('link', { name: /Öva böjning/ }).click();
     await p.waitForSelector('[data-testid=conj-start]');
     ok(p.url().endsWith('/bojning'), 'länken leder till /bojning');
     ok(await p.getByRole('heading', { level: 1, name: 'Böj verbet' }).isVisible(), 'sidan har en h1 "Böj verbet"');

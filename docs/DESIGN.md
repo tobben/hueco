@@ -338,3 +338,40 @@ Bundle efter varv 2C (vite): JS 531,03 kB / 161,43 gzip (+10,4 kB mot varv 1), C
 * Nivåtest: egen lugn upplevelse (`.pl`): intro med trappa och två punkter, framsteg som stapel + "n av N", frågekort, "Vet inte" som textknapp, resultat som hjältekort (≈ ord, CEFR, återhållen konfetti) och två tydliga val.
 * App-skal: menyn är 94 % täckande med 22 px blur (innehåll skymtar inte igenom) och en mjuk övertoning upp mot sidan, aktiv flik = pill med accentram som studsar in, 56 px tryckyta. Sidövergång: `.app > main.page` får en 220 ms uppfade (bara transform/opacity, `backwards` så inget transform blir kvar). 404 och felskärm med illustration och väg tillbaka.
 * Om-sidan: hjältekort med illustration och logga; källor som kort.
+
+## Varv 3A: Hem (veteran), Samlingar och Om-sidans version (E1)
+
+Egna filer: `web/src/screens/home.css` (ny; all Hem-CSS flyttad dit från `styles.css`, tokenbaserad), `collections.css` (omskriven för biblioteket), `about.css` (ny). Inga nya tokens eller primitiver. Det som togs bort ur `styles.css`: `.home-*`, `.hero-*`, `.stats-row`, `.stat-lab`, `.smart-*`, `.own-*`, `.seg.modes`, `.game-strip`/`.gs-*`/`.game-below`, `.shield-line`, `.coll-row`, `.more-link`, `.placement-row`, `.goal-card`/`.words-card`, `.gain`, `.skeleton-card`, död kod `.gap-demo*`, `dl.version`. `.active-chip`, `.shield-note`, `.coll-section` (finns nu i både home.css och collections.css, identiskt) och `.placement-card` ligger kvar i `styles.css`/respektive fil eftersom andra skärmar använder dem.
+
+**Hem (veteranvyn)**
+* Hjältekortet: Dagens runda är oförändrat dominerande. Spelraden (`GameStrip`, ny prop `streak`) har nu streak och nivå på samma rad (streakpillen till vänster, nivå, stapel och "poäng till nästa nivå" till höger), veckoprickarna under. På smala/låga skärmar (`COMPACT_QUERY`) ligger streaken kvar i övre raden som förut, och spelraden flyttar under kortet. Streaken visas också i övre raden när spelraden saknas (inga poäng än).
+* "Välj själv": rubrik med ett litet `?` (`data-testid="own-help"`, `aria-label="Vad är läge och samling?"`) som öppnar ett ark (`Sheet`, `own-help-sheet`) med förklaringen och en rad per läge. Lägesväljaren är en rad med ikon över etikett från 375 px bredd (fem lägen; fyra från 360), annars som förut 3 + 2. "Övar: …"-brickan och "Alla samlingar" oförändrade. "Starta runda · N kort" och "Träna mina svåra ord" är sekundära rader (`.own-row`, 48 px, ikon, text, pil), inte `btn-primary`.
+* Nivåtestet (när det inte är gjort) är en kompakt `lrow` (`placement-card`, h2 "Hitta din nivå", "Ett kort test, under 5 minuter."); efter testet en `ListRow` (`placement-row`). Förstagångsvyns stora kort är oförändrat.
+* "Dagens mål" ligger nu i samma kort som "Inlärda ord" (avdelare mellan; `daily-goal` kvar). Samlingsraderna på Hem visar namn, procent och stapel (detaljerna "inlärda X av Y" finns i radens `aria-label` och på Samlingar).
+* Inline-stilar i `Home.tsx` ersatta med klasser.
+
+**Samlingar**
+* "Mina ord" och "Böj verbet" är kompakta `ListRow`-rader överst (ikon, titel, en kort rad text, pil; hela raden är länken; `coll-mina-ord`, `coll-mina-ord-empty`, `conj-card` sitter nu på själva länken; sektionerna `mywords-section`/`conj-section` finns kvar, `conj-h` är en `sr-only` h2). "Träna dessa ord" och "Visa och ta bort ord" nås via Mina ord-sidan.
+* Biblioteket (Ordförråd) kommer direkt under, ett kort per samling: ring, namn, kort "Träna"-knapp (`aria-label="Träna bara den här"`) på en rad, förklaring, stapel och "inlärda X av Y meningar · sedda Z" under. Samma kort för grammatikspåren.
+* Grammatik: tre spår syns (det valda, sedan de svagaste, sedan i fast ordning), resten bakom en knapp "Visa alla 10" / "Visa färre" (`gram-toggle`, `aria-expanded`, `aria-controls`). Ersätter raden "Svagaste först" (den svaga punkten visas som märke på kortet).
+
+**Om-sidan:** versionsraden är nu `Group`/`Row` från `SettingsRows` (samma stil som Inställningar; `version`, `version-app`, `version-server` kvar), värdena högerställda och radbrytande på 320 px.
+
+**Medvetna ändringar i e2e-skripten:** `e2e-design` (Hem ≤ 2,5 skärmhöjder, ny kontroll av streak/nivå på samma rad, lägesväljare ≤ 76 px och inget förklaringsstycke, Samlingar ≤ 2,2 skärmhöjder, kompakta rader, tre grammatikspår), `e2e-first` (förklaringen kontrolleras i arket), `e2e-grammar` (tre spår syns, `gram-toggle` fäller ut alla tio), `e2e-conjugate` (länken `Öva böjning` är raden själv), `e2e-account` (Hem visar procent, detaljerna i etiketten; "Träna bara den här" som knapproll), `e2e-dictate` (fem lägen på en rad från 375 px).
+
+**Mått (Chromium, iPhone 15-emulering, mocken; helsidans `scrollHeight`)**
+
+| Skärm | Före | Efter |
+|---|---|---|
+| Hem 390 × 844 | 2 361 px = 2,80 skärmhöjder | 2 045 px = 2,42 (−0,38) |
+| Hem 320 × 568 | 2 522 px | 2 233 px |
+| Samlingar 390 × 844 (veteran) | 3 368 px = 3,99 | 1 588 px = 1,88 (nytt konto 3 268 → 1 488) |
+| Samlingar 320 × 568 | 3 587 px | 1 794 px |
+| Om 390 × 844 | 1 267 px | 1 339 px (versionsraderna är högre, två rader à 56 px) |
+
+På Hem syns streak, nivå, vecka och "Dagens runda" ovanför menyn på 390 × 844 (Dagens runda slutar vid 328 px, nivåraden vid 419 px, menyn börjar vid 770 px).
+
+**Skuld**
+* Hem på 320 × 568 är fortfarande 3,9 skärmhöjder (menyn, nivåraden och e-postbanner/hemskärmstips ligger under Dagens runda av avsikt); nästa steg vore att fälla ihop banners till en rad.
+* "Nivå 14 · Samtalspartner" bryts över två rader bredvid streakpillen på 390 px; kortare nivånamn eller en liten streakpill utan etikett vore renare.
+* Nivåtestets intro (förstagångsvyn) och rundans/andras skärmar är orörda.

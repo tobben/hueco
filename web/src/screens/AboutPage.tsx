@@ -4,7 +4,10 @@ import { api } from '../api';
 import { Back } from '../components/Icons';
 import { IllusWelcome } from '../components/Illustrations';
 import { APP_BUILD_TIME, buildLabel } from '../lib/buildInfo';
+import { Group, Row } from '../components/SettingsRows';
 import type { About } from '../lib/types';
+import './settings.css';
+import './about.css';
 
 const FALLBACK: About = {
   sources: [{ name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' }],
@@ -27,10 +30,12 @@ export function AboutPage() {
           <p>Hueco är en personlig app för att träna spanska med luckmeningar. Meningarna kommer från projektet Tatoeba. Ljudet läses upp med enhetens egen röst, eller spelas från en ljudfil när meningen har en.</p>
         </div>
         <h2 className="sec-title">Version</h2>
-        <dl className="version" data-testid="version">
-          <div><dt>Appen</dt><dd data-testid="version-app">{buildLabel(APP_BUILD_TIME)}</dd></div>
-          <div><dt>Servern</dt><dd data-testid="version-server">{buildLabel(about.version.buildTimeUtc)}{about.version.environment ? `, ${about.version.environment}` : ''}</dd></div>
-        </dl>
+        <div data-testid="version">
+          <Group>
+            <Row label="Appen"><span className="sr-val" data-testid="version-app">{buildLabel(APP_BUILD_TIME)}</span></Row>
+            <Row label="Servern"><span className="sr-val" data-testid="version-server">{buildLabel(about.version.buildTimeUtc)}{about.version.environment ? `, ${about.version.environment}` : ''}</span></Row>
+          </Group>
+        </div>
         <h2 className="sec-title">Källor och licenser</h2>
         {about.sources.map((s) => (
           <div className="card flat about-src word-card" key={s.name}>

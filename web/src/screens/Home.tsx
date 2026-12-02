@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Arrow, Chevron, Gear, Shield } from '../components/Icons';
-import { Button, Card, Icon, Skeleton, type IconName } from '../ui';
+import { Button, Card, Icon, ListRow, Sheet, Skeleton, type IconName } from '../ui';
 import { GapSentence, IllusStairs } from '../components/Illustrations';
 import { haptics } from '../platform';
 import { GameStrip } from '../components/GameStrip';
@@ -14,6 +14,7 @@ import { StorageWarning } from '../components/StorageWarning';
 import { LoadError } from '../components/LoadError';
 import { FIRST_ROUND_PATH, isFirstRun } from '../lib/firstRun';
 import { CollectionProgress } from '../components/CollectionProgress';
+import './home.css';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
@@ -26,19 +27,19 @@ import { goalDone, planCounts, planText, smartButtonText } from '../lib/smartRou
 import { peekRound } from '../lib/roundResume';
 import type { CollectionInfo, Mode, SessionResponse, Stats } from '../lib/types';
 
-const MODES: { id: Mode; label: string; icon: IconName }[] = [
-  { id: 'choice', label: 'Flerval', icon: 'choice' },
-  { id: 'type', label: 'Skriv', icon: 'pencil' },
-  { id: 'listen', label: 'Lyssna', icon: 'headphones' },
-  { id: 'dictate', label: 'Diktamen', icon: 'waveform' },
-  { id: 'translate', label: 'Översätt', icon: 'language' }
+const MODES: { id: Mode; label: string; icon: IconName; help: string }[] = [
+  { id: 'choice', label: 'Flerval', icon: 'choice', help: 'Välj rätt ord bland alternativen.' },
+  { id: 'type', label: 'Skriv', icon: 'pencil', help: 'Skriv ordet som saknas.' },
+  { id: 'listen', label: 'Lyssna', icon: 'headphones', help: 'Lyssna på meningen och fyll i luckan.' },
+  { id: 'dictate', label: 'Diktamen', icon: 'waveform', help: 'Skriv hela meningen du hör.' },
+  { id: 'translate', label: 'Översätt', icon: 'language', help: 'Översätt en engelsk mening till spanska.' }
 ];
 
 /** Så många samlingar visas direkt på Hem (plus den valda); resten nås via "Alla samlingar" på Samlingar. Håller Hem kort. */
 const HOME_COLLECTIONS = 3;
 
 /** Hemmets övre rad: logotyp, streak (när den finns) och inställningar. */
-function TopRow({ streak }: { streak?: number }) {
+function TopRow({ streak }: { streak?: number }) {  // streak visas här bara när hjältekortets spelrad inte gör det (liten skärm, inga poäng än)
   return (
     <div className="home-top">
       <div className="logo">hueco<span>_</span></div>
@@ -56,17 +57,45 @@ const SEG_CLASS: Record<number, string> = { 4: 'seg four', 5: 'seg five' };
 /** Ett helt nytt konto (inga poäng, ingen streak) ser ingen spelrad: förstagångsflödet hålls kort. */
 const showStrip = (s: Stats) => s.points.total > 0 || s.streak > 0;
 
-/** Placeringstestet är valfritt och aldrig ett hinder: ett lugnt kort. `intro` = förstagångsvyn, med frågan i klartext. */
+/** Placeringstestet är valfritt och aldrig ett hinder: ett lugnt kort. `intro` = förstagångsvyn, med frågan i klartext; annars en kompakt rad. */
 function PlacementCard({ intro }: { intro?: boolean }) {
-  return (
-    <Link to="/placering" className={`card placement-card${intro ? ' intro' : ''}`} data-testid="placement-card">
-      {intro && <IllusStairs />}
-      <h2 className="sec-title">{intro ? 'Kan du redan lite spanska?' : 'Hitta din nivå'}</h2>
-      <div className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>
-        {intro ? 'Gör ett kort test (under 5 minuter) så börjar du på rätt nivå och slipper ord du redan kan. Du kan också göra det senare.' : 'Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.'}
-      </div>
-      <span className="btn-text" style={{ alignSelf: 'flex-start' }}>{intro ? 'Hitta min nivå' : 'Gör testet'} <Arrow /></span>
+  if (!intro) return (
+    <Link to="/placering" className="lrow placement-lrow" data-testid="placement-card">
+      <span className="lrow-ico" aria-hidden="true"><Icon name="target" /></span>
+      <span className="lrow-main">
+        <h2 className="lrow-title">Hitta din nivå</h2>
+        <span className="lrow-sub">Ett kort test, under 5 minuter.</span>
+      </span>
+      <span className="lrow-chev" aria-hidden="true"><Chevron /></span>
     </Link>
+  );
+  return (
+    <Link to="/placering" className="card placement-card intro" data-testid="placement-card">
+      <IllusStairs />
+      <h2 className="sec-title">Kan du redan lite spanska?</h2>
+      <div className="muted placement-intro-t">Gör ett kort test (under 5 minuter) så börjar du på rätt nivå och slipper ord du redan kan. Du kan också göra det senare.</div>
+      <span className="btn-text placement-intro-b">Hitta min nivå <Arrow /></span>
+    </Link>
+  );
+}
+
+/** Förklaringen av "läge" och "samling" ligger bakom ett litet frågetecken, så att Välj själv inte behöver ett stycke text. */
+function OwnHelp({ modes, onClose }: { modes: typeof MODES; onClose: () => void }) {
+  return (
+    <Sheet onClose={onClose} labelledBy="own-help-h" testId="own-help-sheet">
+      {(close) => (
+        <>
+          <div className="sheet-head">
+            <h2 id="own-help-h" className="own-help-h">Läge och samling</h2>
+            <button type="button" className="icon-btn plain" onClick={close} aria-label="Stäng"><Icon name="close" /></button>
+          </div>
+          <p className="own-help-p">Läge är hur du svarar. En samling är en grupp ord eller meningar att öva på.</p>
+          <dl className="own-help-l">
+            {modes.map((m) => (<div key={m.id}><dt><Icon name={m.icon} width={18} height={18} />{m.label}</dt><dd>{m.help}</dd></div>))}
+          </dl>
+        </>
+      )}
+    </Sheet>
   );
 }
 
@@ -92,6 +121,7 @@ export function Home() {
   const [stats, setStats] = useState<Stats | null>(null);
   const [cols, setCols] = useState<CollectionInfo[]>([]);
   const [error, setError] = useState(false);
+  const [help, setHelp] = useState(false);
   const [roundSize, setRoundSize] = useState<number | null>(null);
   const [weeklyDays, setWeeklyDays] = useState(4);
   /** Dagens runda (ADR 0016): den förhämtade blandningen, för "12 kort" och vad den innehåller. Null tills den hämtats (eller offline utan cache). */
@@ -194,10 +224,10 @@ export function Home() {
 
   return (
     <Shell>
-      <TopRow streak={stats?.streak} />
+      <TopRow streak={compact || (stats && !showStrip(stats)) ? stats?.streak : undefined} />
 
       <div>
-        <div className="muted" style={{ fontSize: 'var(--fs-label)' }}>{dayPart()}</div>
+        <div className="muted hello-part">{dayPart()}</div>
         <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       </div>
 
@@ -206,12 +236,12 @@ export function Home() {
 
       <div className="card hero home-card">
         <div className="hero-top">
-          <div style={{ minWidth: 0 }}>
+          <div className="hero-main">
             <h2 className="eyebrow">Idag</h2>
             {(stats || !error) && (
               <div className="stats-row">
                 <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="stat-lab">att repetera</div></div>
-                <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="stat-lab">nya meningar</div></div>
+                <div><div className="big-num accent">{stats?.today.newRemaining ?? '–'}</div><div className="stat-lab">nya meningar</div></div>
               </div>
             )}
           </div>
@@ -230,12 +260,14 @@ export function Home() {
           </p>
         </div>
         {stats && !compact && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
-        {stats && !compact && showStrip(stats) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
+        {stats && !compact && showStrip(stats) && <GameStrip stats={stats} weeklyDays={weeklyDays} streak={stats.streak} />}
       </div>
 
       <div className="card own-card">
-        <h2 className="sec-title own-choice" id="own-choice">Välj själv</h2>
-        <p className="muted own-help" style={{ margin: 0, fontSize: 'var(--fs-small)', lineHeight: 1.45 }}>Läge är hur du svarar. En samling är en grupp ord eller meningar att öva på.</p>
+        <div className="own-head">
+          <h2 className="sec-title own-choice" id="own-choice">Välj själv</h2>
+          <button type="button" className="icon-btn plain own-help" data-testid="own-help" aria-haspopup="dialog" aria-label="Vad är läge och samling?" onClick={() => setHelp(true)}><Icon name="info" /></button>
+        </div>
         <div className={`${SEG_CLASS[modes.length] ?? 'seg'} modes`} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
             <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => { haptics.selection(); updateSettings({ mode: m.id }); }}><Icon name={m.icon} width={20} height={20} />{m.label}</button>
@@ -245,11 +277,14 @@ export function Home() {
           <span className="chip" data-testid="active-collection">Övar: {active ? (activeName ?? active) : 'Alla samlingar'}</span>
           {active && <button className="btn-text" onClick={() => setActiveCollection(null)}>Alla samlingar</button>}
         </div>
-        <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}>Starta runda{roundSize ? ` · ${roundSize} kort` : ''} <Arrow /></button>
-        {stats && stats.hardest.length > 0 && (
-          <button className="btn-ghost" style={{ width: '100%' }} onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}>Träna mina svåra ord</button>
-        )}
+        <div className="own-rows">
+          <button className="own-row" onClick={() => nav(`/runda/${s.mode}${roundQuery(active)}`)}><Icon name="play" width={18} height={18} /><span className="own-row-t">Starta runda{roundSize ? ` · ${roundSize} kort` : ''}</span><Chevron /></button>
+          {stats && stats.hardest.length > 0 && (
+            <button className="own-row" onClick={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)}><Icon name="target" width={18} height={18} /><span className="own-row-t">Träna mina svåra ord</span><Chevron /></button>
+          )}
+        </div>
       </div>
+      {help && <OwnHelp modes={modes} onClose={() => setHelp(false)} />}
 
       {stats && compact && showStrip(stats) && (
         <div className="game-below">
@@ -262,52 +297,44 @@ export function Home() {
       <StorageWarning />
       <InstallHint />
 
-      {goalInfo && (
-        <div className="card flat goal-card" data-testid="daily-goal">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <h2 className="sec-title" id="goal-label">{goalInfo.label}</h2>
-            {goalInfo.reached && <span className="goal-done" data-testid="goal-reached">Målet är nått</span>}
-          </div>
-          <div className="bar" role="progressbar" aria-labelledby="goal-label" aria-valuetext={`${goalInfo.label}${goalInfo.reached ? '. Målet är nått' : ''}`} aria-valuenow={goalInfo.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${goalInfo.pct}%` }} /></div>
-        </div>
-      )}
-
       <div className="card flat words-card">
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <div className="row spread base">
           <h2 className="sec-title">Inlärda ord</h2>
-          <div className="muted" style={{ fontSize: 'var(--fs-small)' }}>mot {thousands(goal)}</div>
+          <div className="muted words-goal">mot {thousands(goal)}</div>
         </div>
-        <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
-          <span className="num" style={{ fontSize: 'var(--fs-headline)', fontWeight: 700 }}>{stats ? thousands(stats.learnedLemmas) : '–'}</span>
+        <div className="row words-line">
+          <span className="num words-n">{stats ? thousands(stats.learnedLemmas) : '–'}</span>
           {stats && <span className="gain">+{stats.learnedThisWeek} denna vecka</span>}
         </div>
         <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+        {goalInfo && (
+          <div className="goal-block" data-testid="daily-goal">
+            <div className="row spread">
+              <h2 className="sec-title" id="goal-label">{goalInfo.label}</h2>
+              {goalInfo.reached && <span className="goal-done" data-testid="goal-reached">Målet är nått</span>}
+            </div>
+            <div className="bar" role="progressbar" aria-labelledby="goal-label" aria-valuetext={`${goalInfo.label}${goalInfo.reached ? '. Målet är nått' : ''}`} aria-valuenow={goalInfo.pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${goalInfo.pct}%` }} /></div>
+          </div>
+        )}
       </div>
 
       {hasPlacement ? (
-        <Link to="/placering" className="placement-row" data-testid="placement-row">
-          <span>
-            <span className="muted" style={{ fontSize: 'var(--fs-small)', display: 'block' }}>Din uppskattade nivå</span>
-            <span style={{ fontSize: '1rem', fontWeight: 650 }}>{estimateText(placed!.estimatedVocabulary!)}</span>
-            {placed!.cefr && <span className="muted" style={{ fontSize: 'var(--fs-label)' }}> · {cefrLabel(placed!.cefr)}</span>}
-          </span>
-          <span className="btn-text">Gör om</span>
-        </Link>
+        <ListRow to="/placering" data-testid="placement-row" icon={<Icon name="target" />} title={<>{estimateText(placed!.estimatedVocabulary!)}{placed!.cefr && <span className="muted"> · {cefrLabel(placed!.cefr)}</span>}</>}
+          subtitle="Din uppskattade nivå" trailing={<span className="btn-text lrow-act">Gör om</span>} />
       ) : <PlacementCard />}
 
       <div className="coll-section">
         <h2 className="sec-title">Samlingar</h2>
-        {cols.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-label)', lineHeight: 1.45 }}>Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+        {cols.length === 0 && <p className="muted coll-empty-note">Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
+        <div className="coll-list">
           {shownCols.map((c) => (
             <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}
               onClick={() => { haptics.selection(); setActiveCollection(active === c.slug ? null : c.slug); }}>
-              <span className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
-                <span style={{ fontSize: 'var(--fs-ui)', fontWeight: 600 }}>{c.name}</span>
-                <span className="num" style={{ fontSize: 'var(--fs-label)', fontWeight: 700 }}>{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
+              <span className="coll-row-top">
+                <span className="coll-row-n">{c.name}</span>
+                <span className="num coll-row-p">{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
               </span>
               <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
-              <span className="muted" style={{ fontSize: 'var(--fs-small)' }}>inlärda {thousands(c.learned)} av {thousands(c.total)} · sedda {thousands(c.seen)}</span>
             </button>
           ))}
           {hiddenCols > 0 && (

@@ -91,10 +91,11 @@ const noAccents = (t) => t.normalize('NFD').replace(/[́̈]/g, '').normalize('NF
         clipped: [...el.querySelectorAll('button')].some((b) => b.scrollWidth > b.clientWidth + 1),
         overflow: document.documentElement.scrollWidth > window.innerWidth,
         rows: rows.size,
+        vw: window.innerWidth,
         small: [...el.querySelectorAll('button')].some((b) => b.getBoundingClientRect().height < 44 || b.getBoundingClientRect().width < 44),
       };
     });
-    ok(!fit.clipped && !fit.overflow && !fit.small && fit.rows === 2, `fem segment: två rader, oklippta, ≥ 44 px, ingen sidscroll (rader ${fit.rows})`);
+    ok(!fit.clipped && !fit.overflow && !fit.small && fit.rows === (fit.vw >= 375 ? 1 : 2), `fem segment: en rad från 375 px bredd (varv 3A), annars två; oklippta, ≥ 44 px, ingen sidscroll (rader ${fit.rows} vid ${fit.vw} px)`);
     await seg.getByRole('button', { name: 'Diktamen' }).click();
     ok((await seg.getByRole('button', { name: 'Diktamen' }).getAttribute('aria-pressed')) === 'true', 'Diktamen blir valt');
     await p.getByRole('button', { name: /Starta runda/ }).click();
