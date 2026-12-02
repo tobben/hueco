@@ -18,10 +18,11 @@ const ORDER: DemoPhase[] = ['ask', 'pick', 'right', 'learn', 'out'];
 const reached = (phase: DemoPhase, at: DemoPhase) => ORDER.indexOf(phase) >= ORDER.indexOf(at);
 
 /** Autospelande mini-runda: faserna kommer ur `logic.ts`. Pausar utanför bild och när fliken är dold; vid reducerad rörelse en still bild (rätt svar, behärskning stiger). */
-function useDemo(host: React.RefObject<HTMLElement | null>) {
+function useDemo(host: React.RefObject<HTMLElement | null>, still: boolean) {
   const reduce = prefersReducedMotion();
-  const active = useInView(host) && !reduce;
-  const [s, setS] = useState<{ card: number; phase: DemoPhase }>({ card: 0, phase: reduce ? 'learn' : 'ask' });
+  const inView = useInView(host);
+  const active = inView && !reduce && !still;
+  const [s, setS] = useState<{ card: number; phase: DemoPhase }>({ card: still ? 1 : 0, phase: reduce || still ? 'learn' : 'ask' });
   useEffect(() => {
     if (!active) return;
     const start = performance.now();
@@ -42,9 +43,10 @@ function useDemo(host: React.RefObject<HTMLElement | null>) {
   return s;
 }
 
-export function RoundDemo() {
+/** `still`: en stilla bild (rätt svar, behärskning stiger) i stället för den spelande rundan, till exempel i "Så ser det ut". */
+export function RoundDemo({ still = false }: { still?: boolean }) {
   const host = useRef<HTMLDivElement | null>(null);
-  const { card, phase } = useDemo(host);
+  const { card, phase } = useDemo(host, still);
   const c = DEMO_CARDS[card];
   const filled = reached(phase, 'right');
   const progress = (3 + card + (filled ? 1 : 0)) / 10;
@@ -71,7 +73,7 @@ export function RoundDemo() {
           ))}
         </div>
         <div className="lp-d-fb">
-          {filled && <Confetti count={12} />}
+          {filled && !still && <Confetti count={12} />}
           <div className="lp-d-fb-head">
             <span className="lp-d-fb-ico"><Icon name="check-big" width={22} height={22} /></span>
             <div>

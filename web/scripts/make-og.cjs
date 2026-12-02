@@ -5,6 +5,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
+const { wordmarkSvg, C } = require('./brand-art.cjs');   // ordmärket ritas ur samma banor som appens ikon och Wordmark (varv 4A)
 const font = (pkg, f) => 'file://' + path.join(root, 'node_modules', '@fontsource-variable', pkg, 'files', f);
 
 const html = `<!doctype html><html lang="sv"><head><meta charset="utf-8"><style>
@@ -16,8 +17,7 @@ html, body { width: 1200px; height: 630px; overflow: hidden; background: #111315
 body { position: relative; color: #EDEAE4; font-family: 'Sans', system-ui, sans-serif; }
 .glow1 { position: absolute; width: 900px; height: 900px; right: -260px; top: -380px; border-radius: 50%; background: radial-gradient(closest-side, rgba(242,181,68,.42), rgba(242,181,68,0)); }
 .glow2 { position: absolute; width: 700px; height: 700px; left: -300px; bottom: -420px; border-radius: 50%; background: radial-gradient(closest-side, rgba(242,181,68,.16), rgba(242,181,68,0)); }
-.logo { position: absolute; left: 72px; top: 56px; font: 600 44px 'Serif'; letter-spacing: -.01em; }
-.logo span { color: #F2B544; }
+.logo { position: absolute; left: 72px; top: 52px; }
 .tag { position: absolute; left: 72px; top: 132px; display: inline-flex; align-items: center; gap: 10px; padding: 8px 18px; border-radius: 999px; border: 1.5px solid rgba(242,181,68,.4); background: rgba(242,181,68,.12); color: #F2B544; font: 650 22px 'Sans'; }
 h1 { position: absolute; left: 72px; top: 196px; width: 600px; font: 420 92px/1.02 'Serif'; letter-spacing: -.034em; }
 h1 em { font-style: italic; font-weight: 440; color: #F2B544; padding: 0 .1em; margin: 0 -.02em; border-radius: 16px 16px 4px 4px; background: linear-gradient(180deg, rgba(242,181,68,.3), rgba(242,181,68,.14)); border-bottom: 6px solid #F2B544; }
@@ -37,7 +37,7 @@ h1 em { font-style: italic; font-weight: 440; color: #F2B544; padding: 0 .1em; m
 .steps u.t { background: none; border: 2px dashed #9A9DA3; }
 </style></head><body>
 <div class="glow1"></div><div class="glow2"></div>
-<div class="logo">hueco<span>_</span></div>
+<div class="logo">${wordmarkSvg({ fg: C.text, gap: C.saffron }, 'width="190" style="display:block"')}</div>
 <h1>Lär dig spanska <em>en lucka</em> i taget.</h1>
 <p class="sub">Riktiga meningar med ett ord som saknas, och repetition precis innan du glömmer.</p>
 <div class="card"><div class="meta">Flerval · Pretérito indefinido</div><p class="sent" lang="es">Ayer <span class="gap">vimos</span> una película muy buena.</p><p class="tr">Yesterday we watched a really good movie.</p></div>

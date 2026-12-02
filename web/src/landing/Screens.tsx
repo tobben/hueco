@@ -28,18 +28,31 @@ export function ScreenToday() {
   );
 }
 
-const WEEK: WeekDay[] = ['mån', 'tis', 'ons', 'tors', 'fre', 'lör', 'sön'].map((short, i) => ({
+export const WEEK: WeekDay[] = ['mån', 'tis', 'ons', 'tors', 'fre', 'lör', 'sön'].map((short, i) => ({
   date: `2026-01-${String(5 + i).padStart(2, '0')}`, name: short, short,
   played: [0, 1, 3, 4].includes(i), saved: i === 2, today: i === 4, future: i > 4
 }));
 
 /** Den uppmätta täckningskurvan (ADR 0012) som punkter: antal vanligaste grundformer mot andel av texten. */
 const CURVE: Array<[number, number]> = [[50, 56.2], [525, 80], [1000, 85], [2008, 90], [4772, 95]];
-export function ScreenStats() {
+/** Täckningskurvan med målen 80, 90 och 95 procent (används i telefonens Statistik och i surfplattans). */
+export function CoverageCurve() {
   const w = 220, h = 96, x0 = 6, x1 = w - 6;
   const X = (words: number) => x0 + (Math.log(words / 30) / Math.log(6000 / 30)) * (x1 - x0);
   const Y = (pct: number) => h - 8 - ((pct - 45) / 55) * (h - 22);
   const d = CURVE.map(([a, b], i) => `${i ? 'L' : 'M'}${X(a).toFixed(1)} ${Y(b).toFixed(1)}`).join('');
+  return (
+    <>
+      <svg viewBox={`0 0 ${w} ${h}`} className="lp-s-curve" role="presentation">
+        {[80, 90, 95].map((p) => <line key={p} x1={x0} x2={x1} y1={Y(p)} y2={Y(p)} className="lp-s-goal" />)}
+        <path d={d} className="lp-s-line" />
+        <circle cx={X(90)} cy={Y(62)} r="4.5" className="lp-s-you" />
+      </svg>
+      <div className="lp-s-goals">{LADDER.slice(1).map((r) => <span key={r.pct}><b>{r.pct} %</b><small>{sv(r.words < 1000 ? r.words : Math.round(r.words / 100) * 100)} ord</small></span>)}</div>
+    </>
+  );
+}
+export function ScreenStats() {
   return (
     <div className="lp-s">
       <div className="lp-s-top"><span className="lp-s-h">Statistik</span></div>
@@ -47,17 +60,10 @@ export function ScreenStats() {
         <ProgressRing value={62} size={68} stroke={8}><span className="lp-s-ringnum">62<small>%</small></span></ProgressRing>
         <div>
           <div className="lp-s-eyebrow">Du förstår ca</div>
-          <div className="lp-s-big">62 % <span className="lp-s-sm">av vanlig spanska</span></div>
+          <div className="lp-s-big">62 % <span className="lp-s-sm">av vanlig spanska</span></div>
         </div>
       </div>
-      <div className="lp-s-card">
-        <svg viewBox={`0 0 ${w} ${h}`} className="lp-s-curve" role="presentation">
-          {[80, 90, 95].map((p) => <line key={p} x1={x0} x2={x1} y1={Y(p)} y2={Y(p)} className="lp-s-goal" />)}
-          <path d={d} className="lp-s-line" />
-          <circle cx={X(90)} cy={Y(62)} r="4.5" className="lp-s-you" />
-        </svg>
-        <div className="lp-s-goals">{LADDER.slice(1).map((r) => <span key={r.pct}><b>{r.pct} %</b><small>{sv(r.words < 1000 ? r.words : Math.round(r.words / 100) * 100)} ord</small></span>)}</div>
-      </div>
+      <div className="lp-s-card"><CoverageCurve /></div>
     </div>
   );
 }

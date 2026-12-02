@@ -67,7 +67,7 @@ const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 
       ok(r.status === 200 && /image\//.test(r.headers.get('content-type') ?? ''), `länkad ikon ${m[1]} hämtas (${r.status})`);
     }
     const splash = [...html.matchAll(/<link rel="apple-touch-startup-image" media="\(device-width: (\d+)px\) and \(device-height: (\d+)px\) and \(-webkit-device-pixel-ratio: (\d)\)[^"]*prefers-color-scheme: (dark|light)\)" href="([^"]+)"/g)];
-    ok(splash.length === 22, `22 startskärmslänkar (${splash.length})`);
+    ok(splash.length === 24, `24 startskärmslänkar (${splash.length})`);
     let splashOk = true, splashBad = '';
     for (const [, w, h, dpr, theme, href] of splash) {
       const r = await fetch(base + href);
