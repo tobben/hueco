@@ -29,6 +29,7 @@ export function ProgressCharts({ weeks }: { weeks: Week[] }) {
         </EmptyState>
       ) : (
         <>
+          <div className="st-charts">
           <div>
             <div className="st-h3-row">
               <h3 className="st-h3">Inlärda ord</h3>
@@ -70,6 +71,7 @@ export function ProgressCharts({ weeks }: { weeks: Week[] }) {
                 <text key={i} x={bars.bars[i].x + bars.bars[i].width / 2} y={H - 6} textAnchor={k === 0 ? 'start' : k === axisLabels.length - 1 ? 'end' : 'middle'}>{weekLabel(weeks[i].weekStart)}</text>
               ))}
             </svg>
+          </div>
           </div>
 
           <details className="progress-table">

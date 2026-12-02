@@ -120,39 +120,91 @@
   .own-card { padding: 1.25rem; }
   .home-page .game-strip { padding: 0.875rem 1rem; }
 
-  /* Statistik: ett rutnät av kort. Hjälten över hela bredden; nivå och poäng staplas bredvid streak-kortet; diagram och tabeller parvis. */
-  html .st-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: stretch; }
+  /* Statistik (varv 5A): ett rutnät utan hål. Raderna är parade efter ungefär lika höga kort; hjälte, framsteg och prestationer spänner över båda kolumnerna. */
+  html .st-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: stretch; grid-auto-flow: dense; }
   html .st-page > * { min-width: 0; }
-  html .st-page > .st-hero, html .st-page > [data-testid='achievements'], html .st-page > [data-testid='how-we-count'], html .st-page > .st-history { grid-column: 1 / -1; }
-  html .st-page > .st-streak { grid-column: 2; grid-row: span 2; }
-  html .st-page > .st-level, html .st-page > .st-points { grid-column: 1; }
-  html .st-page > [data-testid='progress'] { grid-row: span 2; }
-  html .st-page .card { height: 100%; }
-  html .st-page > [aria-labelledby='reps-h'], html .st-page > .st-tiles { align-self: start; height: auto; }
-  html .st-page > [aria-labelledby='reps-h'] { height: auto; }
-  html .st-page .st-points { display: flex; flex-direction: column; gap: 0.75rem; justify-content: center; }
+  html .st-page > .st-glance { grid-column: 1; }
+  html .st-page > .st-points { grid-column: 2; }
+  html .st-page > .st-hero, html .st-page > [data-testid='progress'], html .st-page > [data-testid='achievements'], html .st-page > [data-testid='how-we-count'] { grid-column: 1 / -1; }
+  html .st-page > .st-streak { grid-column: 1; }
+  html .st-page > .st-reps { grid-column: 2; }
+  html .st-page > [data-testid='weak-points'] { grid-column: 1; }
+  html .st-page > [data-testid='errors-card'] { grid-column: 2; }
+  html .st-page > .st-hardest { grid-column: 1 / -1; }
+  html .st-page > .st-hardest:has(+ .st-history) { grid-column: 1; }
+  html .st-page > .st-hardest + .st-history { grid-column: 2; }
+  html .st-page > .st-history { grid-column: 1 / -1; }
+  html .st-page .card { height: auto; }
+  html .st-page .st-glance { padding: 1rem 0; align-items: center; }
+  html .st-page .st-points { display: flex; flex-direction: column; justify-content: center; gap: 0.75rem; padding: 1rem 1.25rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--e2); }
   html .st-page .tiles { gap: 0.75rem; }
+  html .st-page .st-reps { justify-content: space-between; }
+  html .st-page .st-streak { justify-content: space-between; }
+  html .st-page > [data-testid='how-we-count']:not([open]) { grid-column: 1; width: 100%; }
+
+  /* Hjälten i två kolumner: läget till vänster, de tre målen som lodräta rutor till höger. */
+  html .st-page .st-hero { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); column-gap: 2.5rem; row-gap: 0.875rem; align-items: center; padding: 1.5rem 1.5rem 0.5rem; }
+  html .st-page .st-hero > .st-eyebrow, html .st-page .st-hero > .st-summary { grid-column: 1 / -1; }
+  html .st-page .st-hero > .st-summary { max-width: 52ch; }
+  html .st-page .st-hero > .st-cov { grid-column: 1; grid-row: 3; }
+  html .st-page .st-hero > .st-goals { grid-column: 2; grid-row: 3; grid-template-columns: minmax(0, 1fr); border-top: 0; padding-top: 0; gap: 0.5rem; }
+  html .st-page .st-hero > .st-lead { grid-column: 1 / -1; }
+  html .st-page .st-hero > .st-more { grid-column: 1 / -1; margin: 0 -2px; }
+  html .st-page .st-goal-cell { flex-direction: row; align-items: center; justify-content: space-between; padding: 0.625rem 0.875rem; }
+
+  /* Diagrammen: två bredvid varandra, typen skalas inte över ca 1,4 gånger (viewBox är 320 bred). */
+  html .st-page .st-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 2.5rem; }
+  html .st-page .st-charts > div { max-width: 28rem; width: 100%; }
+  html .st-page .ach-grid { grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr)); }
 
   /* Samlingar: kort i rutnät. */
   html .coll-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-  html .coll-section { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem 1.25rem; align-items: stretch; }
+  html .coll-section { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; align-items: stretch; }
   html .coll-section > .sec-title, html .coll-section > .coll-note, html .coll-section > .coll-more, html .coll-section > .coll-h { grid-column: 1 / -1; }
   html .coll-section > .coll-list, html .coll-section > .coll-card { min-width: 0; }
-  html .coll-section > .coll-list { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem 1.25rem; }
+  html .coll-section > .coll-list { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
   html .coll-section .coll-card { height: 100%; }
+  html .coll-section .coll-list > .coll-card:last-child:nth-child(odd), html .coll-section > .coll-card:last-child:nth-child(even) { grid-column: 1 / -1; }
 
   /* Vecka: två kolumner. */
   html .wk2-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: stretch; }
-  html .wk2-page > .wk-range, html .wk2-page > .wk2-suggest, html .wk2-page > .wk-how, html .wk2-page > .wk2-empty { grid-column: 1 / -1; }
+  html .wk2-page > .wk-range, html .wk2-page > .wk2-suggest, html .wk2-page > .wk2-empty { grid-column: 1 / -1; }
+  html .wk2-page > .wk-how { grid-column: 1; width: 100%; }
   html .wk2-page .card { height: 100%; }
   html .wk2-headline { font-size: clamp(2rem, 1.4rem + 1.2vw, 2.8rem); }
 
-  /* Inställningar: två kolumner, alla avsnitt öppna (hopfällningen gäller bara smalare skärmar). */
-  html .set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
-  html .set-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+  /* Inställningar: alla avsnitt öppna, flödande i två kolumner (webbläsaren balanserar höjden), inget avsnitt delas. */
+  html .set-cols { display: block; columns: 2; column-gap: 1.25rem; }
+  html .set-cols .set-sec { break-inside: avoid; margin: 0 0 1.25rem; }
   html .set-sec .set-btn.set-fixed { min-height: 4.25rem; }
   html .set-sec .set-fixed::after { white-space: normal; }
   html .set-page .set-sec .set-body { padding: 1.25rem 1.25rem 1.5rem; }
+
+  /* Logga in: en bred komposition. Demon och löftet till vänster, formuläret som en egen panel till höger. */
+  html .page.auth-split { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 27rem); column-gap: clamp(3rem, 7vw, 6rem); align-content: center; align-items: center; max-width: 66rem; min-height: 100dvh; padding-block: 3rem; }
+  html .auth-split .auth-aside { display: flex; flex-direction: column; gap: 1.75rem; }
+  html .auth-split .auth-brand { justify-content: flex-start; }
+  html .auth-split .auth-brand .logo { font-size: 2.6rem; }
+  html .auth-split .auth-hero { padding: 2.25rem 2rem; }
+  html .auth-split .auth-hero .sentence { font-size: clamp(2.2rem, 1.2rem + 2vw, 3.1rem); }
+  html .auth-split .auth-tagline { display: block; margin: 0; font-size: clamp(1.6471rem, 1.1rem + 1.2vw, 2.2rem); line-height: 1.2; letter-spacing: -0.012em; text-wrap: balance; max-width: 18ch; }
+  html .auth-split .auth-panel { display: flex; flex-direction: column; gap: 1.25rem; padding: 2rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--surface); box-shadow: var(--e2); }
+
+  /* Nivåtestet: introt som två kolumner (illustration och text), resultatet med bandens diagram bredvid siffran. */
+  html .screen.pl-start, html .screen.pl-res { max-width: 62rem; }
+  html .pl-start .pl-intro { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); column-gap: 4rem; align-content: center; align-items: center; row-gap: 1.25rem; }
+  html .pl-start .pl-intro > .il-wrap { grid-column: 1; grid-row: 1 / span 3; display: grid; place-items: center; padding: 2.5rem; border-radius: var(--r-xl); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e2); }
+  html .pl-start .pl-intro > .il-wrap svg { width: 100%; max-width: 18rem; height: auto; }
+  html .pl-start .pl-intro > :not(.il-wrap) { grid-column: 2; }
+  html .pl-start .pl-intro { flex: none; margin-top: auto; }
+  html .pl-start > .btn-primary { margin: 2.5rem 0 auto auto; width: calc((100% - 4rem) * 1.1 / 2.1); }
+  html .pl-res { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; row-gap: 1rem; align-content: center; }
+  html .pl-res > * { grid-column: 1 / -1; }
+  html .pl-res > .pl-hero { grid-column: 1; grid-row: 2; align-self: stretch; }
+  html .pl-res > .card { grid-column: 2; grid-row: 2 / span 3; }
+  html .pl-res > .pl-fine { grid-column: 1; grid-row: 3; }
+  html .pl-res > .pl-actions { grid-column: 1; grid-row: 4; margin-top: 0; }
+
 }
 
 /* ======================================================================== */

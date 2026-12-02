@@ -102,3 +102,9 @@ details.sg-more > .sg-list { background: transparent; padding: 0; border-top: 1p
 
 [data-testid='reminder-settings'] p { font-size: var(--fs-label); color: var(--muted); line-height: 1.45; }
 [data-testid='reminder-settings'] { gap: var(--sp-2); }
+
+/* Varv 5A: radioval (Anki-export, rapportera kort): knappen i en egen smal kolumn, texten bredvid. */
+.sr.sr-choice { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--sp-3); align-items: start; cursor: pointer; }
+.sr.sr-choice > input[type='radio'] { grid-column: 1; grid-row: 1 / span 2; width: 22px; min-height: 22px; height: 22px; margin: 2px 0 0; padding: 0; accent-color: var(--accent-ink); }
+.sr.sr-choice .sr-main > .lab, .sr.sr-choice .sr-main > .hint { grid-column: 2; }
+.sr.sr-choice .sr-main > .hint { grid-row: 2; }

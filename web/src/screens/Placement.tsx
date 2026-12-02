@@ -80,7 +80,7 @@ export function Placement() {
   const back = <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>;
 
   if (phase === 'intro') return (
-    <main className="screen pl">
+    <main className="screen pl pl-start">
       {back}
       <div className="pl-intro">
         <div className="il-wrap"><IllusStairs /></div>
@@ -114,7 +114,7 @@ export function Placement() {
   if (phase === 'result' && result) {
     const thin = hasThinBand(result.bands);
     return (
-      <main className="screen pl">
+      <main className="screen pl pl-res">
         {back}
         <div className="pl-hero">
           <div className="eyebrow">Din uppskattade nivå</div>

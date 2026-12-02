@@ -672,3 +672,20 @@ Appen är en PWA och används på surfplatta, i liggande läge på telefon och p
 - Statistikens diagram skalar med kolumnbredden (SVG); text i dem blir stor på surfplatta stående. En egen diagramvariant för bred skärm vore nästa steg.
 - Inställningar är två kolumner, inte lista + detaljpanel; kolumnerna är ojämnt höga eftersom DOM-ordningen hålls.
 - Rundans bakgrund är oförändrad (ingen dekor på stora skärmar).
+
+## Varv 5A: Statistik, Vecka, Samlingar, Inställningar och första intrycket på bred skärm (G1)
+
+Ändrat: `web/src/wide.css` (rutnäten, 900 px och uppåt), `screens/stats.css`, `screens/settings.css` samt små klassadditioner i `Stats.tsx`, `ProgressCharts.tsx`, `Login.tsx` och `Placement.tsx`. Inga tokens ändrade, inga test-id, roller eller aria borttagna.
+
+* **Statistik (900 px och uppåt):** ett rutnät utan hål med uppenbart parade rader: läge + poäng, hjälte (läget till vänster, de tre målen som lodräta rutor till höger), framsteg över hela bredden med de två diagrammen sida vid sida, streak + repetitioner, prestationer (åtta i rad), svaga punkter + fel, "Så räknar vi", svåraste ord + placeringstest. Rutorna Minns/I morgon ligger nu i repetitionskortet (ett kort mindre, samma test-id). Poäng är ett kort på bred skärm.
+* **"Så räknar vi":** kompakt rad med pil (förut en ensam tom ruta). Stängd har den halv bredd på bred skärm, öppen full.
+* **Diagram:** SVG-typen (11 enheter i en 320 bred viewBox) skalas aldrig över ca 1,4 gånger (`max-width: 28rem`), så stående surfplatta inte får jättetext.
+* **Inställningar (900 px och uppåt):** avsnitten flödar i två CSS-kolumner (`columns: 2`, `break-inside: avoid`) och balanseras av webbläsaren: kolumnerna är 1 900 och 1 940 px höga (förut 1 070 och 2 000). Radioval (Anki-export) fick en egen kolumn för knappen; texten överlappade den förut.
+* **Samlingar:** jämna två kolumner; ett udda sista kort spänner över båda (inget tomt hål).
+* **Logga in (900 px och uppåt):** demo-meningen och löftet ("Lär dig spanska en lucka i taget.") till vänster, formuläret som en egen panel till höger. Under 900 px är `.auth-aside` och `.auth-panel` `display: contents`, så mobilen är oförändrad.
+* **Nivåtestet:** introt som illustrationskort bredvid texten, resultatet med siffran bredvid bandens diagram.
+* **Mobil:** Statistik 3 343 till 3 287 px (390 px bredd; mindre gap, lägre prestationsrutor, repetitionsrutorna i kortet). Samlingar (1 438) och Vecka (1 669) är oförändrade: de är 1,7 respektive 2 skärmhöjder och bär redan bara det nödvändiga.
+
+Mått (helsidans höjd, mocken): Statistik 1280 px 2 586 till 2 223, 768 px 3 251 till 3 147; Inställningar 1280 px 3 171 till 2 508; Samlingar 1280 px 1 010 till 1 159 (ett udda kort spänner nu över båda kolumnerna i stället för att lämna hål).
+
+Kvar: Mina ord och Böj verbet har fortfarande den smala läskolumnen på bred skärm; prestationsrutnätet på mobil (15 rutor) är den största kvarvarande längden på Statistik.
