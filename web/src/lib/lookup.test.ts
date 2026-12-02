@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { ApiError, api } = await import('../api');
-const { clearLookupCache, dictPosLabel, genderLabel, inflectionText, loadLookupMode, lookupErrorMessage, lookupWord, posLine, rankText, saveLookupMode } = await import('./lookup');
+const { clearLookupCache, dictPosLabel, genderLabel, inflectionText, loadLookupMode, lookupErrorMessage, lookupWord, partsLine, posLine, rankText, saveLookupMode, sheetView, unknownTitle } = await import('./lookup');
 type Lookup = import('./types').Lookup;
 
 const found = (over: Partial<Lookup> = {}): Lookup => ({
   word: 'vive', lemma: 'vivir', partOfSpeech: 'verb', glosses: ['to live'], gender: null, frequencyRank: 138, inflectedFrom: 'vivir', relation: null, otherSenses: [],
+  found: true, kind: 'entry', rule: null, note: null, parts: null, hint: null, suggestions: null,
   source: { name: 'Wiktionary via doozan/spanish_data', license: 'CC BY-SA 3.0', url: 'https://github.com/doozan/spanish_data', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/' }, ...over
 });
 
@@ -62,10 +63,10 @@ describe('lookupErrorMessage', () => {
 describe('lookupWord', () => {
   it('normaliserar ordet och kommer ihåg svaret (ett uppslag per ord)', async () => {
     const spy = vi.spyOn(api, 'lookup').mockResolvedValue(found());
-    expect(await lookupWord('Vive')).toEqual({ kind: 'found', data: found() });
-    await lookupWord('  VIVE ');
+    expect(await lookupWord('vive')).toEqual({ kind: 'found', data: found() });
+    await lookupWord('  vive ');
     expect(spy).toHaveBeenCalledTimes(1);
-    expect(spy).toHaveBeenCalledWith('vive');
+    expect(spy).toHaveBeenCalledWith('vive', false);
   });
 
   it('ett okänt ord blir "unknown" och kommer också ihåg', async () => {
@@ -73,6 +74,30 @@ describe('lookupWord', () => {
     expect(await lookupWord('sed')).toEqual({ kind: 'unknown' });
     await lookupWord('sed');
     expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('ett okänt ord är 200 med found=false: "unknown" med serverns tips och förslag, och det kommer ihåg', async () => {
+    const data = found({ found: false, kind: 'unknown', lemma: '', glosses: [], hint: 'Prova grundformen ”pero”.', suggestions: ['pero', 'perro'] });
+    const spy = vi.spyOn(api, 'lookup').mockResolvedValue(data);
+    expect(await lookupWord('peroz')).toEqual({ kind: 'unknown', data });
+    await lookupWord('peroz');
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it('ett namn och ett tal är "found" (inget fel)', async () => {
+    vi.spyOn(api, 'lookup').mockResolvedValue(found({ kind: 'name', lemma: 'María', glosses: [], note: 'Ett namn.' }));
+    expect((await lookupWord('María')).kind).toBe('found');
+  });
+
+  it('ett ord med stor bokstav skickas med den, och start=true ger ett eget svar i minnet', async () => {
+    const spy = vi.spyOn(api, 'lookup').mockResolvedValue(found());
+    await lookupWord('María', false);
+    await lookupWord('María', true);
+    await lookupWord('María', true);
+    expect(spy.mock.calls).toEqual([['María', false], ['María', true]]);
+    await lookupWord('casa', false);
+    await lookupWord('casa', true);   // gemener: start spelar ingen roll
+    expect(spy).toHaveBeenCalledTimes(3);
   });
 
   it('nätfel och gränsen cachas aldrig och kastas vidare, så att nästa tryck försöker igen', async () => {
@@ -111,5 +136,41 @@ describe('läget "Slå upp ord"', () => {
     expect(loadLookupMode()).toBe(true);
     vi.unstubAllGlobals();
     saveLookupMode(false);
+  });
+});
+
+describe('sheetView: den vänliga vyn (ADR 0023)', () => {
+  it('ett okänt ord ger rubrik, tips, förslag som knappar, rapport (om meningen finns) och aldrig bara "finns inte i ordboken"', () => {
+    const data = found({ found: false, kind: 'unknown', lemma: '', hint: 'Prova grundformen ”pero”.', suggestions: ['pero', 'perro', 'pelo', 'peor'] });
+    const v = sheetView({ kind: 'unknown', data }, 'peros', true);
+    expect(v).toMatchObject({ type: 'unknown', title: 'Hittar inte ”peros”.', hint: 'Prova grundformen ”pero”.', suggestions: ['pero', 'perro', 'pelo', 'peor'], canReport: true, wiktionary: true });
+    expect(JSON.stringify(v)).not.toMatch(/finns inte i ordboken/);
+    expect(sheetView({ kind: 'unknown', data }, 'peros', false)).toMatchObject({ canReport: false });
+  });
+
+  it('förslag utan dubbletter, utan ordet självt och högst fyra', () => {
+    const data = found({ found: false, kind: 'unknown', suggestions: ['a', 'a', 'peros', 'b', 'c', 'd', 'e'] });
+    expect((sheetView({ kind: 'unknown', data }, 'peros', false) as { suggestions: string[] }).suggestions).toEqual(['a', 'b', 'c', 'd']);
+  });
+
+  it('en äldre server (404 unknown_word utan data) ger ett standardtips och inga förslag', () => {
+    const v = sheetView({ kind: 'unknown' }, 'sed', false);
+    expect(v).toMatchObject({ type: 'unknown', suggestions: [], canReport: false });
+    expect((v as { hint: string }).hint).toMatch(/stavningen/);
+  });
+
+  it('tal och namn är förklaringar, inte fel; ett namn visas med sin versal; en sammandragning kan inte sparas', () => {
+    expect(sheetView({ kind: 'found', data: found({ kind: 'number', note: 'Ett tal.' }) }, '1984', false)).toEqual({ type: 'special', label: 'Tal', note: 'Ett tal.', title: '1984' });
+    expect(sheetView({ kind: 'found', data: found({ kind: 'name', lemma: 'María', note: 'Ett namn.' }) }, 'maría', false)).toEqual({ type: 'special', label: 'Namn', note: 'Ett namn.', title: 'María' });
+    expect(sheetView({ kind: 'found', data: found({ kind: 'contraction' }) }, 'del', false)).toMatchObject({ type: 'entry', save: false });
+    expect(sheetView({ kind: 'found', data: found() }, 'vive', false)).toMatchObject({ type: 'entry', save: true });
+    expect(sheetView({ kind: 'found', data: { ...found(), kind: undefined as unknown as string } }, 'vive', false)).toMatchObject({ type: 'entry' });   // svar från en äldre server
+  });
+
+  it('rubrik och delar', () => {
+    expect(unknownTitle('x')).toBe('Hittar inte ”x”.');
+    expect(partsLine([{ form: 'di' }, { form: 'me' }, { form: 'lo' }])).toBe('di + me + lo');
+    expect(partsLine(null)).toBeNull();
+    expect(partsLine([])).toBeNull();
   });
 });

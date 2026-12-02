@@ -149,7 +149,7 @@ public class CardMetaService(ClozeDb db, ICurrentUser currentUser, TimeProvider 
             return new Outcome.LimitReached();
 
         db.SentenceReports.Add(new SentenceReport { UserId = userId, ClozeId = clozeId, Reason = reason, Comment = note, CreatedAt = now });
-        if (!isAlternative && !await db.HiddenClozes.AnyAsync(h => h.ClozeId == clozeId, ct))
+        if (!isAlternative && reason != SentenceReport.UnknownWord && !await db.HiddenClozes.AnyAsync(h => h.ClozeId == clozeId, ct))
             db.HiddenClozes.Add(new HiddenCloze { UserId = userId, ClozeId = clozeId, HiddenAt = now });
         await SaveIgnoringDuplicatesAsync(ct);
         return new Outcome.Ok();

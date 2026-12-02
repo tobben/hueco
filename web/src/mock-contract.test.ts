@@ -159,8 +159,15 @@ describe('mock-servern följer docs/openapi.json', () => {
     const direct = (await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=Cocina', { token, expect: 200 })).body as { inflectedFrom: string | null; relation: string | null; gender: string | null };
     expect(direct).toMatchObject({ inflectedFrom: null, relation: null, gender: 'f' });
     expect(((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=niños', { token, expect: 200 })).body as { relation: string }).relation).toBe('plural av niño');
-    const unknown = await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=sed', { token, expect: 404 });
-    expect(unknown.body).toEqual({ error: 'Ordet finns inte i ordboken.', code: 'unknown_word' });
+    // ADR 0023: ett okänt ord är 200 med found=false, tips och förslag (aldrig 404); tal och namn är inget fel
+    const unknown = (await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=sed', { token, expect: 200 })).body as { found: boolean; kind: string; hint: string; suggestions: string[]; lemma: string; glosses: string[] };
+    expect(unknown).toMatchObject({ found: false, kind: 'unknown', lemma: '', glosses: [] });
+    expect(unknown.hint.length).toBeGreaterThan(0);
+    expect(Array.isArray(unknown.suggestions)).toBe(true);
+    expect((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=1984', { token, expect: 200 })).body).toMatchObject({ found: true, kind: 'number', lemma: '1984' });
+    expect((await call('GET', '/api/v1/lookup', `/api/v1/lookup?word=${encodeURIComponent('María')}`, { token, expect: 200 })).body).toMatchObject({ found: true, kind: 'name', lemma: 'María' });
+    expect((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=cocína', { token, expect: 200 })).body).toMatchObject({ found: true, kind: 'entry', rule: 'accent' });
+    expect((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=Cocina&start=true', { token, expect: 200 })).body).toMatchObject({ note: null });
     expect(((await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=', { token, expect: 400 })).body as { code: string }).code).toBe('invalid_word');
     await call('GET', '/api/v1/lookup', `/api/v1/lookup?word=${'a'.repeat(65)}`, { token, expect: 400 });
     await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=a&course=999', { token, expect: 404 });
@@ -632,11 +639,11 @@ describe('mock-servern följer docs/openapi.json', () => {
       const tokenFor = async (email: string) => ((await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { base, body: { email, password: pw, displayName: 'G' }, expect: 201 })).body as { accessToken: string }).accessToken;
       const a = await tokenFor('gr1@example.com');
       const b = await tokenFor('gr2@example.com');
-      for (let i = 0; i < 3; i++) await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: a, expect: 404 });   // "casa" finns inte i mockens lilla ordbok: 404 räknas också
+      for (let i = 0; i < 3; i++) await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: a, expect: 200 });   // "casa" finns inte i mockens lilla ordbok: ett okänt ord (200, found=false) räknas också
       const limited = await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: a, expect: 429 });
       expect((limited.body as { code: string }).code).toBe('rate_limited');
       expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThan(0);
-      await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: b, expect: 404 });   // den andra användarens budget är orörd
+      await call('GET', '/api/v1/lookup', '/api/v1/lookup?word=casa', { base, token: b, expect: 200 });   // den andra användarens budget är orörd
     } finally {
       c.kill();
     }

@@ -139,19 +139,113 @@ public class LookupTests
     }
 
     [Fact]
-    public async Task An_unknown_word_is_404_with_a_machine_readable_code_and_does_not_echo_the_input()
+    public async Task An_unknown_word_is_a_friendly_200_with_found_false_a_hint_and_suggestions_never_404()
     {
         var (f, u) = await Start();
         using var _ = f;
 
-        foreach (var w in new[] { "xyzzy", "cual", "' OR 1=1 --", "<script>alert(1)</script>", "dos palabras", "123", "trasig" })
+        foreach (var w in new[] { "xyzzy", "' OR 1=1 --", "<script>alert(1)</script>", "dos palabras", "trasig", new string('a', 64) })
         {
             var r = await u.Http.GetAsync($"/api/v1/lookup?word={Uri.EscapeDataString(w)}");
-            Assert.Equal(HttpStatusCode.NotFound, r.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, r.StatusCode);
             var body = await r.Content.ReadFromJsonAsync<JsonElement>();
-            Assert.Equal("unknown_word", body.GetProperty("code").GetString());
-            Assert.DoesNotContain(w, body.GetProperty("error").GetString());
+            Assert.False(body.GetProperty("found").GetBoolean(), w);
+            Assert.Equal("unknown", body.GetProperty("kind").GetString());
+            Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("hint").GetString()));
+            Assert.Equal(JsonValueKind.Array, body.GetProperty("suggestions").ValueKind);
+            // de äldre fälten finns kvar (tomma), så att en äldre klient inte kraschar
+            Assert.Equal("", body.GetProperty("lemma").GetString());
+            Assert.Equal(0, body.GetProperty("glosses").GetArrayLength());
+            Assert.Equal(0, body.GetProperty("otherSenses").GetArrayLength());
+            Assert.Equal("CC BY-SA 3.0", body.GetProperty("source").GetProperty("license").GetString());
         }
+    }
+
+    [Fact]
+    public async Task A_misspelled_word_gets_the_nearest_known_words_and_the_base_form_as_suggestions()
+    {
+        var f = new ApiFactory();
+        f.Init(db =>
+        {
+            SeedDictionary(db);
+            db.KnownForms.AddRange(new[] { "casa", "casas", "cosa", "caso", "perro", "vivir", "cuál" }.Select(x => new KnownForm { Form = x }));
+        });
+        var u = await f.RegisterAsync();
+        using var _ = f;
+
+        var r = await Ok(u.Http, "csa");
+        Assert.False(r.GetProperty("found").GetBoolean());
+        var s = r.GetProperty("suggestions").EnumerateArray().Select(x => x.GetString()).ToList();
+        Assert.Contains("casa", s);
+        Assert.Contains("cosa", s);
+        Assert.DoesNotContain("perro", s);
+        Assert.True(s.Count <= 4);
+
+        var diminutive = await Ok(u.Http, "casitas");   // en regel löser det: ingen återvändsgränd
+        Assert.True(diminutive.GetProperty("found").GetBoolean());
+        Assert.Equal("casa", diminutive.GetProperty("lemma").GetString());
+        Assert.Equal("diminutive", diminutive.GetProperty("rule").GetString());
+        Assert.Equal("diminutiv av casa", diminutive.GetProperty("relation").GetString());
+    }
+
+    [Fact]
+    public async Task The_fallback_chain_resolves_accents_clitics_contractions_numbers_and_names_over_http()
+    {
+        var f = new ApiFactory();
+        f.Init(db =>
+        {
+            SeedDictionary(db);
+            db.WordGlosses.AddRange(
+                new WordGloss { Form = "decir", Sense = 0, Lemma = "decir", PartOfSpeech = "verb", Glosses = ["to say"] },
+                new WordGloss { Form = "dar", Sense = 0, Lemma = "dar", PartOfSpeech = "verb", Glosses = ["to give"] },
+                new WordGloss { Form = "dijó", Sense = 0, Lemma = "decir", PartOfSpeech = "verb", Glosses = [] },
+                new WordGloss { Form = "di", Sense = 0, Lemma = "decir", PartOfSpeech = "verb", Glosses = [] },
+                new WordGloss { Form = "pero", Sense = 0, Lemma = "pero", PartOfSpeech = "noun", Gender = "m", Glosses = ["fault"] },
+                new WordGloss { Form = "rápido", Sense = 0, Lemma = "rápido", PartOfSpeech = "adj", Glosses = ["fast"] },
+                new WordGloss { Form = "de", Sense = 0, Lemma = "de", PartOfSpeech = "prep", Glosses = ["of; from"] },
+                new WordGloss { Form = "a", Sense = 0, Lemma = "a", PartOfSpeech = "prep", Glosses = ["to; at"] },
+                new WordGloss { Form = "el", Sense = 0, Lemma = "el", PartOfSpeech = "art", Gender = "m", Glosses = ["the"] });
+        });
+        var u = await f.RegisterAsync();
+        using var _ = f;
+
+        var dijo = await Ok(u.Http, "dijo");
+        Assert.Equal(("decir", "accent"), (dijo.GetProperty("lemma").GetString(), dijo.GetProperty("rule").GetString()));
+        Assert.Contains("dijó", dijo.GetProperty("note").GetString());
+
+        var dimelo = await Ok(u.Http, "dímelo");
+        Assert.Equal("clitic", dimelo.GetProperty("rule").GetString());
+        Assert.Equal(["di", "me", "lo"], dimelo.GetProperty("parts").EnumerateArray().Select(p => p.GetProperty("form").GetString()).ToArray());
+        Assert.Equal("decir", dimelo.GetProperty("inflectedFrom").GetString());
+
+        var darselo = await Ok(u.Http, "dárselo");
+        Assert.Equal(["dar", "se", "lo"], darselo.GetProperty("parts").EnumerateArray().Select(p => p.GetProperty("form").GetString()).ToArray());
+
+        Assert.Equal("plural av pero", (await Ok(u.Http, "peros")).GetProperty("relation").GetString());
+        Assert.Equal("rápido", (await Ok(u.Http, "rápidamente")).GetProperty("lemma").GetString());
+
+        var del = await Ok(u.Http, "del");
+        Assert.Equal("contraction", del.GetProperty("kind").GetString());
+        Assert.Equal(["de", "el"], del.GetProperty("parts").EnumerateArray().Select(p => p.GetProperty("form").GetString()).ToArray());
+
+        var number = await Ok(u.Http, "1984");
+        Assert.Equal(("number", true), (number.GetProperty("kind").GetString(), number.GetProperty("found").GetBoolean()));
+        Assert.Contains("tal", number.GetProperty("note").GetString());
+
+        var name = await Ok(u.Http, "María");   // versal mitt i meningen
+        Assert.Equal(("name", true, "María"), (name.GetProperty("kind").GetString(), name.GetProperty("found").GetBoolean(), name.GetProperty("lemma").GetString()));
+        Assert.Equal(JsonValueKind.Null, name.GetProperty("hint").ValueKind);
+
+        var start = await u.Http.GetFromJsonAsync<JsonElement>("/api/v1/lookup?word=Casa&start=true");   // först i meningen: ingen anmärkning om namn
+        Assert.Equal(JsonValueKind.Null, start.GetProperty("note").ValueKind);
+        var mid = await u.Http.GetFromJsonAsync<JsonElement>("/api/v1/lookup?word=Casa");
+        Assert.Contains("namn", mid.GetProperty("note").GetString());
+
+        // gamla fält oförändrade för ett vanligt ord
+        var casa = await Ok(u.Http, "casa");
+        Assert.True(casa.GetProperty("found").GetBoolean());
+        Assert.Equal("entry", casa.GetProperty("kind").GetString());
+        Assert.Equal(JsonValueKind.Null, casa.GetProperty("rule").ValueKind);
     }
 
     [Fact]
@@ -160,7 +254,7 @@ public class LookupTests
         var (f, u) = await Start();
         using var _ = f;
 
-        Assert.Equal(HttpStatusCode.NotFound, (await u.Http.GetAsync($"/api/v1/lookup?word={new string('a', 64)}")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await u.Http.GetAsync($"/api/v1/lookup?word={new string('a', 64)}")).StatusCode);
         foreach (var url in new[] { $"/api/v1/lookup?word={new string('a', 65)}", "/api/v1/lookup?word=", "/api/v1/lookup?word=%20%20", "/api/v1/lookup" })
         {
             var r = await u.Http.GetAsync(url);
@@ -174,7 +268,18 @@ public class LookupTests
     {
         var (f, u) = await Start();
         using var _ = f;
-        Assert.Equal(HttpStatusCode.NotFound, (await u.Http.GetAsync("/api/v1/lookup?word=trasig")).StatusCode);
+        var r = await u.Http.GetAsync("/api/v1/lookup?word=trasig");
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.False((await r.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("found").GetBoolean());
+    }
+
+    [Fact]
+    public async Task Only_a_real_dictionary_word_can_be_saved_to_my_words_not_a_number_name_or_unknown_word()
+    {
+        var (f, u) = await Start();
+        using var _ = f;
+        Assert.Equal(HttpStatusCode.NotFound, (await u.Http.PutAsync("/api/v1/me/words/1984", null)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await u.Http.PutAsync("/api/v1/me/words/xyzzy", null)).StatusCode);
     }
 
     [Fact]
@@ -211,7 +316,7 @@ public class LookupTests
         Assert.Equal("rate_limited", (await limited.Content.ReadFromJsonAsync<JsonElement>()).GetProperty("code").GetString());
 
         Assert.Equal(HttpStatusCode.OK, (await other.Http.GetAsync("/api/v1/lookup?word=casa")).StatusCode);   // den andra användarens budget är orörd
-        Assert.Equal(HttpStatusCode.NotFound, (await other.Http.GetAsync("/api/v1/lookup?word=xyzzy")).StatusCode);   // okända ord räknas också
+        Assert.Equal(HttpStatusCode.OK, (await other.Http.GetAsync("/api/v1/lookup?word=xyzzy")).StatusCode);   // okända ord räknas också (200 med förslag)
     }
 
     [Fact]

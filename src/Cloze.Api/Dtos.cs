@@ -113,12 +113,19 @@ public record LookupSenseDto(string PartOfSpeech, string? Gender, IReadOnlyList<
 
 public record LookupSourceDto(string Name, string License, string Url, string LicenseUrl);
 
+/// <summary>En del av ett sammansatt ord: verbet och pronomenen i <c>dímelo</c>, eller prepositionen och artikeln i <c>del</c>. <paramref name="Role"/>: verb, pronoun, preposition, article.</summary>
+public record LookupPartDto(string Form, string Role, string? Lemma, string? PartOfSpeech, IReadOnlyList<string> Glosses);
+
 /// <summary>
 /// Svar på ordslagning. <paramref name="Word"/> är det normaliserade ordet, <paramref name="Lemma"/> grundformen. De första ordklassens
 /// uppgifter ligger i <paramref name="PartOfSpeech"/>, <paramref name="Gender"/> och <paramref name="Glosses"/> (engelska); övriga ordklasser i
 /// <paramref name="OtherSenses"/>. <paramref name="InflectedFrom"/> är grundformen när ordet är en böjd form (annars null) och
 /// <paramref name="Relation"/> hur formen hänger ihop med den, på svenska ("plural av casa"), när ordboken själv säger det.
 /// <paramref name="FrequencyRank"/> är grundformens plats bland de vanligaste orden (null utanför topp 20 000).
+/// Tillägg (ADR 0023, bara additiva): <paramref name="Found"/> är false för ett okänt ord (då är de äldre fälten tomma och svaret är ändå 200);
+/// <paramref name="Kind"/> är entry, contraction, number, name eller unknown; <paramref name="Rule"/> är regeln som hittade posten (null = ordets egen form);
+/// <paramref name="Note"/> en förklaring på svenska; <paramref name="Parts"/> delarna av ett sammansatt ord; <paramref name="Hint"/> och
+/// <paramref name="Suggestions"/> (grundformen och de närmaste kända orden) hör till ett okänt ord.
 /// </summary>
 public record LookupDto(
     string Word,
@@ -130,7 +137,14 @@ public record LookupDto(
     string? InflectedFrom,
     string? Relation,
     IReadOnlyList<LookupSenseDto> OtherSenses,
-    LookupSourceDto Source);
+    LookupSourceDto Source,
+    bool Found = true,
+    string Kind = "entry",
+    string? Rule = null,
+    string? Note = null,
+    IReadOnlyList<LookupPartDto>? Parts = null,
+    string? Hint = null,
+    IReadOnlyList<string>? Suggestions = null);
 
 /// <summary>Streakskydd: <paramref name="Count"/> sparade (högst <paramref name="Max"/>), <paramref name="DaysToNext"/> spelade dagar till nästa, <paramref name="SavedDays"/> lokala datum (de senaste 30 dagarna) då ett skydd räddade streaken.</summary>
 public record ShieldsDto(int Count, int Max, int DaysToNext, IReadOnlyList<string> SavedDays);

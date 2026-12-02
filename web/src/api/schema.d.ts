@@ -1546,6 +1546,7 @@ export interface paths {
             parameters: {
                 query?: {
                     word?: string;
+                    start?: boolean;
                     course?: number;
                 };
                 header?: never;
@@ -3499,17 +3500,31 @@ export interface components {
             refreshToken: string | null;
         };
         LookupDto: {
+            found: boolean;
             /** Format: int32 */
             frequencyRank: number | null;
             gender: string | null;
             glosses: string[];
+            hint: string | null;
             inflectedFrom: string | null;
+            kind: string;
             lemma: string;
+            note: string | null;
             otherSenses: components["schemas"]["LookupSenseDto"][];
             partOfSpeech: string;
+            parts: components["schemas"]["LookupPartDto"][] | null;
             relation: string | null;
+            rule: string | null;
             source: components["schemas"]["LookupSourceDto"];
+            suggestions: string[] | null;
             word: string;
+        };
+        LookupPartDto: {
+            form: string;
+            glosses: string[];
+            lemma: string | null;
+            partOfSpeech: string | null;
+            role: string;
         };
         LookupSenseDto: {
             gender: string | null;

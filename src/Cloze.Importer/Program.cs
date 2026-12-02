@@ -35,6 +35,7 @@ const string Usage = """
       retire       Dra tillbaka luckor i en befintlig databas utan ny inläsning                  [--dry-run] [--blocklist] [--force-retire] [--allow-sensitive] [--course 1] [--connection ...]
                       --blocklist: bara blocklistan (svordomar m.m., blockerade ord), kräver inga arbetsfiler; utan: också luckor som inte ingår i urvalet i --work
                       --dry-run: skriv antal per orsak, ändra ingenting
+      lookup-coverage  Mät hur stor andel av ordformerna i meningarna som ordslagningen löser, före och efter fallback-kedjan (ADR 0023)   [--connection ...] [--course 1] [--out olosta.tsv] [--top 15]
       all          Kör 2–9 i ordning (fetch körs separat; gloss hoppas över om es-en.data saknas)
 
     Gemensamt: --work <katalog> (standard ./work)
@@ -75,6 +76,10 @@ try
         case "audio": await Audio(); break;
         case "load": await Load(); break;
         case "retire": await Retire(); break;
+        case "lookup-coverage":
+            await LookupCoverageStep.RunAsync(opts.Get("connection") ?? Environment.GetEnvironmentVariable("ConnectionStrings__Cloze") ?? "Host=localhost;Database=cloze;Username=cloze;Password=cloze",
+                opts.GetInt("course") ?? Cloze.Data.Course.SpanishFromEnglishId, opts.Get("out"), opts.GetInt("top") ?? 15, cts.Token);
+            break;
         case "audit": Audit(auditMode); break;
         case "all":
             Pair();

@@ -1,7 +1,7 @@
 import { api, ApiError } from '../api';
 import { kv } from '../platform';
 import { thousands } from './format';
-import { lookupKey } from './words';
+import { lookupParam } from './words';
 import type { Lookup } from './types';
 
 /** Så här många av de vanligaste orden räknas. Utanför det är ett ord "ovanligt" i vår lista. */
@@ -52,18 +52,26 @@ export function lookupErrorMessage(e: unknown): { text: string; retry: boolean }
   return { text: 'Kan inte slå upp just nu. Försök igen om en stund.', retry: true };
 }
 
-/** Ett uppslag eller att ordet inte finns. Fel (nät, gräns) cachas aldrig. */
-export type LookupResult = { kind: 'found'; data: Lookup } | { kind: 'unknown' };
+/**
+ * Ett uppslag, eller att ordet inte gick att slå upp. `unknown` har serverns vänliga svar (hint och förslag) i `data`; det saknas bara när en äldre server
+ * svarade 404 unknown_word. Ett namn, ett tal och en sammandragning är `found` (servern säger vad det är i `data.kind`).
+ */
+export type LookupResult = { kind: 'found'; data: Lookup } | { kind: 'unknown'; data?: Lookup };
 
 const cache = new Map<string, LookupResult>();
 
-/** Slår upp ett ord. Svar (även "finns inte") kommer ihåg under sessionen så att ett ord inte slås upp två gånger. Kastar vid nät- och serverfel. */
-export async function lookupWord(word: string): Promise<LookupResult> {
-  const key = lookupKey(word);
+/**
+ * Slår upp ett ord. `start`: ordet börjar en mening (en stor bokstav säger då inget om namn, ADR 0023). Svar (även "finns inte") kommer ihåg under
+ * sessionen så att ett ord inte slås upp två gånger. Kastar vid nät- och serverfel, som aldrig cachas.
+ */
+export async function lookupWord(word: string, start = false): Promise<LookupResult> {
+  const param = lookupParam(word);
+  const key = param === param.toLocaleLowerCase('es') ? param : `${param}|${start ? 1 : 0}`;
   const hit = cache.get(key);
   if (hit) return hit;
   try {
-    const result: LookupResult = { kind: 'found', data: await api.lookup(key) };
+    const data = await api.lookup(param, start);
+    const result: LookupResult = data.found === false ? { kind: 'unknown', data } : { kind: 'found', data };
     cache.set(key, result);
     return result;
   } catch (e) {
@@ -73,6 +81,41 @@ export async function lookupWord(word: string): Promise<LookupResult> {
     }
     throw e;
   }
+}
+
+/** Vad arket visar för ett svar (ADR 0023). Ren funktion, så att den vänliga vyn går att prova utan webbläsare. */
+export type SheetView =
+  | { type: 'entry'; data: Lookup; save: boolean }
+  | { type: 'special'; label: 'Tal' | 'Namn'; note: string | null; title: string }
+  | { type: 'unknown'; title: string; hint: string; suggestions: string[]; canReport: boolean; wiktionary: true };
+
+const DEFAULT_HINT = 'Kontrollera stavningen, eller prova ordets grundform. Det kan vara ett namn eller ett ovanligt ord.';
+
+/**
+ * Ett okänt ord är aldrig en återvändsgränd: rubrik, tips, högst fyra förslag och (när uppslaget hör till en mening) möjlighet att rapportera ordet.
+ * En äldre server (404 unknown_word utan data) ger standardtipset och inga förslag. Länken till Wiktionary finns alltid.
+ */
+export function sheetView(result: LookupResult, shown: string, canReport: boolean): SheetView {
+  if (result.kind === 'unknown') {
+    return {
+      type: 'unknown', title: unknownTitle(shown), hint: result.data?.hint?.trim() || DEFAULT_HINT,
+      suggestions: [...new Set(result.data?.suggestions ?? [])].filter((x) => x !== shown).slice(0, 4), canReport, wiktionary: true
+    };
+  }
+  const d = result.data;
+  if (d.kind === 'number') return { type: 'special', label: 'Tal', note: d.note, title: shown };
+  if (d.kind === 'name') return { type: 'special', label: 'Namn', note: d.note, title: d.lemma || shown };
+  return { type: 'entry', data: d, save: d.kind !== 'contraction' };
+}
+
+/** Rubriken för ett ord som inte gick att slå upp. */
+export function unknownTitle(word: string): string {
+  return `Hittar inte ”${word}”.`;
+}
+
+/** Sammansatta ord (dímelo, del): delarna som en rad, "di + me + lo". */
+export function partsLine(parts: { form: string }[] | null | undefined): string | null {
+  return parts && parts.length > 0 ? parts.map((p) => p.form).join(' + ') : null;
 }
 
 /** Töm minnet (vid utloggning och i tester). */

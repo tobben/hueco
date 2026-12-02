@@ -149,7 +149,7 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await sleep(350);   // arket glider in (0,18 s)
     const sheetWord = (await dlg.locator('#sheet-title').innerText()).trim();
     ok(await dlg.getAttribute('aria-modal') === 'true' && sheetWord === activeName.toLowerCase(), `arket är en modal dialog med ordet som rubrik ("${sheetWord}" för "${activeName}")`);
-    ok(state.lookups.length === 1 && state.lookups[0] === sheetWord, `ett uppslag skickades för "${sheetWord}" (${state.lookups.join(',')})`);
+    ok(state.lookups.length === 1 && state.lookups[0].toLowerCase() === sheetWord, `ett uppslag skickades för "${sheetWord}" (${state.lookups.join(',')})`);
     await shot(p, 'sheet-390-dark');
 
     // ---- Enter med arket öppet går inte heller vidare
@@ -217,7 +217,7 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await p.getByTestId('sheet-entry').waitFor();
     ok(await p.getByTestId('sheet-inflected').count() === 0, 'en grundform visar ingen "böjd form av"');
     ok((await txt('sheet-glosses')).includes('now'), 'ahora = now');
-    ok(state.lookups.every((w) => w === w.toLowerCase()) && state.lookups.at(-1) === 'ahora', `uppslagen skickas som gemener (${state.lookups.join(',')})`);
+    ok(state.lookups.every((w, i) => w === w.toLowerCase() || i === 0) && state.lookups.at(-1) === 'ahora', `uppslagen skickas som gemener (en versal behålls bara för ordet som börjar meningen) (${state.lookups.join(',')})`);
     await p.keyboard.press('Escape');
     await p.getByRole('dialog').waitFor({ state: 'detached' });
 
@@ -294,11 +294,23 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await shot(np, 'sheet-320-dark');
     await np.keyboard.press('Escape');
 
-    // ---- ett okänt ord: begripligt besked (temprano finns inte i ordboken)
+    // ---- ett okänt ord är aldrig en återvändsgränd (ADR 0023): vänlig rubrik, tips, förslag, rapport och länk till Wiktionary
     await wordNamed(np, 'temprano').click();
     await np.getByTestId('sheet-unknown').waitFor();
-    ok((await np.getByTestId('sheet-unknown').innerText()).includes('finns inte i ordboken'), 'okänt ord: "finns inte i ordboken"');
+    const unk = (await np.getByTestId('sheet-unknown').innerText()).replace(/\s+/g, ' ');
+    ok(unk.includes('Hittar inte ”temprano”'), `okänt ord: vänlig rubrik: "${unk}"`);
+    ok(!unk.includes('finns inte i ordboken'), 'okänt ord: aldrig bara "finns inte i ordboken"');
+    ok(await np.getByTestId('sheet-hint').isVisible(), 'okänt ord: ett tips visas');
     ok(await np.getByTestId('sheet-wiktionary').isVisible(), 'okänt ord: länken till Wiktionary finns kvar');
+    ok((await np.getByTestId('sheet-wiktionary').getAttribute('rel')).includes('noopener') && (await np.getByTestId('sheet-wiktionary').getAttribute('target')) === '_blank', 'okänt ord: Wiktionary öppnas i ny flik med rel=noopener');
+    const rep = np.getByTestId('sheet-report');
+    ok(await rep.isVisible(), 'okänt ord: knappen "Rapportera ordet" finns (uppslaget hör till en mening)');
+    const rb = await rep.boundingBox();
+    ok(rb.height >= 44, `okänt ord: rapportknappen är minst 44 px hög (${Math.round(rb.height)})`);
+    await shot(np, 'sheet-unknown-320-dark');
+    await rep.click();
+    await np.getByTestId('sheet-report-done').waitFor();
+    ok((await np.getByTestId('sheet-report-done').innerText()).includes('Tack'), 'okänt ord: rapporten bekräftas');
     await np.keyboard.press('Escape');
 
     // ================================================================ 6) Fel: offline och gränsen

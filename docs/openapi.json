@@ -1305,6 +1305,9 @@
       "LookupDto": {
         "additionalProperties": false,
         "properties": {
+          "found": {
+            "type": "boolean"
+          },
           "frequencyRank": {
             "format": "int32",
             "nullable": true,
@@ -1320,11 +1323,22 @@
             },
             "type": "array"
           },
+          "hint": {
+            "nullable": true,
+            "type": "string"
+          },
           "inflectedFrom": {
             "nullable": true,
             "type": "string"
           },
+          "kind": {
+            "type": "string"
+          },
           "lemma": {
+            "type": "string"
+          },
+          "note": {
+            "nullable": true,
             "type": "string"
           },
           "otherSenses": {
@@ -1336,14 +1350,58 @@
           "partOfSpeech": {
             "type": "string"
           },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/LookupPartDto"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "relation": {
+            "nullable": true,
+            "type": "string"
+          },
+          "rule": {
             "nullable": true,
             "type": "string"
           },
           "source": {
             "$ref": "#/components/schemas/LookupSourceDto"
           },
+          "suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "nullable": true,
+            "type": "array"
+          },
           "word": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LookupPartDto": {
+        "additionalProperties": false,
+        "properties": {
+          "form": {
+            "type": "string"
+          },
+          "glosses": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "lemma": {
+            "nullable": true,
+            "type": "string"
+          },
+          "partOfSpeech": {
+            "nullable": true,
+            "type": "string"
+          },
+          "role": {
             "type": "string"
           }
         },
@@ -3663,6 +3721,13 @@
             "name": "word",
             "schema": {
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "type": "boolean"
             }
           },
           {

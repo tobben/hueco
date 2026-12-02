@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chunkSentence, lookupKey, overlapsRange, wiktionaryUrl } from './words';
+import { chunkSentence, lookupKey, lookupParam, overlapsRange, sentenceStarts, wiktionaryUrl } from './words';
 
 const rebuild = (text: string) => {
   const { chunks, tail } = chunkSentence(text);
@@ -91,5 +91,23 @@ describe('lookupKey och wiktionaryUrl', () => {
     expect(wiktionaryUrl('Vives')).toBe('https://en.wiktionary.org/wiki/vives#Spanish');
     expect(wiktionaryUrl('camión')).toBe('https://en.wiktionary.org/wiki/cami%C3%B3n#Spanish');
     expect(wiktionaryUrl('a/b?c')).not.toContain('a/b?c');   // inget tecken i ordet kan bryta sig ur adressen
+  });
+});
+
+describe('sentenceStarts och lookupParam (ADR 0023)', () => {
+  it('första ordet och orden efter ett meningsslut eller ¿ ¡ börjar en mening, övriga inte', () => {
+    const { chunks } = chunkSentence('Tom vio a María. ¿Dónde está Pedro? Sí: Hola, Mary.');
+    expect(chunks.map((c, i) => [c.word, sentenceStarts(chunks)[i]])).toEqual([
+      ['Tom', true], ['vio', false], ['a', false], ['María', false], ['Dónde', true], ['está', false], ['Pedro', false], ['Sí', true], ['Hola', true], ['Mary', false]
+    ]);
+  });
+
+  it('ett ord med stor bokstav skickas med den (för namn), annars som gemener och NFC', () => {
+    expect(lookupParam('María')).toBe('María');
+    expect(lookupParam('  Tom ')).toBe('Tom');
+    expect(lookupParam('Cómo')).toBe('Cómo');
+    expect(lookupParam('vives')).toBe('vives');
+    expect(lookupParam('cuál')).toBe('cuál');
+    expect(lookupParam('')).toBe('');
   });
 });
