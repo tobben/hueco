@@ -110,3 +110,9 @@ h1.title { font-size: var(--fs-headline); line-height: 1.2; }
 .sr:has(> .sr-ctl > .sr-val) > .sr-ctl { justify-self: stretch; text-align: right; }
 /* Varningstext på den nedsänkta ytan i ljust läge: 4,38:1 -> över 4,5:1 */
 .sr .status-badge.no { color: color-mix(in srgb, var(--warn) 78%, var(--text)); }
+
+/* Varv 6C: felvy med illustration (LoadError med tone): moln utan kontakt, en sida som saknas eller en lucka som väntar, texten och Försök igen under. */
+.le-illus { display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--sp-2); padding: var(--sp-6) var(--sp-5); border-radius: var(--r-xl); width: 100%; max-width: 36rem; align-self: center; box-sizing: border-box; }
+.le-illus .le-art .il { width: 8rem; height: auto; }
+.le-illus .le-text { max-width: 34ch; line-height: 1.5; font-size: var(--fs-ui); }
+.le-illus .btn-ghost { min-width: 12rem; }

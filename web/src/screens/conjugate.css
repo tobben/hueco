@@ -21,6 +21,9 @@
 .conj-empty { align-items: center; text-align: center; gap: var(--sp-3); padding: var(--sp-6) var(--sp-5); }
 .conj-empty .btn-ghost { align-self: stretch; }
 .conj-empty-text { margin: 0; line-height: 1.5; font-size: var(--fs-ui); }
+.conj-empty-art { display: grid; place-items: center; }
+.conj-empty-art .il { width: 8.5rem; height: auto; }
+.conj-empty-body { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
 
 /* Rundan */
 .conj-top { gap: var(--sp-3); }
@@ -66,3 +69,62 @@
 .conj-missed-item { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--border); box-shadow: var(--e1); }
 .conj-missed-answer { font-size: var(--fs-lead); font-weight: 600; }
 .conj-missed-meta { font-size: var(--fs-small); }
+
+/* Varv 6C: smal skärm oförändrad (rutnätet, sidopanelen och förhandsvisningen är bara omslag), bred skärm får sidopanel och en centrerad uppgift. */
+.conj-spacer { flex: 1; }
+.conj-grid, .conj-side, .conj-preview { display: contents; }
+.conj-pv-eyebrow, .conj-pv-name, .conj-keyhint { display: none; }
+.conj-keyhint { margin: 0.875rem 0 0; text-align: center; font-size: var(--fs-small); color: var(--muted); }
+.conj-keyhint kbd { padding: 0.125rem 0.4375rem; border-radius: 6px; border: 1px solid var(--ctl-border); font: 600 0.8235rem/1.3 var(--font-ui); color: var(--text); }
+
+@media (min-width: 900px) {
+  /* Välj tempus: listan som en sidopanel till vänster, det valda tempuset och "Starta runda" som en egen panel som följer med till höger. */
+  html .conj-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; }
+  html .conj-side { display: flex; flex-direction: column; gap: 1rem; position: sticky; top: 2rem; padding: 1.75rem; border: 1px solid var(--border); border-radius: var(--r-xl); background: var(--surface); background-image: var(--hero); box-shadow: var(--e2); }
+  html .conj-preview { display: flex; flex-direction: column; gap: 0.5rem; }
+  html .conj-pv-eyebrow { display: block; font-size: var(--fs-small); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  html .conj-pv-name { display: block; font-size: clamp(2rem, 1.3rem + 1.4vw, 2.9rem); line-height: 1.1; font-weight: 600; letter-spacing: -0.015em; color: var(--accent-ink); overflow-wrap: anywhere; }
+  html .conj-side .conj-detail { min-height: 4.5em; font-size: var(--fs-ui); background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
+  html .conj-side .cta-bar { position: static; margin: 0.25rem 0 0; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; box-shadow: none; }
+  html .conj-side .cta-bar > .btn-primary { min-height: 4rem; font-size: var(--fs-lead); }
+  html .conj-tenses { display: flex; flex-direction: column; flex-wrap: nowrap; gap: 0.5rem; }
+  html .conj-tense { flex: none; flex-direction: row; align-items: center; justify-content: flex-start; gap: 0.75rem; min-height: 3.25rem; padding: 0.375rem 1.125rem; }
+  html .conj-tense.on { padding: calc(0.375rem - 0.5px) calc(1.125rem - 0.5px); }
+  html .conj-tense-name { font-size: var(--fs-lead); }
+  html .conj-tense-meta { margin-left: auto; }
+  html .conj-tense .badge { margin: 0; }
+  html .conj-page .conj-empty { flex-direction: row; align-items: center; justify-content: center; gap: 3.5rem; padding: 3rem 3.5rem; text-align: left; }
+  html .conj-empty-art { flex: 0 0 15rem; padding: 1.5rem; border-radius: var(--r-xl); background: var(--surface-2); }
+  html .conj-empty-art .il { width: 100%; max-width: 12rem; }
+  html .conj-empty-body { align-items: flex-start; max-width: 30rem; }
+  html .conj-empty .btn-secondary, html .conj-empty .btn-ghost { align-self: flex-start; }
+
+  /* Uppgiften: ett centrerat kort med stor typ, fältet och tecknen under, i mitten av ytan. */
+  html .screen.conj-screen { max-width: 42rem; }
+  html .conj-screen > .conj-top { margin-bottom: auto; }
+  html .conj-screen .conj-stage { margin-top: auto; }
+  html .conj-screen .conj-spacer { flex: none; height: 0.5rem; }
+  html .conj-screen .conj-prompt { padding: 2.5rem 2rem 2.25rem; gap: 0.5rem; }
+  html .conj-screen .conj-lemma { font-size: clamp(3.5rem, 2.4rem + 3vw, 5rem); }
+  html .conj-screen .conj-gloss { font-size: var(--fs-lead); }
+  html .conj-screen .conj-task { margin-top: 1rem; gap: 0.625rem; }
+  html .conj-screen .conj-tag { padding: 0.375rem 1rem; font-size: var(--fs-ui); }
+  html .conj-screen .conj-prompt.compact { padding: 1rem 1.5rem; }
+  html .conj-screen .conj-prompt.compact .conj-lemma { font-size: 2.5rem; }
+  html .conj-screen .conj-field .text-input { min-height: 4.5rem; font-family: var(--font-serif); font-size: 1.9rem; text-align: center; }
+  html .conj-screen .accent-keys { display: flex; justify-content: center; gap: 0.625rem; margin-top: 0.75rem; }
+  html .conj-screen .accent-keys button { width: 3.5rem; min-height: 3.5rem; font-size: 1.5rem; }
+  html .conj-screen .conj-actions { margin-top: 0.5rem; }
+  html .conj-screen .conj-actions .btn-primary { min-height: 4rem; }
+  html .conj-screen .conj-actions .btn-ghost { min-height: 4rem; padding-inline: 1.5rem; }
+  html .conj-screen > :last-child { margin-bottom: auto; }
+  html .conj-screen .conj-fb { padding: 1.75rem 2rem; gap: 0.75rem; }
+  html .conj-screen .conj-fb-answer { font-size: 3rem; }
+  html .conj-screen .conj-fb-title { font-size: var(--fs-headline); }
+  html .conj-screen .conj-fb-line { font-size: var(--fs-lead); }
+  html .conj-screen.fb .sticky-next { padding-top: 1rem; background: none; }
+  html .conj-screen.fb .sticky-next .btn-primary { min-height: 4rem; }
+}
+@media (hover: hover) and (pointer: fine) and (min-width: 900px) { html .conj-keyhint { display: block; } }
+@media (hover: none) and (min-width: 900px) { html .conj-screen .conj-actions { margin-bottom: auto; } }
+@media (hover: hover) and (pointer: fine) { .conj-tense:hover:not(.on):not(.off) { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); } }
