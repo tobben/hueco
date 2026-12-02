@@ -127,6 +127,8 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     ok((await text(p, 'shields')) === 'Streakskydd: 0', 'Skyddsantalet uppdateras (0 kvar)');
     // Statistik: samma uppgifter, med förklaring och veckoprickar med etiketter.
     await p.getByRole('link', { name: 'Statistik' }).first().click();
+    await p.waitForSelector('[data-testid=st-tabs]');
+    await p.locator('[data-testid=st-tab-framsteg]').click();   // varv 6A: streak och vecka ligger i fliken Framsteg
     await p.waitForSelector('[data-testid=streak-card]');
     ok(/Streakskydd: 0 av 2/.test(await text(p, 'stats-shields')), 'Statistik visar skydd (0 av 2)');
     ok(/Ett streakskydd räddade din streak i går/.test(await text(p, 'streak-card')), 'Statistik visar notisen');
@@ -147,8 +149,8 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
   {
     const { ctx, p } = await newPage({ w: 320, h: 568, theme: 'light' });
     await register(p);
-    await p.goto(base + '/statistik');
-    await p.waitForSelector('[data-testid=achievements]');
+    await p.goto(base + '/statistik?flik=oversikt');
+    await p.waitForSelector('[data-testid=level-card]');
     ok((await text(p, 'level-card')).startsWith('Nivå 14 · Samtalspartner'), 'Statistik visar nivån');
     const pb = p.locator('[data-testid=level-card] [role=progressbar]');
     ok(await pb.getAttribute('aria-valuetext') === '240 poäng till nivå 15' && await pb.getAttribute('aria-labelledby') === 'level-label', 'Nivåbarens progressbar har namn och värdetext');
@@ -161,14 +163,17 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     ok(await p.locator('[data-testid=stats-goal] [role=progressbar]').getAttribute('aria-label') === 'Dagens mål', 'Dagens mål-ringen har ett namn');
     ok(await p.locator('[data-testid=coverage-goals] li').count() === 3 && await p.locator('[data-testid=coverage-goals] li[data-next=true]').count() === 1, 'Tre mål (80, 90, 95 %) och ett markerat som nästa');
     // Varv 2B: prestationerna är ett rutnät av knappar; förklaringen och datumet öppnas i ett Sheet.
+    await p.locator('[data-testid=st-tab-prestationer]').click();   // varv 6A: egen flik; på smal skärm visas de fyra senaste och de fyra närmaste, resten i "Visa alla"
+    await p.waitForSelector('[data-testid=achievements]');
     const items = p.locator('[data-testid=achievements] li.ach');
     ok(await items.count() === 15, 'Prestationsrutnätet har 15 prestationer');
     ok(/^6 av 15$/.test(await text(p, 'ach-count')), `Räknaren säger "6 av 15" (två streak och fyra ordtrösklar) (${await text(p, 'ach-count')})`);
-    const streak7 = await text(p, 'ach-streak-7');
+    const textC = (id) => p.getByTestId(id).evaluate((e) => e.textContent.replace(/\s+/g, ' ').trim());   // även dolda förhandsvisningsrutor
+    const streak7 = await textC('ach-streak-7');
     ok(/En hel vecka/.test(streak7) && /Uppnådd \d/.test(streak7), `Uppnådd prestation har namn och datum som text (${streak7})`);
-    const streak30 = await text(p, 'ach-streak-30');
+    const streak30 = await textC('ach-streak-30');
     ok(/Låst · 12 av 30/.test(streak30), `Låst prestation visar hur långt man kommit som text (${streak30})`);
-    ok(/Uppnådd$/.test(await text(p, 'ach-words-10')), 'Uppnådd utan härledbart datum står bara som "Uppnådd"');
+    ok(/Uppnådd$/.test(await textC('ach-words-10')), 'Uppnådd utan härledbart datum står bara som "Uppnådd"');
     const order = await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-earned')));
     ok(order.join(',').replace(/true,/g, 'T').replace(/false,?/g, 'F').match(/^T+F+$/) !== null, 'Uppnådda prestationer kommer före låsta (senaste först)');
     await p.locator('[data-testid=ach-streak-30] button').click();
@@ -181,8 +186,28 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     ok(true, 'Escape stänger prestationsarket');
     ok(await p.locator('[data-testid=achievements] .ach-tile').count() === 15 && await p.locator('[data-testid=achievements] .ach-tile svg:not([aria-hidden=true])').count() === 0, 'Prestationsikonerna är dekoration (aria-hidden); namn och status står som text');
     ok(await p.locator('[data-testid=achievements] h2').count() === 1 && await p.locator('[data-testid=achievements] li h3').count() === 0, 'Rubrikstruktur: en h2 för rutnätet (namnen är knapptext)');
-    const smallTiles = await p.evaluate(() => [...document.querySelectorAll('[data-testid=achievements] .ach-tile')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+    const smallTiles = await p.evaluate(() => [...document.querySelectorAll('[data-testid=achievements] .ach-tile')].filter((b) => { const r = b.getBoundingClientRect(); return b.offsetParent !== null && (r.height < 44 || r.width < 44); }).length);
     ok(smallTiles === 0, 'Alla prestationsrutor har tryckyta ≥ 44 px');
+    // Varv 6A: förhandsvisning (4 + 4 av 15) och "Visa alla"-ark med alla 15 som rader.
+    ok(await p.locator('[data-testid=achievements] li.ach').evaluateAll((els) => els.filter((e) => e.offsetParent !== null).length) === 8, 'Smal skärm: åtta prestationer i förhandsvisningen (fyra uppnådda, fyra närmaste)');
+    await p.locator('[data-testid=ach-all]').click();
+    await p.waitForSelector('[data-testid=ach-all-sheet]');
+    ok(await p.locator('[data-testid=ach-all-sheet] .ach-row').count() === 15 && await p.locator('[data-testid=ach-all-sheet]').getAttribute('aria-modal') === 'true', '"Visa alla" öppnar ett modalt ark med alla 15 prestationer');
+    ok(/Uppnådd|Låst/.test(await text(p, 'ach-all-streak-7')), 'Raderna i arket har status som text');
+    await p.locator('[data-testid=ach-all-streak-30]').click();
+    await p.waitForSelector('[data-testid=ach-sheet]');
+    ok(/Låst · 12 av 30/.test(await text(p, 'ach-sheet-status')), 'En rad i arket öppnar förklaringen');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-testid=ach-sheet]', { state: 'detached' });
+    // Varv 6A: fliken minns per enhet, ?flik=… går före, och på bred skärm visas allt samtidigt utan flikrad.
+    await p.goto(base + '/statistik'); await p.waitForSelector('[data-testid=st-tabs]');
+    ok(await p.locator('[data-testid=st-tab-prestationer]').getAttribute('aria-pressed') === 'true' && await p.locator('[data-testid=achievements]').isVisible() && !(await p.locator('[data-testid=level-card]').isVisible()), 'Fliken minns: senast valda (Prestationer) öppnas utan ?flik');
+    await p.goto(base + '/statistik?flik=svagheter'); await p.waitForSelector('[data-testid=st-tabs]');
+    ok(await p.locator('[data-testid=st-tab-svagheter]').getAttribute('aria-pressed') === 'true' && await p.locator('[data-testid=weak-points]').isVisible() && !(await p.locator('[data-testid=achievements]').isVisible()), '?flik=svagheter går före den minnda fliken');
+    await p.setViewportSize({ width: 1280, height: 800 }); await sleep(300);
+    ok(!(await p.locator('[data-testid=st-tabs]').isVisible()) && await p.locator('[data-testid=level-card]').isVisible() && await p.locator('[data-testid=achievements]').isVisible() && await p.locator('[data-testid=progress]').isVisible() && await p.locator('[data-testid=weak-points]').isVisible(), 'Bred skärm: flikraden är dold och alla delar syns samtidigt');
+    ok(await p.locator('[data-testid=achievements] li.ach').evaluateAll((els) => els.filter((e) => e.offsetParent !== null).length) === 15 && !(await p.locator('[data-testid=ach-all]').isVisible()), 'Bred skärm: alla 15 prestationer, ingen "Visa alla"');
+    await p.setViewportSize({ width: 320, height: 568 });
     await shot(p, 'stats-320-light', true);
     ok(!(await hScroll(p)), 'Statistik: ingen horisontell scroll vid 320 px (ljust tema)');
     // Hem vid 320 px

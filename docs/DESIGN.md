@@ -754,3 +754,41 @@ Mått (mocken, helsidans höjd): Hem 1280 x 800 855 till 800; Mina ord med 40 or
 
 Kvar: Mina ord saknar sök och filter för 100+ ord; Vecka är en kolumn på 600 till 899 px; Nivåtestets resultat scrollar 8 px på 1280 x 800; rörelsen i CEFR-stegen är bara provad i Chromium.
 
+## Varv 6A: Statistik på mobil och Rundans långa meningar (H1)
+
+Ändrat: `screens/Stats.tsx`, `stats.css`, `components/AchievementsGrid.tsx`, `lib/statsTabs.ts` (+ test), `screens/Round.tsx`, `RoundFeedback.tsx`, `round.css` samt medvetna ändringar i e2e-skript. Inga tokens, paket eller externa resurser.
+
+### Statistik: fyra flikar under 900 px
+* **Segmentkontroll** (`.seg.four`, `aria-pressed`, `data-testid="st-tabs"` / `st-tab-<id>`): Översikt, Framsteg, Prestationer, Svagheter. Allt ligger kvar i DOM:en; under 900 px döljs det som hör till de andra flikarna med `display: none` (CSS på `.st-page[data-tab]`), så inga extra hämtningar och inga test-id borta. 900 px och uppåt är flikraden dold och rutnätet från 5A oförändrat.
+* **Innehåll:** Översikt = läget (nivå, streak, dagens mål) + hjälten (förstår X %, ord, mål). Framsteg = streak och vecka, poäng, framsteg över tid, repetitioner per dag. Prestationer = förhandsvisning. Svagheter = svaga punkter, vanligaste fel, "Så räknar vi", svåraste ord, placeringstest.
+* **Fliken minns per enhet** (`kv`, `hueco.stats.tab`) och nås via `?flik=oversikt|framsteg|prestationer|svagheter` (URL går före det minnda; valet skriver URL:en med `replace`).
+* **Översikt ryms på 390 × 844** utan scroll (tätare luft, 116 px ring, brödtext i stället för lead i hjältens mening).
+* **Prestationer:** de fyra senaste uppnådda och de fyra närmaste som ett rutnät (4 per rad, ingen scroll-container), "Visa alla 15" öppnar ett ark med alla som rader (namn + status som text); en rad öppnar det vanliga förklaringsarket. På bred skärm syns alla 15 och knappen är dold. Rutorna utanför förhandsvisningen har klassen `ach-extra` (finns i DOM, dolda på smal skärm).
+
+| Mått (mocken, helsidans `scrollHeight`) | Före | Efter |
+|---|---|---|
+| Statistik 390 × 844 | 3 313 px (3,9 skärmhöjder) | Översikt 844 (ryms), Framsteg 1 463, Prestationer 844, Svagheter 1 016 |
+| Statistik 320 × 568 | 3 583 px | Översikt 865, Framsteg 1 461, Prestationer 568, Svagheter 1 133 |
+
+### Rundan: långa meningar
+* **Ett fjärde typsteg** `len-m` (över 55 tecken) vid sidan av `len-l` (över 85) och `len-xl` (över 130).
+* **Jämförelsen (Diktamen/Översätt) fälls ihop** till en rad ("Jämför ord för ord · 2 avvikelser", "Jämför med exemplet · 12 av 14 ord") när sidan annars skulle rulla (`DiffShell`, mäts i `useLayoutEffect` före första målning, så inget hoppar). Öppen när det ryms; ett tryck öppnar den. `data-testid` på jämförelsen är oförändrade; kroppen får `hidden`.
+* **"Spela igen"** ligger i raden med Ångra och Mer för alla meningar över 55 tecken på mobil och alltid i liggande; ordtipset visas inte för `len-l` och uppåt.
+* **Frågan på låga skärmar (max 640 px):** typen i fyra steg, den engelska raden mindre, tätare kort/fält/knappar (48 px), mindre bottenluft, och för `len-l`/`len-xl` utgår pillren för läge och ny/repetition (kombon och verbpricken finns kvar).
+* Verifierat med meningar på 63, 96, 132 och 169 tecken i alla fem lägen, rätt och fel, på 390 × 844, 320 × 568 och 844 × 390 (`scratchpad/design6a/roundLen.cjs`).
+
+| Mått | Före | Efter |
+|---|---|---|
+| Mätpunkter som scrollar (216, sidhöjd större än fönstret) | 65 | 6 |
+| 390 × 844, Diktamen/Översätt 60–170 tecken | +6 till +255 px | ingen scroll (en transient +12 när belöningskortet kommer) |
+| 844 × 390 | +7 till +86 px | ingen scroll |
+| 320 × 568, feedback | upp till +58 | ingen scroll |
+| 320 × 568, fråga | +42 till +271 | 60–95 tecken ryms; 130 tecken Skriv +14; 169 tecken Flerval +23 och Skriv +55 |
+
+### Medvetna ändringar i e2e-skript
+`e2e-game` (flikarna, "Visa alla"-arket, minnet och bred skärm), `e2e-week`, `e2e-errors`, `e2e-learning` (`?flik=…`/flikklick, `textContent` för dolda element), `e2e-wide` (räknar bara synliga kolumner), `e2e-a11y-audit` (alla fyra flikarna; Hem väntar på `smart-start` i stället för den gamla "Starta runda" som 5B ersatte).
+
+### Kvar
+* 320 × 568 med mycket långa meningar (169 tecken) i Flerval/Skriv scrollar fortfarande 20–55 px i frågevyn; mer krympning går ut över läsbarheten. Med tangentbordet uppe gäller `html.kb-open`.
+* Framsteg är fortfarande 1,7 skärmhöjder; Prestationer är glest på hög skärm (avsiktligt lugnt).
+

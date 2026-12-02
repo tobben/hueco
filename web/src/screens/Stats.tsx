@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { LoadError } from '../components/LoadError';
@@ -15,6 +15,7 @@ import { Badge, Icon, ProgressRing, Skeleton } from '../ui';
 import { thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
 import { cefrLabel, estimateText } from '../lib/learning';
+import { initialStatsTab, rememberStatsTab, STATS_TABS, type StatsTab } from '../lib/statsTabs';
 import { goalRing, summaryText } from '../lib/statsView';
 import { levelLabel, shieldNotice, shieldsHelp, toNextText, weekDays, weekProgress } from '../lib/game';
 import type { Achievements, PlacementResult, Stats as S, WeakPoint } from '../lib/types';
@@ -42,6 +43,12 @@ export function Stats() {
   const [weeklyDays, setWeeklyDays] = useState(4);
   const [weak, setWeak] = useState<WeakPoint[] | null>(null);
   const courseId = useAuth().me?.activeCourseId;
+  const [sp, setSp] = useSearchParams();
+  const [tab, setTab] = useState<StatsTab>(() => initialStatsTab(sp.get('flik')));
+  // Länkar som ändrar ?flik=… medan skärmen är öppen (bakåt, delad länk) följer med.
+  const flik = sp.get('flik');
+  useEffect(() => { if (flik) setTab(initialStatsTab(flik)); }, [flik]);
+  const pick = (t: StatsTab) => { setTab(t); rememberStatsTab(t); setSp({ flik: t }, { replace: true }); };
   useEffect(() => {
     setError(false);
     api.stats(true).then(setS).catch(() => setError(true));
@@ -68,7 +75,14 @@ export function Stats() {
       {error && !s && <LoadError message="Kunde inte hämta statistiken. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
       {!s && !error && (<><p className="sr-only" role="status" data-testid="stats-loading">Hämtar statistiken …</p><StatsSkeleton /></>)}
       {s && (
-        <div className="st-page">
+        <div className="st-tabs seg four" role="group" aria-label="Visa i statistiken" data-testid="st-tabs">
+          {STATS_TABS.map((t) => (
+            <button key={t.id} type="button" aria-pressed={tab === t.id} data-testid={`st-tab-${t.id}`} onClick={() => pick(t.id)}>{t.label}</button>
+          ))}
+        </div>
+      )}
+      {s && (
+        <div className="st-page" data-tab={tab}>
           {/* 1. Läget i en rad (varv 4C): nivå, streak och dagens mål syns utan scroll; detaljerna (vecka, streakskydd) ligger i kortet längre ner. */}
           <div className="card st-glance" data-testid="st-glance">
             <section className="st-cell st-level" data-testid="level-card">

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Almost, Arrow, Check, Close, FlameFill, Replay, Retry, Sparkle } from '../components/Icons';
 import { Confetti, CountUp, Sheet } from '../ui';
 import { MasteryMeter } from '../components/MasteryMeter';
@@ -44,6 +44,35 @@ function wordHintCount() {
   kv.set(HINT_KEY, String(Number(kv.get(HINT_KEY) ?? 0) + 1));
 }
 
+/**
+ * Jämförelsens ram (varv 6A). Visas öppen, men om sidan annars inte ryms (sidan skulle då rulla; det drabbar långa meningar på mobil) fälls den ihop till en rad med antalet avvikelser, och man öppnar den med ett tryck. Mätningen sker före första målning, så
+ * ingenting hoppar. Kroppen får `hidden` (inte bara en klass) så att den stängda jämförelsen inte heller läses upp.
+ */
+function overflowsFold(): boolean {
+  return document.documentElement.scrollHeight > window.innerHeight + 1;
+}
+
+function DiffShell({ testId, title, summary, children }: { testId: string; title: string; summary: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(true);
+  const [foldable, setFoldable] = useState(false);
+  const bodyId = useId();
+  useLayoutEffect(() => {
+    if (overflowsFold()) { setFoldable(true); setOpen(false); }
+  }, []);
+  return (
+    <div className={`diff${foldable ? ' foldable' : ''}${open ? '' : ' folded'}`} data-testid={testId}>
+      {foldable && (
+        <button type="button" className="diff-toggle" aria-expanded={open} aria-controls={bodyId} data-testid="diff-toggle" onClick={() => setOpen((v) => !v)}>
+          <span className="diff-toggle-title">{title}</span>
+          <span className="diff-toggle-sum">{summary}</span>
+          <span className="diff-toggle-chev" aria-hidden="true" />
+        </button>
+      )}
+      <div className="diff-body" id={bodyId} hidden={!open}>{children}</div>
+    </div>
+  );
+}
+
 /** Din mening mot Tatoebas exempel, ord för ord. Bara information: betyget bygger på målordet, inte på den här jämförelsen. */
 function TranslateDiffView({ given, reference }: { given: string; reference: string }) {
   const d = useMemo(() => diffTranslation(given, reference), [given, reference]);
@@ -52,7 +81,7 @@ function TranslateDiffView({ given, reference }: { given: string; reference: str
   );
   const list = (ts: DiffToken[]) => ts.map((t, i) => <span key={i}>{i > 0 ? ' ' : ''}{tok(t, i)}</span>);
   return (
-    <div className="diff" data-testid="translate-diff">
+    <DiffShell testId="translate-diff" title="Jämför med exemplet" summary={`${d.hits} av ${d.reference.length} ord`}>
       <div className="diff-row">
         <div className="eyebrow">Din mening</div>
         <p className="diff-text" lang="es" data-testid="diff-given">{d.given.length ? list(d.given) : <span className="muted">(inga ord)</span>}</p>
@@ -67,19 +96,20 @@ function TranslateDiffView({ given, reference }: { given: string; reference: str
         <span><span className="dw missing">ord</span> saknas hos dig</span>
       </div>
       <p className="muted diff-note">Det finns flera sätt att översätta; jämför med exemplet. Jämförelsen påverkar inte betyget, bara ordet i luckan gör det.</p>
-    </div>
+    </DiffShell>
   );
 }
 
 /** Din text mot meningen, ord för ord, med accentmarkering. Bara information: betyget kommer från servern. */
 function DictationDiffView({ given, reference }: { given: string; reference: string }) {
   const d = useMemo(() => diffTranslation(given, reference), [given, reference]);
+  const dev = d.given.filter((t) => t.status !== 'hit' || t.accent).length + d.reference.filter((t) => t.status === 'missing').length;
   const tok = (t: DiffToken, i: number) => (
     <span key={i} className={`dw ${t.status}${t.accent ? ' accent' : ''}`} data-status={t.accent ? 'accent' : t.status}>{t.text}</span>
   );
   const list = (ts: DiffToken[]) => ts.map((t, i) => <span key={i}>{i > 0 ? ' ' : ''}{tok(t, i)}</span>);
   return (
-    <div className="diff" data-testid="dictate-diff">
+    <DiffShell testId="dictate-diff" title="Jämför ord för ord" summary={dev === 0 ? 'Allt stämmer' : `${dev} ${dev === 1 ? 'avvikelse' : 'avvikelser'}`}>
       <div className="diff-row">
         <div className="eyebrow">Du skrev</div>
         <p className="diff-text" lang="es" data-testid="diff-given">{d.given.length ? list(d.given) : <span className="muted">(inga ord)</span>}</p>
@@ -94,7 +124,7 @@ function DictationDiffView({ given, reference }: { given: string; reference: str
         <span><span className="dw extra">ord</span> för mycket</span>
         <span><span className="dw missing">ord</span> saknas eller fel</span>
       </div>
-    </div>
+    </DiffShell>
   );
 }
 

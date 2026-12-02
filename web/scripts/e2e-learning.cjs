@@ -184,12 +184,13 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await shot('27-hem-uppskattning');
 
   // statistik: senaste + historik
-  await p.goto(base + '/statistik');
+  await p.goto(base + '/statistik?flik=svagheter');   // varv 6A: placeringshistoriken ligger i Svagheter
   await p.waitForSelector('[data-testid=placement-history]');
   ok((await p.locator('[data-testid=placement-history] li').count()) === 2, 'Statistik: historiken listar båda placeringstesten');
   await shot('28-statistik-placering');
 
   // statistik: framsteg över tid (E14-03)
+  await p.locator('[data-testid=st-tab-framsteg]').click();
   await p.waitForSelector('[data-testid=progress]');
   for (const id of ['chart-learned', 'chart-points']) {
     const svg = p.getByTestId(id);
@@ -207,7 +208,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   const rows = p.locator('[data-testid=progress-table] tbody tr');
   ok((await rows.count()) === 12, 'Framsteg: tabellen för skärmläsare har 12 veckor');
   const lastLearned = (await rows.last().locator('td').first().innerText()).replace(/\s/g, '');
-  const tileLearned = (await p.getByTestId('coverage-words').innerText()).replace(/\s/g, '');
+  const tileLearned = (await p.getByTestId('coverage-words').evaluate((e) => e.textContent)).replace(/\s/g, '');
   ok(lastLearned === tileLearned, `Framsteg: sista veckan (${lastLearned}) stämmer med rutan "inlärda ord" (${tileLearned})`);
   ok(/\+\d+ på 11 veckor/.test((await p.getByTestId('progress-change').innerText()).replace(/\s/g, ' ')), 'Framsteg: förändring över perioden visas');
   await p.getByTestId('progress').scrollIntoViewIfNeeded();

@@ -302,9 +302,9 @@ export function Round() {
 
   if (!card) return null;
   const combo = comboOf(tally);
-  // Långa meningar: tre steg som minskar typstorleken i frågan och feedbacken (round.css, `len-l`/`len-xl`), så att Översätt och Diktamen ryms på små skärmar.
+  // Långa meningar: tre steg som minskar typstorleken i frågan och feedbacken (round.css, `len-m`/`len-l`/`len-xl`), så att Översätt och Diktamen ryms på små skärmar.
   const len = Math.max((card.before + card.answer + card.after).length, card.translation.length);
-  const lenClass = len > 130 ? ' len-xl' : len > 85 ? ' len-l' : '';
+  const lenClass = len > 130 ? ' len-xl' : len > 85 ? ' len-l' : len > 55 ? ' len-m' : '';
   return (
     <main className={`screen${lenClass}${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}${reveal ? ' answering' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
       <h1 className="sr-only">Runda</h1>

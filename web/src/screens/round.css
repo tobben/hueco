@@ -432,3 +432,72 @@ html.kb-open .screen[data-mode] .actions { margin-top: var(--sp-2); }
   .screen.len-l.fb .fb-body .sentence-words { font-size: 1.3235rem; }
   .screen.len-xl.fb .fb-body .sentence-words { font-size: 1.1765rem; }
 }
+
+/* ==========================================================================
+   Varv 6A: långa meningar utan scroll. Ett fjärde steg (`len-m`, över 55 tecken), tätare frågekort på låga skärmar, "Spela igen" i raden med
+   Ångra/Mer, och en jämförelse (Diktamen/Översätt) som fälls ihop till en rad när sidan annars inte ryms (RoundFeedback.tsx, `DiffShell`).
+   ========================================================================== */
+.diff-body { display: flex; flex-direction: column; gap: inherit; }
+.diff-body[hidden] { display: none; }
+.screen.fb .fb-body .diff.foldable { padding: 0; gap: 0; overflow: hidden; }
+.screen.fb .fb-body .diff.foldable .diff-body { padding: 0 var(--sp-4) var(--sp-3); gap: var(--sp-2); }
+.diff-toggle { display: flex; align-items: center; gap: var(--sp-2); width: 100%; min-height: 48px; padding: 0 var(--sp-4); border: 0; border-radius: var(--r-lg); background: transparent; color: var(--text); text-align: left; font-size: var(--fs-label); font-weight: 650; }
+.diff-toggle:active { background: var(--surface-2); }
+.diff-toggle-title { flex: 1; min-width: 0; }
+.diff-toggle-sum { color: var(--muted); font-size: var(--fs-small); font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.diff-toggle-chev { flex: none; width: 8px; height: 8px; margin: -3px 2px 0 4px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted); transform: rotate(45deg); }
+.diff-toggle[aria-expanded='true'] .diff-toggle-chev { transform: rotate(-135deg); margin-top: 3px; }
+.diff-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (prefers-reduced-motion: no-preference) { .diff-toggle-chev { transition: transform var(--d-base) var(--ease-out); } }
+
+/* Feedback på mobil, meningar över 55 tecken: "Spela igen" ligger i raden med Ångra och Mer; ordtipset (visas bara tre gånger) väntar tills meningen är kortare. */
+@media (max-width: 599px) {
+  .screen.fb:is(.len-m, .len-l, .len-xl) .fb-body .replay-chip:not(.replay-compact) { display: none; }
+  .screen.fb:is(.len-m, .len-l, .len-xl) .fb-more .replay-compact { display: inline-flex; min-height: 44px; padding: 0 var(--sp-4); }
+  .screen.fb:is(.len-l, .len-xl) .word-hint { display: none; }
+}
+
+/* Frågan på låga skärmar (320 × 568): typen följer längden i fyra steg, och den engelska raden under meningen blir mindre. */
+@media (max-height: 640px) {
+  .screen.len-m[data-mode] .sentence { font-size: 1.4118rem; line-height: 1.3; }
+  .screen.len-m[data-mode] .prompt-card .sentence { font-size: 1.2353rem; }
+  .screen.len-l[data-mode] .sentence { font-size: 1.1765rem; line-height: 1.28; }
+  .screen.len-l[data-mode] .prompt-card .sentence { font-size: 1.0588rem; }
+  .screen.len-xl[data-mode] .sentence { font-size: 1.0882rem; line-height: 1.28; }
+  .screen.len-xl[data-mode] .prompt-card .sentence { font-size: 0.9412rem; }
+  .screen.len-l:not(.fb)[data-mode] .translation, .screen.len-xl:not(.fb)[data-mode] .translation { font-size: var(--fs-label); line-height: 1.4; }
+  .screen.len-xl:not(.fb)[data-mode] .translation { font-size: var(--fs-small); line-height: 1.38; }
+  .screen.len-m:not(.fb)[data-mode] .hueco-card, .screen.len-l:not(.fb)[data-mode] .hueco-card, .screen.len-xl:not(.fb)[data-mode] .hueco-card { padding: var(--sp-3) var(--sp-4); gap: var(--sp-2); }
+}
+
+/* Liggande telefon: "Spela igen" flyttar till kolumnen med Ångra och Mer, så att högerkolumnens höjd räcker till meningen och jämförelsen. */
+@media (min-width: 600px) and (max-height: 499px) {
+  .screen.fb .fb-body .replay-chip:not(.replay-compact) { display: none; }
+  .screen.fb .fb-more .replay-compact { display: inline-flex; min-height: 44px; padding: 0 var(--sp-4); }
+}
+
+/* 320 × 568 och längre meningar: tätare svarsfält, och för de längsta tas pillren för läge och ny/repetition bort ur frågan (kombon och verbpricken finns kvar; kortet säger ändå vad man ska göra). */
+@media (max-height: 640px) {
+  .screen:is(.len-m, .len-l, .len-xl):not(.fb)[data-mode] .text-input.area { height: 64px; min-height: 64px; }
+  .screen:is(.len-m, .len-l, .len-xl):not(.fb)[data-mode] .field-head { min-height: 32px; }
+  .screen:is(.len-l, .len-xl):not(.fb)[data-mode] .meta-row { min-height: 0; }
+  .screen:is(.len-l, .len-xl):not(.fb)[data-mode] .meta-row .pill:not([data-testid]) { display: none; }   /* kombon och verbpricken finns kvar */
+  .screen:is(.len-m, .len-l, .len-xl):not(.fb)[data-mode] .actions .btn-primary, .screen:is(.len-m, .len-l, .len-xl):not(.fb)[data-mode] .actions .btn-ghost { min-height: 48px; }
+  .screen.len-xl.fb .fb-body .sentence-words { font-size: 1.0588rem; line-height: 1.25; }
+  .screen.len-xl.fb .fb-body .translation { font-size: var(--fs-small); line-height: 1.35; }
+  .screen:is(.len-l, .len-xl).fb .fb-banner .fb-title { font-size: var(--fs-title); }
+  .screen:is(.len-l, .len-xl).fb .fb-banner .d { margin-top: var(--sp-1); }
+}
+@media (max-height: 640px) {
+  .screen:is(.len-m, .len-l, .len-xl):not(.fb)[data-mode] { padding-bottom: calc(12px + var(--sab)); }
+  .screen:is(.len-m, .len-l, .len-xl):not(.fb)[data-mode] .q-area { padding: var(--sp-2) 0; }
+}
+@media (max-height: 640px) {
+  .screen.len-xl:not(.fb)[data-mode] .option { min-height: 52px; font-size: 1.1765rem; }
+  .screen.len-xl:not(.fb)[data-mode] .field-tray { padding-top: var(--sp-1); }
+  .screen.len-xl:not(.fb)[data-mode] .q-card .listen-chip { min-height: 44px; }
+}
+@media (max-width: 599px) {
+  .screen.len-m.fb .fb-center .fb-body { margin-bottom: var(--sp-3); gap: var(--sp-2); }
+  .screen:is(.len-m, .len-l, .len-xl).fb .fb-banner { padding-block: var(--sp-4); }
+}
