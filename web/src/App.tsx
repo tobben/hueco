@@ -19,6 +19,7 @@ import { Week } from './screens/Week';
 import { AboutPage } from './screens/AboutPage';
 import { NotFound } from './screens/NotFound';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { RootRoute } from './landing/RootRoute';
 import { useAuth } from './lib/auth';
 import { flushQueue } from './lib/queue';
 import { startAppLifecycle } from './lib/resume';
@@ -56,7 +57,7 @@ export function App() {
         <Route path="/bekrafta-epost" element={<ConfirmEmailChange />} />
         <Route path={VERIFY_GATE_PATH} element={guard(<VerifyGate />)} />
         <Route path="/om" element={<AboutPage />} />
-        <Route path="/" element={guard(<Home />)} />
+        <Route path="/" element={<RootRoute home={<Home />} />} />
         <Route path="/samlingar" element={guard(<Collections />)} />
         <Route path="/mina-ord" element={guard(<MyWords />)} />
         <Route path="/bojning" element={guard(<Conjugate />)} />

@@ -47,8 +47,10 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.waitForSelector('text=Fortsätt');
   }
 
-  // 1) skyddad rutt -> inloggning
+  // 1) utloggad besökare ser landningssidan; "Logga in" där leder till inloggningen
   await p.goto(BASE + '/');
+  await p.waitForSelector('[data-testid=landing]');
+  await p.getByTestId('lp-login').click();
   await p.waitForURL('**/logga-in');
   ok(path_() === '/logga-in', 'utloggad användare skickas till /logga-in');
   await shot('09-logga-in');

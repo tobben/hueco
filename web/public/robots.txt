@@ -1,0 +1,20 @@
+# Hueco: landningssidan, Om-sidan och inloggningen får indexeras. Allt bakom inloggning och API:t gör det inte.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /audio/
+Disallow: /runda/
+Disallow: /admin/
+Disallow: /installningar
+Disallow: /statistik
+Disallow: /samlingar
+Disallow: /mina-ord
+Disallow: /bojning
+Disallow: /vecka
+Disallow: /placering
+Disallow: /verifiera-epost
+Disallow: /bekrafta-epost
+Disallow: /bekrafta-din-epost
+Disallow: /aterstall-losenord
+
+Sitemap: https://hueco.tillim.xyz/sitemap.xml

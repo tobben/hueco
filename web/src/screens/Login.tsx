@@ -22,7 +22,8 @@ export function Login() {
   // Visas till exempel efter ett lyckat lösenordsbyte via länk i mejl.
   const notice = navState?.notice ?? '';
 
-  const [tab, setTab] = useState<Tab>('login');
+  // Landningssidans "Kom igång" öppnar Skapa konto (?skapa=1). Stängd registrering växlar tillbaka till Logga in när servern svarat (effekten nedan).
+  const [tab, setTab] = useState<Tab>(new URLSearchParams(loc.search).has('skapa') ? 'register' : 'login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');

@@ -31,6 +31,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   // --- inloggningssidan avslöjar inget ---
   await p.goto(BASE + '/');
+  await p.waitForSelector('[data-testid=landing]');
+  await p.getByTestId('lp-login').click();   // landningssidan (utloggad) leder till inloggningen
   await p.waitForURL(/logga-in/);
   await p.getByLabel('E-postadress').waitFor();
   const loginText = await body();

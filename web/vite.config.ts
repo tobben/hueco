@@ -34,10 +34,10 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // Startskärmsbilderna hämtas av iOS vid installation, inte av appen: de ska inte ligga i förhandscachen.
-        globIgnores: ['splash/**', 'apple-touch-icon-*.png'],
+        globIgnores: ['splash/**', 'apple-touch-icon-*.png', 'og-image.png'],
         // Appskalet förhämtas helt så att appen startar offline från hemskärmen; API-anrop cachas aldrig (offline-kön tar hand om svar).
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/audio\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/audio\//, /^\/(robots\.txt|sitemap\.xml|og-image\.png)$/],
         cleanupOutdatedCaches: true,
         // Push-hanterare (ADR 0013). Egen fil, så att den kan ändras utan att röra genererad kod.
         importScripts: ['push-sw.js'],
