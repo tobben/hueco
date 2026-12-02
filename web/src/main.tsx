@@ -7,6 +7,7 @@ import './styles.css';
 import './auth.css';
 import './onboarding.css';
 import './shell.css';
+import './motion.css';
 import { applyTheme, getSettings } from './lib/settings';
 import { audioGate, updates } from './platform';
 

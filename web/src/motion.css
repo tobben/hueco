@@ -1,0 +1,64 @@
+/* Varv 3B: rörelsesystemet (docs/DESIGN.md, "Varv 3B"). Delat av rundan, nivåtestet och prestationstoasten.
+   Regler: all rörelse ligger i `prefers-reduced-motion: no-preference`; bara transform och opacity animeras; ingen translateX som kan ge
+   sidscroll; inga slumpvärden (samma bild varje gång, så att e2e och skärmdumpar är jämförbara). Ingen hover. Tokens från styles.css. */
+
+/* ---------- Tal som räknas upp (ui/motion.tsx, CountUp) ----------
+   Den riktiga texten är alltid slutvärdet; under uppräkningen görs bara färgen genomskinlig och ett lager med samma plats visar siffran.
+   Lagret har tom alternativtext (`/ ""`) så att skärmläsare inte läser det två gånger. */
+.cu { position: relative; display: inline-block; font-variant-numeric: tabular-nums; }
+.cu.cu-run { color: transparent; }
+.cu.cu-run::after { content: attr(data-now); position: absolute; left: 0; top: 0; white-space: nowrap; color: var(--cu-c, currentColor); }
+@supports (content: "a" / "") { .cu.cu-run::after { content: attr(data-now) / ""; } }
+
+/* ---------- Konfetti som sprutar nedåt, ut i det tomma (aldrig över utfallskortets text) ---------- */
+.confetti.below { top: 100%; }
+@media (max-height: 640px) { .confetti.below { display: none; } }
+
+/* ---------- Streaklåga som tänds (ikonen poppar, en ring sprider sig ut och tonas bort) ---------- */
+.flame-lit { position: relative; }
+@media (prefers-reduced-motion: no-preference) {
+  .combo svg, .flame-lit svg { transform-origin: 50% 90%; animation: flame-on .7s var(--ease-spring) .15s both; }
+  .flame-lit::before { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid var(--accent); opacity: 0; pointer-events: none; animation: flame-ring 1.1s var(--ease-out) .2s both; }
+}
+@keyframes flame-on { 0% { transform: scale(.4); opacity: 0; } 55% { transform: scale(1.35) rotate(-6deg); opacity: 1; } 78% { transform: scale(.94) rotate(3deg); } 100% { transform: none; } }
+@keyframes flame-ring { 0% { opacity: .8; transform: scale(1); } 100% { opacity: 0; transform: scale(1.45); } }
+
+/* ---------- Prestations-toast: glider upp över knapparna, stannar en stund, tonas ut. Dekorativ; själva uppgiften står som text i rundans belöning. ---------- */
+.ach-toast { position: fixed; z-index: 30; left: 50%; bottom: calc(96px + var(--sab)); width: min(calc(100% - 24px), 380px); margin-left: calc(min(calc(100% - 24px), 380px) / -2); display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-lg); background: var(--surface); border: 1.5px solid color-mix(in srgb, var(--accent-ink) 55%, transparent); box-shadow: var(--e2); pointer-events: none; opacity: 0; }
+.ach-toast .at-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-ink); }
+.ach-toast .at-text { min-width: 0; display: flex; flex-direction: column; }
+.ach-toast .at-kicker { font-size: var(--fs-caption); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-ink); }
+.ach-toast .at-name { font-size: var(--fs-body); font-weight: 650; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: no-preference) {
+  .ach-toast { animation: toast-run 4.2s var(--ease-out) both; }
+  .ach-toast .at-ico { animation: ico-pop .6s var(--ease-spring) .25s both; }
+}
+@keyframes toast-run { 0% { opacity: 0; transform: translateY(24px) scale(.96); } 9% { opacity: 1; transform: none; } 88% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) { .ach-toast { display: none; } }
+
+/* ---------- Kortbyte: delat in- och utgångsmönster (Rundan, Nivåtestet) ----------
+   `.mo-stage` är sidan som byts; barnen glider in efter varandra (40 ms mellanrum), och `.mo-leave` tonar ut dem på 150 ms. */
+@media (prefers-reduced-motion: no-preference) {
+  .mo-stage > :nth-child(1) { animation: mo-in var(--d-base) var(--ease-out) both; }
+  .mo-stage > :nth-child(2) { animation: mo-in var(--d-base) var(--ease-out) 30ms both; }
+  .mo-stage > :nth-child(3) { animation: mo-in var(--d-base) var(--ease-out) 70ms both; }
+  .mo-stage > :nth-child(4) { animation: mo-in var(--d-base) var(--ease-out) 110ms both; }
+  .mo-stage > :nth-child(n+5) { animation: mo-in var(--d-base) var(--ease-out) 150ms both; }
+  .mo-stage.mo-leave > * { animation: mo-out 150ms var(--ease-in-out) both; }
+}
+@keyframes mo-in { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes mo-out { to { opacity: 0; transform: translateY(-10px) scale(.985); } }
+
+/* ---------- Nivåtestet (Placement): samma kortbyte; valet syns neutralt (testet ger ingen rätt/fel-återkoppling) ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .pl.mo-stage .pl-card { animation: none; }
+  .pl.mo-stage > .pl-q .pl-card { transform-origin: 50% 100%; }
+  .pl.mo-stage .option { animation: mo-opt-in .3s var(--ease-out) calc(90ms + var(--i, 0) * 45ms) both; }
+  .pl.mo-stage > .options { animation: none; }
+  .pl.mo-stage.mo-leave .option { animation: none; transition: transform 190ms var(--ease-spring), opacity 150ms var(--ease-out), border-color var(--d-fast), background var(--d-fast); }
+  .pl.mo-stage.mo-leave .option.chosen { transform: translateY(-4px) scale(1.02); border-color: var(--accent-ink); background: var(--accent-soft); }
+  .pl.mo-stage.mo-leave .option:not(.chosen) { opacity: .5; }
+  .pl.mo-stage.mo-leave > * { animation: none; }
+  .pl.mo-stage.mo-leave > .pl-q { animation: mo-out 190ms var(--ease-in-out) 40ms both; }
+}
+@keyframes mo-opt-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }

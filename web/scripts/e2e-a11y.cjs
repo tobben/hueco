@@ -468,7 +468,8 @@ let uid = 0;
       const b = [...document.querySelectorAll('button')].find((x) => /^Fortsätt/.test(x.textContent.trim())); const r = b.getBoundingClientRect();
       return { top: r.top, bottom: r.bottom, vh: innerHeight, scrolls: document.documentElement.scrollHeight > innerHeight };
     });
-    ok(m.scrolls && m.top >= 0 && m.bottom <= m.vh, `Översätt ${theme}: med lång diff scrollar sidan men "Fortsätt" syns (y ${Math.round(m.top)}–${Math.round(m.bottom)} av ${m.vh})`);
+    // Varv 3B: Översätt ryms nu utan scroll på 320 × 568 (tidigare scrollade den); kravet är bara att "Fortsätt" alltid syns, med eller utan scroll.
+    ok(m.top >= 0 && m.bottom <= m.vh, `Översätt ${theme}: "Fortsätt" syns även med lång diff (${m.scrolls ? 'sidan scrollar' : 'ryms utan scroll'}; y ${Math.round(m.top)}–${Math.round(m.bottom)} av ${m.vh})`);
     await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     const ov = await p.evaluate(() => {
       const bar = document.querySelector('.sticky-next').getBoundingClientRect();
