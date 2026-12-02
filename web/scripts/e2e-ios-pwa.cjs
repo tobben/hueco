@@ -1,6 +1,6 @@
 // iOS-robusthet i riktig Chromium med iPhone-emulering (UA, viewport, touch). Provar INTE riktig WebKit.
 //   1) lagring: privat läge (setItem kastar) -> appen fungerar och varnar; installationstips förklarar 7-dagarsrensningen
-//   2) service worker: appen startar offline från cachen; en ny version ger "Uppdatera"-prompt och tas i bruk först på begäran
+//   2) service worker: appen startar offline från cachen; en ny version tas i bruk av sig själv på Hem men inte mitt i en runda (banner), hård uppdatering när servern är nyare
 //   3) filexport: på iPhone delas Anki-filen via Web Share (File), och "avbryt" ger inget "Klart"
 //   4) ljud: ingen uppläsning före första trycket (se även e2e-speech.cjs)
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-ios-pwa.cjs
@@ -98,23 +98,104 @@ const swOriginal = fs.readFileSync(swFile, 'utf8');
       await p.waitForSelector('text=Starta runda');
 
       // Ny version: ändra sw.js (byte-skillnad) och låt appen "återupptas" (visibilitychange), som när iOS väcker en suspenderad app.
+      // `awayMs` flyttar fram Date.now(), eftersom en återupptagning kontrollerar först efter minst 30 s i bakgrunden.
       ok(await p.getByTestId('update-banner').count() === 0, 'ingen uppdateringsprompt före ny version');
-      fs.writeFileSync(swFile, swOriginal + '\n// ny version ' + Date.now() + '\n');
-      const resume = () => p.evaluate(async () => {
+      const resume = (awayMs = 35000) => p.evaluate(async (away) => {
+        const real = Date.now.bind(Date);
         const fire = (state) => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state }); document.dispatchEvent(new Event('visibilitychange')); };
-        fire('hidden'); await new Promise((r) => setTimeout(r, 900)); fire('visible');
-      });
+        fire('hidden'); await new Promise((r) => setTimeout(r, 900));
+        Date.now = () => real() + away; fire('visible');
+      }, awayMs);
+      const regState = () => p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { waiting: !!r.waiting, installing: !!r.installing, active: !!r.active }; });
+
+      // 2a) På Hem: den nya versionen tas i bruk av sig själv (omladdning), utan banner och utan tryck.
+      await p.evaluate(() => { window.__marker = 'gammal sida'; localStorage.removeItem('hueco.update.reloadAt'); });
+      fs.writeFileSync(swFile, swOriginal + '\n// ny version ' + Date.now() + '\n');
       await resume();
-      await p.getByTestId('update-banner').waitFor({ timeout: 15000 });
-      ok(/Ny version/.test(await p.getByTestId('update-banner').innerText()), 'ny version: "Ny version av Hueco finns" visas efter återupptagning');
-      const state1 = await p.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); return { waiting: !!r.waiting, active: !!r.active }; });
-      ok(state1.waiting && state1.active, 'den nya versionen väntar (laddas inte om mitt i en runda), den gamla är aktiv');
-      await p.getByTestId('update-banner').getByRole('button', { name: 'Uppdatera nu' }).click();
-      await p.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return r && !r.waiting && !!r.active; }, null, { timeout: 15000 });
+      await p.waitForFunction(() => window.__marker === undefined, null, { timeout: 20000 });
       await p.waitForSelector('text=Starta runda');
-      ok(await p.getByTestId('update-banner').count() === 0, 'efter "Uppdatera nu": ny version aktiv och prompten borta, ingen fastnad i gammal version');
+      ok(true, 'ny version på Hem: sidan laddades om av sig själv, utan tryck');
+      const swNow = await p.evaluate(async () => (await (await fetch('/sw.js', { cache: 'no-store' })).text()));
+      ok(swNow.includes('ny version'), 'servern serverar den nya sw.js');
+      await p.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return r && !r.waiting && !!r.active; }, null, { timeout: 15000 });
+      ok(await p.getByTestId('update-banner').count() === 0, 'ingen banner kvar: ny version aktiv, inget väntar');
+
+      // 2b) Mitt i en runda: den nya versionen laddas ned men väntar (banner), och tas i bruk när rundan lämnas (nästa navigering).
+      await p.evaluate(() => { window.__marker = 'runda'; localStorage.removeItem('hueco.update.reloadAt'); });
+      await p.getByText('Starta runda').first().click();
+      await p.waitForFunction(() => location.pathname.startsWith('/runda'), null, { timeout: 10000 });
+      fs.writeFileSync(swFile, swOriginal + '\n// ny version 2 ' + Date.now() + '\n');
+      await p.evaluate(async () => { (await navigator.serviceWorker.getRegistration()).update(); });   // webbläsarens egen kontroll
+      await p.getByTestId('update-banner').waitFor({ timeout: 20000 });
+      ok(/Ny version väntar: uppdateras när rundan är klar/.test(await p.getByTestId('update-banner').innerText()), 'i rundan: "Ny version väntar: uppdateras när rundan är klar"');
+      const mid = await regState();
+      ok(mid.waiting && mid.active && await p.evaluate(() => window.__marker) === 'runda', 'mitt i rundan: den nya versionen väntar och sidan laddas inte om');
+      await sleep(1000);
+      ok(await p.evaluate(() => window.__marker) === 'runda', 'rundan lämnas inte orörd av en omladdning');
+      await p.evaluate(() => { history.pushState({}, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });   // lämnar rundan (navigering inom appen)
+      await p.waitForFunction(() => window.__marker === undefined, null, { timeout: 20000 });
+      await p.waitForSelector('text=Starta runda');
+      ok(true, 'när rundan lämnats (Hem) tas den väntande versionen i bruk av sig själv');
+      await p.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return r && !r.waiting && !!r.active; }, null, { timeout: 15000 });
+      ok(await p.getByTestId('update-banner').count() === 0, 'efter omladdningen: bannern borta');
+
+      // 2c) "Uppdatera nu" är kvar som manuell väg i rundan.
+      await p.evaluate(() => { window.__marker = 'runda2'; localStorage.removeItem('hueco.update.reloadAt'); });
+      await p.getByText('Starta runda').first().click();
+      await p.waitForFunction(() => location.pathname.startsWith('/runda'), null, { timeout: 10000 });
+      fs.writeFileSync(swFile, swOriginal + '\n// ny version 3 ' + Date.now() + '\n');
+      await p.evaluate(async () => { (await navigator.serviceWorker.getRegistration()).update(); });
+      await p.getByTestId('update-banner').waitFor({ timeout: 20000 });
+      await p.getByTestId('update-banner').getByRole('button', { name: 'Uppdatera nu' }).click();
+      await p.waitForFunction(() => window.__marker === undefined, null, { timeout: 20000 });
+      await p.waitForFunction(async () => { const r = await navigator.serviceWorker.getRegistration(); return r && !r.waiting && !!r.active; }, null, { timeout: 15000 });
+      ok(true, '"Uppdatera nu" i rundan tar den nya versionen i bruk direkt');
+      ok((await p.evaluate(async () => (await (await fetch('/sw.js', { cache: 'no-store' })).text()))).includes('ny version 3'), 'servern serverar den senaste sw.js');
+
+      // 2c') Återupptagning efter minst 30 s mitt i en runda: då tas den väntande versionen i bruk (rundan sparas och tas upp igen).
+      await p.goto(base + '/');
+      await p.waitForSelector('text=Starta runda');
+      await p.evaluate(() => { window.__marker = 'runda3'; localStorage.removeItem('hueco.update.reloadAt'); });
+      await p.getByText('Starta runda').first().click();
+      await p.waitForFunction(() => location.pathname.startsWith('/runda'), null, { timeout: 10000 });
+      fs.writeFileSync(swFile, swOriginal + '\n// ny version 4 ' + Date.now() + '\n');
+      await resume(35000);
+      await p.waitForFunction(() => window.__marker === undefined, null, { timeout: 25000 });
+      ok(true, 'återupptagning efter 35 s i en runda: den nya versionen tas i bruk av sig själv');
+      await p.waitForFunction(() => document.getElementById('root').innerText.trim().length > 20, null, { timeout: 15000 });
+      ok(true, 'efter omladdningen mitt i rundan visas appen (rundan tas upp igen), ingen vit sida');
+
+      // 2d) Om-sidan: "Sök efter uppdatering" visar resultat.
+      await p.goto(base + '/om');
+      await p.getByTestId('check-update').waitFor();
+      await p.getByTestId('check-update').click();
+      await p.waitForFunction(() => /senaste versionen/.test(document.querySelector('[data-testid=update-result]').textContent), null, { timeout: 15000 });
+      ok(/Version \d{8}\.\d{4}/.test(await p.getByTestId('version').innerText()), 'Om-sidan: byggnummer och "Sök efter uppdatering", "Du har senaste versionen"');
       const swText = await p.evaluate(async () => (await fetch('/sw.js', { cache: 'no-store' })).text());
       ok(swText.includes('ny version'), 'servern serverar den nya sw.js');
+
+      // 2e) Versionskoll: servern är nyare än appen och ingen ny worker finns -> hård uppdatering (rensa skalet, avregistrera, ladda om), en gång.
+      // (sw.js är oförändrad sedan 2c': ingen ny worker att hitta)
+      let aboutCalls = 0;
+      await ctx.route('**/api/v1/about', async (route) => {
+        aboutCalls++;
+        const r = await route.fetch();
+        const j = await r.json();
+        j.version.buildTimeUtc = new Date(Date.now() + 3 * 3600000).toISOString();
+        await route.fulfill({ response: r, json: j });
+      });
+      await p.goto(base + '/');
+      await p.waitForSelector('text=Starta runda');
+      await p.evaluate(() => { window.__marker = 'före hård uppdatering'; localStorage.removeItem('hueco.update.reloadAt'); localStorage.removeItem('hueco.update.hard'); });
+      await p.reload();
+      await p.waitForSelector('text=Starta runda');
+      await p.evaluate(() => { window.__marker = 'före hård uppdatering'; });
+      await p.waitForFunction(() => window.__marker === undefined, null, { timeout: 30000 });
+      await p.waitForSelector('text=Starta runda');
+      const hard = await p.evaluate(() => JSON.parse(localStorage.getItem('hueco.update.hard') || 'null'));
+      ok(!!hard && typeof hard.at === 'number' && !!hard.serverBuild, 'servern nyare än appen och ingen ny worker: skalet rensades och sidan laddades om (hård uppdatering)');
+      await sleep(13000);
+      ok(await p.evaluate(() => window.__marker) === undefined && aboutCalls >= 2, 'spärr: ingen ny hård uppdatering för samma serverbygge (ingen omladdningsloop)');
       await ctx.close();
       fs.writeFileSync(swFile, swOriginal);
     }

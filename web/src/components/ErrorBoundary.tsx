@@ -1,6 +1,6 @@
 import { Component, type ReactNode } from 'react';
 import { IllusOffline } from './Illustrations';
-import { updates } from '../platform';
+import { hardRefresh, updates } from '../platform';
 
 /** Felet när en skärms chunk inte gick att hämta (offline, eller en ny version har tagit bort den gamla filen). */
 export function isChunkError(e: unknown): boolean {
@@ -8,10 +8,20 @@ export function isChunkError(e: unknown): boolean {
   return /dynamically imported module|Importing a module script failed|error loading dynamically|Loading chunk|Loading CSS chunk|Unable to preload CSS|Failed to fetch dynamically/i.test(m);
 }
 
-/** "Ladda om": finns en ny version nedladdad (service worker väntar) tas den i bruk, annars laddas sidan om. */
-export function reloadApp() {
-  if (updates.getState().available) void updates.apply().catch(() => window.location.reload());
-  else window.location.reload();
+/**
+ * "Ladda om": finns en ny version nedladdad (service worker väntar) tas den i bruk. Annars, vid ett chunkfel, görs en hård uppdatering
+ * (rensa skalet, avregistrera workern, ladda om) om servern svarar: en saknad chunk efter en deploy betyder att skalet är gammalt.
+ * Svarar inte servern (offline) laddas sidan bara om, så att det som finns i cachen inte rensas i onödan.
+ */
+export async function reloadApp(chunk = false): Promise<void> {
+  try {
+    if (updates.getState().available) return await updates.apply();
+    if (chunk) {
+      const r = await fetch('/sw.js', { cache: 'no-store' });
+      if (r.ok) return await hardRefresh();
+    }
+  } catch { /* faller tillbaka på vanlig omladdning */ }
+  window.location.reload();
 }
 
 /**
@@ -44,7 +54,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; resetKey?: s
               : 'Det var inte ditt fel, och dina framsteg är sparade. Ladda om appen så är du snart igång igen.'}
           </p>
           <div className="auth-actions">
-            <button className="btn-primary" type="button" onClick={reloadApp}>Ladda om</button>
+            <button className="btn-primary" type="button" onClick={() => void reloadApp(chunk)}>Ladda om</button>
             <a className="btn-ghost" href="/">Till startsidan</a>
           </div>
         </main>
