@@ -12,7 +12,7 @@ export function RouteFallback({ nav = true }: { nav?: boolean }) {
       <main className="page tall" aria-busy="true">
         <p className="sr-only" role="status">Laddar…</p>
         <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
-          <Skeleton w="45%" h={30} r={10} />
+          <span className="gap-loader" style={{ margin: "11px 0" }} />
           <Skeleton h={132} r={20} />
           <Skeleton h={132} r={20} />
         </div>

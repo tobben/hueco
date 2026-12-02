@@ -8,7 +8,7 @@ import { loadMe } from '../lib/session';
 import { authErrorMessage, validateLoginEmail } from '../lib/authMessages';
 import { PasswordField } from '../components/PasswordField';
 import { GapSentence } from '../components/Illustrations';
-import { Button, Icon } from '../ui';
+import { Button, Icon, Wordmark } from '../ui';
 
 type Tab = 'login' | 'register';
 export { MIN_PASSWORD };
@@ -107,7 +107,7 @@ export function Login() {
   return (
     <div className="app">
       <main className="page tall auth auth-page">
-        <div className="auth-brand"><div className="logo">hueco<span>_</span></div></div>
+        <div className="auth-brand"><Wordmark animate /></div>
         <div className="card hero auth-hero">
           <GapSentence before="Yo " word="hablo" after=" español." translation="Jag talar spanska." />
         </div>

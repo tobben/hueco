@@ -1,0 +1,25 @@
+/* ==========================================================================
+   Varv 4A: varumärket (docs/DESIGN.md, "Varv 4A"): ordmärket som SVG och laddningsindikatorn "luckan som fylls".
+   Additivt: ändrar inga tokens. Den gamla text-loggan (.logo + span) finns kvar i styles.css/shell.css för kod som ännu använder den.
+   ========================================================================== */
+.wordmark { display: flex; align-items: center; line-height: 0; }
+.wordmark svg { display: block; overflow: visible; flex: none; }
+.wordmark-ink { fill: var(--text); }
+/* Luckan följer användarens accentfärg; i ljust läge en nyans djupare så att den bär mot papper. */
+.wordmark-gap { fill: var(--accent); }
+:root[data-theme='light'] .wordmark-gap { fill: color-mix(in srgb, var(--accent) 88%, #8F6200); }
+@media (prefers-color-scheme: light) { :root[data-theme='auto'] .wordmark-gap { fill: color-mix(in srgb, var(--accent) 88%, #8F6200); } }
+.about-hero .wordmark { justify-content: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .wordmark-fill { transform-box: fill-box; transform-origin: left center; animation: wordmark-fill 0.7s var(--ease-spring) 0.2s backwards; }
+}
+@keyframes wordmark-fill { from { transform: scaleX(0); } }
+
+/* Laddningsindikator i rutterna: en lucka som fylls och andas (samma rörelse som startbilden i index.html). Statisk vid reducerad rörelse. */
+.gap-loader { display: block; width: 56px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--accent) 20%, transparent); position: relative; overflow: hidden; }
+.gap-loader::after { content: ''; position: absolute; inset: 0; border-radius: 4px; background: var(--accent); }
+@media (prefers-reduced-motion: no-preference) {
+  .gap-loader::after { transform-origin: left center; animation: gap-fill 0.8s var(--ease-out) 0.1s both, gap-breathe 2.4s var(--ease-in-out) 1.2s infinite; }
+}
+@keyframes gap-fill { from { transform: scaleX(0); } }
+@keyframes gap-breathe { 50% { opacity: 0.55; } }

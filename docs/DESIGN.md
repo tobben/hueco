@@ -484,3 +484,55 @@ Skärmdumpar och frame-serier (scratchpad `…/design3b/`): `before/` och `after
 * `ProgressRing` fyller fortfarande med `stroke-dashoffset` (inte transform); en transformbaserad ring kräver ett nytt primitiv.
 * Home, Samlingar, Statistik och Vecka har inte fått `CountUp`; användningen är medvetet begränsad till rundan i det här varvet.
 * Mycket långa meningar i Diktamen/Översätt på 320 × 568 kan skrolla några pixlar.
+
+## Varv 4A: varumärket (F1)
+
+Allt som syns utanför skärmarna: ikonen på hemskärmen, startskärmen, favicon, manifestet, laddningsögonblicket och ordmärket. Före varv 4A var det varv 0: en mörk ruta med ett `h_` satt i systemets serif, tomma startskärmar med en liten ikon och en blank mörk yta tills React monterats (`#root` var tomt).
+
+### Identiteten
+* **Ikonen:** ett saffransfält (gradient `#F8C763` till `#EAA42D`), ett stort bläck-`h` (Source Serif 4, vikt 620, optisk storlek 60) och, där nästa bokstav skulle stå, **luckan**: ett ljust "papper" med en tjock bläckstreck under. Samma form som luckan i rundan (tonad yta, understrykning). Saffran valdes som primär yta för att en mörk ikon försvinner mot en mörk hemskärmsbakgrund; den här syns på både ljus och mörk (provat i `after/home-screen-{light,dark}.png`).
+* **Varianter:** `saffron` (primär; manifest, apple-touch, favicon), `dark` (bläck, krämvitt h, saffran i luckan), `light` (papper) och `mono` (enfärgad för Android 13 tematiserade ikoner). `dark` och `light` ligger som `public/brand/icon-{dark,light}.svg` + `-512.png`: iOS 18 tillåter mörka/tonade ikoner bara i inbyggda appar, så de används först om appen packas med Capacitor.
+* **Ordmärket "hueco_":** bokstäverna är banor (konturer ur Source Serif 4, SIL OFL) i `src/ui/brandGlyphs.json`, så märket är lika skarpt före och efter att typsnittet laddats. Understrecket är luckan, lika tjockt som h:ets stam. `tools/extract-brand-glyphs.py` gör om JSON-filen (kräver `pip install fonttools brotli`; ändra vikt/mellanrum/understreck i filens konstanter).
+* **Alla ritade delar** (ikon, favicon, startskärm, laddningsbild, OG) ligger som rena funktioner i `scripts/brand-art.cjs`; ingen bild är ritad för hand eller hämtad utifrån.
+
+### Det som skapas (`node scripts/make-ios-assets.cjs`, ersätter `make-icons.cjs`)
+| Fil | Mått | Användning |
+|---|---|---|
+| `public/icon.svg`, `favicon.svg` | vektor | `icon.svg` i manifestet; `favicon.svg` följer webbläsarens färgschema (saffranen en nyans djupare i mörkt) och förenklar motivet för 16 px |
+| `favicon-32.png` | 32 | PNG-reserv (Safari m.fl.) |
+| `icon-192.png`, `icon-512.png` | rundade | manifest, `purpose: any` |
+| `icon-maskable-192/512.png` | heltäckande, motivet inom 74 % (säkra cirkeln är 80 %) | manifest, `maskable` |
+| `icon-mono-512.png` | alfa-mask | manifest, `monochrome` |
+| `apple-touch-icon-{120,152,167,180}.png`, `apple-touch-icon.png` | heltäckande | iOS (maskar själv) |
+| `splash/*.png` | 22 st, 11 iPhone-storlekar × mörkt/ljust, 15 till 33 kB | `apple-touch-startup-image`; länkarna och `splashLinks.json` skrivs av skriptet |
+| `og-hueco.png` | 1200 × 630 | delningsbild (se nedan) |
+| `brand/*` | | dark/light-varianterna; undantagna från service workerns förhandscache |
+
+### Startskärm och laddningsbild: samma bild i tre steg
+1. **iOS-startbilden** (statisk): bakgrund = `--bg` (`#111315` / `#FAF8F4`), ordmärket centrerat, `min(52 % av bredden, 232 px)` brett, 3,5 % av höjden ovanför mitten, med luckan som ett **ofyllt spår** (saffran 16/22 %).
+2. **Laddningsbilden i `index.html`** (`#root`, mellan `boot:start/end`; CSS mellan `boot-css:start/end`, båda skrivs av skriptet): samma ordmärke på samma plats och i samma storlek, och luckan **fylls** (0,8 s, sedan en långsam andning tills appen tar över). `position: fixed`, alltså utanför flödet: ingen layoutförskjutning när React ersätter den. Bara HTML och CSS (CSP tillåter inline-stil, inte inline-skript). Egen bakgrund (`.boot`), så att `styles.css` mörka standardbakgrund inte lyser igenom i ljust läge innan `data-theme` är satt. Reducerad rörelse: ingen animation, luckan står fylld. `role="status"` med "Laddar Hueco"; `<noscript>` ger en rad text.
+3. **Rutterna** (`RouteFallback`): rubrikskelettet är ersatt av `.gap-loader`, en lucka som fylls och andas (samma rörelse, statisk vid reducerad rörelse). Skelettkorten och måtten är oförändrade (ingen layoutförskjutning).
+
+Kända gränser: laddningsbilden kan bara följa systemets mörkt/ljust (ingen inline-JS för att läsa användarens val i Inställningar); har någon tvingat mörkt på ett ljust system ser de ljus laddningsbild i en halv sekund. Startbilden visas bara på iPhone (iPad och Android bygger sin egen av ikon + `background_color`).
+
+### Ordmärket i appen (`src/ui/Wordmark.tsx`, `src/brand.css`)
+`<Wordmark animate />` ersätter text-loggan på Hem, Inloggning (och de publika kontosidorna via `PublicPage`) och Om. Storleken följer `.logo`:s teckenstorlek (som förut), `role="img"` + `aria-label="hueco"`, luckan fylls i `var(--accent)` (följer användarens accentfärg; i ljust läge en nyans djupare) och animeras (`animate`) bara vid `no-preference`. Gamla `.logo span`-reglerna finns kvar i `styles.css`/`shell.css` för kod som ännu skriver `hueco<span>_</span>` (till exempel en nav-rail).
+
+### Manifest och metadata
+`name`/`short_name` Hueco; beskrivning "Träna spanska med luckmeningar: fyll i luckan, få svar direkt och repetera i rätt tid." (sant: luckmeningar, direkt rättning, FSRS-schemaläggning); `categories: ['education']`; ikoner any/maskable/monochrome; **genvägar** "Dagens runda" (`/runda/choice?smart=1`) och "Statistik" (`/statistik`; båda kräver inloggning och leder annars till inloggningen). `id`, `scope`, `start_url` oförändrade. `theme_color`/`background_color` `#111315` (manifestet har bara en färg; ljust läge styrs av `theme-color`-metataggarna).
+
+### OG-bilden (för L1 / startsidan)
+`web/public/og-hueco.png` (1200 × 630): bläckfält, ordmärket, meningen "Yo **hablo** español." med luckan ifylld, och "Träna spanska med luckmeningar." Servern hostar själv och kan inte ange en absolut `og:image` här (domänen är `HUECO_DOMAIN`), så `index.html` har **inga** `og:`-taggar; startsidan (L1) sätter `<meta property="og:image" content="https://<domän>/og-hueco.png">` (+ `twitter:card=summary_large_image`) där den vet domänen. Filen är undantagen från förhandscachen.
+
+### Test
+* `src/ui/brand.test.ts` (8, nytt): bakgrundsfärgerna = `THEME_COLORS`, ordmärkets geometri, laddningsbilden utan inline-skript/`on*`/`url()`/animation utanför `no-preference`, alla ikonfiler med rätt mått och utan `<text>`, OG 1200 × 630, manifestets innehåll. `ios.test.ts` (startskärmar, apple-touch) passerar oförändrad.
+* `scripts/e2e-brand.cjs` (nytt, sist i `npm run e2e`): manifestet giltigt, varje ikon hämtas och har rätt typ och pixelmått, genvägarna finns, alla 22 startskärmslänkar pekar på filer med mått = CSS × DPR och < 60 kB, apple-meta, `theme-color` = `--bg` i båda lägena, laddningsbildens bakgrund/läge/storlek/animation, laddningsbilden ersatt av appen, CLS, inga externa anrop, reducerad rörelse. Offline-start provas av `e2e-ios-pwa.cjs` (passerar).
+* CLS: laddningsbilden bidrar med 0. Inloggningen har ett äldre, litet skift (0,0009) när serif-typsnittet byts in i exempelmeningen (`fonts.css`, `font-display: swap`; identiskt i baslinjen), därför gränsen 0,002 i e2e. Att `preload`a serifen eller byta till `font-display: optional` tar bort det, men rör delad kod (förslag till F3).
+
+### Före/efter
+Scratchpad `…/design4a/before/` och `after/`: `home-screen-{light,dark}.png` (ikonen bland andra appar, 60 pt @3x), `icons-{light,dark}.png` (alla storlekar), `favicon-tab-{light,dark}.png`, `splash-sheet-{dark,light}.png` (alla 11 storlekar med kB), `splash-1179x2556-*.png`, `loading-{dark,light}-<ms>.png` (stillbildsserie med appens skript hållet i 2,6 s; före: blank yta), `app-{login,home,about}-{dark,light}.png`, `og-hueco.png`.
+
+### Kvar
+* Alla bilder är provade i Chromium; ingen riktig iPhone/Android: startskärmens matchning mot iOS egen skalning, ikonens maskning i launchers och monochrome-ikonens utseende behöver ett ögonkast på enhet.
+* Launcher-genvägarnas ikon återanvänder `icon-192.png` (egna 96 px-glyfer saknas).
+* Laddningsbilden följer systemets färgläge, inte användarens val (ingen inline-JS).

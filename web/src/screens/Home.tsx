@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Arrow, Chevron, Gear, Shield } from '../components/Icons';
-import { Button, Card, Icon, ListRow, Sheet, Skeleton, type IconName } from '../ui';
+import { Button, Card, Icon, ListRow, Sheet, Skeleton, Wordmark, type IconName } from '../ui';
 import { GapSentence, IllusStairs } from '../components/Illustrations';
 import { haptics } from '../platform';
 import { GameStrip } from '../components/GameStrip';
@@ -42,7 +42,7 @@ const HOME_COLLECTIONS = 3;
 function TopRow({ streak }: { streak?: number }) {  // streak visas här bara när hjältekortets spelrad inte gör det (liten skärm, inga poäng än)
   return (
     <div className="home-top">
-      <div className="logo">hueco<span>_</span></div>
+      <Wordmark />
       <div className="home-top-r">
         {streak !== undefined && <div className="streak" data-testid="streak"><Icon name="flame-fill" />{streak} {streak === 1 ? 'dag' : 'dagar'}</div>}
         <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
