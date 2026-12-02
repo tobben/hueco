@@ -134,8 +134,13 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/6
     await p.waitForSelector('.option');
     ok(await p.locator('.pl-card').count() === 1 && await p.locator('.sentence').count() === 1, 'nivåtestet visar en fråga i taget');
     ok(await p.getByRole('progressbar').count() === 1, 'nivåtestet har ett framsteg (progressbar)');
-    for (let i = 0; i < 40 && await p.locator('.option').count(); i++) { await p.locator('.option').first().click(); await sleep(60); }
-    await p.getByTestId('placement-estimate').waitFor();
+    // Varje fråga animeras ut (ca 190 ms) och tar emot nya klick först efteråt: vänta in att nästa fråga eller resultatet visas, i stället för att klicka på en timer.
+    for (let i = 0; i < 60 && await p.locator('.option').count(); i++) {
+      const prog = (await p.getByTestId('placement-progress').innerText().catch(() => '')).trim();
+      await p.locator('.option').first().click();
+      await p.waitForFunction((prev) => document.querySelector('[data-testid=placement-estimate]') || document.querySelector('[data-testid=placement-progress]')?.textContent?.trim() !== prev, prog, { timeout: 8000 });
+    }
+    await p.getByTestId('placement-estimate').waitFor({ timeout: 15000 });
     ok(await p.getByRole('button', { name: /Börja på min nivå/ }).isVisible(), 'resultatet har "Börja på min nivå"');
     await ctx.close();
   }
