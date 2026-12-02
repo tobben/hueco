@@ -7,6 +7,8 @@ import { clearEmailBlock } from '../lib/gate';
 import { keptNotice, leaveAccount } from '../lib/leaveAccount';
 import { loadMe } from '../lib/session';
 import { lifecycle } from '../platform';
+import { IllusMail } from '../components/Illustrations';
+import { Button, Icon } from '../ui';
 
 /**
  * Helskärm när servern kräver bekräftad e-post (403 `email_not_verified`). Man kan skicka om mejlet, säga att man bekräftat
@@ -54,15 +56,19 @@ export function VerifyGate() {
   }
 
   return (
-    <PublicPage title="Ett steg kvar" subtitle="Bekräfta din e-postadress, så kan du börja öva.">
-      <p style={{ fontSize: '0.8824rem', lineHeight: 1.5 }}>
-        Vi har skickat ett mejl till <b style={{ overflowWrap: 'anywhere' }}>{auth.me?.email ?? auth.user?.email}</b>. Tryck på länken i mejlet och kom sedan tillbaka hit. Hittar du inget mejl, titta i skräpposten.
-      </p>
-      {err && <div className="notice" role="alert">{err}</div>}
-      {msg && <div className="notice-ok" role="status">{msg}</div>}
-      <button className="btn-primary" onClick={() => void confirmed()} disabled={busy}>Jag har bekräftat</button>
-      <button className="btn-ghost" onClick={() => void resend()} disabled={busy}>Skicka igen</button>
-      <button className="btn-text" onClick={() => void logout()}>Logga ut</button>
+    <PublicPage art={<IllusMail />} title="Ett steg kvar" subtitle="Bekräfta din e-postadress, så kan du börja öva.">
+      <div className="auth-card">
+        <p className="auth-text">Vi har skickat ett mejl till</p>
+        <div><span className="auth-addr">{auth.me?.email ?? auth.user?.email}</span></div>
+        <p className="auth-text">Tryck på länken i mejlet och kom sedan tillbaka hit. Hittar du inget mejl, titta i skräpposten.</p>
+        {err && <div className="notice" role="alert"><Icon name="alert" /><span>{err}</span></div>}
+        {msg && <div className="notice-ok" role="status"><Icon name="check" /><span>{msg}</span></div>}
+        <div className="auth-actions">
+          <Button onClick={() => void confirmed()} disabled={busy} haptic="light">Jag har bekräftat</Button>
+          <Button variant="secondary" onClick={() => void resend()} disabled={busy}>Skicka igen</Button>
+          <Button variant="text" onClick={() => void logout()}>Logga ut</Button>
+        </div>
+      </div>
     </PublicPage>
   );
 }

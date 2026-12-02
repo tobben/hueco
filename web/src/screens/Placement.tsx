@@ -2,6 +2,8 @@ import { useCallback, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Arrow, Back, Close, Info } from '../components/Icons';
+import { IllusStairs } from '../components/Illustrations';
+import { Button, Confetti, Icon } from '../ui';
 import { setMe, useAuth } from '../lib/auth';
 import { thousands } from '../lib/format';
 import { bandPct, bandRange, bandsSummary, cefrLabel, estimateText, hasThinBand, NEEDS_NETWORK, placementProgress } from '../lib/learning';
@@ -73,20 +75,23 @@ export function Placement() {
   const back = <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>;
 
   if (phase === 'intro') return (
-    <div className="screen">
+    <div className="screen pl">
       {back}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 16, justifyContent: 'center' }}>
+      <div className="pl-intro">
+        <div className="il-wrap"><IllusStairs /></div>
         <h1 className="title">Hitta din nivå</h1>
-        <p style={{ lineHeight: 1.5 }}>Cirka 20 flervalsfrågor, några minuter. Du får inget rätt eller fel efter varje fråga, och kan inte ändra ett svar när du valt.</p>
-        <p style={{ lineHeight: 1.5 }}>Vet du inte, tryck <b>Vet inte</b>. Det är helt okej och ger en ärligare uppskattning än att gissa.</p>
-        <p className="muted" style={{ lineHeight: 1.5, fontSize: '0.8235rem' }}>Resultatet är en uppskattning av hur många ord du kan, inte ett facit. Testet påverkar inte dina repetitioner. Det kräver nät.</p>
+        <ul className="pl-facts">
+          <li><span className="p-ico"><Icon name="clock" /></span><span>Cirka 20 flervalsfrågor, några minuter. Du får inget rätt eller fel efter varje fråga, och kan inte ändra ett svar när du valt.</span></li>
+          <li><span className="p-ico"><Icon name="heart" /></span><span>Vet du inte, tryck <b>Vet inte</b>. Det är helt okej och ger en ärligare uppskattning än att gissa.</span></li>
+        </ul>
+        <p className="pl-note">Resultatet är en uppskattning av hur många ord du kan, inte ett facit. Testet påverkar inte dina repetitioner. Det kräver nät.</p>
       </div>
-      <button className="btn-primary" onClick={() => void start()}>Starta testet <Arrow /></button>
+      <Button haptic="light" iconRight={<Arrow />} onClick={() => void start()}>Starta testet</Button>
     </div>
   );
 
   if (phase === 'loading' || phase === 'submitting') return (
-    <div className="screen"><div className="center muted" role="status">{phase === 'loading' ? 'Hämtar frågor…' : 'Räknar ut din nivå…'}</div></div>
+    <div className="screen pl"><div className="center muted" role="status"><div className="il-wrap"><IllusStairs /></div>{phase === 'loading' ? 'Hämtar frågor…' : 'Räknar ut din nivå…'}</div></div>
   );
 
   if (phase === 'error') return (
@@ -104,19 +109,20 @@ export function Placement() {
   if (phase === 'result' && result) {
     const thin = hasThinBand(result.bands);
     return (
-      <div className="screen" style={{ gap: 18 }}>
+      <div className="screen pl">
         {back}
-        <div>
+        <div className="pl-hero">
           <div className="eyebrow">Din uppskattade nivå</div>
-          <div className="big-num" style={{ fontSize: '2.5882rem', marginTop: 6 }} data-testid="placement-estimate">{estimateText(result.estimatedVocabulary)}</div>
-          <div style={{ fontSize: '1.0588rem', marginTop: 4 }} data-testid="placement-cefr">{cefrLabel(result.cefr)}</div>
+          <div className="pl-est" data-testid="placement-estimate">{estimateText(result.estimatedVocabulary)}</div>
+          <div className="pl-cefr" data-testid="placement-cefr">{cefrLabel(result.cefr)}</div>
+          <Confetti />
         </div>
 
         {(result.partial || thin) && (
           <div className="notice" role="note" data-testid="placement-partial">För få frågor i något band, siffran är en nedre gräns.</div>
         )}
 
-        <div className="card" style={{ gap: 12 }}>
+        <div className="card flat" style={{ gap: 12 }}>
           <h2 className="sec-title">Andel kända ord per frekvensband</h2>
           <div role="img" aria-label={bandsSummary(result.bands)} className="bandchart" data-testid="placement-bands">
             {result.bands.map((b) => (
@@ -130,16 +136,17 @@ export function Placement() {
           <div className="muted" style={{ fontSize: '0.7647rem' }}>{result.correct} av {result.items} rätt. Procenten är andelen ord du troligen kan i varje band, med gissningar avräknade.</div>
         </div>
 
-        <p className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.5 }}>
-          <Info style={{ verticalAlign: '-4px', marginRight: 6 }} />
-          Det här är en uppskattning från bara {result.items} frågor, så den kan avvika uppåt eller nedåt. Gör om testet när som helst om du vill följa utvecklingen.
+        <p className="pl-fine">
+          <Info />
+          <span>Det här är en uppskattning från bara {result.items} frågor, så den kan avvika uppåt eller nedåt. Gör om testet när som helst om du vill följa utvecklingen.</span>
         </p>
 
         {saveError && <div className="notice" role="alert">{saveError}</div>}
-        <div style={{ flex: 1 }} />
-        <button className="btn-primary" disabled={saving} onClick={() => void choose(result.suggestedStartRank)}>Börja på min nivå <Arrow /></button>
-        <div className="muted" style={{ fontSize: '0.7647rem', textAlign: 'center', marginTop: -8 }}>Nya ord börjar vid frekvensrang {thousands(result.suggestedStartRank)}.</div>
-        <button className="btn-ghost" style={{ width: '100%' }} disabled={saving} onClick={() => void choose(0)}>Börja från början</button>
+        <div className="pl-actions">
+          <Button disabled={saving} haptic="light" iconRight={<Arrow />} onClick={() => void choose(result.suggestedStartRank)}>Börja på min nivå</Button>
+          <small>Nya ord börjar vid frekvensrang {thousands(result.suggestedStartRank)}.</small>
+          <Button variant="secondary" disabled={saving} onClick={() => void choose(0)}>Börja från början</Button>
+        </div>
       </div>
     );
   }
@@ -148,20 +155,22 @@ export function Placement() {
   if (!item) return null;
   const prog = placementProgress(answers.length, items.length);
   return (
-    <div className="screen" key={answers.length}>
-      <div className="row" style={{ gap: 12 }}>
+    <div className="screen pl" key={answers.length}>
+      <div className="pl-top">
         <Link to="/" className="icon-btn plain" aria-label="Avbryt testet"><Close /></Link>
-        <div className="bar" style={{ flex: 1 }} role="progressbar" aria-label="Framsteg i testet" aria-valuemin={0} aria-valuemax={prog.total} aria-valuenow={prog.done}><div style={{ width: `${prog.pct}%` }} /></div>
-        <div className="muted" style={{ fontSize: '0.7647rem', minWidth: 48, textAlign: 'right' }} data-testid="placement-progress">{prog.text}</div>
+        <div className="bar" role="progressbar" aria-label="Framsteg i testet" aria-valuemin={0} aria-valuemax={prog.total} aria-valuenow={prog.done}><div style={{ width: `${prog.pct}%` }} /></div>
+        <div className="pl-count" data-testid="placement-progress">{prog.text}</div>
       </div>
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
-        <p className="sentence" lang="es">{item.before}<span className="gap" role="img" aria-label="lucka" lang="sv" style={{ minWidth: 120 }}>&nbsp;</span>{item.after}</p>
-        <p className="translation" lang="en">{item.translation}</p>
+      <div className="pl-q">
+        <div className="pl-card">
+          <p className="sentence" lang="es">{item.before}<span className="gap" role="img" aria-label="lucka" lang="sv" style={{ minWidth: 96 }}>&nbsp;</span>{item.after}</p>
+          <p className="translation" lang="en">{item.translation}</p>
+        </div>
       </div>
       <div className="options" role="group" aria-label="Svarsalternativ">
         {item.options.map((o) => <button key={o} className="option" lang="es" onClick={() => answer(o)}>{o}</button>)}
       </div>
-      <button className="btn-text" style={{ marginTop: 14, minHeight: 44 }} onClick={() => answer(null)}>Vet inte</button>
+      <Button variant="text" className="pl-skip" onClick={() => answer(null)}>Vet inte</Button>
     </div>
   );
 }

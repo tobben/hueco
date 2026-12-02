@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { PublicPage } from '../components/PublicPage';
 import { validateEmail } from '../lib/forms';
+import { authErrorMessage } from '../lib/authMessages';
+import { IllusMail } from '../components/Illustrations';
+import { Button, Icon } from '../ui';
 
 /**
  * Glömt lösenord. Svaret är alltid detsamma oavsett om adressen finns: servern avslöjar inte vilka konton som finns,
@@ -23,29 +26,29 @@ export function ForgotPassword() {
       await api.forgotPassword(email.trim());
       setSent(true);
     } catch (err) {
-      setError((err as Error).message);
+      setError(authErrorMessage(err as Error & { status?: number; network?: boolean; retryAfter?: number | null }));
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <PublicPage title="Glömt lösenord" subtitle="Skriv adressen till ditt konto, så skickar vi en länk för att välja ett nytt.">
+    <PublicPage art={<IllusMail />} title="Glömt lösenord" subtitle="Skriv adressen till ditt konto, så skickar vi en länk för att välja ett nytt.">
       {sent ? (
-        <div className="notice-ok" role="status">
+        <div className="notice-ok" role="status"><Icon name="check" /><span>
           Om adressen finns har vi skickat en länk. Den gäller i två timmar och kan bara användas en gång. Titta även i skräpposten.
-        </div>
+        </span></div>
       ) : (
-        <form onSubmit={submit} noValidate style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          <div className="field">
+        <form onSubmit={submit} noValidate className="auth-form">
+          <div className="af">
             <label htmlFor="fp-email">E-postadress</label>
-            <input id="fp-email" type="email" value={email} autoComplete="username" inputMode="email" autoCapitalize="off" autoCorrect="off" spellCheck={false} required onChange={(e) => setEmail(e.target.value)} />
+            <input id="fp-email" type="email" value={email} name="email" autoComplete="username" inputMode="email" enterKeyHint="go" autoCapitalize="off" autoCorrect="off" spellCheck={false} required onChange={(e) => setEmail(e.target.value)} />
           </div>
-          {error && <div className="notice" role="alert">{error}</div>}
-          <button className="btn-primary" type="submit" disabled={busy}>{busy ? 'Skickar…' : 'Skicka länk'}</button>
+          {error && <div className="notice" role="alert"><Icon name="alert" /><span>{error}</span></div>}
+          <Button type="submit" disabled={busy}>{busy ? 'Skickar…' : 'Skicka länk'}</Button>
         </form>
       )}
-      <Link to="/logga-in" style={{ minHeight: 44, display: 'flex', alignItems: 'center' }}>Tillbaka till inloggningen</Link>
+      <div className="auth-links"><Link className="auth-link" to="/logga-in">Tillbaka till inloggningen</Link></div>
     </PublicPage>
   );
 }

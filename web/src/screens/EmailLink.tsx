@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { PublicPage } from '../components/PublicPage';
 import { clearEmailBlock } from '../lib/gate';
 import { useAuth } from '../lib/auth';
 import { loadMe } from '../lib/session';
+import { IllusLost, IllusMail } from '../components/Illustrations';
+import { Button, Icon } from '../ui';
 
 type State = { kind: 'working' } | { kind: 'ok' } | { kind: 'bad'; message: string };
 
@@ -31,13 +33,13 @@ function useConsumeToken(run: (token: string) => Promise<void>, onOk: () => void
 function Outcome({ title, okText, state, loggedInNext }: { title: string; okText: string; state: State; loggedInNext: 'home' | 'settings' }) {
   const loggedIn = !!useAuth().user;
   return (
-    <PublicPage title={state.kind === 'bad' ? 'Länken fungerar inte' : title}>
+    <PublicPage art={state.kind === 'bad' ? <IllusLost /> : <IllusMail />} title={state.kind === 'bad' ? 'Länken fungerar inte' : title}>
       {state.kind === 'working' && <div className="muted" role="status">Ett ögonblick…</div>}
-      {state.kind === 'ok' && <div className="notice-ok" role="status">{okText}</div>}
-      {state.kind === 'bad' && <div className="notice" role="alert">{state.message}</div>}
+      {state.kind === 'ok' && <div className="notice-ok" role="status"><Icon name="check" /><span>{okText}</span></div>}
+      {state.kind === 'bad' && <div className="notice" role="alert"><Icon name="alert" /><span>{state.message}</span></div>}
       {state.kind !== 'working' && (loggedIn
-        ? <Link className="btn-primary" to={loggedInNext === 'home' ? '/' : '/installningar#konto'}>{loggedInNext === 'home' ? 'Till startsidan' : 'Till inställningar'}</Link>
-        : <Link className="btn-primary" to="/logga-in">Logga in</Link>)}
+        ? <Button to={loggedInNext === 'home' ? '/' : '/installningar#konto'}>{loggedInNext === 'home' ? 'Till startsidan' : 'Till inställningar'}</Button>
+        : <Button to="/logga-in">Logga in</Button>)}
     </PublicPage>
   );
 }
