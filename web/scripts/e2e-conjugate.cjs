@@ -157,7 +157,8 @@ const prompt = async (p) => ({
     await p.getByRole('button', { name: 'Infoga í' }).click();
     await p.getByRole('button', { name: 'Infoga ñ' }).click();
     ok(await input.inputValue() === 'íñ', 'en accentknapp infogar tecknet i fältet');
-    await input.fill('');
+    // Töm fältet som en användare (riktiga tangenttryck): fill('') sätter värdet programmatiskt, och då avfyras inte alltid Reacts onChange.
+    await input.click(); await p.keyboard.press('Control+A'); await p.keyboard.press('Backspace');
     // Vänta tills fältet är tomt och Reacts tillstånd hunnit följa med; under last skickade klicket annars det gamla värdet.
     await p.waitForFunction(() => document.querySelector('[data-testid=conj-input]')?.value === '');
     await sleep(200);

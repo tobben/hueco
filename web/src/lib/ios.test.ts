@@ -10,7 +10,11 @@ import splash from './splashLinks.json';
  */
 const root = new URL('../../', import.meta.url);
 // styles.css plus varv 2D:s egna filer (auth, onboarding, shell): samma regler gäller dem. Raderna i styles.css kommer först (find tar första träffen).
-const css = ['styles.css', 'auth.css', 'onboarding.css', 'shell.css'].map((f) => readFileSync(new URL(`src/${f}`, root), 'utf8')).join('\n');
+// styles.css först (reglerna där ska hittas först), därefter ALLA övriga css-filer under src/ (varv 2: auth, onboarding, shell, screens/*.css), så att en ny
+// fil aldrig hamnar utanför vaktprovet (horisontell scroll, hover utan (hover: hover), små tryckytor och så vidare).
+const cssFiles = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = join(dir, n); return statSync(p).isDirectory() ? cssFiles(p) : n.endsWith('.css') ? [p] : []; });
+const srcDir = new URL('src/', root).pathname;
+const css = [join(srcDir, 'styles.css'), ...cssFiles(srcDir).filter((f) => f !== join(srcDir, 'styles.css')).sort()].map((f) => readFileSync(f, 'utf8')).join('\n');
 const html = readFileSync(new URL('index.html', root), 'utf8');
 const pub = new URL('public/', root).pathname;
 

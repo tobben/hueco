@@ -336,6 +336,7 @@ let uid = 0;
     }
     await freshRound(p, base + '/runda/type');
     await p.waitForSelector('#answer');
+    await p.waitForTimeout(600);   // kortets inkörsanimation (220 ms, ca 1 px) ska vara klar; annars fångar första mätningen den i farten
     const tops = [];
     for (const h of [664, 760, 852]) { await p.setViewportSize({ width: 393, height: h }); await p.waitForTimeout(80); tops.push(await p.evaluate(() => Math.round(document.querySelector('.sentence').getBoundingClientRect().top))); }
     ok(new Set(tops).size === 1, `Skriv: meningen hoppar inte när vyns höjd ändras (y ${tops.join(' / ')})`);
