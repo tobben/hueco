@@ -79,7 +79,7 @@ export function Week() {
   };
 
   return (
-    <Shell tall>
+    <Shell tall wide>
       <Link to="/statistik" className="wk-back" data-testid="week-back"><span aria-hidden="true">←</span> Statistik</Link>
       <h1 className="wk2-title">
         <span className="st-eyebrow">Så gick din vecka</span>

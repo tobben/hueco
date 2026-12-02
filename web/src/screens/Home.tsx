@@ -18,6 +18,7 @@ import './home.css';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import { noteStats } from '../lib/railStats';
 import { cacheSet, sessionCacheKey } from '../lib/queue';
 import { cefrLabel, estimateText, goalText } from '../lib/learning';
 import { shieldNotice, shieldsText } from '../lib/game';
@@ -131,7 +132,7 @@ export function Home() {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setError(false);
-    api.stats().then(setStats).catch(() => setError(true));
+    api.stats().then((r) => { setStats(r); noteStats(auth.user?.id, r); }).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
     api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); }).catch(() => undefined);
   }, [courseId, attempt]);
@@ -184,16 +185,18 @@ export function Home() {
 
   // Tills statistiken kommit vet vi inte om kontot är nytt: visa bara hälsningen, så att nya konton inte ser den fulla startsidan blinka förbi.
   if (!stats && !error) return (
-    <Shell>
+    <Shell wide className="home-page">
       <TopRow />
       <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       <p className="sr-only" role="status">Hämtar…</p>
       {/* Skelett med samma mått som huvudkortet, så att sidan inte hoppar när statistiken kommer (och bara hälsningen avslöjar inget om kontot, ADR 0019). */}
+      <div className="home-col home-a">
       <div className="card home-card skeleton-card" aria-hidden="true">
         <Skeleton w={64} h={12} />
         <div className="stats-row"><Skeleton w={56} h={34} r={10} /><Skeleton w={56} h={34} r={10} /></div>
         <Skeleton h={56} r={20} />
         <Skeleton w="70%" h={12} />
+      </div>
       </div>
     </Shell>
   );
@@ -223,7 +226,7 @@ export function Home() {
   const hiddenCols = cols.length - shownCols.length;
 
   return (
-    <Shell>
+    <Shell wide className="home-page">
       <TopRow streak={compact || (stats && !showStrip(stats)) ? stats?.streak : undefined} />
 
       <div>
@@ -234,6 +237,7 @@ export function Home() {
       <SyncBadge />
       {error && !stats && <LoadError message="Kunde inte hämta dagens runda. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
 
+      <div className="home-col home-a">
       <div className="card hero home-card">
         <div className="hero-top">
           <div className="hero-main">
@@ -293,6 +297,9 @@ export function Home() {
         </div>
       )}
 
+      </div>
+
+      <div className="home-col home-b">
       <EmailBanner />
       <StorageWarning />
       <InstallHint />
@@ -341,6 +348,7 @@ export function Home() {
             <Link to="/samlingar" className="more-link" data-testid="all-collections">Visa alla {cols.length} samlingar <Chevron /></Link>
           )}
         </div>
+      </div>
       </div>
     </Shell>
   );

@@ -8,8 +8,8 @@ import { Nav } from './Nav';
  */
 export function RouteFallback({ nav = true }: { nav?: boolean }) {
   return (
-    <div className="app" data-testid="route-fallback">
-      <main className="page tall" aria-busy="true">
+    <div className={nav ? 'app has-nav' : 'app'} data-testid="route-fallback">
+      <main className="page tall wide" aria-busy="true">
         <p className="sr-only" role="status">Laddar…</p>
         <div aria-hidden="true" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
           <Skeleton w="45%" h={30} r={10} />

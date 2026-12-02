@@ -301,7 +301,7 @@ function Ask({ task, onAnswer }: { task: Task; onAnswer: (a: string | null) => v
       </div>
       <div className="row conj-actions">
         <button type="button" className="btn-ghost" onClick={() => onAnswer(null)} data-testid="conj-show">Visa svaret</button>
-        <button ref={submitRef} type="button" className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit} data-testid="conj-submit">Svara</button>
+        <button ref={submitRef} type="button" className="btn-primary" data-kbd="Enter" style={{ flex: 1, width: 'auto' }} onClick={submit} data-testid="conj-submit">Svara</button>
       </div>
     </>
   );
@@ -357,7 +357,7 @@ function Feedback({ task, check, last, onNext }: { task: Task; check: FormCheck;
       </section>
       <div style={{ flex: 1 }} />
       <div className="sticky-next">
-        <button className="btn-primary" onClick={onNext} data-testid="conj-next">{last ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
+        <button className="btn-primary" data-kbd="Enter" onClick={onNext} data-testid="conj-next">{last ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
       </div>
     </>
   );

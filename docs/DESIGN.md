@@ -484,3 +484,44 @@ Skärmdumpar och frame-serier (scratchpad `…/design3b/`): `before/` och `after
 * `ProgressRing` fyller fortfarande med `stroke-dashoffset` (inte transform); en transformbaserad ring kräver ett nytt primitiv.
 * Home, Samlingar, Statistik och Vecka har inte fått `CountUp`; användningen är medvetet begränsad till rundan i det här varvet.
 * Mycket långa meningar i Diktamen/Översätt på 320 × 568 kan skrolla några pixlar.
+
+## Varv 4B: adaptiv layout för stora skärmar (F2)
+
+Appen är en PWA och används på surfplatta, i liggande läge på telefon och på dator. Tidigare blev det en utsträckt mobilsida (en 480 px-kolumn mitt på skärmen, rundan över hela bredden). Nu finns en adaptiv layout, **utan att den smala mobilupplevelsen (320 till 430 px, och upp till 599 px) ändras en pixel**. All ny CSS ligger i `src/wide.css` (laddas sist i `main.tsx`) bakom mediafrågor; det enda som finns utanför dem är tokens och regler som döljer det som bara hör hemma i sidolisten. Layouten är ren CSS (grid, flex, mediafrågor), inga JS-beräkningar.
+
+### Brytpunkter (`src/lib/layout.ts` och `wide.css`; `layout.test.ts` jämför dem)
+
+| Bredd | Vad som händer |
+|---|---|
+| under 600 px | Som förut: bottenmeny, en kolumn, bottenark. |
+| 600 px (surfplatta stående, liggande telefon) | Menyn blir en **sidolist** (kompakt, 92 px: ikon över text, streak och Inställningar nederst). Innehåll i en centrerad kolumn (läs 40 rem, översikter upp till 46 rem). Ark blir en centrerad modal. |
+| 900 px | **Tvåkolumnslayout**: Hem, Statistik (rutnät), Samlingar (kortrutnät), Vecka, Inställningar (alla avsnitt öppna, två kolumner). Kolumnen växer till 72 rem. |
+| 1200 px och minst 500 px hög | **Utfälld sidomeny** (15,5 rem): logga, flikar med ikon och text, och längst ner en sammanfattning (streak, nivå, framsteg) och Inställningar. |
+| höjd under 500 px (liggande telefon) | Kompakt sidolist utan logga, och rundan i två kolumner. |
+
+### Skalet
+- `Nav.tsx` är samma `<nav>` som bottenmenyn. Loggan, sammanfattningen och Inställningar finns alltid i DOM men är `display: none` under 600 px. `railOnly` (Inställningar) ger en meny som bara syns som sidolist. Sammanfattningen hämtas (`lib/railStats.ts`, 30 s cache, Hem lämnar sin färska statistik) bara när sidolisten visas, aldrig på telefon.
+- `.app.has-nav` är ett grid (sidolist + innehåll); sidolisten är `position: sticky` i full höjd. Safe areas: `--sal` ligger i sidolisten, `--sar` i innehållets högermarginal.
+- `Shell` tar `wide` (bredare kolumn) och `className`. `RouteFallback` har samma skal, så att menyn inte hoppar.
+
+### Skärmarna
+- **Hem**: hjälte (Idag, Dagens runda, nivå) och Välj själv till vänster; banners, inlärda ord, nivå och samlingar till höger. Två `display: contents`-omslag (`.home-a`, `.home-b`) gör att DOM-ordningen, och därmed den smala layouten, är oförändrad. Loggan och inställningsknappen i hemmets topp ersätts av sidolisten.
+- **Statistik**: rutnät; hjälten över hela bredden, nivå och poäng bredvid streak-kortet, diagram parvis, prestationer över hela bredden, svaga punkter och fel parvis.
+- **Samlingar**: `auto-fill`-rutnät av kort (minst 20 rem). **Vecka**: två kolumner. **Inställningar**: två kolumner (`useMedia(Q.wide)` visar alla avsnitt öppna och rubrikerna blir vanliga rubriker; det sparade öppet/stängt-valet rörs inte).
+- **Rundan**: en 40 rem-kolumn, centrerad lodrätt (frågekort och alternativ ligger tillsammans, inte alternativen längst ner), fluid typ med `clamp()` i rem (meningen 1,82 till 2,5 rem). "Fortsätt" är ingen kant-till-kant-list längre. **Liggande telefon**: frågan till vänster, svaret (alternativ, fält, knappar) till höger, så att Flerval, Skriv, Lyssna, Översätt, Diktamen och feedbacken ryms på 844 × 390 utan att klippas.
+- **Ark (`Sheet`)**: centrerad modal från 600 px (samma fokusfälla, Escape och inert som förut), bottenark under.
+
+### Mus och tangentbord
+- Allt som beror på muspekare ligger bakom `@media (hover: hover) and (pointer: fine)` (en regel per rad, så att `ios.test.ts` fortsätter vakta det): hover på knappar, kort, rader och menyn, tunna rullningslister, markeringsfärg, text markerbar på sidorna (inte i rundans tryckytor, som behåller `user-select: none`).
+- **Genvägar syns diskret på dator**: `data-kbd` på knapparna ger en liten tangent via `::after` (Enter på "Fortsätt" och "Svara", 0 på "Visa svaret", Mellanslag på "Lyssna"); siffrorna 1 till 4 på alternativen fanns redan; "Esc stänger" under ark. På touch finns inga av dem. Själva genvägarna är oförändrade (`e2e-keys`).
+- Tryckytor på touch är kvar på minst 44 px. Typ i rem (följer Dynamic Type och webbläsarzoom).
+
+### Test
+- `src/lib/layout.test.ts`: brytpunkterna i JS och CSS är lika, bara dokumenterade brytpunkter används, inget layoutpåverkande utanför mediafrågor, hover bara bakom fin pekare, typ i rem, sidolistens länkar minst 44 px.
+- `scripts/e2e-wide.cjs` (i `npm run e2e`): meny per bredd (320 till 1920), ingen sidscroll på nio skärmar × tio bredder, rundan utan scroll på dator, surfplatta och liggande telefon, Sheet som modal (fokusfälla, Escape, tryck utanför), genvägar fungerar och syns bara med mus, rutnät och kolumner, CLS 0 vid resize och rotation, kontrast i sidolisten.
+- Bildjämförelse: `design4b/shots4b.cjs` (Playwright, alla skärmar och lägen) och `diff4b.py` (egen pixeljämförelse, tolerans 0) mot bygget före: 390 × 844, mörkt och ljust, 22 skärmar per tema. Före och efter är identiska. Undantag, förklarade: Chromiums touchemulering rapporterar `hover: hover` en kort stund när ett ark öppnas (det syns som "Esc stänger" i en bild, och försvinner när ledtråden stängs av i testet; på riktig touch matchar den aldrig), och ibland slumpas alternativens ordning olika (data, inte CSS).
+
+### Kvar
+- Statistikens diagram skalar med kolumnbredden (SVG); text i dem blir stor på surfplatta stående. En egen diagramvariant för bred skärm vore nästa steg.
+- Inställningar är två kolumner, inte lista + detaljpanel; kolumnerna är ojämnt höga eftersom DOM-ordningen hålls.
+- Rundans bakgrund är oförändrad (ingen dekor på stora skärmar).

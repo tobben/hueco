@@ -137,7 +137,7 @@ export function ChoiceView({ card, combo, reveal = null, onAnswer, onSwitch }: {
           <Sentence card={card} minGap={120} focusTarget />
           <Translation card={card} />
           {hasAudio(card) && (
-            <button className="btn-chip listen-chip" aria-label="Spela upp meningen" onClick={() => void playCard(card)} aria-pressed={playing}>
+            <button className="btn-chip listen-chip" data-kbd="Mellanslag" aria-label="Spela upp meningen" onClick={() => void playCard(card)} aria-pressed={playing}>
               <Speaker />Lyssna
             </button>
           )}
@@ -148,7 +148,7 @@ export function ChoiceView({ card, combo, reveal = null, onAnswer, onSwitch }: {
       </div>
       <div className="row q-links">
         <button className="btn-text" onClick={onSwitch}>Skriv i stället</button>
-        <button className="btn-text" onClick={() => onAnswer(null, false)}>Visa svaret</button>
+        <button className="btn-text" data-kbd="0" onClick={() => onAnswer(null, false)}>Visa svaret</button>
       </div>
     </>
   );
@@ -192,7 +192,7 @@ export function TypeView({ card, combo, onAnswer }: { card: Card; combo: number;
       <KeyRow keys={ACCENT_KEYS} insert={insert} />
       <div className="row actions">
         <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa svaret</button>
-        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+        <button ref={submitRef} className="btn-primary" data-kbd="Enter" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
       </div>
     </>
   );
@@ -239,7 +239,7 @@ export function TranslateView({ card, combo, onAnswer }: { card: Card; combo: nu
       <KeyRow keys={SENTENCE_KEYS} insert={insert} />
       <div className="row actions">
         <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa svaret</button>
-        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+        <button ref={submitRef} className="btn-primary" data-kbd="Enter" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
       </div>
     </>
   );
@@ -302,7 +302,7 @@ export function ListenView({ card, combo, onAnswer }: { card: Card; combo: numbe
       <div style={{ flex: 1 }} />
       <div className="row actions">
         <button className="btn-ghost" onClick={() => setShown(true)} disabled={shown}>Visa texten</button>
-        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+        <button ref={submitRef} className="btn-primary" data-kbd="Enter" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
       </div>
     </>
   );
@@ -370,7 +370,7 @@ export function DictateView({ card, combo, onAnswer }: { card: Card; combo: numb
       <KeyRow keys={SENTENCE_KEYS} insert={insert} />
       <div className="row actions">
         <button className="btn-ghost" onClick={() => onAnswer(null, hint)}>Visa text</button>
-        <button ref={submitRef} className="btn-primary" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
+        <button ref={submitRef} className="btn-primary" data-kbd="Enter" style={{ flex: 1, width: 'auto' }} onClick={submit}>Svara</button>
       </div>
     </>
   );

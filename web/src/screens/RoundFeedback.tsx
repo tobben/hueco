@@ -306,7 +306,7 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
         <button type="button" className="btn-text" data-testid="more-open" aria-haspopup="dialog" aria-label="Mer: ord, förklaring, anteckning och fler val" onClick={() => setMore(true)}>Mer</button>
       </div>
       <div className="sticky-next">
-        <button className="btn-primary" data-testid="first-continue" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
+        <button className="btn-primary" data-testid="first-continue" data-kbd="Enter" onClick={onNext}>{n >= total ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
       </div>
 
       {more && (

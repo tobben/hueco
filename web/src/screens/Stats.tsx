@@ -63,7 +63,7 @@ export function Stats() {
   const goal = s ? goalRing(s.goal) : null;
 
   return (
-    <Shell tall>
+    <Shell tall wide>
       <h1 className="title">Statistik</h1>
       {error && !s && <LoadError message="Kunde inte hämta statistiken. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
       {!s && !error && (<><p className="sr-only" role="status" data-testid="stats-loading">Hämtar statistiken …</p><StatsSkeleton /></>)}

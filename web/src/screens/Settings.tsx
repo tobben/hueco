@@ -8,6 +8,8 @@ import { Back, Check, Info } from '../components/Icons';
 import { EmailBanner } from '../components/EmailBanner';
 import { HiddenList } from '../components/HiddenList';
 import { SettingsSection } from '../components/SettingsSection';
+import { Nav } from '../components/Nav';
+import { Q, useMedia } from '../lib/layout';
 import { NumberStepper } from '../components/NumberStepper';
 import { ActionRow, Group, GroupRow, Row, SwitchRow } from '../components/SettingsRows';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
@@ -166,6 +168,8 @@ export function Settings() {
 
   // --- avsnitt: öppet/stängt ---
   const location = useLocation();
+  /** Från 900 px visas alla avsnitt öppna i två kolumner (ingen hopfällning); det sparade öppet/stängt-valet rörs inte. */
+  const wide = useMedia(Q.wide);
   const [choices, setChoices] = useState(loadChoices);
   const [open, setOpen] = useState(() => initialOpen(choices, { hash: location.hash, emailUnverified: auth.me?.emailVerified === false }));
   function toggle(id: SectionId) {
@@ -197,8 +201,8 @@ export function Settings() {
   };
 
   return (
-    <div className="app">
-      <main className="page tall set-page">
+    <div className="app has-nav">
+      <main className="page tall wide set-page">
         <div className="row" style={{ gap: 8 }}>
           <Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link>
           <h1 className="title">Inställningar</h1>
@@ -206,7 +210,9 @@ export function Settings() {
 
         <EmailBanner />
 
-        <SettingsSection id="ovning" title="Övning" icon="sliders" summary={summaries.ovning} open={open.ovning} onToggle={() => toggle('ovning')}>
+        <div className="set-cols">
+        <div className="set-col">
+        <SettingsSection id="ovning" title="Övning" icon="sliders" summary={summaries.ovning} open={wide || open.ovning} fixed={wide} onToggle={() => toggle('ovning')}>
           {error && <div className="notice" role="alert">{error}</div>}
           {srv && (
             <>
@@ -262,7 +268,7 @@ export function Settings() {
           <ReminderSettings />
         </SettingsSection>
 
-        <SettingsSection id="utseende" title="Utseende och ljud" icon="palette" summary={summaries.utseende} open={open.utseende} onToggle={() => toggle('utseende')}>
+        <SettingsSection id="utseende" title="Utseende och ljud" icon="palette" summary={summaries.utseende} open={wide || open.utseende} fixed={wide} onToggle={() => toggle('utseende')}>
           <Group>
             <GroupRow label="Tema" labelId="theme-l">
               <div className="seg" role="group" aria-labelledby="theme-l">
@@ -282,7 +288,9 @@ export function Settings() {
           </Group>
         </SettingsSection>
 
-        <SettingsSection id="konto" title="Konto" icon="user" summary={summaries.konto} open={open.konto} onToggle={() => toggle('konto')}>
+        </div>
+        <div className="set-col">
+        <SettingsSection id="konto" title="Konto" icon="user" summary={summaries.konto} open={wide || open.konto} fixed={wide} onToggle={() => toggle('konto')}>
           <Group>
             <Row label="Inloggad som" stack>
               <div id="acc-email" className="sr-email">{auth.user?.email}</div>
@@ -328,7 +336,7 @@ export function Settings() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="data" title="Mina data" icon="download" summary={summaries.data} open={open.data} onToggle={() => toggle('data')}>
+        <SettingsSection id="data" title="Mina data" icon="download" summary={summaries.data} open={wide || open.data} fixed={wide} onToggle={() => toggle('data')}>
           <Group title="Dina uppgifter">
             <ActionRow icon="download" label="Hämta min data" onClick={exportData} />
           </Group>
@@ -354,7 +362,7 @@ export function Settings() {
           )}
         </SettingsSection>
 
-        <SettingsSection id="ovrigt" title="Övrigt" icon="dots" summary={summaries.ovrigt} open={open.ovrigt} onToggle={() => toggle('ovrigt')}>
+        <SettingsSection id="ovrigt" title="Övrigt" icon="dots" summary={summaries.ovrigt} open={wide || open.ovrigt} fixed={wide} onToggle={() => toggle('ovrigt')}>
           <Group title="Nivå" heading id="niva">
             {course && (
               <div className="sub-section sr-level" data-testid="level-section">
@@ -393,7 +401,10 @@ export function Settings() {
             </details>
           </Group>
         </SettingsSection>
+        </div>
+        </div>
       </main>
+      <Nav railOnly />
     </div>
   );
 }
