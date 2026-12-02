@@ -155,6 +155,20 @@ docker compose logs api | grep "Påminnelseutskicket"         # "är igång (en 
 * **Stänga av nödvändigt:** `PUSH_ENABLED=false` i `.env` och `docker compose up -d`.
 * Steg för steg och vad som är provat: `docs/DEPLOY.md` avsnitt 3.1.
 
+## 7c. Frivilliga donationer (Support)
+
+Av som standard. `SUPPORT_URL` (i compose `Support__Url`) och valfri `SUPPORT_LABEL` (`Support__Label`) i `.env`, sedan `docker compose up -d`. Töm för att stänga av. Bara https, högst 300 tecken; ogiltigt värde = API:t startar inte.
+
+```bash
+# på:   SUPPORT_URL=https://ko-fi.com/dittnamn        (eller https://www.buymeacoffee.com/dittnamn, eller en egen Swish-sida)
+# av:   SUPPORT_URL=
+curl -s https://din-domän/api/v1/about | grep -o '"supportUrl":[^,]*'     # kontroll: adressen eller null
+```
+
+* Klienten läser `supportUrl` ur `GET /about`; ingen ny klient behövs. Länken är en vanlig extern länk (ny flik), CSP är oförändrad.
+* Gäller bara webben: Apple kräver i regel köp i appen för native-appar, så länken ska inte med i en framtida App Store-version utan eget beslut.
+* Steg för steg: `docs/DEPLOY.md` avsnitt 3.2.
+
 ## 8. Felsökning
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true` i dev-compose; i `docker-compose.prod.yml` är det alltid på) eller den riktiga klientadressen når inte proxyn, så att alla ser ut att komma från proxyn.

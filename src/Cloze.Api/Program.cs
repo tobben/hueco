@@ -6,6 +6,7 @@ using Cloze.Api.Demo;
 using Cloze.Api.Email;
 using Cloze.Api.Explain;
 using Cloze.Api.Push;
+using Cloze.Api.Support;
 using Cloze.Api.Services;
 using Cloze.Data;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -63,6 +64,11 @@ if (SecretPolicy.CheckDatabasePassword(builder.Configuration.GetConnectionString
 var pushOptions = builder.Configuration.GetSection(PushOptions.Section).Get<PushOptions>() ?? new PushOptions();
 if (PushPolicy.Check(pushOptions, isDevelopment) is { } pushError)
     throw new InvalidOperationException(pushError);
+// Frivilliga donationer: tomt = av. En ogiltig adress (http, för lång, ingen webbadress) startar inte API:t.
+var supportOptions = builder.Configuration.GetSection(SupportOptions.Section).Get<SupportOptions>() ?? new SupportOptions();
+if (SupportPolicy.Check(supportOptions) is { } supportError)
+    throw new InvalidOperationException(supportError);
+builder.Services.Configure<SupportOptions>(builder.Configuration.GetSection(SupportOptions.Section));
 
 // ---- tjänster ----
 builder.Services.AddHttpContextAccessor();

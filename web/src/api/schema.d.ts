@@ -2886,6 +2886,8 @@ export interface components {
     schemas: {
         AboutDto: {
             sources: components["schemas"]["AboutSource"][];
+            supportLabel: string | null;
+            supportUrl: string | null;
             version: components["schemas"]["AboutVersion"];
         };
         AboutSource: {
@@ -3305,6 +3307,8 @@ export interface components {
             /** Format: int32 */
             activeCourseId: number | null;
             courses: components["schemas"]["CourseInfoDto"][];
+            /** Format: date-time */
+            createdAt: string | null;
             displayName: string;
             email: string;
             emailVerified: boolean;

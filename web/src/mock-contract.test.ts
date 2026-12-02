@@ -300,7 +300,16 @@ describe('mock-servern följer docs/openapi.json', () => {
     const small = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type', { token, expect: 200 })).body as { cards: { isNew: boolean }[] };
     expect(small.cards).toHaveLength(7);
     expect(small.cards.every((c) => c.isNew)).toBe(true);
-    await call('GET', '/api/v1/about', '/api/v1/about', { token, expect: 200 });
+    // Frivilliga donationer: av som standard (supportUrl null), på när adressen sätts, och bara https.
+    const aboutOff = (await call('GET', '/api/v1/about', '/api/v1/about', { token, expect: 200 })).body as { supportUrl: string | null; supportLabel: string | null };
+    expect(aboutOff).toMatchObject({ supportUrl: null, supportLabel: null });
+    const setSupport = (b: object) => fetch(`${BASE}/__mock/support`, { method: 'POST', body: JSON.stringify(b) });
+    expect((await setSupport({ url: 'http://ko-fi.com/hueco' })).status).toBe(400);
+    expect((await setSupport({ url: 'https://ko-fi.com/hueco' })).status).toBe(200);
+    expect((await call('GET', '/api/v1/about', '/api/v1/about', { expect: 200 })).body).toMatchObject({ supportUrl: 'https://ko-fi.com/hueco', supportLabel: 'Stötta Hueco' });
+    await setSupport({ url: '' });
+    expect(((await call('GET', '/api/v1/about', '/api/v1/about', { expect: 200 })).body as { supportUrl: null }).supportUrl).toBeNull();
+    expect(((await call('GET', '/api/v1/me', '/api/v1/me', { token, expect: 200 })).body as { createdAt: string }).createdAt).toMatch(/^\d{4}-\d\d-\d\dT/);
 
     // --- placeringstest och startrang (docs/API.md) ---
     await call('GET', '/api/v1/placement', '/api/v1/placement?course=999', { token, expect: 404 });

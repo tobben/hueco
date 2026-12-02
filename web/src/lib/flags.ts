@@ -8,9 +8,10 @@ import { kv } from '../platform';
  * `push` (dagliga påminnelser, ADR 0013) är PÅ som standard: valet visas bara när servern själv rapporterar `pushAvailable=true`
  * (`Push__Enabled` med VAPID-nycklar), annars är det dolt. `VITE_FEATURE_PUSH=false` eller `hueco.flag.push = 0` stänger av det helt.
  */
-export type FlagName = 'push';
+export type FlagName = 'push' | 'supportNudge';
 
-const DEFAULTS: Record<FlagName, boolean> = { push: true };
+/** `supportNudge`: den diskreta donationsraden på Hem (S2). På som standard, men visas bara när servern har `Support__Url` och villkoren i lib/support.ts är uppfyllda. */
+const DEFAULTS: Record<FlagName, boolean> = { push: true, supportNudge: true };
 
 export function resolveFlag(override: string | null, buildValue: string | undefined, fallback = false): boolean {
   if (override === '1') return true;

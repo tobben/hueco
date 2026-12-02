@@ -604,3 +604,30 @@ Skärmdumpar och kontaktblad: `…/scratchpad/design4c/before/` och `after/` (`<
 * Statistik är fortfarande 3,9 skärmhöjder (nio kort); hjältekortet är ~470 px. Äldre regler i `styles.css` (`.verify`, `.tile`) kan rensas.
 * Mycket långa meningar i Översätt/Diktamen kan fortfarande scrolla några px. Brytarnas fjäder, glansen på prestationer och `text-wrap: pretty` är provade bara i Chromium (ingen riktig iPhone).
 * Avstånd utanför 4-skalan (6/10/18 px) i äldre kort och knappar, och radier 5/7/8/12 px, är inte rättade (liten visuell vinst, större regressionsrisk).
+
+## Stötta Hueco (S2)
+
+Frivilliga donationer som en vanlig extern länk (Ko-fi, Buy Me a Coffee, Swish-sida). Allt är **dolt när servern inte har `Support__Url`** (`GET /about` ger `supportUrl: null`); adressen sätts utan att klienten byggs om (`docs/DEPLOY.md` avsnitt 3.2). Ingen spårning, ingen räknare, ingen blockerande dialog, ingen inbäddning eller tredjepartskod (CSP oförändrad). Gäller bara webben: ingen donationslänk i en framtida App Store-version utan eget beslut.
+
+**Komponenter** (`web/src/components/SupportCard.tsx`, stil i `support.css`, logik och hook i `web/src/lib/support.ts`):
+
+| Export | Användning |
+|---|---|
+| `SupportCard` | Kort med ikon, rubrik, kort ärlig text, knapp och en bitext ("Allt i appen fungerar lika bra utan"). **Props:** `support?: { url, label } \| null` (utelämnad = kortet hämtar `/about` själv och visas inte alls när adressen saknas), `headingLevel?: 2 \| 3` (standard 2), `tone?: 'default' \| 'flat'`, `className?`, `testId?`. |
+| `SupportAnchor` | Själva länken: `variant` `button` (ramad, 52 px), `row` (listrad `.sr.sr-btn`, kräver `settings.css`), `text` (understruken textlänk, 44 px). Props `url`, `label`, `hint?`, `testId?`. `target="_blank" rel="noopener noreferrer"`, `aria-label="<text>, öppnas i ny flik"`, ikon för extern länk. |
+| `SupportSettingsRow` | Raden i Inställningar, Övrigt, Om. |
+| `SupportNudge` | Den diskreta, avfärdbara raden på Hem (se villkor nedan). |
+| `useSupport()` | `undefined` (hämtas) / `null` (av) / `{ url, label }`. Delar ett enda `/about`-anrop per sidladdning. |
+
+**För landningssidans sidfot (L1):** importera och placera kortet eller textlänken där du vill ha den; båda renderar `null` när funktionen är av, så inget villkor behövs.
+
+```tsx
+import { SupportCard, SupportAnchor } from '../components/SupportCard';
+import { useSupport } from '../lib/support';
+<SupportCard tone="flat" headingLevel={3} />                         // kort (hämtar adressen själv, anonymt /about)
+const s = useSupport();  {s && <SupportAnchor {...s} variant="text" />}   // eller bara en textlänk
+```
+
+**Hem-raden** (`shouldShowSupportNudge`, testad i `lib/support.test.ts`): adressen finns, raden är inte avfärdad på enheten (`kv` `hueco.support.dismissed`), första rundan är gjord (aldrig i förstagångsläget), kontot är minst 14 dagar gammalt (`createdAt` i `GET /me`) och minst 10 av de senaste 30 dagarna har svar. Funktionsflagga `supportNudge` (på som standard; `hueco.flag.supportNudge=0` stänger av). Raden ligger **sist** på Hem så att den inte kan flytta något (CLS 0, uppmätt), har egen stängknapp (44 px, fokus flyttas till rubriken) och avfärdandet är permanent per enhet.
+
+**Mått** (`scripts/e2e-support.cjs`, 390 × 844, mocken): Inställningar i standardläge 2,26 skärmhöjder, oförändrat (raden ligger i hopfällda Övrigt; öppet +63 px, radens höjd 64 px). Hem 1,87 till 1,99 skärmhöjder med raden (75 px), CLS 0. Kontrast i båda teman ≥ 5,5:1 (bitexten 6,0 till 6,2). Tryckytor: knapp 52 px, rad 64 till 75 px, stängknapp 44 × 44. Ingen sidscroll på 320 px.

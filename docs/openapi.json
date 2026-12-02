@@ -10,6 +10,14 @@
             },
             "type": "array"
           },
+          "supportLabel": {
+            "nullable": true,
+            "type": "string"
+          },
+          "supportUrl": {
+            "nullable": true,
+            "type": "string"
+          },
           "version": {
             "$ref": "#/components/schemas/AboutVersion"
           }
@@ -1222,6 +1230,11 @@
               "$ref": "#/components/schemas/CourseInfoDto"
             },
             "type": "array"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
           },
           "displayName": {
             "type": "string"

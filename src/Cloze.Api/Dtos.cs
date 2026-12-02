@@ -274,7 +274,8 @@ public record AboutSource(string Name, string Url, string License, string Licens
 /// <summary>Vilken version som körs. <c>BuildTimeUtc</c> är ISO 8601 i UTC (eller null om den saknas), <c>Environment</c> är miljönamnet (Development, Production). Ingenting annat: inga sökvägar, inga nycklar.</summary>
 public record AboutVersion(string? BuildTimeUtc, string Environment);
 
-public record AboutDto(IReadOnlyList<AboutSource> Sources, AboutVersion Version);
+/// <summary><c>SupportUrl</c>: https-adress till en frivillig donationssida, eller null när funktionen är av (då visas ingenting). <c>SupportLabel</c>: knappens text (null när av).</summary>
+public record AboutDto(IReadOnlyList<AboutSource> Sources, AboutVersion Version, string? SupportUrl = null, string? SupportLabel = null);
 
 public record ErrorDto(string Error, string? Code = null);
 
@@ -304,7 +305,8 @@ public record MeDto(
     string Role,
     IReadOnlyList<CourseInfoDto> Courses,
     int? ActiveCourseId,
-    bool EmailVerified);
+    bool EmailVerified,
+    DateTime? CreatedAt = null);
 
 public record UpdateMeRequest(string? DisplayName);
 public record DeleteMeRequest(string? Password);

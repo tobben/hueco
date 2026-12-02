@@ -46,7 +46,8 @@ export type User = Schemas['UserDto'];
 export type AuthResponse = Schemas['AuthResponse'];
 export type Course = Schemas['CourseInfoDto'];
 /** Kontoprofilen. `activeCourseId` är null om användaren inte har någon kurs. */
-export type Me = Schemas['MeDto'];
+/** `createdAt` är valfritt på klienten: en äldre server (eller en sparad profil) saknar det, och då visas inget som kräver kontots ålder. */
+export type Me = Omit<Schemas['MeDto'], 'createdAt'> & { createdAt?: string | null };
 
 export type PlacementStart = Schemas['PlacementStartDto'];
 export type PlacementItem = Schemas['PlacementItemDto'];
