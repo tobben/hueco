@@ -121,6 +121,69 @@
         },
         "type": "object"
       },
+      "AdminFeedbackDto": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "$ref": "#/components/schemas/FeedbackContextDto"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "from": {
+            "nullable": true,
+            "type": "string"
+          },
+          "handled": {
+            "type": "boolean"
+          },
+          "handledAt": {
+            "format": "date-time",
+            "nullable": true,
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AdminFeedbackPageDto": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AdminFeedbackDto"
+            },
+            "type": "array"
+          },
+          "page": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pageSize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "total": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "unhandled": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AdminReportDto": {
         "additionalProperties": false,
         "properties": {
@@ -834,6 +897,12 @@
             "format": "date-time",
             "type": "string"
           },
+          "feedback": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFeedbackDto"
+            },
+            "type": "array"
+          },
           "hiddenClozeIds": {
             "items": {
               "format": "int64",
@@ -882,6 +951,29 @@
               "$ref": "#/components/schemas/ExportWordDto"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ExportFeedbackDto": {
+        "additionalProperties": false,
+        "properties": {
+          "context": {
+            "nullable": true,
+            "type": "string"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "handled": {
+            "type": "boolean"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1007,6 +1099,64 @@
             "format": "int64",
             "nullable": true,
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "FeedbackContextDto": {
+        "additionalProperties": false,
+        "properties": {
+          "build": {
+            "nullable": true,
+            "type": "string"
+          },
+          "clozeId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "device": {
+            "nullable": true,
+            "type": "string"
+          },
+          "route": {
+            "nullable": true,
+            "type": "string"
+          },
+          "word": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FeedbackRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "build": {
+            "nullable": true,
+            "type": "string"
+          },
+          "clozeId": {
+            "format": "int64",
+            "nullable": true,
+            "type": "integer"
+          },
+          "kind": {
+            "nullable": true,
+            "type": "string"
+          },
+          "message": {
+            "nullable": true,
+            "type": "string"
+          },
+          "route": {
+            "nullable": true,
+            "type": "string"
+          },
+          "word": {
+            "nullable": true,
+            "type": "string"
           }
         },
         "type": "object"
@@ -2420,6 +2570,106 @@
         ]
       }
     },
+    "/api/v1/admin/feedback": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "handled",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminFeedbackPageDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/feedback/{id}/handled": {
+      "post": {
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "403": {
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
     "/api/v1/admin/reports": {
       "get": {
         "parameters": [
@@ -3360,6 +3610,48 @@
         },
         "tags": [
           "Förklaringar"
+        ]
+      }
+    },
+    "/api/v1/feedback": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "tags": [
+          "Feedback"
         ]
       }
     },

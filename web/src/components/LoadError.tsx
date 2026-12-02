@@ -1,4 +1,5 @@
 import { ApiError } from '../api';
+import { FeedbackLink } from './FeedbackSheet';
 import { IllusGapEmpty, IllusLost, IllusOffline } from './Illustrations';
 
 export type LoadErrorTone = 'offline' | 'busy' | 'error';
@@ -29,6 +30,7 @@ export function LoadError({ message, onRetry, tone }: { message: string; onRetry
       {tone && <span className="le-art" aria-hidden="true">{tone === 'offline' ? <IllusOffline /> : tone === 'busy' ? <IllusGapEmpty /> : <IllusLost />}</span>}
       <div className="le-text">{message}</div>
       <button className="btn-ghost" style={{ minHeight: 44, marginTop: 10, color: 'var(--text)' }} onClick={onRetry}>Försök igen</button>
+      {tone !== 'offline' && <div className="le-feedback"><FeedbackLink testId="load-error-feedback" target={{ kind: 'bug', title: 'Berätta vad som hände' }}>Berätta vad som hände</FeedbackLink></div>}
     </div>
   );
 }

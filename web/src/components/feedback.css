@@ -1,0 +1,24 @@
+/* Ge feedback: ett bottenark med fyra sorter, ett textfält och en skicka-knapp. Bara tokens, tryckytor >= 44 px, fält på 16 px (ingen zoom i iOS),
+   ingen hover utan (hover: hover), ingen egen animation (inget att reducera). */
+.fb-form { display: flex; flex-direction: column; gap: var(--sp-3); }
+.fb-kinds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.fb-kind { min-height: 48px; padding: 0 var(--sp-3); text-align: center; line-height: 1.2; }
+.fb-form .field textarea { width: 100%; border-radius: 12px; border: 1px solid var(--ctl-border); background: var(--surface); padding: 10px 14px; font-size: max(16px, 0.9412rem); line-height: 1.4; resize: vertical; min-height: 7.5em; font-family: inherit; color: var(--text); }
+.fb-form .field label { font-size: var(--fs-label); }
+.fb-count { font-size: 0.7647rem; }
+.fb-privacy, .fb-about { margin: 0; font-size: 0.7647rem; line-height: 1.45; }
+.fb-thanks { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); text-align: center; padding: var(--sp-3) 0 var(--sp-2); }
+.fb-thanks p { margin: 0; line-height: 1.45; }
+.fb-thanks .btn-primary { width: 100%; }
+.fb-thanks-ico { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--good-bg); color: var(--good); border: 1px solid var(--good-border); }
+.fb-link-row { display: flex; justify-content: center; }
+.le-feedback { margin-top: var(--sp-1); }
+
+/* Administratörens lista */
+.fb-admin-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
+.fb-admin-meta { display: flex; flex-wrap: wrap; gap: 6px 8px; font-size: 0.7647rem; }
+.fb-admin-tabs { display: flex; gap: var(--sp-2); }
+.fb-admin-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--muted); text-decoration: none; font-weight: 550; font-size: var(--fs-label); }
+.fb-admin-tabs a[aria-current='page'] { color: var(--text); border-color: var(--accent-ink); background: var(--accent-soft); }
+.fb-admin-filter { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.fb-admin-filter button { min-height: 48px; min-width: 48px; padding: 0 var(--sp-3); }

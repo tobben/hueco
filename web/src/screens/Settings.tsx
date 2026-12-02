@@ -13,6 +13,7 @@ import { Q, useMedia } from '../lib/layout';
 import { NumberStepper } from '../components/NumberStepper';
 import { ActionRow, Group, GroupRow, Row, SwitchRow } from '../components/SettingsRows';
 import { SupportSettingsRow } from '../components/SupportCard';
+import { openFeedback } from '../lib/feedback';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
 import { keptNotice, leaveAccount } from '../lib/leaveAccount';
@@ -392,6 +393,8 @@ export function Settings() {
 
           <Group title="Om">
             {auth.me?.role === 'admin' && <ActionRow icon="flag" label="Administrera rapporter" to="/admin/rapporter" testId="admin-link" />}
+            {auth.me?.role === 'admin' && <ActionRow icon="chat" label="Läs feedback" to="/admin/feedback" testId="admin-feedback-link" />}
+            <ActionRow icon="chat" label="Ge feedback" onClick={() => openFeedback()} testId="settings-feedback" />
             <ActionRow icon="info" label="Om Hueco och källor" to="/om" id="om" />
             <SupportSettingsRow />
             <details className="adv">

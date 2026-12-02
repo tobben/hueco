@@ -4,6 +4,7 @@ import { Confetti, CountUp, Sheet } from '../ui';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { SentenceWords } from '../components/SentenceWords';
 import { WordSheet } from '../components/WordSheet';
+import { openFeedback } from '../lib/feedback';
 import { AlternativeReport, ExplainPanel, MoreMenu, NoteEditor, useExplainStatus } from '../components/CardTools';
 import { loadLookupMode, saveLookupMode } from '../lib/lookup';
 import { frequencyLabel, intervalText, pointsText, posLabel, ratingLabel } from '../lib/format';
@@ -390,7 +391,8 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
               )}
 
               <Group title="Den här meningen">
-                <MoreMenu flat clozeId={card.clozeId} onDone={(m) => { setMore(false); onSkipped(m); }} />
+                <MoreMenu flat clozeId={card.clozeId} onDone={(m) => { setMore(false); onSkipped(m); }}
+                  onFeedback={() => { setMore(false); openFeedback({ kind: 'content', clozeId: card.clozeId, word: card.lemma, title: 'Fel i meningen?' }); }} />
               </Group>
 
               <div className="credit mer-credit">

@@ -71,7 +71,7 @@ Samma regler gäller `displayName` vid registrering. Namnet läggs aldrig i mejl
 ### GET /api/v1/me/export
 Högst en per minut och användare: `429` med `Retry-After` därefter.
 → `200` en JSON-fil med **allt** som hör till användaren: profil, inställningar, kort, alla repetitioner, anteckningar (`notes`), dolda meningar
-(`hiddenClozeIds`), rapporter (`reports`), placeringsresultat (`placementResults`) användning av kostnadsbärande funktioner (`llmUsage`) och sparade ord (`words`, se Mina ord nedan).
+(`hiddenClozeIds`), rapporter (`reports`), feedback (`feedback`), placeringsresultat (`placementResults`) användning av kostnadsbärande funktioner (`llmUsage`) och sparade ord (`words`, se Mina ord nedan).
 
 ### GET /api/v1/me/export/anki
 Dina kort som en textfil för Ankis import (E2-12). Kräver token. Delar exportgränsen med `GET /me/export` (en per minut och användare, `429` med `Retry-After`) och
@@ -696,6 +696,26 @@ Roll sätts vid registrering via `Auth:AdminEmails`. Rollen ligger i access-toke
   I `GET /api/v1/admin/reports` har varje post också `suggestions` (`{ answer, reports }`, de användare föreslagit) och `alternatives` (redan godtagna); `comments` innehåller inte förslagen.
 * `PUT /api/v1/admin/clozes/{clozeId}/disabled` `{ "disabled": true }` → `204`. En avstängd mening visas för **ingen** användare. Avstängning markerar också
   rapporterna som hanterade. `404` om meningen saknas.
+
+## Ge feedback
+
+En rad från användaren till administratören ("något känns fel", "inget finns", "fel ord"). Hör till användaren: raderas med kontot (kaskad) och ingår i `GET /me/export`
+(`feedback`: `kind`, `message`, `context`, `createdAt`, `handled`). Inget skickas till någon tredje part.
+
+### POST /api/v1/feedback  (kräver token, inte demokontot)
+`{ "kind": "bug|idea|content|praise", "message": "…", "route": "/runda/type", "build": "20261202.1415", "clozeId": 12, "word": "comer" }` → `204`.
+
+* `message` trimmas, 1–2000 tecken. `400` med `code`: `invalid_kind`, `empty`, `too_long`, `invalid_text` (kontrolltecken inklusive NUL; `InvalidTextMiddleware` fångar det som ändå når databasen) och `no_html` (något som liknar en HTML-tagg, `<` följt av bokstav, `/`, `!` eller `?`).
+* Sammanhanget byggs av servern: `route` är bara sökvägen (söksträng och fragment tas bort, annat än `/[A-Za-z0-9/_-.:]` släpps), `build` måste vara `[A-Za-z0-9._-]{1,40}`, `clozeId` måste finnas, `word` högst 60 tecken. Ogiltiga delar utelämnas, de ger inte `400`.
+  Enheten (`device`, till exempel `iOS Safari`) läses ur `User-Agent` som bara operativsystem och webbläsare, utan versioner. Ingen IP-adress och inget fingeravtryck lagras.
+* Hastighetsgräns: 10 per timme och användare (`Security:FeedbackRateLimitPerHour`), `429 { "code": "rate_limited" }` med `Retry-After`. Klienten köar inte: den visar att det kräver nät och behåller texten.
+
+### GET /api/v1/admin/feedback?kind=&handled=false&page=1&pageSize=20  (admin)
+→ `{ items: [{ id, createdAt, kind, message, context: { route, build, device, clozeId, word }, from, handled, handledAt }], total, page, pageSize, unhandled }`, nyast först.
+`handled=false` (standard) är "nya". `from` är avsändarens visningsnamn, aldrig e-postadressen. `pageSize` högst 50. `400` för okänd `kind`.
+
+### POST /api/v1/admin/feedback/{id}/handled  (admin)
+→ `204` (idempotent), `404` om den inte finns. Användare har ingen väg att läsa andras feedback; deras egen finns bara i exporten.
 
 ## Förklaringar (AI)
 

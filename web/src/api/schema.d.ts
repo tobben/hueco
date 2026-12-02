@@ -210,6 +210,113 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    kind?: string;
+                    handled?: boolean;
+                    page?: number;
+                    pageSize?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminFeedbackPageDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/feedback/{id}/handled": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -1367,6 +1474,61 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["FeedbackRequest"];
+                };
+            };
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2923,6 +3085,30 @@ export interface components {
         AddAlternativeRequest: {
             answer: string | null;
         };
+        AdminFeedbackDto: {
+            context: components["schemas"]["FeedbackContextDto"];
+            /** Format: date-time */
+            createdAt: string;
+            from: string | null;
+            handled: boolean;
+            /** Format: date-time */
+            handledAt: string | null;
+            /** Format: int64 */
+            id: number;
+            kind: string;
+            message: string;
+        };
+        AdminFeedbackPageDto: {
+            items: components["schemas"]["AdminFeedbackDto"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /** Format: int32 */
+            total: number;
+            /** Format: int32 */
+            unhandled: number;
+        };
         AdminReportDto: {
             alternatives: string[];
             answer: string;
@@ -3171,6 +3357,7 @@ export interface components {
             cards: components["schemas"]["ExportCardDto"][];
             /** Format: date-time */
             exportedAt: string;
+            feedback: components["schemas"]["ExportFeedbackDto"][];
             hiddenClozeIds: number[];
             llmUsage: components["schemas"]["ExportUsageDto"][];
             notes: components["schemas"]["ExportNoteDto"][];
@@ -3180,6 +3367,14 @@ export interface components {
             reviews: components["schemas"]["ExportReviewDto"][];
             settings: components["schemas"]["SettingsDto"];
             words: components["schemas"]["ExportWordDto"][];
+        };
+        ExportFeedbackDto: {
+            context: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            handled: boolean;
+            kind: string;
+            message: string;
         };
         ExportNoteDto: {
             /** Format: int64 */
@@ -3230,6 +3425,23 @@ export interface components {
             savedAt: string;
             /** Format: int64 */
             sourceClozeId: number | null;
+        };
+        FeedbackContextDto: {
+            build: string | null;
+            /** Format: int64 */
+            clozeId: number | null;
+            device: string | null;
+            route: string | null;
+            word: string | null;
+        };
+        FeedbackRequest: {
+            build: string | null;
+            /** Format: int64 */
+            clozeId: number | null;
+            kind: string | null;
+            message: string | null;
+            route: string | null;
+            word: string | null;
         };
         ForgotPasswordRequest: {
             email: string | null;

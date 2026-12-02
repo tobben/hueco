@@ -30,6 +30,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
     public DbSet<CardNote> CardNotes => Set<CardNote>();
     public DbSet<HiddenCloze> HiddenClozes => Set<HiddenCloze>();
     public DbSet<SentenceReport> SentenceReports => Set<SentenceReport>();
+    public DbSet<Feedback> Feedbacks => Set<Feedback>();
     public DbSet<Explanation> Explanations => Set<Explanation>();
     public DbSet<LlmUsage> LlmUsages => Set<LlmUsage>();
     public DbSet<AppSettings> Settings => Set<AppSettings>();
@@ -225,6 +226,16 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.Property(x => x.Comment).HasMaxLength(300);
             // En rapport per användare, lucka och svar (skydd mot att fylla adminlistan med samma önskemål).
             e.HasIndex(x => new { x.UserId, x.ClozeId, x.Comment }).IsUnique().HasFilter("\"Reason\" = 'alternative-answer'");
+        });
+
+        b.Entity<Feedback>(e =>
+        {
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.Handled, x.CreatedAt });
+            e.HasIndex(x => new { x.UserId, x.CreatedAt });
+            e.Property(x => x.Kind).HasMaxLength(10);
+            e.Property(x => x.Message).HasMaxLength(Feedback.MaxMessageLength);
+            e.Property(x => x.Context).HasMaxLength(1000);
         });
 
         b.Entity<Explanation>(e =>
