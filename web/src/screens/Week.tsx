@@ -6,16 +6,19 @@ import { LoadError } from '../components/LoadError';
 import { Medal } from '../components/Icons';
 import { WeekDots } from '../components/WeekDots';
 import { HowWeCountBody } from '../components/HowWeCount';
+import { Badge, Button, Icon, Skeleton } from '../ui';
 import { nearlyText } from '../lib/accuracy';
 import { getActiveCollection, roundQuery, setActiveCollection } from '../lib/activeCollection';
 import { useAuth } from '../lib/auth';
 import { thousands } from '../lib/format';
 import { useSettings } from '../lib/settings';
+import { firstName, weekHeadline } from '../lib/statsView';
 import type { WeekReport } from '../lib/types';
 import {
   OFFSETS, accuracyDelta, achievementsCount, answersDelta, coverageText, daysOfGoal, decimal, emptyText, goalText, newWordsText, reportDays, shortDate,
   streakText, suggestionAction, suggestionMode, weakErrorText, weakGrammarText, weekRange, type Delta, type WeekOffset
 } from '../lib/week';
+import './week.css';
 
 const parseOffset = (v: string | null): WeekOffset => (v === '-1' ? -1 : v === '-2' ? -2 : 0);
 
@@ -28,9 +31,20 @@ function DeltaLine({ d, testid }: { d: Delta; testid: string }) {
   );
 }
 
+/** Laddning med samma proportioner som rapporten, så att sidan inte hoppar. */
+function WeekSkeleton() {
+  return (
+    <div className="wk2-skel" aria-hidden="true">
+      <div className="card wk2-hero"><Skeleton w={120} h={12} /><Skeleton w={150} h={34} r={10} /><Skeleton h={44} r={12} /></div>
+      <div className="card"><Skeleton w="50%" h={14} /><Skeleton h={54} r={12} /><Skeleton h={54} r={12} /></div>
+      <div className="card"><Skeleton w="40%" h={14} /><Skeleton h={34} r={12} /></div>
+    </div>
+  );
+}
+
 /**
- * Så gick din vecka (E15-07, ADR 0018): en vänlig sammanfattning av veckan (måndag–söndag i din tidszon) med jämförelse mot veckan före,
- * nya ord, täckning, streak, prestationer, svagaste punkter just nu och ett litet förslag. Siffrorna kommer från `GET /stats/week`; texterna byggs i `lib/week.ts`.
+ * Så gick din vecka (E15-07, ADR 0018; varv 2B: en delbar veckorapport): en stor rubrik som säger hur veckan gick ("Fin vecka, Tobias"), dagarna som prickar,
+ * jämförelser med ord, nya ord som brickor och förslaget som ett handlingskort. Siffrorna kommer från `GET /stats/week`; texterna byggs i `lib/week.ts`.
  * Riktning bärs av ord, aldrig bara av färg eller pil. Inga hover-lägen, tryckytor minst 44 px, ryms på 320 px.
  */
 export function Week() {
@@ -41,7 +55,9 @@ export function Week() {
   const [attempt, setAttempt] = useState(0);
   const nav = useNavigate();
   const { mode } = useSettings();
-  const courseId = useAuth().me?.activeCourseId;
+  const auth = useAuth();
+  const courseId = auth.me?.activeCourseId;
+  const name = firstName(auth.me?.displayName ?? auth.user?.displayName);
   const meta = OFFSETS.find((o) => o.offset === offset)!;
 
   useEffect(() => {
@@ -65,7 +81,10 @@ export function Week() {
   return (
     <Shell tall>
       <Link to="/statistik" className="wk-back" data-testid="week-back"><span aria-hidden="true">←</span> Statistik</Link>
-      <h1 className="title">Så gick din vecka</h1>
+      <h1 className="wk2-title">
+        <span className="st-eyebrow">Så gick din vecka</span>
+        {report && <span className="wk2-headline serif" data-testid="week-headline">{weekHeadline(report, name)}</span>}
+      </h1>
 
       <div className="seg" role="group" aria-label="Välj vecka" data-testid="week-offsets">
         {OFFSETS.map((o) => (
@@ -74,34 +93,43 @@ export function Week() {
       </div>
 
       {error && <LoadError message="Kunde inte hämta veckan. Det kräver nät. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
-      {!error && !report && <p className="muted" role="status" data-testid="week-loading">Hämtar veckan …</p>}
+      {!error && !report && (<><p className="sr-only" role="status" data-testid="week-loading">Hämtar veckan …</p><WeekSkeleton /></>)}
 
       {report && (
-        <>
+        <div className="wk2-page">
           <p className="muted wk-range" data-testid="week-range">
             {meta.long} · {weekRange(report.weekStart, report.weekEnd)}{report.inProgress ? ' (pågår)' : ''}
           </p>
 
           {!report.hasData ? (
-            <section className="card wk-card" data-testid="week-empty" aria-labelledby="wk-empty-h">
-              <h2 className="sec-title" id="wk-empty-h">{report.inProgress ? 'Ingen övning än' : 'Ingen övning den veckan'}</h2>
-              <p role="status" style={{ margin: 0, lineHeight: 1.5 }}>{emptyText(report.inProgress)}</p>
-              {report.newWords > 0 && <p className="muted" style={{ margin: 0 }}>Du markerade ändå {newWordsText(report.newWords, report.inProgress)} som kända.</p>}
+            <section className="card empty wk2-empty" data-testid="week-empty" aria-labelledby="wk-empty-h">
+              <div className="empty-ico" aria-hidden="true"><Icon name="calendar" width={30} height={30} /></div>
+              <h2 className="empty-title" id="wk-empty-h">{report.inProgress ? 'Ingen övning än' : 'Ingen övning den veckan'}</h2>
+              <p role="status" className="muted empty-text">{emptyText(report.inProgress)}</p>
+              {report.newWords > 0 && <p className="muted empty-text">Du markerade ändå {newWordsText(report.newWords, report.inProgress)} som kända.</p>}
             </section>
           ) : (
             <>
-              <section className="card wk-card" data-testid="week-days" aria-labelledby="wk-days-h">
-                <h2 className="sec-title" id="wk-days-h">Dagar du övat</h2>
-                <div className="wk-days-row">
-                  <b className="wk-big" data-testid="week-played">{daysOfGoal(report.playedDays, report.goalDays)}</b>
+              <section className="card hero wk2-hero" data-testid="week-days" aria-labelledby="wk-days-h">
+                <h2 className="st-eyebrow" id="wk-days-h">Dagar du övat</h2>
+                <div className="wk2-days-row">
+                  <b className="wk2-big" data-testid="week-played">{daysOfGoal(report.playedDays, report.goalDays)}</b>
+                  {report.newRecord && <Badge tone="accent" icon={<Icon name="flame-fill" width={14} height={14} />} data-testid="week-record">Nytt rekord den här veckan</Badge>}
                 </div>
                 <WeekDots days={reportDays([...report.days], report.inProgress)} labels />
                 <p className="muted wk-note" data-testid="week-goal">{goalText(report)}</p>
+                <div className="wk2-streak">
+                  <Icon name="flame-fill" width={18} height={18} />
+                  <div>
+                    <p data-testid="week-streak"><b>{streakText(report.streakEnd, report.inProgress)}</b></p>
+                    <p className="muted wk-note" data-testid="week-best">Din längsta streak: {report.bestStreak} {report.bestStreak === 1 ? 'dag' : 'dagar'}.</p>
+                  </div>
+                </div>
               </section>
 
               <section className="card wk-card" aria-labelledby="wk-answers-h">
                 <h2 className="sec-title" id="wk-answers-h">Svar och träffsäkerhet</h2>
-                <dl className="wk-stats">
+                <dl className="wk-stats wk2-rows">
                   <div className="wk-stat" data-testid="week-answers">
                     <dt>Svar</dt>
                     <dd className="wk-val">{thousands(report.answers)}</dd>
@@ -141,7 +169,7 @@ export function Week() {
                         <span className="chips wk-chips" data-testid="week-word-samples">
                           {report.newWordSamples.map((w) => <span className="chip" lang="es" key={w}>{w}</span>)}
                         </span>
-                        {report.newWords > report.newWordSamples.length && <span className="muted"> och {report.newWords - report.newWordSamples.length} till</span>}
+                        {report.newWords > report.newWordSamples.length && <span className="muted wk2-more"> och {report.newWords - report.newWordSamples.length} till</span>}
                       </dd>
                     )}
                   </div>
@@ -156,27 +184,18 @@ export function Week() {
                 <p className="muted wk-note" style={{ margin: 0 }}>Ett ord räknas som nytt när du kan det så stadigt att du väntas minnas det i ungefär två månader.</p>
               </section>
 
-              <section className="card wk-card" aria-labelledby="wk-streak-h">
-                <h2 className="sec-title" id="wk-streak-h">Streak</h2>
-                <p style={{ margin: 0 }} data-testid="week-streak"><b>{streakText(report.streakEnd, report.inProgress)}</b></p>
-                <p className="muted wk-note" style={{ margin: 0 }} data-testid="week-best">
-                  Din längsta streak: {report.bestStreak} {report.bestStreak === 1 ? 'dag' : 'dagar'}.
-                  {report.newRecord && <b className="wk-record" data-testid="week-record"> Nytt rekord den här veckan!</b>}
-                </p>
-              </section>
-
               {report.achievements.length > 0 && (
                 <section className="card wk-card" data-testid="week-achievements" aria-labelledby="wk-ach-h">
                   <h2 className="sec-title" id="wk-ach-h">Prestationer den här veckan</h2>
                   <p className="muted wk-note" style={{ margin: 0 }}>{achievementsCount(report.achievements.length)} tjänades.</p>
-                  <ul className="ach-list">
+                  <ul className="wk2-ach">
                     {report.achievements.map((a) => (
-                      <li className="ach" key={a.id} data-testid={`week-ach-${a.id}`}>
-                        <span className="ico"><Medal /></span>
+                      <li key={a.id} data-testid={`week-ach-${a.id}`}>
+                        <span className="wk2-ach-ico"><Medal /></span>
                         <div>
                           <h3>{a.name}</h3>
-                          <p className="ach-d">{a.description}</p>
-                          {a.earnedOn && <p className="ach-s">Uppnådd {shortDate(a.earnedOn)}</p>}
+                          <p>{a.description}</p>
+                          {a.earnedOn && <p className="wk2-ach-date">Uppnådd {shortDate(a.earnedOn)}</p>}
                         </div>
                       </li>
                     ))}
@@ -201,10 +220,10 @@ export function Week() {
           )}
 
           {report.suggestion && (
-            <section className="card wk-card wk-suggest" data-testid="week-suggestion" aria-labelledby="wk-sug-h" data-kind={report.suggestion.kind}>
-              <h2 className="sec-title" id="wk-sug-h">Förslag</h2>
-              <p style={{ margin: 0, lineHeight: 1.5 }} data-testid="week-suggestion-text">{report.suggestion.text}</p>
-              <button type="button" className="btn-primary" data-testid="week-suggestion-go" onClick={() => act(report)}>{suggestionAction(report.suggestion)}</button>
+            <section className="card hero wk2-suggest" data-testid="week-suggestion" aria-labelledby="wk-sug-h" data-kind={report.suggestion.kind}>
+              <h2 className="st-eyebrow wk2-sug-head" id="wk-sug-h"><span className="wk2-sug-ico" aria-hidden="true"><Icon name="sparkle" width={22} height={22} /></span>Förslag</h2>
+              <p className="wk2-sug-text serif" data-testid="week-suggestion-text">{report.suggestion.text}</p>
+              <Button data-testid="week-suggestion-go" haptic="light" iconRight={<Icon name="arrow" width={18} height={18} />} onClick={() => act(report)}>{suggestionAction(report.suggestion)}</Button>
             </section>
           )}
 
@@ -216,7 +235,7 @@ export function Week() {
             <p>Nya ord är ord som blev inlärda under veckan. Äldre veckor räknas ut ur din svarshistorik. Täckningen visar hur mycket av orden i vanlig text de nya orden tillför, som en uppskattning.</p>
             <p>Svagaste punkter och förslaget gäller nuläget och visas därför bara för den pågående veckan.</p>
           </details>
-        </>
+        </div>
       )}
     </Shell>
   );

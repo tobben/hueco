@@ -31,7 +31,7 @@ export function signed(n: number): string {
 }
 
 export interface ChartGeometry { width: number; height: number; left: number; right: number; top: number; bottom: number }
-export const GEOMETRY: ChartGeometry = { width: 320, height: 150, left: 38, right: 10, top: 12, bottom: 26 };
+export const GEOMETRY: ChartGeometry = { width: 320, height: 128, left: 38, right: 10, top: 12, bottom: 26 };
 
 export interface Point { x: number; y: number; value: number; week: Week }
 

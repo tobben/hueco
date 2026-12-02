@@ -242,3 +242,47 @@ Skärmdumpar (före och efter, 390 × 844 och 320 × 568, mörkt och ljust, alla
 3. Konfettin ligger över utfallskortets text under cirka en sekund.
 4. Hela feedbacken är oprovad med riktig VoiceOver (bara roller, etiketter och fokusordning i Chromium).
 5. En enstaka körning av `e2e-first.cjs` hade en hängning där `sentence-words` inte dök upp inom 8 s (gick inte att återskapa i tre körningar därefter; misstänkt belastning på maskinen).
+
+## Varv 2B: Statistik och Vecka (D3)
+
+Gäller `web/src/screens/Stats.tsx`, `Week.tsx` och komponenterna de använder. Egen CSS: `web/src/screens/stats.css` och `week.css` (inget i `styles.css` ändrat; tokens och primitiver är oförändrade, bara använda). Nya prefix: `st-*` (Statistik) och `wk2-*` (Vecka); de gamla `wk-*`, `ach-*`, `err-*`, `weak-*` och `coverage-*` i `styles.css` finns kvar (Vecka återanvänder `wk-*` för statistikrader och "Så räknar vi").
+
+### Beslut
+* **Statistik är en "så går det för mig"-skärm, i den här ordningen:** (1) hjältekortet: en mening om läget ("Du kan nu 1 254 ord och förstår ca 68 % av orden i vanlig talad spanska"), täckningen som `ProgressRing` mot *nästa* mål (68/80 = 85 % av ringen) med antalet ord bredvid, och de tre tröskelrutorna 80/90/95 % (nästa mål markerat, nått med bock); (2) nivå som ring med nivånumret; (3) streak med låga, streakskydd som `Badge`, veckoprickar och dagens mål som ring; (4) poäng, framsteg (inlärda ord som linje med yta, poäng per vecka som staplar, inline-SVG utan bibliotek), repetitioner per dag, minns/i morgon; (5) prestationer; (6) träna det här (svaga punkter och vanligaste fel) med en gemensam "Så räknar vi"; (7) svåraste ord och placeringstest som hopfällt kort.
+* **Siffror som text, bilder som alternativ:** diagrammen har `role="img"` + `aria-label`, värdena står också som text (`+271 på 11 veckor`, `1 736 repetitioner på 26 av 30 dagar`) och i tabellen. Ringar har `aria-label` och `aria-valuetext`. Det dagliga stapeldiagrammet är `aria-hidden` (sammanfattningen under det bär värdena). Riktning och status bärs aldrig av färg ensam.
+* **Täckningskortet behåller sina testid och texter** (`coverage`, `coverage-pct`, `coverage-lead`, `coverage-goals`, `coverage-how`, `coverage-chart`, `coverage-table`). Kurvan, tabellen och förklaringen ligger bakom "Kurvan och hur vi räknar" (`coverage-more`). Tröskelrutorna är `aria-hidden` och varje `li` har hela den gamla meningen som `sr-only`-text, så skärmläsare får "80 %: ungefär de 2 459 vanligaste orden. Du saknar 1 205 av dem."
+* **Prestationer** är ett rutnät (4 kolumner, 3 under 360 px) av knappar: uppnådda först (senaste överst), därefter låsta med mest gjort först. Låsta med framsteg har en delvis fylld ring. Tryck öppnar ett `Sheet` (`ach-sheet`) med förklaring, status och en `ProgressBar`. Rutan har namn som text och status som `sr-only`-text.
+* **Träna det här:** svaga punkter är kompakta kort (ring med träffsäkerhet, namn, `weak-acc`-text, knappen "Träna" med `aria-label="Träna <spår>"`), tre visas direkt och "Visa alla N" fäller ut resten. Vanligaste fel är samma sorts kort med "Träna det här" högst upp och förklaring + egna exempel i ett fällbart avsnitt; tre klasser direkt, "Visa fler typer (N)" för resten. Träffsäkerhetsdefinitionen (ADR 0020), `accuracyText`, `periodAccuracyText` och "Så räknar vi" är oförändrade; "Så räknar vi" finns nu en gång (efter båda korten) i stället för en per kort. Tomlägena är en kompakt ruta med ikon och en inbjudande mening (`st-empty`).
+* **Laddning, fel och tomt:** skelett med hjältekortets mått (`stats-skeleton`, `role="status"` med text), `LoadError` med "Försök igen" som förut. Ett nytt konto ser en ring på 0 %, meningen "Gör en första runda" och knappen "Starta en runda" i hjältekortet, och `EmptyState` i Framsteg.
+* **Vecka** har rubriken "Så gick din vecka" som liten överrubrik och en stor serifrubrik som säger hur veckan gick: "Fin vecka, Tobias" (veckomålet nått), "Bra jobbat, Tobias" (minst hälften), "Ett steg i taget, Tobias", "Dags att börja, Tobias" (tom, pågående) eller "En lugn vecka, Tobias" (tom, avslutad). Logiken är `weekHeadline` i `lib/statsView.ts` (testad). Hjältekortet har "3 av 4 dagar" stort, veckoprickarna, rekordmärke och streak. Svar och träffsäkerhet är rader med stort tal till vänster och jämförelsen i ord till höger. Nya ord är brickor. Prestationer är kompakta rader. Förslaget är ett handlingskort (accentram, serifmening, primärknapp). Veckoväljaren är samma segment som förut.
+* **API-kontraktet är oförändrat.** Inga nya npm-paket, inga externa resurser. `GEOMETRY.height` för framstegsdiagrammen sänkt 150 → 128 (kortare sida; enhetstesterna använder konstanten).
+
+### Ändringar i e2e-skript (medvetna, eftersom strukturen ändrats)
+* `e2e-game`: streakskyddets förklaring ligger i ett hopfällbart avsnitt (`shield-how`; klickas upp före kontrollen). Prestationslistan (15 `li.ach`) är nu knappar med status som text; beskrivningen kontrolleras i arket (`ach-sheet`, Escape stänger). Nya kontroller: hjältemeningen, ringarnas namn och värdetext, tre mål varav ett nästa, uppnådda före låsta, tryckytor på rutorna.
+* `e2e-learning`: "Så räknar vi" under Framsteg är hopfällbar (öppnas före kontrollen); "inlärda ord" läses från `coverage-words` (hjältekortet) i stället för andra rutan.
+* `e2e-lookup`: `coverage-more` öppnas före kurvan, tabellen och förklaringen.
+* `e2e-errors`: tre klasser visas direkt, `errors-toggle` ("Visa fler typer") fäller ut upp till fem; förklaringen ligger i det fällbara exempelavsnittet.
+* `e2e-week`: nya kontroller av veckorubriken ("Dags att börja, Veckan" / "Ett steg i taget, Veckan").
+* Rubriker som skrivs med VERSALER via CSS (`.eyebrow`) ger versaler i `innerText`; därför har nya rubriker `st-eyebrow` (liten, fet, dämpad, ingen text-transform).
+
+### Mått (Chromium, iPhone 15-emulering, mocken; helsidans `scrollHeight`)
+| | Före | Efter |
+|---|---|---|
+| Statistik, veteran, 390 × 844 | 4 766 px | 3 320 px (−30 %) |
+| Statistik, veteran, 320 × 568 | 5 017 px | 3 532 px (−30 %) |
+| Statistik, med data (svaga punkter, fel), 390 × 844 | 6 122 px | 3 858 px (−37 %) |
+| Statistik, med data, 320 × 568 | 6 387 px | 4 135 px (−35 %) |
+| Statistik, nytt konto, 390 × 844 | 4 750 px | 3 230 px (−32 %) |
+| Vecka, med data, 390 × 844 | 2 100 px | 2 013 px (rik rapport, men fler stora element) |
+| Vecka, med data, 320 × 568 | 2 215 px | 2 131 px |
+| `npm test` | 897 | 902 (+5, `statsView.test.ts`) |
+| CSS (`index-*.css`) | 56,92 kB / 11,44 gzip | 69,96 kB / 13,73 gzip (+13 kB: `stats.css` och `week.css`, flera äldre regler är nu oanvända och kan rensas) |
+| JS (`index-*.js`) | 520,62 kB / 157,59 gzip | 528,86 kB / 160,11 gzip |
+
+Skärmdumpar: `…/scratchpad/design2b/before/` och `after/`, filnamn `<läge>-<skärm>[-forsta|-fel|-laddar]-<bredd>-<tema>.png` (lägen `ny`, `veteran`, `data`; `forsta` = första skärmen med menyn, utan `forsta` = hela sidan utan fast meny; `data-prestation-ark-…` = prestationsarket). Skriptet `design2b/shots2b.cjs <utkatalog> <web-rot> [snabb]` startar eget mock-/preview-par. Mätvärdena i `metrics.json`.
+
+### Kvar
+* Hjältekortet är ~560 px: på 390 × 844 syns hjälten och nivån utan scroll men streak/dagens mål först efter en liten scroll. Kandidat: nivå och streak i en gemensam rad.
+* Äldre CSS i `styles.css` för det gamla Statistik/Vecka (`.level-card`, `.tile`-varianter, `.err-*`, `.weak-*`) kan rensas när alla varv är ihopslagna.
+* Prestationsikonerna är samma medalj för alla (ingen egen ikon per prestation).
+* Mikrointeraktioner (ringarna som fylls i, tal som räknas upp) är inte gjorda; ringarna använder primitivens befintliga fyllnadsanimation.
