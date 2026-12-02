@@ -2,6 +2,7 @@
 // Startar själv två mock-/preview-par: A (vanlig) och B (MOCK_REQUIRE_VERIFIED=1, spärr för obekräftad e-post).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-account.cjs [--shots]   (--shots sparar skärmdumpar i docs/screens/)
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { openSections } = require('./settings-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
@@ -251,13 +252,16 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(await seen(/Ny mening/), '"Högst 0 repetitioner per runda": bara nya meningar');
   await playTyped();
   // Serverns svar kommer strax efter banderollen: vänta tills behärskningen uppdaterats.
-  await p.waitForFunction(() => /→/.test(document.querySelector('[data-testid=mastery-text]')?.textContent ?? ''));
+  await p.waitForFunction(() => /→/.test(document.querySelector('[data-testid=reward-line]')?.textContent ?? ''));
+  ok(/Behärskning 0 → 50 %/.test(await p.locator('[data-testid=reward-line]').innerText()), 'huvudvyn visar raden "Behärskning 0 → 50 %" när kortet stiger');
+  await openMore(p);
   const meter = await p.locator('[data-testid=mastery-text]').innerText();
   ok(/0 % → 50 %/.test(meter), `efter första svaret visas behärskning före → efter (${meter.trim()})`);
   ok(/\+16 poäng/.test(await p.locator('[data-testid=points-earned]').innerText()), 'banderollen visar "+16 poäng" (8 × 50/25)');
   ok(await p.locator('.mastery .steps[role=img]').getAttribute('aria-label') === 'Behärskning 50 % (upp från 0 %)', 'behärskningen har ett textalternativ för skärmläsare');
   await shot('18-mastery-feedback');
   await lightShot('18-mastery-feedback-ljus');
+  await closeMore(p);
   await p.getByRole('button', { name: /Fortsätt/ }).click();
   for (let i = 1; i < 7; i++) { await playTyped(); await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).click(); }
   await p.waitForSelector('[data-testid=round-summary]');
@@ -306,8 +310,11 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await p.waitForSelector('#answer');
   await ctx.route('**/api/v1/reviews', (r) => r.abort());
   await playTyped();
+  await openMore(p);
   await p.waitForSelector('text=Synkas när nätet är tillbaka');
-  ok(await p.locator('[data-testid=points-earned]').count() === 0, 'offline: inga poäng visas (inget gissas)');
+  await closeMore(p);
+  ok(await p.locator('[data-testid=points-earned]').count() === 0 && await p.locator('[data-testid=reward-line]').count() === 0, 'offline: inga poäng eller behärskningsrad visas (inget gissas)');
+  await openMore(p);
   ok((await p.locator('[data-testid=mastery-text]').innerText()).trim() === '0 %', 'offline: behärskningen visar bara nivån före, ingen pil');
   await ctx.unroute('**/api/v1/reviews');
 

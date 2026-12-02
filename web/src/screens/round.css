@@ -1,0 +1,211 @@
+/* Varv 2A: Rundan (frågekort, feedback, Mer-ark, sammanfattning, laddning/fel). Dokumenterat i docs/DESIGN.md, avsnitt "Varv 2A".
+   Alla regler är avgränsade till rundskärmarna (`.screen[data-mode]`, `.rnd-loading`, `.rnd-state`, `.done-screen`, `.sheet-mer`),
+   så att Placering, Böjning och andra skärmar som delar klassnamn (`.option`, `.accent-keys`, `.sentence`) inte påverkas.
+   Bara tokens från styles.css används. Rörelse ligger i `prefers-reduced-motion: no-preference`; bara transform och opacity animeras. */
+
+/* ---------- Gemensamt för frågekorten ---------- */
+.screen[data-mode] .meta-row { margin-top: var(--sp-2); gap: var(--sp-1) var(--sp-3); min-height: 32px; }
+.screen[data-mode] .pill { background: transparent; padding: 0; font-size: var(--fs-small); letter-spacing: .02em; }
+.screen[data-mode] .pill + .pill::before { content: '·'; margin-right: var(--sp-3); color: var(--ctl-border); }
+.screen[data-mode] .pill b { color: var(--text); font-family: var(--font-serif); font-weight: 600; }
+.screen[data-mode] .reason-line { margin: 0; }
+
+/* Kombon: tre rätt i rad syns som en liten flamma i meta-raden (och i feedbacken). */
+.combo { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; padding: 3px 10px; border-radius: var(--r-pill); background: var(--accent-soft); color: var(--accent-ink); font-size: var(--fs-small); font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb-banner .combo { margin-left: 0; background: var(--surface); }
+@media (prefers-reduced-motion: no-preference) { .combo { animation: combo-pop .5s var(--ease-spring) both; } }
+@keyframes combo-pop { from { opacity: 0; transform: scale(.7); } to { opacity: 1; transform: none; } }
+
+/* Frågekortet: luckan är signaturformen (en tonad plats i meningen, som andas tills ordet fyller den). */
+.screen[data-mode] .q-area { padding: var(--sp-3) 0; }
+.hueco-card { background-color: var(--surface); background-image: linear-gradient(180deg, var(--accent-soft), transparent 120px); padding: var(--sp-6) var(--sp-5); gap: var(--sp-4); }
+.screen[data-mode] .sentence { font-size: 1.8235rem; }
+.screen[data-mode] .gap { height: auto; min-height: 1.1em; line-height: 1.16; vertical-align: baseline; border-bottom-width: 3px; border-radius: 12px 12px 3px 3px; background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, transparent), var(--accent-soft)); }
+.screen[data-mode] .gap.typing { animation: none; border-bottom-color: var(--accent-ink); color: var(--text); }
+.gap-live { display: inline-block; padding: 0 .3em; font-weight: 600; color: var(--text); white-space: pre; }
+.screen[data-mode] .translation { margin: 0; }
+.listen-chip { align-self: flex-start; min-height: 48px; padding: 0 18px; border-radius: var(--r-pill); }
+
+/* Alternativ: 72 px, djup som sjunker vid tryck; de glider in efter varandra. */
+.screen[data-mode] .options { gap: var(--sp-3); }
+.screen[data-mode] .option { min-height: 72px; font-size: 1.3235rem; }
+.q-links { justify-content: center; gap: var(--sp-5); margin-top: var(--sp-1); }
+
+/* Svarsfältet ligger i en tonad bricka under kortet, i samma accentton som luckan. Fältet är ett riktigt <input>/<textarea> med etikett. */
+.field-tray { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-2) var(--sp-3) var(--sp-3); border-radius: var(--r-xl); background: var(--accent-soft); border: 1.5px solid color-mix(in srgb, var(--accent-ink) 45%, transparent); }
+.q-area .field-tray { margin-top: calc(-1 * var(--sp-1)); }
+.screen[data-mode] > .field-tray { margin-top: var(--sp-3); }
+.field-head { display: flex; align-items: center; justify-content: space-between; min-height: 44px; gap: var(--sp-3); }
+.field-head label { font-size: var(--fs-label); font-weight: 650; color: var(--text); }
+.field-head .btn-text { padding: 0 4px; }
+.field-tray .text-input { background: var(--surface); }
+.hint-line { font-size: var(--fs-small); }
+.hint-line b { color: var(--text); }
+.screen[data-mode] .text-input.area { min-height: 88px; }
+
+/* Tangentrad för specialtecken: ett fält över tangentbordet, kant till kant, knappar på minst 44 × 48 px. */
+.keyrow { display: grid; grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 4px; margin: var(--sp-2) calc(-1 * var(--gr)) 0 calc(-1 * var(--gl)); padding: 6px max(6px, var(--sar)) 6px max(6px, var(--sal)); background: var(--surface-2); border-top: 1px solid var(--divider); border-bottom: 1px solid var(--divider); }
+.keyrow.k9 { grid-template-columns: repeat(5, minmax(44px, 1fr)); }
+@media (max-width: 359px) { .keyrow { gap: 0; } }
+.keyrow button { min-width: 44px; min-height: 48px; border-radius: var(--r-sm); border: 1px solid var(--ctl-border); background: var(--surface); box-shadow: 0 2px 0 var(--ctl-border); font-family: var(--font-serif); font-size: 1.2353rem; transition: transform var(--d-fast) var(--ease-out), box-shadow var(--d-fast) var(--ease-out), background var(--d-fast); }
+@media (max-width: 359px) { .keyrow { padding-left: 6px; padding-right: 6px; } .keyrow button { border-radius: 8px; } }
+.keyrow button:active { transform: translateY(2px); box-shadow: 0 0 0 var(--ctl-border); background: var(--accent-soft); }
+.screen[data-mode] .actions { gap: 10px; margin-top: var(--sp-3); }
+
+/* Lyssna: stor spelknapp med pulserande ring och vågform som rör sig medan ljudet spelas. */
+.player-card { align-items: center; text-align: center; gap: var(--sp-4); }
+.player-card .seg.two { width: min(220px, 100%); }
+.screen[data-mode] .play-big { position: relative; width: 112px; height: 112px; border-radius: 56px; }
+.play-big::before, .play-big::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid var(--accent-ink); opacity: 0; pointer-events: none; }
+.play-big.playing::before { opacity: .5; }
+@media (prefers-reduced-motion: no-preference) {
+  .play-big.playing::before { animation: ring-pulse 1.4s var(--ease-out) infinite; }
+  .play-big.playing::after { animation: ring-pulse 1.4s var(--ease-out) .7s infinite; }
+  .wave.live div { animation: wave-bar .9s var(--ease-in-out) infinite; animation-delay: calc(var(--i, 0) * -110ms); background: var(--accent); }
+}
+@keyframes ring-pulse { from { opacity: .6; transform: scale(1); } to { opacity: 0; transform: scale(1.32); } }
+@keyframes wave-bar { 0%, 100% { transform: scaleY(.4); } 50% { transform: scaleY(1); } }
+.wave.live div { background: var(--accent); }
+.wave { justify-content: center; }
+.wave.small { height: 36px; }
+.player-note { font-size: var(--fs-small); }
+.player-sentence { max-width: 320px; }
+.screen[data-mode] .skel { justify-content: center; }
+
+/* Översätt och Diktamen: ett kort för uppgiften, en brickor för svaret. */
+.prompt-card { gap: var(--sp-3); }
+.prompt-card .sentence { font-size: 1.5294rem; }
+.prompt-card .lemma-line { font-size: var(--fs-label); line-height: 1.45; }
+.lemma-line b { color: var(--text); font-family: var(--font-serif); }
+.dictate-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.screen[data-mode] > .prompt-card + .field-tray { margin-top: var(--sp-3); }
+
+/* Skärmar med lite höjd (iPhone SE, 568 px): tätare, men samma tryckytor. */
+@media (max-height: 640px) {
+  .hueco-card { padding: var(--sp-4); gap: var(--sp-3); }
+  .screen[data-mode] .sentence { font-size: 1.5294rem; }
+  .prompt-card .sentence { font-size: 1.3235rem; }
+  .screen[data-mode] .meta-row { min-height: 28px; margin-top: 0; }
+  .play-big { width: 88px; height: 88px; }
+  .player-card .wave:not(.small), .player-card .skel { display: none; }
+  .player-card { padding: var(--sp-4); }
+  .prompt-card .wave, .prompt-card .eyebrow { display: none; }
+  .prompt-card .lemma-line { font-size: var(--fs-small); }
+  .prompt-card { padding: var(--sp-3) var(--sp-4); }
+  .screen[data-mode] .text-input.area { height: 76px; min-height: 76px; }
+  .keyrow { margin-top: var(--sp-1); padding-top: 4px; padding-bottom: 4px; }
+  .keyrow button { min-height: 44px; }
+  .player-card { gap: var(--sp-3); }
+  .field-head { min-height: 36px; }
+  .screen[data-mode] .actions { margin-top: var(--sp-2); }
+  .screen[data-mode] .text-input.area { min-height: 72px; }
+  .screen[data-mode] .field-tray { padding-bottom: var(--sp-2); }
+}
+
+/* ---------- Övergångar mellan kort ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .q-in > .options { animation: none; }
+  .q-in .option { animation: opt-in .3s var(--ease-out) calc(70ms + var(--i, 0) * 50ms) both; }
+  .q-in .hueco-card { animation-duration: .3s; }
+  .screen.leaving > :not(.topbar):not(.sticky-next) { animation: card-out 150ms var(--ease-in-out) both; }
+  .screen.leaving .sticky-next .btn-primary { transform: translateY(2px); }
+}
+@keyframes opt-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes card-out { to { opacity: 0; transform: translateY(-10px); } }
+
+/* ---------- Feedback: bara utfallet ---------- */
+.screen.fb .fb-banner { margin-top: var(--sp-4); padding: var(--sp-5); align-items: center; gap: var(--sp-4); border-radius: var(--r-xl); }
+.screen.fb .fb-ico { width: 60px; height: 60px; }
+.fb-text { flex: 1; min-width: 0; }
+.fb-banner .fb-title { font-size: var(--fs-headline); font-weight: 750; letter-spacing: -0.015em; line-height: 1.1; }
+.fb-banner .t { gap: var(--sp-1) var(--sp-3); }
+.fb-banner .pts { font-size: var(--fs-small); padding: 3px 10px; border-radius: var(--r-pill); font-weight: 700; }
+.fb-banner .d { font-size: var(--fs-ui); margin-top: var(--sp-2); }
+.fb-banner .d .w { font-weight: 650; }
+.fb-reward { margin-top: var(--sp-2); font-size: var(--fs-small); font-weight: 650; font-variant-numeric: tabular-nums; }
+.fb-reward.pending { color: var(--text); font-weight: 550; }
+.fb-body { display: flex; flex-direction: column; justify-content: flex-start; flex: 1; gap: var(--sp-3); margin: var(--sp-8) 0 var(--sp-4); }
+.fb-body .sentence-words { margin: 0; font-size: 1.9412rem; line-height: 1.3; }
+.fb-body .sentence-words.big { font-size: 1.5294rem; }
+/* Orden är tryckbara: understrykning i accentfärg (stadig affordans) och en tryckyta på minst 44 px utan att radavståndet ändras. */
+.fb-body .word-btn { text-decoration-color: color-mix(in srgb, var(--accent-ink) 65%, transparent); text-underline-offset: 6px; padding: 3px 2px; margin: -3px -2px; }
+.fb-body .sentence-words.big .word-btn { padding: 0 10px; margin: 0; }
+.fb-body .word-btn:active { background: var(--accent-soft); }
+.word-hint { display: flex; align-items: center; gap: var(--sp-2); margin: 0; font-size: var(--fs-small); color: var(--muted); }
+.word-hint-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+@media (prefers-reduced-motion: no-preference) { .word-hint-dot { animation: gap-pulse 1.6s var(--ease-in-out) infinite; } }
+.fb-body .translation { font-size: var(--fs-lead); }
+.replay-chip { align-self: flex-start; min-height: 48px; padding: 0 var(--sp-5); border-radius: var(--r-pill); }
+.fb-body .diff { background: var(--surface); }
+.fb-body .diff-note { font-size: var(--fs-small); line-height: 1.45; margin: 0; }
+
+.screen.fb .fb-more { justify-content: space-between; align-items: center; margin: var(--sp-3) 0 var(--sp-2); padding: 0; }
+.screen.fb .fb-more .btn-text { min-height: 44px; padding: 0 var(--sp-3); }
+.screen.fb .fb-more [data-testid='more-open'] { text-decoration: none; background: var(--surface-2); color: var(--text); font-weight: 650; border-radius: var(--r-pill); padding: 0 var(--sp-5); min-width: 72px; }
+.screen.fb .fb-more [data-testid='more-open']:active { background: var(--accent-soft); }
+
+/* ---------- Mer-arket ---------- */
+.sheet.sheet-mer { max-height: 88vh; max-height: 88dvh; gap: var(--sp-5); }
+.mer-title { font-family: var(--font-serif); font-size: var(--fs-title); font-weight: 600; margin: 0; }
+.mer-group { display: flex; flex-direction: column; gap: var(--sp-2); }
+.mer-h { margin: 0; font-size: var(--fs-small); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.mer-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.mer-note { margin: 0; font-size: var(--fs-small); }
+.sheet-mer .word-card { background: var(--surface-2); border: 0; }
+.word-lemma { font-size: 1.5294rem; font-weight: 600; }
+.word-pos { margin-left: var(--sp-2); font-size: var(--fs-small); }
+.word-facts, .word-next { gap: var(--sp-4); font-size: var(--fs-small); flex-wrap: wrap; justify-content: space-between; }
+.word-facts b, .word-next b { color: var(--text); }
+.sheet-mer .mastery { border-top-color: var(--divider); }
+.sheet-mer .gram-note { margin: 0; }
+.mer-credit { padding-top: var(--sp-2); border-top: 1px solid var(--divider); }
+
+/* ---------- Rundans slut ---------- */
+.done-screen .done-center { align-items: center; text-align: center; gap: var(--sp-4); padding-bottom: var(--sp-6); }
+.done-emblem-big { margin-top: var(--sp-2); }
+.done-score { display: flex; align-items: baseline; justify-content: center; gap: 2px; color: var(--text); }
+.done-score b { font-family: var(--font-num); font-size: 2.9412rem; font-weight: 750; line-height: 1; letter-spacing: -0.02em; }
+.done-score span { font-family: var(--font-num); font-size: var(--fs-lead); font-weight: 650; color: var(--muted); }
+.done-context { margin: calc(-1 * var(--sp-2)) 0 0; }
+.done-line { margin: 0; line-height: 1.5; max-width: 32ch; }
+.done-small { font-size: var(--fs-small); margin: 0; }
+.done-points { display: flex; flex-direction: column; align-items: center; gap: var(--sp-1); }
+.done-big b { display: block; font-family: var(--font-num); font-size: var(--fs-hero); font-weight: 750; line-height: 1.05; letter-spacing: -0.02em; color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+.done-big span, .done-levels span { color: var(--muted); font-size: var(--fs-ui); }
+.done-levels { font-size: var(--fs-ui); }
+.done-levels b { font-family: var(--font-num); color: var(--text); margin-right: 6px; }
+.done-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); }
+.done-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: var(--r-pill); border: 1px solid var(--border); background: var(--surface); font-size: var(--fs-ui); color: var(--muted); }
+.done-chip b { color: var(--text); font-family: var(--font-num); }
+.done-chip.good svg { color: var(--good); } .done-chip.warn svg { color: var(--warn); } .done-chip.bad svg { color: var(--bad); }
+.done-chip.streak { background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent-ink) 40%, transparent); color: var(--accent-ink); }
+.done-chip.streak b { color: var(--accent-ink); }
+.learned { width: 100%; text-align: left; display: flex; flex-direction: column; gap: var(--sp-2); }
+.learned-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.learned-list .chip { font-size: var(--fs-body); }
+.learned-list .chip.more { font-family: var(--font-ui); color: var(--muted); }
+.done-screen .reward .r-block { background: var(--surface); box-shadow: var(--e1); }
+@media (prefers-reduced-motion: no-preference) {
+  .done-big b { animation: fb-pop .55s var(--ease-spring) .35s both; }
+  .done-chips > * { animation: card-in .35s var(--ease-out) both; }
+  .done-chips > :nth-child(2) { animation-delay: 60ms; } .done-chips > :nth-child(3) { animation-delay: 120ms; } .done-chips > :nth-child(4) { animation-delay: 180ms; }
+  .learned { animation: card-in .4s var(--ease-out) .25s both; }
+}
+@media (max-height: 640px) { .done-emblem-big .ring { transform: scale(.82); margin: -14px 0; } .done-big b { font-size: var(--fs-display); } }
+
+/* ---------- Laddning, fel, offline ---------- */
+.rnd-loading .meta-row { margin-top: var(--sp-2); }
+.rnd-state { gap: var(--sp-4); }
+.rnd-state .empty { width: 100%; padding-top: 0; padding-bottom: 0; }
+.rnd-state .empty .btn-primary, .rnd-state .empty .btn-ghost { width: min(100%, 280px); }
+.rnd-state .empty-text { max-width: 34ch; }
+.rnd-state .notice { font-size: var(--fs-small); }
+.offline-chip { display: flex; align-items: center; gap: var(--sp-2); align-self: flex-start; margin-top: var(--sp-2); padding: 6px 12px; border-radius: var(--r-pill); background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn); font-size: var(--fs-small); font-weight: 650; }
+
+/* Skärmtangentbordet uppe (html.kb-open sätts av useKeyboardReveal): tätare fält och tangentrad så att fält, tangenter och Svara ryms ovanför tangentbordet. */
+html.kb-open .screen[data-mode] .text-input.area { height: 64px; min-height: 64px; }
+html.kb-open .screen[data-mode] .field-head { min-height: 36px; }
+html.kb-open .screen[data-mode] .field-tray { padding-bottom: var(--sp-2); }
+html.kb-open .screen[data-mode] .keyrow { margin-top: 4px; padding-top: 4px; padding-bottom: 4px; }
+html.kb-open .screen[data-mode] .keyrow button { min-height: 44px; }
+html.kb-open .screen[data-mode] .actions { margin-top: var(--sp-2); }

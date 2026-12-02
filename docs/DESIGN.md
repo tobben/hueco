@@ -180,8 +180,65 @@ Katalog `…/scratchpad/design/before/` och `…/after/`, filnamn `<bredd>-<tema
 
 ## 9. Kvarvarande skuld och förslag till nästa varv
 1. **Statistik** (4,3 hela skärmhöjder med nio likadana kort): hjältesiffra + ringar, diagram i ny stil, prestationer som en ikonrad. **Vecka** och **Samlingar** (tretton "Träna bara den här"-knappar: gör dem till `ListRow` med sheet för val) och **Inställningar** (formulärfält i `ListRow`-stil) använder redan de nya tokens men inte komponenterna.
-2. **Feedbacksidan** har fortfarande 10–14 element efter svar. Förslag: bara bannern, meningen, ordknapparna och Fortsätt; övrigt (ordkort, behärskning, Förklara, anteckning) bakom ett `Sheet`.
+2. **Feedbacksidan** (löst i varv 2A, se avsnitt 10) hade 10–14 element efter svar. Förslag: bara bannern, meningen, ordknapparna och Fortsätt; övrigt (ordkort, behärskning, Förklara, anteckning) bakom ett `Sheet`.
 3. **Logga in** och Skapa konto saknar identitet: lägg gap-demo-illustrationen där.
 4. **Mikrointeraktioner:** kortbyte med utgång (nu bara ingång), poängtal som räknar upp, streakflamma som tänds, haptik på fler ställen. Bygg på `--ease-spring`, `Confetti` och `ProgressRing`.
 5. **Primitiverna är inte genomgående använda i äldre komponenter** (`EmailBanner`, `InstallHint`, `CardTools` har egen markup). Byt mot `Card`/`Toast`/`Button` när skärmarna tas.
 6. SF Rounded på siffror och backdrop-filter på menyn är inte provade på riktig iOS (Chromium har varken). Lägg till i checklistan i docs/IOS.md vid nästa riktiga enhetstest.
+
+## 10. Varv 2A: Rundan (D2)
+
+Det här avsnittet gäller bara rundan och dess feedback. Ny CSS ligger i `web/src/screens/round.css` (alla regler avgränsade till `.screen[data-mode]`, `.rnd-loading`, `.rnd-state`, `.done-screen`, `.sheet-mer`, så att Placering, Böjning m.fl. som delar klassnamn inte påverkas). Koden är uppdelad: `Round.tsx` (container och tillstånd), `RoundQuestions.tsx` (de fem frågekorten), `RoundFeedback.tsx` (feedback och Mer-arket), `RoundSummary.tsx` (rundans slut). Tokens och primitiver är oförändrade; additivt: `Sheet` fick `className` och fokusfällan tar även `textarea/input/select`; `MoreMenu` fick `flat` (utan egen "Mer"-knapp).
+
+### Feedbacken: en lugn huvudvy + "Mer"
+Samma komponent i alla rundor (förstarundans `simple` är nu bara samma vy utan behärskningsraden). Huvudvyn:
+1. **Utfallskortet** (`role="status"`, fokus hamnar här): stor ikon (60 px), `Rätt!` / `Nästan rätt` / `Inte riktigt` i 26 px, en kort detaljrad (vad du svarade och rätt ord), poängbrickan `+12 poäng`, kombobrickan `3 i rad`, och bara när kortet steg i nivå raden `Behärskning 50 → 75 %` (en liten belöning i stället för en tabell). När svaret väntar på synk står `Synkas när nätet är tillbaka`.
+2. **Meningen med luckan ifylld**, 31 px serif. Orden är riktiga knappar (`SentenceWords`): accentfärgad prickad understrykning och en tryckyta på minst 44 px utan att radavståndet ändras (3 px padding med motsvarande negativ marginal). Affordansen bärs av understrykningen; en rad "Orden går att trycka på" (dekorativ, `aria-hidden`) visas bara de tre första gångerna per enhet (`hueco.wordHintSeen` i `kv`).
+3. **Översättningen**, och i Lyssna/Diktamen en **Spela igen**-knapp som alltid ligger kvar. I Översätt/Diktamen ligger jämförelsen (din text mot facit) i huvudvyn, eftersom den *är* utfallet i de lägena. Grammatikrutan (`grammar-note`) ligger kvar i huvudvyn för grammatikspår (den är lärandet där) och finns inte alls för vanlig ordträning.
+4. En rad med **Ångra** (bara de första 10 sekunderna) och **Mer**, och den stora **Fortsätt** (sticky, 56 px).
+
+**Mer-arket** (`Sheet`, `data-testid="more-sheet"`, rubrik "Mer om meningen", scrollar internt, max 88 dvh) har grupperat innehåll: *Ordet* (lemma, ordklass, frekvens, antal gånger sett, `MasteryMeter`, "Räknas som" och nästa intervall), *Ljud och ord* (Spela igen, 0,75×, Kan redan, Slå upp ord = stora ordknappar), *Förklaring* (bara om servern har funktionen på), *Din anteckning*, *Rättningen* ("Mitt svar borde ha godkänts", bara efter fel/nästan i Skriv och Lyssna), *Den här meningen* (Dölj, Rapportera) och Tatoeba-källan. Enter går inte vidare bakom arket; fokus går tillbaka till Mer när det stängs.
+
+Testidn som ändrats (skripten är uppdaterade, hjälpare i `web/scripts/round-helper.cjs`): `first-more` → `more-open`, `first-sentence` borttagen (meningen är `sentence-words`), `.accent-keys` → `.keyrow` i rundan (`.accent-keys` finns kvar för Böjning), `Slå upp ord`, `Förklara`, `Min anteckning`, `mastery-text`, `alt-report`, "Räknas som" och Tatoeba-länken ligger nu i arket (öppna med `openMore(p)`).
+
+### Frågekorten
+* **Luckan är signaturformen**: tonad, rundad upptill, 3 px understrykning som andas. I **Skriv** speglas det man skriver direkt i luckan (`aria-hidden`; är användarens egen text, inte facit; luckan är fortfarande `img "lucka"`). Det riktiga `<input id="answer">` med synlig etikett "Ditt svar" ligger i en accenttonad bricka under kortet, så tangentbordsbeteendet (`useKeyboardReveal`, `enterKeyHint=send`, 16 px) är oförändrat. Att göra själva fältet till en del av meningen valdes bort: det hade flyttat luckan vid varje tecken och brutit `img "lucka"`-testerna.
+* **Alternativ** 72 px, glider in efter varandra (45 ms mellanrum). Metadata ovanför kortet är en lugn rad (inga knappliknande piller).
+* **Tangentrad** (`.keyrow`): ett kant-till-kant-fält ovanför tangentbordet, rutnät (7 tangenter på en rad, 9 på två rader med 5 kolumner), 44 × 48 px, ingen horisontell scroll (projektregeln mot egna svepytor). När tangentbordet är uppe (`html.kb-open`) packas fältet tätare så att fält, tangenter och Svara ryms på 320 × 568.
+* **Lyssna**: 112 px spelknapp, pulserande ring och vågform som rör sig medan ljudet spelas (båda bara med rörelse tillåten). **Diktamen/Översätt**: ett uppgiftskort och en textarea i brickan.
+* **Övergångar**: ingång med glidande stegring, **utgång** 150 ms på Fortsätt (`.screen.leaving`, direkt byte vid reducerad rörelse). Poäng och kombo "poppar" med `--ease-spring`. **Kombo**: tre rätt i rad syns som en flamma i meta-raden och i utfallskortet.
+
+### Rundans slut
+Ring med antal rätt (stor siffra i mitten, 148 px), rubrik, poängen stora (44 px, accent), brickor för rätt/svåra/missade och streak (flamma), **"Orden du övade och lärde dig"** (nya meningar som blev rätt och kort som steg i nivå, högst åtta) och därefter detaljerna ("Din runda": prestationer, nivå, dagens mål). Konfetti bara när minst hälften blev rätt. Nästa steg är den sticky primärknappen.
+
+### Laddning, fel, offline
+Skelett med frågekortets och alternativens mått (inget layoutsprång). Fel och tomt läge använder `EmptyState` med ikon och egen text: *Du är offline* (när anropet inte nådde fram) respektive *Rundan kunde inte hämtas* ("Det är inget fel hos dig"), med Försök igen och Till startsidan. Spelas en hämtad runda offline syns en gul "Offline: spelar den hämtade rundan"-bricka på varje kort (förut bara på det första).
+
+### Mått (Chromium, iPhone 15-emulering, mocken; `shots-round.cjs` räknar synliga knappar, länkar och fält i `.screen` och sidhöjden)
+| Mått | Före (72ded73) | Efter |
+|---|---|---|
+| Feedback efter svar, synliga knappar/länkar utöver meningens ord (Flerval, Skriv, Översätt) | 12–13 | **4** (stäng, Ångra, Mer, Fortsätt) |
+| Samma, Lyssna och Diktamen | 12 | **5** (plus Spela igen) |
+| Alla synliga knappar inklusive ord (Flerval rätt / fel) | 15 / 17 | 7 / 9 |
+| Block direkt under `.screen` i feedbacken | 8 | 5 |
+| Förstarundans feedback utöver orden | 3 | 4 (Ångra tillkom; samma vy som alla rundor) |
+| Sidhöjd i feedbacken 390 × 844 (Flerval / Skriv / Översätt / Lyssna) | 1 092 / 1 195 / 1 403 / 1 176 px | **844 / 844 / 844 / 844** (ingen scroll) |
+| Sidhöjd i feedbacken 320 × 568 (Flerval / Skriv) | 1 103 / 1 208 px | **568 / 568** |
+| Diktamen-feedback 390 / 320 | 1 443 / 1 470 px | 878 / 914 px (jämförelsen är utfallet och ligger i huvudvyn) |
+| Frågekort 320 × 568 utan scroll (Lyssna / Diktamen / Översätt) | 629 / 665 / 689 px (scroll) | 568 / 568 / 590 px (Översätt scrollar 22 px) |
+| CLS i hela rundflödet (alla lägen, båda storlekar och teman) | 0 | 0 |
+| Tryckytor i rundan | alternativ 72, Fortsätt 56 | oförändrat; tangenter 44 × 48, Mer 44, ord 47 |
+| JS (`index-*.js`) | 520,62 kB / 157,59 gzip | 523,39 kB / 158,92 gzip (+2,8 kB) |
+| CSS (`index-*.css`) | 56,92 kB / 11,44 gzip | 69,92 kB / 13,71 gzip (+13,0 kB: `round.css` är ~12 kB) |
+| `npm test` / `npm run e2e` | 897 / grönt | 897 / grönt (skripten uppdaterade, se ovan) |
+
+Layoutsprång: CLS 0 mäts med `PerformanceObserver`, men mocken svarar på millisekunder, så det visar att inget inom rundan flyttar sig själv (skelettet har rätt mått), inte hur ett långsamt nät beter sig. **Ej provat på riktig iPhone:** haptiken, `backdrop-filter` på Fortsätt-fältet, det riktiga skärmtangentbordet (bara en falsk `visualViewport` i `e2e-ios.cjs`) och SF Rounded på siffrorna.
+
+Skärmdumpar (före och efter, 390 × 844 och 320 × 568, mörkt och ljust, alla fem lägen plus första rundan, Mer-arket, kombo, slut, laddning, fel och offline) ligger i scratchpad: `…/design2a/before/` och `…/design2a/after/` med namn `<bredd>-<tema>-<nr>-<vy>.png`. Skriptet är `shots-round.cjs`, mätvärdena ligger i `metrics.json` per katalog.
+
+### Kvar
+1. Översätt och Diktamen på 320 × 568: feedbacken scrollar (jämförelsen mellan din text och facit är ett eget kort), och Översätt-frågekortet är 22 px för högt.
+2. Utgångsanimationen finns bara på Fortsätt; kortet försvinner inte animerat vid svar (vyn byts direkt, ordet "fylls i" i stället).
+3. Konfettin ligger över utfallskortets text under cirka en sekund.
+4. Hela feedbacken är oprovad med riktig VoiceOver (bara roller, etiketter och fokusordning i Chromium).
+5. En enstaka körning av `e2e-first.cjs` hade en hängning där `sentence-words` inte dök upp inom 8 s (gick inte att återskapa i tre körningar därefter; misstänkt belastning på maskinen).

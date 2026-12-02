@@ -94,7 +94,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.getByRole('button', { name: 'Infoga ¿' }).click();
     await p.getByRole('button', { name: 'Infoga á' }).click();
     ok((await p.getByRole('textbox').inputValue()) === '¿á', 'accenttangenterna (och ¿ ¡) infogar tecken');
-    const keyRowOk = await p.locator('.accent-keys').evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth);
+    const keyRowOk = await p.locator('.keyrow').evaluate((el) => el.scrollWidth <= el.clientWidth + 1 && el.getBoundingClientRect().right <= window.innerWidth);
     ok(keyRowOk, 'tangentraden ryms på 390 px');
 
     // ---- Kort 1: ledtråd + rätt mening med målordet (versaler, ¿?) -> Rätt, halva poäng, ordvis jämförelse

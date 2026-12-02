@@ -8,6 +8,7 @@
 //  - Statistik: kortet "Hur mycket spanska förstår du?" (siffra, diagram med textalternativ, mål, ärlig förklaring); Hem oförändrad
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-lookup.cjs
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { spawn } = require('child_process');
 const fs = require('fs');
 const path = require('path');
@@ -228,13 +229,16 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await p.keyboard.press('Escape');
 
     // ================================================================ 4) "Slå upp ord": tryckytor på 44 px
+    // Varv 2A: "Slå upp ord" ligger i Mer-arket. Orden är alltid tryckbara; även utan läget har de minst 44 px tryckyta i höjd.
     const toggle = p.getByTestId('lookup-toggle');
+    const plain = await rects(p);
+    ok(plain.every((r) => r.h >= 44), `utan läget är orden löptext med minst 44 px tryckyta i höjd (${plain.map((r) => `${r.t} ${Math.round(r.h)}`).join(', ')})`);
+    await openMore(p);
     ok((await toggle.getAttribute('aria-pressed')) === 'false', '"Slå upp ord" är av som standard');
-    const small = (await rects(p)).filter((r) => r.h < 44);
-    ok(small.length > 0, `utan läget är orden vanlig löptext (${small.length} av 3 under 44 px: ${small.map((r) => `${r.t} ${Math.round(r.h)}`).join(', ')})`);
     ok((await toggle.boundingBox()).height >= 44, `"Slå upp ord" har tryckyta på minst 44 px (${Math.round((await toggle.boundingBox()).height)})`);
     await toggle.click();
     ok((await toggle.getAttribute('aria-pressed')) === 'true', '"Slå upp ord" slås på');
+    await closeMore(p);
     const big = await rects(p);
     ok(big.every((r) => r.w >= 44 && r.h >= 44), `med läget på är varje ord minst 44 × 44 px på 390 px (${big.map((r) => `${r.t} ${Math.round(r.w)}×${Math.round(r.h)}`).join(', ')})`);
     ok(!big.some((a, i) => big.some((b, j) => i < j && overlap(a, b))), 'orden överlappar inte varandra');
@@ -248,6 +252,7 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await again.locator('#answer').fill('vives');
     await again.getByRole('button', { name: 'Svara' }).click();
     await again.waitForSelector('[data-testid=sentence-words]');
+    await openMore(again);
     ok((await again.getByTestId('lookup-toggle').getAttribute('aria-pressed')) === 'true', '"Slå upp ord" är kvar påslaget (sparat per enhet)');
     await again.getByTestId('lookup-toggle').click();
     ok((await again.getByTestId('lookup-toggle').getAttribute('aria-pressed')) === 'false', 'läget kan slås av igen');
@@ -270,7 +275,9 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await answerAs(nu, longCard.answer);
     await np.waitForSelector('[data-testid=sentence-words]');
     ok(await words(np).count() === 8, `långa meningen har åtta ord (${await words(np).count()})`);
+    await openMore(np);
     await np.getByTestId('lookup-toggle').click();
+    await closeMore(np);
     const r320 = await rects(np);
     ok(r320.every((r) => r.w >= 44 && r.h >= 44), `320 px: alla åtta orden minst 44 × 44 px (minst ${Math.round(Math.min(...r320.map((r) => r.w)))} × ${Math.round(Math.min(...r320.map((r) => r.h)))})`);
     ok(!r320.some((a, i) => r320.some((b, j) => i < j && overlap(a, b))), '320 px: inga överlappande tryckytor');
@@ -337,7 +344,9 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     await lu.p.goto(base + '/runda/type');
     await lu.p.waitForSelector('#answer');
     await answerAs(lu, 'vives');
+    await openMore(lu.p);
     await lu.p.getByTestId('lookup-toggle').click();
+    await closeMore(lu.p);
     await lu.p.locator('[data-testid=sentence-words] button.word-btn').first().click();
     await lu.p.getByTestId('sheet-entry').waitFor();
     await sleep(350);

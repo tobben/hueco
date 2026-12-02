@@ -4,6 +4,7 @@
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-learning.cjs [--shots]   (--shots sparar skärmdumpar i docs/screens/)
 const { chromium } = require('playwright');
 const { openSections } = require('./settings-helper.cjs');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const out = path.resolve(__dirname, '../docs/screens');
@@ -303,6 +304,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
   await p.waitForSelector('text=Fortsätt');
+  await openMore(p);
   await explainBtn().waitFor();
   ok(true, 'Förklara-knappen visas när servern säger enabled');
   await shot('32-feedback-verktyg');
@@ -313,6 +315,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(/kvar idag: \d+/.test(ex), 'Förklaringen visar "kvar idag: N"');
   ok(JSON.parse(seen(/\/explain$/, 'POST').at(-1).body).language === 'sv', 'Förklaring begärs på svenska som standard');
   await shot('33-forklaring');
+  await closeMore(p);
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).click();
 
   // engelska + 429 + 502 + offline
@@ -322,6 +325,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await freshRound(base + '/runda/choice?focus=hard');
   await ctl({ dailyLimit: 0 });
   await pickAnswer(true);
+  await openMore(p);
   await explainBtn().click();
   await p.waitForSelector('[data-testid=explain-error]');
   ok((await p.getByTestId('explain-error').innerText()).includes('Dagens gräns är nådd'), '429 limit_reached: "dagens gräns är nådd, redan hämtade förklaringar går att läsa"');
@@ -344,12 +348,14 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   await pickAnswer(true);
   await p.waitForSelector('text=Fortsätt');
   await p.waitForTimeout(400);
+  await openMore(p);
   ok(!(await explainBtn().count()), 'Funktionen av (enabled: false): Förklara-knappen döljs');
   await ctl({ enabled: true });
 
   // ---------------------------------------------------------------- 5) anteckning
   await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
+  await openMore(p);
   await p.waitForSelector('[data-testid=note-editor]');
   const noteBox = p.getByLabel('Min anteckning');
   ok((await p.getByTestId('note-count').innerText()).includes('500'), 'Anteckningens räknare startar på 500 kvar');
@@ -362,6 +368,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(JSON.parse(notePut.body).text === 'Por = orsak, para = syfte', 'Anteckningen sparas när fältet lämnas');
   const noteId = notePut.url.match(/cards\/(\d+)\/note/)[1];
   await shot('34-anteckning');
+  await closeMore(p);
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).click();
   // samma kort visas i nästa hårda runda med anteckningen
   await freshRound(base + '/runda/choice?focus=hard');
@@ -376,6 +383,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok(found && (await p.getByTestId('card-note').innerText()).includes('Por = orsak'), 'Befintlig anteckning visas diskret på kortet');
   // radera (tom text) och offline-fel
   await pickAnswer(true);
+  await openMore(p);
   await p.waitForSelector('[data-testid=note-editor]');
   await p.getByLabel('Min anteckning').fill('');
   await p.getByLabel('Min anteckning').blur();
@@ -391,8 +399,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   // ---------------------------------------------------------------- 6) dölj
   await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
+  await openMore(p);
   await p.waitForSelector('[data-testid=more-menu]');
-  await p.getByRole('button', { name: 'Mer', exact: true }).click();
   await shot('35-mer-meny');
   await p.getByRole('button', { name: 'Dölj den här meningen' }).click();
   await p.waitForSelector('[data-testid=round-toast]');
@@ -411,7 +419,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   // ---------------------------------------------------------------- 7) rapportera
   await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
-  await p.getByRole('button', { name: 'Mer', exact: true }).click();
+  await openMore(p);
   await p.getByRole('button', { name: 'Rapportera meningen…' }).click();
   ok((await p.getByRole('radio').count()) === 4, 'Rapport: fyra orsaker som riktiga radioknappar');
   await p.getByRole('button', { name: 'Skicka rapport' }).click();
@@ -428,7 +436,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   // offline
   await freshRound(base + '/runda/choice?focus=hard');
   await pickAnswer(true);
-  await p.getByRole('button', { name: 'Mer', exact: true }).click();
+  await openMore(p);
   await p.getByRole('button', { name: 'Dölj den här meningen' }).waitFor();
   await ctx.setOffline(true);
   await p.getByRole('button', { name: 'Dölj den här meningen' }).click();

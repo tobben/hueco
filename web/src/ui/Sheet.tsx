@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
  * och resten av sidan (#root) görs `inert` medan arket är öppet. Renderas i en portal i `body`. Griphandtag, 28 px radie, `--e3`, safe area nedtill.
  * `labelledBy` måste peka på en rubrik inuti arket.
  */
-export function Sheet({ onClose, labelledBy, testId, backdropTestId, children }: { onClose: () => void; labelledBy: string; testId?: string; backdropTestId?: string; children: ReactNode | ((close: () => void) => ReactNode) }) {
+export function Sheet({ onClose, labelledBy, testId, backdropTestId, className, children }: { onClose: () => void; labelledBy: string; testId?: string; backdropTestId?: string; className?: string; children: ReactNode | ((close: () => void) => ReactNode) }) {
   const panel = useRef<HTMLDivElement>(null);
   const opener = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null));
 
@@ -28,7 +28,7 @@ export function Sheet({ onClose, labelledBy, testId, backdropTestId, children }:
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
       if (e.key !== 'Tab' || !panel.current) return;
-      const f = [...panel.current.querySelectorAll<HTMLElement>('button, a[href]')].filter((x) => !x.hasAttribute('disabled'));
+      const f = [...panel.current.querySelectorAll<HTMLElement>('button, a[href], textarea, input, select')].filter((x) => !x.hasAttribute('disabled'));
       if (f.length === 0) { e.preventDefault(); return; }
       const first = f[0], last = f[f.length - 1];
       const active = document.activeElement;
@@ -41,7 +41,7 @@ export function Sheet({ onClose, labelledBy, testId, backdropTestId, children }:
 
   return createPortal(
     <div className="sheet-backdrop" onClick={close} data-testid={backdropTestId}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1} ref={panel} onClick={(e) => e.stopPropagation()} data-testid={testId}>
+      <div className={className ? `sheet ${className}` : 'sheet'} role="dialog" aria-modal="true" aria-labelledby={labelledBy} tabIndex={-1} ref={panel} onClick={(e) => e.stopPropagation()} data-testid={testId}>
         {typeof children === 'function' ? children(close) : children}
       </div>
     </div>,

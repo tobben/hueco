@@ -4,6 +4,7 @@
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-a11y.cjs
 // Kan inte ersätta test med riktig VoiceOver/iOS: ariaSnapshot visar Chromiums tillgänglighetsträd, inte vad VoiceOver säger.
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
@@ -151,14 +152,17 @@ let uid = 0;
       });
       let m = await measure();
       ok(m.bottom <= m.vh && m.top >= 0 && m.sticky === 'sticky', `${w}×${h} ${theme}: "Fortsätt" ligger inom vyn utan scroll (y ${m.top}–${m.bottom} av ${m.vh}), sticky`);
-      // Lång förklaring och lång anteckning, "Mer" öppen: sidan är högre än vyn men knappen ligger kvar.
+      // Lång förklaring och lång anteckning i Mer-arket: arket ryms i vyn och scrollar internt, och "Fortsätt" ligger kvar när det stängs.
+      await openMore(p);
       await p.getByRole('button', { name: 'Förklara', exact: true }).click();
       await p.waitForSelector('[data-testid=explain-card]');
       await p.getByLabel('Min anteckning').fill('En lång anteckning som tar plats. '.repeat(12));
-      await p.getByRole('button', { name: 'Mer', exact: true }).click();
+      const sh = await p.evaluate(() => { const e = document.querySelector('[data-testid=more-sheet]'); const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight, scrolls: e.scrollHeight > e.clientHeight, closeBtn: !!e.querySelector('[aria-label=Stäng]') }; });
+      ok(sh.top >= 0 && sh.bottom <= sh.vh && sh.scrolls && sh.closeBtn, `${w}×${h} ${theme}: Mer-arket med lång förklaring/anteckning ryms i vyn (y ${sh.top}–${sh.bottom} av ${sh.vh}) och scrollar internt`);
+      await closeMore(p);
       await p.evaluate(() => window.scrollTo(0, 0));
       m = await measure();
-      ok(m.scrolls && m.bottom <= m.vh && m.top >= 0, `${w}×${h} ${theme}: med lång förklaring/anteckning och "Mer" öppen scrollar sidan men "Fortsätt" syns kvar (y ${m.top}–${m.bottom})`);
+      ok(m.bottom <= m.vh && m.top >= 0, `${w}×${h} ${theme}: efter Mer-arket syns "Fortsätt" kvar (y ${m.top}–${m.bottom})`);
       // Längst ner överlappar knappen inget innehåll.
       await p.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
       const overlap = await p.evaluate(() => {
@@ -268,8 +272,9 @@ let uid = 0;
     await p.locator('.option').first().click();
     await p.waitForSelector('.banner');
     ok(await p.locator('.banner .w[lang=es]').count() >= 1, 'Feedback: rätt ord i banderollen har lang="es"');
-    ok((await p.locator('.word-card [lang=es]').count()) >= 1, 'Feedback: lemmat har lang="es"');
     ok((await p.locator('.translation').first().getAttribute('lang')) === 'en', 'Feedback: översättningen har lang="en"');
+    await openMore(p);
+    ok((await p.locator('.word-card [lang=es]').count()) >= 1, 'Feedback (Mer): lemmat har lang="es"');
     // Förklaringen: i en polite live-region
     await p.getByRole('button', { name: 'Förklara', exact: true }).click();
     await p.waitForSelector('[data-testid=explain-card]');
@@ -378,8 +383,8 @@ let uid = 0;
     const { ctx, p } = await newPage({ w: 320, h: 568, theme });
     await register(p);
     await freshRound(p, base + '/runda/type');
-    await p.waitForSelector('.accent-keys button');
-    const keys = await p.evaluate(() => [...document.querySelectorAll('.accent-keys button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; }));
+    await p.waitForSelector('.keyrow button');
+    const keys = await p.evaluate(() => [...document.querySelectorAll('.keyrow button')].map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.width * 10) / 10, Math.round(r.height * 10) / 10]; }));
     ok(keys.length === 7 && keys.every(([w, h]) => w >= 44 && h >= 44), `320 px ${theme}: alla accenttangenter är minst 44×44 (${keys.map((k) => k.join('×')).join(' ')})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `320 px ${theme}: ingen horisontell scroll`);
     // Ramar mot omgivande yta (3:1)
@@ -389,7 +394,7 @@ let uid = 0;
       const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
       const bg = parse(getComputedStyle(document.body).backgroundColor);
       const out = {};
-      for (const [name, sel] of [['inputfält', '.text-input'], ['accenttangent', '.accent-keys button']]) {
+      for (const [name, sel] of [['inputfält', '.text-input'], ['accenttangent', '.keyrow button']]) {
         const el = document.querySelector(sel);
         out[name] = ratio(parse(getComputedStyle(el).borderTopColor), bg);
       }
@@ -417,6 +422,7 @@ let uid = 0;
     await p.waitForSelector('.option');
     await p.locator('.option').first().click();
     await p.waitForSelector('.banner');
+    await openMore(p);
     const h = await p.locator('.credit .ext-link').evaluate((e) => Math.round(e.getBoundingClientRect().height));
     ok(h >= 43, `Inline-länken "Tatoeba" har ~44 px tryckyta i höjd (${h} px)`);
     await p.goto(base + '/om');
@@ -446,7 +452,7 @@ let uid = 0;
     ok(!!wantT && !reT.test(snapT) && !(await p.locator('body').innerText()).match(reT) && !(await p.locator('.diff').count()), `Översätt ${theme}, frågefas: facit "${wantT}" och diffen finns inte i trädet/DOM:en`);
     ok((await p.locator('#answer').getAttribute('lang')) === 'es' && (await p.locator('[data-testid=translate-prompt]').getAttribute('lang')) === 'en', 'Översätt: textarean har lang="es" och den engelska frågan lang="en"');
     ok((await p.locator('#answer').getAttribute('enterkeyhint')) === 'send', 'Översätt: enterkeyhint="send"');
-    const keys = await p.evaluate(() => [...document.querySelectorAll('.accent-keys button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
+    const keys = await p.evaluate(() => [...document.querySelectorAll('.keyrow button')].map((b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
     ok(keys.length === 9 && keys.every(([w, h]) => w >= 44 && h >= 44), `Översätt 320 px ${theme}: nio specialtecken, alla ≥ 44×44 (${keys.length} st, min ${Math.round(Math.min(...keys.map((k) => k[0])))}×${Math.round(Math.min(...keys.map((k) => k[1])))})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Översätt 320 px ${theme}: ingen horisontell scroll`);
     // feedback med lång diff
@@ -541,7 +547,7 @@ let uid = 0;
     ok((await p.locator('label[for=dictation]').count()) === 1, `Diktamen ${theme}: textarean har en synlig label`);
     let a = await active(p);
     ok(a.id === 'dictation', `Diktamen ${theme}: fokus i textarean när kortet visas`);
-    const tapD = await p.evaluate(() => [...document.querySelectorAll('.accent-keys button, .btn-chip, .btn-text, .btn-ghost, .btn-primary')].map((b) => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.getAttribute('aria-label'), r.width, r.height]; }));
+    const tapD = await p.evaluate(() => [...document.querySelectorAll('.keyrow button, .btn-chip, .btn-text, .btn-ghost, .btn-primary')].map((b) => { const r = b.getBoundingClientRect(); return [b.textContent.trim() || b.getAttribute('aria-label'), r.width, r.height]; }));
     ok(tapD.length >= 14 && tapD.every(([, bw, bh]) => bw >= 44 && bh >= 44), `Diktamen ${theme}: alla ${tapD.length} knappar ≥ 44×44 (${tapD.filter(([, bw, bh]) => bw < 44 || bh < 44).map(([t]) => t).join(', ') || 'inga för små'})`);
     ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `Diktamen ${w} px ${theme}: frågevyn utan horisontell scroll`);
     const brD = await p.evaluate(() => {

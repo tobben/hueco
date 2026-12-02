@@ -6,6 +6,7 @@
 // textstorlek via rot-fontstorleken, reducerad rörelse, haptik per plattform och att inga onödiga rullningar uppstår.
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-ios.cjs
 const { chromium, devices } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
@@ -124,7 +125,9 @@ let uid = 0;
     await p.fill('#answer', 'xyzzy');
     await p.press('#answer', 'Enter');
     await p.waitForSelector('.banner');
+    await openMore(p);
     await p.getByTestId('lookup-toggle').click();
+    await closeMore(p);   // "Slå upp ord" ligger i Mer-arket; läget gäller meningen bakom det
     const fb = await audit(p);
     ok(smallTaps(fb).length === 0, `${theme} Feedback med ordslagning: alla ${fb.taps.length} tryckytor ≥ 44 px${smallTaps(fb).length ? ' ' + JSON.stringify(smallTaps(fb)) : ''}`);
     await ctx.close();

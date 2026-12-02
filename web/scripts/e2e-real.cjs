@@ -10,6 +10,7 @@ const BASE = process.env.BASE_URL ?? 'http://127.0.0.1:5082';
 const LOG = process.argv[2];
 if (!LOG) { console.error('Ange sökvägen till API:ts loggfil som första argument.'); process.exit(2); }
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { openSections, passFirstRound } = require('./settings-helper.cjs');
 const fs = require('fs');
 
@@ -77,7 +78,9 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
     if (n === 0) {
       await p.waitForTimeout(500);
       pointsSeen = /\+\d+ poäng/.test(await body());
+      await openMore(p);   // behärskningen ligger i Mer-arket (varv 2A)
       masterySeen = (await p.locator('[data-testid=mastery-text]').count()) > 0;
+      await closeMore(p);
     }
     await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).click();
     if (n < 6) continue;

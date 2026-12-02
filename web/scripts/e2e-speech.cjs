@@ -2,6 +2,7 @@
 // Mocken startas med MOCK_NO_AUDIO=1. Talsyntesen ersätts med en låtsas som loggar vad som läses upp (headless Chromium har inga röster).
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-speech.cjs
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
@@ -115,6 +116,7 @@ const FAKE_SYNTH = () => {
     await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
     await sleep(400);
     ok((await p.evaluate(() => window.__spoken.length)) === 0, 'efter svaret läses inget upp automatiskt när meningen saknar ljudfil');
+    await openMore(p);   // Spela igen ligger i Mer-arket utom i lyssnarlägen
     await p.getByRole('button', { name: 'Spela igen' }).click();
     await sleep(200);
     ok((await p.evaluate(() => window.__spoken.length)) === 1, '"Spela igen" läser meningen på begäran');

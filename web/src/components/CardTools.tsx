@@ -96,8 +96,8 @@ export function NoteEditor({ clozeId, initial, onSaved }: { clozeId: number; ini
 }
 
 /** "Mer": dölj meningen eller rapportera den. Kräver nät. `onDone` får texten att visa när rundan går vidare. */
-export function MoreMenu({ clozeId, onDone }: { clozeId: number; onDone: (message: string) => void }) {
-  const [open, setOpen] = useState(false);
+export function MoreMenu({ clozeId, onDone, flat = false }: { clozeId: number; onDone: (message: string) => void; /** Utan egen "Mer"-knapp: innehållet visas direkt (används i rundans Mer-ark). */ flat?: boolean }) {
+  const [open, setOpen] = useState(flat);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<ReportReason | ''>('');
   const [comment, setComment] = useState('');
@@ -125,7 +125,7 @@ export function MoreMenu({ clozeId, onDone }: { clozeId: number; onDone: (messag
 
   return (
     <div className="more" data-testid="more-menu">
-      <button className="btn-text" style={{ minHeight: 44 }} aria-expanded={open} aria-controls={menuId} onClick={() => { setOpen(!open); setReporting(false); setError(''); }}>Mer</button>
+      {!flat && <button className="btn-text" style={{ minHeight: 44 }} aria-expanded={open} aria-controls={menuId} onClick={() => { setOpen(!open); setReporting(false); setError(''); }}>Mer</button>}
       {open && (
         <div id={menuId} className="sub-section">
           {!reporting ? (

@@ -7,6 +7,7 @@
 //  - Inställningar: Accenter (förlåtande/strikt), tryckytor och att valet sparas
 // Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-forgiving.cjs
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { spawn } = require('child_process');
 const path = require('path');
 const root = path.resolve(__dirname, '..');
@@ -70,7 +71,8 @@ async function answerAs({ p, state }, text) {
 }
 const nextCard = async (p) => { await sleep(400); await p.keyboard.press('Enter'); };   // Enter-lyssnaren i feedbackvyn aktiveras först efter 300 ms
 const bannerText = async (p) => (await p.locator('.banner').innerText()).replace(/\s+/g, ' ').trim();
-const ratingText = async (p) => (await p.locator('text=/Räknas som/').first().innerText()).replace(/\s+/g, ' ').trim();
+// "Räknas som" ligger i Mer-arket (varv 2A): öppna, läs, stäng.
+const ratingText = async (p) => { await openMore(p); const t = (await p.locator('text=/Räknas som/').first().innerText()).replace(/\s+/g, ' ').trim(); await closeMore(p); return t; };
 
 (async () => {
   start(process.execPath, ['dev-mock/server.mjs'], { PORT: String(MOCK), MOCK_PUBLIC_URL: base });
@@ -133,7 +135,9 @@ const ratingText = async (p) => (await p.locator('text=/Räknas som/').first().i
     const accentText = await bannerText(p);
     ok(accentText.includes('Rätt!') && accentText.includes('Med accent skrivs det frío'), `förlåtande: feedbacken säger hur ordet skrivs: ${accentText}`);
     ok((await ratingText(p)).includes('bra'), 'förlåtande: kortet räknas som bra, inte svårt');
+    await openMore(p);
     ok(await p.locator('[data-testid=alt-report]').count() === 0, 'ingen "Mitt svar borde ha godkänts" när svaret räknades som rätt');
+    await closeMore(p);
 
     // 2b) Runda med stavfel, annat ord, alternativ och betydelsepar.
     await p.goto(base + '/runda/type');
@@ -174,6 +178,9 @@ const ratingText = async (p) => (await p.locator('text=/Räknas som/').first().i
         ok(reply.verdict === step.verdict && (!step.rating || reply.rating === step.rating), `kort ${card.clozeId}: "${step.given}" ger ${step.verdict}${step.rating ? '/' + step.rating : ''} (fick ${reply.verdict}/${reply.rating})`);
         ok(text.includes(step.title), `kort ${card.clozeId}: rubriken är "${step.title}": ${text}`);
         if (step.text) ok(text.includes(step.text), `kort ${card.clozeId}: feedbacken innehåller "${step.text}"`);
+        ok((await p.evaluate(() => document.activeElement?.getAttribute('role'))) === 'status', `kort ${card.clozeId}: fokus flyttas till svarsbanderollen (role=status)`);
+        ok(!(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), `kort ${card.clozeId}: ingen sidscroll i feedbackvyn`);
+        await openMore(p);   // rapportknappen ligger i Mer-arket
         const reportBtn = p.getByRole('button', { name: 'Mitt svar borde ha godkänts' });
         const shown = await reportBtn.count() > 0;
         ok(shown === step.report, `kort ${card.clozeId}: knappen "Mitt svar borde ha godkänts" ${step.report ? 'visas' : 'visas inte'} (${shown})`);
@@ -181,14 +188,13 @@ const ratingText = async (p) => (await p.locator('text=/Räknas som/').first().i
           const box = await reportBtn.boundingBox();
           ok(box.height >= 44, `kort ${card.clozeId}: knappen är minst 44 px hög (${Math.round(box.height)} px)`);
         }
-        ok((await p.evaluate(() => document.activeElement?.getAttribute('role'))) === 'status', `kort ${card.clozeId}: fokus flyttas till svarsbanderollen (role=status)`);
-        ok(!(await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)), `kort ${card.clozeId}: ingen sidscroll i feedbackvyn`);
         if (step.sendReport) {
           await reportBtn.click();
           await p.getByText('Tack, vi tittar på det.').waitFor();
           ok(await p.getByRole('button', { name: 'Mitt svar borde ha godkänts' }).count() === 0, 'efter rapporten försvinner knappen och "Tack, vi tittar på det." visas');
           ok((await p.getByTestId('alt-report-status').getAttribute('aria-live')) === 'polite', 'bekräftelsen läses upp (aria-live=polite)');
         }
+        await closeMore(p);
       }
       if (card.clozeId === 3) ok(true, 'rapporten skickades utan att meningen dolts (nästa kort kommer som vanligt)');
       if (card.clozeId === 13 || card === cards[cards.length - 1]) break;

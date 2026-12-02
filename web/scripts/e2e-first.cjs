@@ -5,7 +5,7 @@
 //  - efter första rundan: hemskärmstipset och e-postpåminnelsen kommer, nivåkortet ligger kvar som lugnt tips
 //  - e-postspärr (servern kräver bekräftelse): vänlig skärm, går vidare av sig själv när man kommer tillbaka efter att ha bekräftat
 //  - tryckytor >= 44 px, fält 16 px, ingen sidscroll på 320 px, tomma lägen förklarar nästa steg
-//  - feedbacken i första rundan: högst 3 synliga knappar, rätt/fel, rätt svar, meningen ifylld, stor Fortsätt, diskret "Mer" (ADR 0019)
+//  - feedbacken i första rundan: lugn feedback i alla rundor: högst 4 knappar utöver orden, rätt/fel, rätt svar, meningen ifylld, stor Fortsätt, diskret "Mer" (ADR 0019)
 // Startar eget mock-/preview-par (portar 5480/4480 och 5481/4481). Kräver ett byggt bundle:  npm run build  &&  node scripts/e2e-first.cjs
 const { chromium, devices } = require('playwright');
 const { spawn } = require('child_process');
@@ -163,12 +163,12 @@ let uid = 0;
     await ctx.close();
   }
 
-  // ================================================================ 3b) feedbacken i första rundan är lugn: bara det nödvändiga, resten bakom "Mer" (ADR 0019)
+  // ================================================================ 3b) feedbacken är lugn i ALLA rundor (varv 2A): bara utfallet, resten bakom "Mer"
   {
     const controls = (p) => p.evaluate(() => {
       const vis = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== 'hidden'; };
       return [...document.querySelectorAll('main.screen button, main.screen a[href]')].filter(vis)
-        .map((e) => ({ name: (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) }));
+        .map((e) => ({ word: e.classList.contains('word-btn'), name: (e.getAttribute('aria-label') || e.textContent || '').trim().slice(0, 40), h: Math.round(e.getBoundingClientRect().height), w: Math.round(e.getBoundingClientRect().width) }));
     });
     for (const [label, opts] of [['390 px', {}], ['320 px', { viewport: { width: 320, height: 568 }, isMobile: true }]]) {
       const { ctx, p } = await newPage(opts);
@@ -178,29 +178,36 @@ let uid = 0;
       await p.waitForSelector('.option');
       await p.locator('.option').first().click();
       await p.getByTestId('first-continue').waitFor();           // vänta in feedbacken innan något läses
-      const list = await controls(p);
-      ok(list.length <= 3, `${label}: högst 3 synliga knappar i feedbacken i första rundan (${list.length}: ${list.map((c) => c.name).join(' | ')})`);
+      const all = await controls(p);
+      const list = all.filter((c) => !c.word);
+      ok(list.length <= 4, `${label}: högst 4 synliga knappar utöver orden i feedbacken (stäng, Ångra, Mer, Fortsätt): ${list.length}: ${list.map((c) => c.name).join(' | ')}`);
+      ok(all.filter((c) => c.word).length >= 2, `${label}: meningens ord är knappar (${all.filter((c) => c.word).length})`);
       const txt = await p.locator('main.screen').innerText();
       ok(!/Förklara|Min anteckning|Kan redan|Slå upp ord|Spela igen|Räknas som|Behärskning|Frekvens/.test(txt), `${label}: ingen förklaring, anteckning, Kan redan, Slå upp ord eller statistik synlig`);
       ok(/Rätt|Inte riktigt/.test(await p.locator('.banner .t').innerText()) && /Rätt svar|Rätt ord|rätt är/i.test(await p.locator('.banner .d').innerText()), `${label}: rätt eller fel och rätt svar står i resultatet`);
-      const sent = await p.getByTestId('first-sentence').innerText();
-      ok(!/_{2,}|…|\.\.\./.test(sent) && (await p.getByTestId('first-sentence').locator('.filled').innerText()).length > 0, `${label}: meningen visas med luckan ifylld ("${sent.slice(0, 40)}")`);
+      const sent = await p.getByTestId('sentence-words').innerText();
+      ok(!/_{2,}|…|\.\.\./.test(sent) && (await p.locator('[data-testid=sentence-words] .word-btn.answer').innerText()).length > 0, `${label}: meningen visas med luckan ifylld ("${sent.slice(0, 40)}")`);
       const cont = await p.getByTestId('first-continue').boundingBox();
-      const more = await p.getByTestId('first-more').boundingBox();
+      const more = await p.getByTestId('more-open').boundingBox();
       ok(cont.height >= 44 && cont.width >= 200, `${label}: Fortsätt är stor (${Math.round(cont.width)}x${Math.round(cont.height)} px)`);
       ok(more.height >= 44 && more.width >= 44, `${label}: "Mer" är en tryckyta på minst 44 px (${Math.round(more.width)}x${Math.round(more.height)})`);
-      ok(await p.getByTestId('first-more').getAttribute('aria-label') !== null && /^Mer/.test(await p.getByTestId('first-more').getAttribute('aria-label')), `${label}: "Mer" har en VoiceOver-etikett`);
+      ok(/^Mer/.test(await p.getByTestId('more-open').getAttribute('aria-label') ?? ''), `${label}: "Mer" har en VoiceOver-etikett`);
       ok(await overflowX(p) === 0, `${label}: ingen sidscroll i feedbacken`);
       const a = await audit(p);
       ok(a.small.length === 0, `${label}: tryckytor >= 44 px i feedbacken (${a.small.join(', ') || 'alla'})`);
 
-      // "Mer" visar allt som annars finns i feedbacken.
-      await p.getByTestId('first-more').click();
+      // "Mer" öppnar ett ark med allt som annars fanns i feedbacken, grupperat.
+      await p.getByTestId('more-open').click();
+      await p.getByTestId('more-sheet').waitFor();
       await p.getByRole('button', { name: 'Kan redan' }).waitFor();
       await p.getByRole('button', { name: 'Slå upp ord' }).waitFor();
-      ok(await p.getByTestId('first-more').count() === 0, `${label}: "Mer" försvinner när allt visas`);
-      ok(await p.getByRole('button', { name: /^Fortsätt/ }).count() === 1, `${label}: Fortsätt finns kvar efter "Mer"`);
-      ok(await overflowX(p) === 0, `${label}: ingen sidscroll med allt utfällt`);
+      ok(await p.getByRole('dialog', { name: 'Mer om meningen' }).count() === 1, `${label}: Mer är en modal dialog med rubriken "Mer om meningen"`);
+      ok(await p.locator('.mer-group').count() >= 4, `${label}: innehållet i Mer är grupperat (${await p.locator('.mer-group').count()} grupper)`);
+      ok(await overflowX(p) === 0, `${label}: ingen sidscroll med Mer öppet`);
+      await p.keyboard.press('Escape');
+      await p.getByTestId('more-sheet').waitFor({ state: 'detached' });
+      await p.waitForFunction(() => document.activeElement?.getAttribute('data-testid') === 'more-open').catch(() => undefined);
+      ok(await p.evaluate(() => document.activeElement?.getAttribute('data-testid')) === 'more-open', `${label}: fokus går tillbaka till Mer när arket stängs`);
       await p.getByRole('button', { name: /^Fortsätt/ }).click();
       await p.waitForSelector('.option');
       await p.locator('.option').first().click();
@@ -209,17 +216,17 @@ let uid = 0;
       await ctx.close();
     }
 
-    // En vanlig runda (inte första) har allt kvar, utan "Mer".
+    // En vanlig runda (inte första) använder samma lugna vy med "Mer".
     const { ctx, p } = await newPage();
     await register(p, open.base);
     await p.getByTestId('first-start').waitFor();   // registreringen är klar (och sessionen sparad) innan vi går vidare
     await p.goto(open.base + '/runda/choice');
     await p.waitForSelector('.option');
     await p.locator('.option').first().click();
-    await p.getByRole('button', { name: 'Kan redan' }).waitFor();
-    const list = await controls(p);
-    ok(list.length > 3 && (await p.getByTestId('first-more').count()) === 0 && (await p.getByRole('button', { name: 'Slå upp ord' }).count()) === 1,
-      `vanlig runda: hela feedbacken finns kvar (${list.length} knappar, ingen "Mer")`);
+    await p.getByTestId('more-open').waitFor();
+    const list = (await controls(p)).filter((c) => !c.word);
+    ok(list.length <= 4 && (await p.getByRole('button', { name: 'Slå upp ord' }).count()) === 0,
+      `vanlig runda: samma lugna feedback (${list.length} knappar utöver orden, Slå upp ord bara i Mer)`);
     await ctx.close();
   }
 

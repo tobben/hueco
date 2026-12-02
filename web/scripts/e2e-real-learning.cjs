@@ -10,6 +10,7 @@
 // OBS: kräver en FÄRSK databas för varje körning. Den delade förklaringscachen och inlästa konton bevaras annars mellan körningar,
 // och kontrollen "förklaringen kom ur den delade cachen" förutsätter att ingen förklaring finns sedan tidigare.
 const { chromium } = require('playwright');
+const { openMore, closeMore } = require('./round-helper.cjs');
 const { openSections, passFirstRound } = require('./settings-helper.cjs');
 const http = require('http');
 
@@ -146,7 +147,8 @@ const register = async (email, name) => {
   await p.locator('.option').first().click();
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
   const stBefore = (await api('/explain/status', { token: tok })).json;
-  // Knappen visas först när förklaringsstatusen hämtats, så vänta på den i stället för att läsa direkt.
+  // Knappen visas först när förklaringsstatusen hämtats, så vänta på den i stället för att läsa direkt. Den ligger i Mer-arket (varv 2A).
+  await openMore(p);
   await p.getByRole('button', { name: 'Förklara', exact: true }).waitFor({ timeout: 8000 }).catch(() => {});
   ok('förklaringar är påslagna på servern och knappen "Förklara" visas', stBefore.enabled === true && await p.getByRole('button', { name: 'Förklara', exact: true }).isVisible());
   await p.getByRole('button', { name: 'Förklara', exact: true }).click();
@@ -171,7 +173,6 @@ const register = async (email, name) => {
   const exported = (await api('/me/export', { token: tok })).json;
   ok('anteckningen sparades på servern och följer med exporten', exported.notes.some(n => n.text === noteText));
 
-  await p.getByRole('button', { name: 'Mer', exact: true }).click();
   await p.getByRole('button', { name: 'Dölj den här meningen' }).click();
   await p.waitForSelector('[data-testid=round-toast]'); await p.waitForTimeout(600);
   const hidden = (await api('/cards/hidden', { token: tok })).json;
@@ -184,7 +185,7 @@ const register = async (email, name) => {
   await p.getByRole('button', { name: /^Starta runda/ }).click();
   await p.waitForSelector('.option'); await p.locator('.option').first().click();
   await p.getByRole('button', { name: /Fortsätt|Avsluta/ }).waitFor();
-  await p.getByRole('button', { name: 'Mer', exact: true }).click();
+  await openMore(p);
   await p.getByRole('button', { name: 'Rapportera meningen…' }).click();
   await p.getByRole('radio', { name: 'Fel översättning' }).check();
   await p.getByLabel('Kommentar (valfri)').fill('Översättningen stämmer inte');
