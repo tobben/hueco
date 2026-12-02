@@ -34,7 +34,7 @@ export function EmailBanner({ open = false }: { open?: boolean } = {}) {
   const hide = () => { hiddenThisSession = true; setHidden(true); };
 
   /** Bryt-möjligheter efter @ . _ -, så att adressen bryts vid ett naturligt tecken i stället för mitt i ett ord. */
-  const parts = auth.me.email.split(/(?<=[@._-])/);
+  const parts = (auth.me.email.match(/[^@._-]*[@._-]?/g) ?? []).filter(Boolean); // utan lookbehind (Safari < 16.4 kastar SyntaxError vid körning)
   return (
     <TipRow icon="mail" tone="mail" title="Bekräfta din e-postadress" label="Bekräfta din e-postadress" onDismiss={hide} dismissLabel="Dölj påminnelsen" defaultOpen={open} forceOpen={state === 'sent' || state === 'error'}>
       <div className="tip-d">Vi har skickat en länk till <b className="addr">{parts.map((x, i) => <span key={i}>{i > 0 && <wbr />}{x}</span>)}</b></div>

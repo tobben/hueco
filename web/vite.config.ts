@@ -66,6 +66,9 @@ export default defineConfig({
     })
   ],
   build: {
+    // Uttryckligt mål: iOS/Safari 15 (Viten standard är Safari 16.4). Syntax som Safari 15 saknar skrivs om, och CSS får samma mål
+    // (cssTarget följer target), så att lightningcss lägger -webkit-prefix och sänker nyare färgfunktioner. Se docs/IOS.md "WebKit-granskning (G3)".
+    target: ['es2021', 'safari15', 'ios15', 'chrome100', 'firefox100'],
     rolldownOptions: {
       output: {
         // React och routern i en egen, sällan ändrad chunk: en ny version av appen ändrar bara appens chunkar, så webbläsarens cache (och

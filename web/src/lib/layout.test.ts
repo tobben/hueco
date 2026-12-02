@@ -72,7 +72,9 @@ describe('ingen annan CSS ändrar bredden på smal skärm utan mediafråga', () 
     expect(styles).toMatch(/\.app \{[^}]*max-width: 480px/);
     const main = readFileSync(join(srcDir, 'main.tsx'), 'utf8');
     const imports = [...main.matchAll(/import '\.\/([\w.]+\.css)';/g)].map((m) => m[1]);
-    expect(imports[imports.length - 1]).toBe('wide.css');
+    // webkit.css (iOS-reserver, bara @supports-spärrade regler) ligger sist; wide.css närmast före.
+    const layoutImports = imports.filter((f) => f !== 'webkit.css');
+    expect(layoutImports[layoutImports.length - 1]).toBe('wide.css');
     expect(cssFiles(srcDir).length).toBeGreaterThan(10);
   });
 });

@@ -11,6 +11,7 @@ import './motion.css';
 import './brand.css';
 import './polish.css';
 import './wide.css';
+import './webkit.css';
 import { applyTheme, getSettings } from './lib/settings';
 import { audioGate, updates } from './platform';
 

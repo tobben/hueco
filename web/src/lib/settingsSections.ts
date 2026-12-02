@@ -19,7 +19,7 @@ const HASH_TO_SECTION: Record<string, SectionId> = {
 /** Avsnittet en hash (`#konto`) hör till, eller null. */
 export function sectionForHash(hash: string): SectionId | null {
   const id = hash.replace(/^#/, '').toLowerCase();
-  return Object.hasOwn(HASH_TO_SECTION, id) ? HASH_TO_SECTION[id] : null;
+  return Object.prototype.hasOwnProperty.call(HASH_TO_SECTION, id) ? HASH_TO_SECTION[id] : null;
 }
 
 /** Användarens egna val (bara det hen faktiskt har tryckt på), ur lagrad text. Ogiltigt ger {}. */

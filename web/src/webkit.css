@@ -1,0 +1,24 @@
+/* WebKit/iOS-reserver (G3). Importeras sist i main.tsx. Bara @supports-spärrade eller rent additiva regler: i moderna webbläsare
+   (Chromium, Safari 16.2+) matchar inget här, så utseendet är oförändrat. Se docs/IOS.md "WebKit-granskning (G3)". */
+
+/* color-mix() finns först i Safari/iOS 16.2. Egenskaper som saknar stöd släpps, och anpassade egenskaper (--accent-soft, --hero) blir
+   ogiltiga: luckan, markeringar och hjältekort blev genomskinliga. Fasta motsvarigheter för saffran #F2B544 mot respektive bakgrund. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :root { --accent-soft: #312A1C; --accent-press: #D09C3A; --hero: linear-gradient(160deg, var(--accent-soft) 0%, var(--surface) 62%); }
+  :root[data-theme='light'] { --accent-soft: #F9EFDB; --hero: linear-gradient(160deg, var(--accent-soft) 0%, #fff 62%); }
+  @media (prefers-color-scheme: light) {
+    :root[data-theme='auto'] { --accent-soft: #F9EFDB; --hero: linear-gradient(160deg, var(--accent-soft) 0%, #fff 62%); }
+  }
+  /* Ytor som annars blev utan bakgrund (bottenmeny, fast knapp, landningssidans sidhuvud). */
+  .sg-list { --rule: var(--divider); }
+  .nav, .sticky-next, .cta-bar, .lp-header[data-scrolled='1'] { background: var(--bg); }
+}
+
+/* overflow: clip (Safari 16+) hindrar sidled scroll på .screen/.lp utan att skapa en rullningsbehållare. Äldre: klipp på body, som
+   förs upp till visningsytan, så position: sticky på menyn och sidhuvudet fortsätter fungera. */
+@supports not (overflow: clip) {
+  body { overflow-x: hidden; }
+}
+
+/* WebKit kräver -webkit-prefix på user-select i flera versioner; .gap i styles.css saknade det. */
+.gap { -webkit-user-select: none; }

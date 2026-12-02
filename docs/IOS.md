@@ -100,3 +100,61 @@ Chromium-emulering ger rätt användaragent, skärm och touch men **inte** Safar
 5. Offline-start från hemskärmen i flygplansläge, samt köat svar som skickas när nätet kommer tillbaka efter en natt i bakgrunden (token har gått ut).
 6. Delningsrutan för Anki-exporten ("Spara i Filer") och att filen går att importera i Anki.
 7. Push (kräver riktiga VAPID-nycklar på servern, `docs/DEPLOY.md` avsnitt 3.1): tillståndsfråga, prenumeration, notis (sätt tiden till om två minuter och lås skärmen) och tryck på notisen i en installerad app: Hueco ska öppnas på startsidan.
+
+## WebKit-granskning (G3)
+
+Statisk genomgång (ingen WebKit finns i miljön, inget laddades ned): bygge, CSS, källkod och PWA mot vad iOS Safari stöder. Alla versionsangivelser är från minnet av caniuse/MDN; där jag är osäker står det "osäkert". Regressionsvakt: `web/src/lib/webkit.test.ts`. Reserver ligger i `web/src/webkit.css` (importeras sist, matchar inget i moderna webbläsare).
+
+**Stödd lägsta version:** iOS 16.4 fullt ut (push i hemskärmsappen kräver 16.4, och det är Viten tidigare standard). iOS 15.4 till 16.3 startar och är användbar med reserver (se tabellen); iOS 15.0 till 15.3 saknar `dvh`, `:has()` och `Object.hasOwn` och stöds inte uttryckligen. Byggmålet är `safari15` (se nedan) så att inget syntaxfel dödar hela appen på en äldre telefon.
+
+| Område | Fynd | Åtgärd | Konfidens | Prova på iPhone |
+|---|---|---|---|---|
+| Byggmål | Viten standard (`baseline-widely-available`) är Safari 16.4; inget uttryckligt mål fanns. | `build.target: ['es2021','safari15','ios15','chrome100','firefox100']` i `vite.config.ts`; CSS får samma mål (lightningcss sänker och prefixar). Kontroll: alla `dist/*.js` parsas av `acorn` med `ecmaVersion: 2021` utan fel; inga statiska block, ingen `Object.hasOwn` kvar. | Hög | Appen startar (inget vitt blad) |
+| Regex-lookbehind | `EmailBanner` använde `split(/(?<=[@._-])/)`: lookbehind finns först i Safari 16.4, och på äldre kastas SyntaxError när skärmen visas. | Ersatt med `match(/[^@._-]*[@._-]?/g)`. Test förbjuder lookbehind. | Hög | E-postbanderollen (overifierad adress) |
+| `Object.hasOwn` | `settingsSections.ts` (Safari 15.4+): kastade vid inställningar på 15.0 till 15.3. | `Object.prototype.hasOwnProperty.call`. Test förbjuder `hasOwn`, `.at()`, `findLast`, `toSorted`, `structuredClone`, `groupBy`, `AbortSignal.timeout`, `replaceAll`. | Hög | Inställningar, länk med `#konto` |
+| `color-mix()` | Används på ca 70 ställen. Safari/iOS 16.2+. På äldre släpps deklarationerna och `--accent-soft`/`--hero`/`--accent-press` (anpassade egenskaper) blir ogiltiga: luckan, markeringar och hjältekort blev genomskinliga, menyn utan bakgrund. | `@supports not (color: color-mix(...))` i `webkit.css`: fasta färger för de tre tokens (mörkt, ljust, auto) och `background: var(--bg)` för `.nav`, `.sticky-next`, `.cta-bar`, `.lp-header`; `--rule` i inställningar. Övriga ställen (kantfärger, glöd) blir bara något blekare. | Hög (stöd), medel (färgvärdena är handräknade) | Bara iOS < 16.2: luckan syns |
+| `:has()` | `polish.css` (Mina ord/inställningsrad): Safari 15.4+. | Rent layoutfall (raden staplas), ingen reserv behövs. | Hög | |
+| `text-wrap: pretty/balance` | `balance` Safari 17.5, `pretty` Safari 26 (osäkert). | Ignoreras utan skada (bara radbrytning). | Hög | Rubriker/stycken bryts rimligt |
+| `dvh/svh/lvh` | `dvh` Safari 15.4+. Alla vanliga ytor har `vh`-reserv först; `shell.css`/`wide.css` (surfplatta/dator/liggande) saknar den men är iOS 15.4+ ändå. | Test kräver `vh` före `dvh` utanför de två filerna. 100vh-buggen (verktygsfältet) undviks genom `dvh`. | Hög | Verktygsfältet fälls: bottenmenyn följer med |
+| `overflow: clip` | `.screen` och `.lp` (Safari 16+). På 15.x blir sidled scroll möjlig. | `@supports not (overflow: clip) { body { overflow-x: hidden } }` (klipper visningsytan, bryter inte `sticky`). | Medel | Ingen horisontell scroll |
+| `backdrop-filter` | Safari kräver `-webkit-` (t.o.m. 17, osäkert därefter). Alla 9 ställen har prefix före oprefixad; `@supports not` ger solid meny. | Test kräver prefix i samma regel. Lightningcss lägger dessutom prefix vid bygget. | Hög | Bottenmeny/Fortsätt-fält suddar innehåll under sig |
+| `mask`/`mask-image` | `-webkit-mask` finns redan på båda ställena. | Test kräver `-webkit-mask` i samma regel. | Hög | Prestationsringen (märken) |
+| `user-select` | `.gap` (luckan) saknade `-webkit-user-select`. Safari har prefixet i flera versioner. | Tillagt i `webkit.css`; test. | Hög | Långtryck på luckan markerar inget |
+| `aspect-ratio`, `inset`, `gap` i flex, `accent-color` | Safari 15, 14.1, 14.1, 15.4. | Inga åtgärder; test förbjuder funktioner Safari 15 saknar helt. | Hög | |
+| `overscroll-behavior` | Safari 16+; på 15 studsar sidan (gummiband). | Kosmetiskt. | Hög | Ingen studs i botten av rundan |
+| `scrollbar-width/color` | Safari 18.2 (osäkert); ignoreras annars. Bara i `wide.css` (mus). | Inga. | Hög | |
+| `@property`, `@container`, `field-sizing`, `view-transition`, `subgrid`, `light-dark()`, `oklch()` | Används inte. | Test (`webkit.test.ts`) fångar om någon läggs till utan reserv. | Hög | |
+| `env(safe-area-inset-*)` | Alla med reservvärde `0px`; sidomarginal `max(20px, env)`. Liggande hack hanteras. | Test kräver reserv. | Hög | Liggande läge: ingen text under hacket |
+| `-apple-system-body` | Bakom `@supports`. Följer Dynamic Type. | Oförändrat. | Medel | Texten växer med Inställningar → Textstorlek |
+| `ui-rounded` | Apple-only, med reservkedja. | Oförändrat. | Hög | Siffrorna ser rundade ut |
+| `@media (hover: hover)` | Alla `:hover` bakom `(hover: hover) and (pointer: fine)` (testas av `ios.test.ts`). | Oförändrat. | Hög | Ingen fastnad hover efter tryck |
+| `requestIdleCallback` | Saknas i Safari. `lazyScreens.ts` kontrollerar med `'requestIdleCallback' in window`, annars `setTimeout`. | Test kräver kontroll. | Hög | |
+| `crypto.randomUUID` | iOS 15.4+, bara säkra sammanhang. `queue.ts` har reserv. | Test kräver kontroll. | Hög | Köat svar offline |
+| `Notification`/`PushManager` | Bara installerad hemskärmsapp, iOS 16.4+. `notifications.ts` kontrollerar `typeof Notification` och `'PushManager' in window`. Test: ingen annan fil rör dem direkt. | Inga. | Hög | Påminnelse: se checklistan |
+| `AudioContext` | `webkitAudioContext` som reserv i `audioGate.ts`; uppspelning via `HTMLAudio` (tysta-läget tystar inte det). | Inga. | Hög | Ljud i tysta-läget |
+| `speechSynthesis` | Bakom `tts.ts` med tom-uppläsning vid första gesten. Röstlistan laddas sent på iOS (hanterat, se längre ned). | Inga. | Medel | Röstlista, att rösten talar spanska |
+| `visualViewport`, tangentbord | `keyboard.ts` kontrollerar `window.visualViewport` mot null; fält ≥ 16 px (test i `ios.test.ts`). | Inga. | Medel | Tangentbordet skymmer inte fältet/Svara |
+| `IndexedDB` i privat läge | Hanteras i `storage.ts` (minnesreserv, test `storage.degrade.test.ts`). | Inga. | Hög | Privat flik: appen fungerar, varnar |
+| Datum | Alla `new Date(...)` har ISO med `T`. `Date.parse` av serverns tid: .NET kan ge 7 bråkdelssiffror (osäkert om äldre Safari tolkar; moderna gör det). | Test förbjuder `"ÅÅÅÅ-MM-DD HH:mm"`. | Medel | Datum i statistik/historik visas, inte "Invalid Date" |
+| PWA-manifest | iOS ignorerar `shortcuts`, `categories`, `id`, `purpose: maskable/monochrome` och manifestets ikoner (använder `apple-touch-icon`). `start_url`/`scope` följs från iOS 16.4; äldre startar på adressen som installerades. | Inga fel, allt är ofarligt. `theme-color` med `media` stöds i Safari 15+. | Hög | Ikon och startbild |
+| Startbilder | Saknade iPhone 17 Air (420 × 912, 3x): fick vit/tom startruta. 16e, 17 och 17 Pro delar storlek med befintliga. | Två bilder (mörk/ljus) och länkar tillagda via `scripts/make-ios-assets.cjs`; övriga bilder oförändrade. Nya modeller kräver ny rad i `PHONES`. | Medel (storlekarna från minnet) | Startbilden på just din modell |
+| 7-dagarsrensning | `persist()` begärs vid första köade svaret och när appen är installerad (`persistence.ts`); kontrollerat, logiken är intakt. | Inga. | Medel | Se punkt 1 i "Det som kräver riktig iPhone" |
+| Lagring Safari mot hemskärm | iOS ger hemskärmsappen EGEN lagring: inloggningen i Safari följer inte med vid installation, och e-postlänkar öppnas i Safari, inte i appen (osäkert hur iOS 17+/26 beter sig). | Dokumenterat; ingen kodändring. | Hög | Logga in på nytt i appen efter installation; verifieringslänk |
+| Uppdateringsflöde (`prompt`) | `updates.ts` kollar vid återupptagning och var 30:e minut; ny version väntar tills "Uppdatera". Risk: en hemskärmsapp som aldrig stängs ser ändå ny version först vid kontroll; `cleanupOutdatedCaches` rensar gammalt. | Inga ändringar. | Medel | Punkt 4 i checklistan |
+
+Det som INTE kan avgöras statiskt: verklig rendering (`backdrop-filter`, `-webkit-mask`, `-apple-system-body`), tangentbordsbeteendet, ljud i tysta-läget, push och att `persist()` svarar, `Range`-svar för `/audio/` (Safari spelar inte mp3 utan 206-svar, även ur service workerns cache; `rangeRequests: true` är satt), samt `<input type="time">` (iOS ritar egen väljare; höjd och bredd är osäkra).
+
+### Kort checklista, första testet på iPhone (Safari och hemskärm)
+
+1. Appen startar, inget vitt blad; ikon och startbild stämmer med din modell och systemets mörkt/ljust.
+2. Logga in (i appen efter installation: inloggningen i Safari följer inte med).
+3. Bottenmenyn och "Fortsätt"-fältet suddar innehållet under sig; menyn följer med när Safari-verktygsfältet fälls.
+4. Liggande läge: ingen text under hacket eller hemindikatorn, ingen sidled scroll.
+5. Rundan: tangentbordet skymmer varken fältet eller Svara; ingen inzoomning vid fokus.
+6. Luckan syns (fylld ton) och går inte att markera med långtryck; facit går att markera.
+7. Ljud: spela ett kort med tysta-läget på (HTMLAudio ska höras), och att rösten talar spanska.
+8. Ändra textstorlek i Inställningar → Skärm och ljusstyrka: texten växer, inget klipps.
+9. Flygplansläge: starta om appen från hemskärmen, svara, sätt på nätet, svaret skickas.
+10. Uppdatering: efter en ny version kommer "Uppdatera nu" och laddar om utan att tappa en pågående runda.
+11. Påminnelse (bara hemskärm, iOS 16.4+): tillstånd, notis två minuter fram, tryck öppnar appen.
+12. Exportera Anki-filen: delningsrutan öppnas och filen går att spara i Filer.
