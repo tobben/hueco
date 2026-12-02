@@ -130,7 +130,8 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     await p.waitForSelector('[data-testid=streak-card]');
     ok(/Streakskydd: 0 av 2/.test(await text(p, 'stats-shields')), 'Statistik visar skydd (0 av 2)');
     ok(/Ett streakskydd räddade din streak i går/.test(await text(p, 'streak-card')), 'Statistik visar notisen');
-    ok(/för var 7:e dag i rad/.test(await text(p, 'streak-card')), 'Statistik förklarar hur man tjänar skydd');
+    await p.locator('[data-testid=shield-how] summary').click();   // varv 2B: förklaringen ligger i ett hopfällbart avsnitt
+    ok(/för var 7:e dag i rad/.test(await text(p, 'streak-card')), 'Statistik förklarar hur man tjänar skydd (fällbart avsnitt)');
     const dots = p.locator('[data-testid=streak-card] [data-testid=week-dots]');
     const aria = await dots.getAttribute('aria-label');
     ok(await dots.getAttribute('role') === 'img' && /Måndag: /.test(aria) && /Söndag: /.test(aria), `Veckoprickarna har ett textalternativ för alla sju dagar (${aria})`);
@@ -153,16 +154,35 @@ const isoDay = (daysAgo) => new Date(Date.now() - daysAgo * 864e5).toISOString()
     ok(await pb.getAttribute('aria-valuetext') === '240 poäng till nivå 15' && await pb.getAttribute('aria-labelledby') === 'level-label', 'Nivåbarens progressbar har namn och värdetext');
     ok(/Nivå 14/.test(await p.locator('#level-label').innerText()), 'Nivåbarens rubrik är rubriken i kortet');
     ok(await p.locator('[data-testid=level-card] h2').count() === 1, 'Nivåkortet har en h2');
+    // Varv 2B: hjältevyn överst (täckning som ring mot nästa mål, en mening, nivå- och målringar med värdetext)
+    ok(/^Du kan nu [\d\s]+ ord och förstår ca \d+\s%/.test(await text(p, 'stats-summary')), `Hjältevyn har en mening om läget (${(await text(p, 'stats-summary')).slice(0, 60)})`);
+    const covRing = p.locator('[data-testid=coverage] [role=progressbar]').first();
+    ok(/av orden i vanlig talad spanska/.test(await covRing.getAttribute('aria-valuetext')) && await covRing.getAttribute('aria-label') === 'Täckning mot nästa mål', 'Täckningsringen har namn och värdetext');
+    ok(await p.locator('[data-testid=stats-goal] [role=progressbar]').getAttribute('aria-label') === 'Dagens mål', 'Dagens mål-ringen har ett namn');
+    ok(await p.locator('[data-testid=coverage-goals] li').count() === 3 && await p.locator('[data-testid=coverage-goals] li[data-next=true]').count() === 1, 'Tre mål (80, 90, 95 %) och ett markerat som nästa');
+    // Varv 2B: prestationerna är ett rutnät av knappar; förklaringen och datumet öppnas i ett Sheet.
     const items = p.locator('[data-testid=achievements] li.ach');
-    ok(await items.count() === 15, 'Prestationslistan har 15 prestationer');
+    ok(await items.count() === 15, 'Prestationsrutnätet har 15 prestationer');
     ok(/^6 av 15$/.test(await text(p, 'ach-count')), `Räknaren säger "6 av 15" (två streak och fyra ordtrösklar) (${await text(p, 'ach-count')})`);
     const streak7 = await text(p, 'ach-streak-7');
-    ok(/En hel vecka/.test(streak7) && /Uppnådd \d/.test(streak7), `Uppnådd prestation har namn, förklaring och datum (${streak7})`);
+    ok(/En hel vecka/.test(streak7) && /Uppnådd \d/.test(streak7), `Uppnådd prestation har namn och datum som text (${streak7})`);
     const streak30 = await text(p, 'ach-streak-30');
-    ok(/Låst · 12 av 30/.test(streak30) && /Spela 30 dagar i rad/.test(streak30), `Låst prestation visar vad som krävs och hur långt man kommit (${streak30})`);
+    ok(/Låst · 12 av 30/.test(streak30), `Låst prestation visar hur långt man kommit som text (${streak30})`);
     ok(/Uppnådd$/.test(await text(p, 'ach-words-10')), 'Uppnådd utan härledbart datum står bara som "Uppnådd"');
-    ok(await p.locator('[data-testid=achievements] li svg[aria-hidden=true]').count() === 15, 'Prestationsikonerna är dekoration (aria-hidden); status står som text');
-    ok(await p.locator('[data-testid=achievements] h2').count() === 1 && await p.locator('[data-testid=achievements] li h3').count() === 15, 'Rubrikstruktur: h2 för listan, h3 per prestation');
+    const order = await items.evaluateAll((els) => els.map((e) => e.getAttribute('data-earned')));
+    ok(order.join(',').replace(/true,/g, 'T').replace(/false,?/g, 'F').match(/^T+F+$/) !== null, 'Uppnådda prestationer kommer före låsta (senaste först)');
+    await p.locator('[data-testid=ach-streak-30] button').click();
+    await p.waitForSelector('[data-testid=ach-sheet]');
+    ok(await p.locator('[data-testid=ach-sheet]').getAttribute('role') === 'dialog' && await p.locator('[data-testid=ach-sheet]').getAttribute('aria-modal') === 'true', 'Prestationsarket är en modal dialog');
+    ok(/Spela 30 dagar i rad/.test(await text(p, 'ach-sheet-desc')) && /Låst · 12 av 30/.test(await text(p, 'ach-sheet-status')), 'Arket visar förklaringen och hur långt man kommit');
+    ok(await p.locator('[data-testid=ach-sheet] [role=progressbar]').getAttribute('aria-valuetext') === '12 av 30', 'Arkets framstegsstapel har värdetext');
+    await p.keyboard.press('Escape');
+    await p.waitForSelector('[data-testid=ach-sheet]', { state: 'detached' });
+    ok(true, 'Escape stänger prestationsarket');
+    ok(await p.locator('[data-testid=achievements] .ach-tile').count() === 15 && await p.locator('[data-testid=achievements] .ach-tile svg:not([aria-hidden=true])').count() === 0, 'Prestationsikonerna är dekoration (aria-hidden); namn och status står som text');
+    ok(await p.locator('[data-testid=achievements] h2').count() === 1 && await p.locator('[data-testid=achievements] li h3').count() === 0, 'Rubrikstruktur: en h2 för rutnätet (namnen är knapptext)');
+    const smallTiles = await p.evaluate(() => [...document.querySelectorAll('[data-testid=achievements] .ach-tile')].filter((b) => { const r = b.getBoundingClientRect(); return r.height < 44 || r.width < 44; }).length);
+    ok(smallTiles === 0, 'Alla prestationsrutor har tryckyta ≥ 44 px');
     await shot(p, 'stats-320-light', true);
     ok(!(await hScroll(p)), 'Statistik: ingen horisontell scroll vid 320 px (ljust tema)');
     // Hem vid 320 px

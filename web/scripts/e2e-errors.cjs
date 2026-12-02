@@ -129,7 +129,11 @@ async function answerTyped({ p, state }, text) {
     await p2.waitForSelector('[data-testid=err-accent]');
     ok(await p2.locator('[data-testid=errors-empty]').count() === 0, 'tomt läge borta när gränsen nåtts');
     const kinds = await p2.locator('[data-testid=errors-card] > ul > li').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
-    ok(kinds.length === 5, `högst fem klasser visas (${kinds.join(', ')})`);
+    ok(kinds.length === 3, `tre klasser visas direkt (${kinds.join(', ')})`);
+    await p2.locator('[data-testid=errors-toggle]').click();   // varv 2B: resten fälls ut med "Visa fler typer"
+    const kinds5 = await p2.locator('[data-testid=errors-card] > ul > li').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
+    ok(kinds5.length === 5, `högst fem klasser visas efter "Visa fler typer" (${kinds5.join(', ')})`);
+    await p2.locator('[data-testid=errors-toggle]').click();
     ok(kinds[0] === 'err-accent' && kinds[1] === 'err-typo', 'flest fel först: accent, sedan stavfel');
     ok(await p2.locator('[data-testid=err-person]').count() === 0, 'felet från 60 dagar sedan syns inte i 30 dagar');
     const total = await textOf(p2.locator('[data-testid=errors-total]'));
@@ -138,13 +142,13 @@ async function answerTyped({ p, state }, text) {
     ok(/^\d+ fel · \d+ % av dina fel$/.test(acc), `antal och andel som text, inte bara stapel (${acc})`);
     ok(await p2.locator('[data-testid=err-accent] .bar').getAttribute('aria-hidden') === 'true', 'stapeln är dekor (aria-hidden): siffrorna bärs av texten');
     ok(await p2.locator('[data-testid=err-accent] h3').innerText() === 'Accent', 'klassens namn är en h3');
-    ok((await textOf(p2.locator('[data-testid=err-accent]'))).includes('saknas eller är fel'), 'klassen har en förklaring');
 
     // exempel: fällbart, stängt från början, högst tre, en per lucka
     const det = p2.locator('[data-testid=err-examples-accent]');
     ok(await det.evaluate((d) => !d.open), 'exemplen är hopfällda från början');
     await det.locator('summary').click();
     ok(await det.evaluate((d) => d.open), 'exemplen fälls ut med ett tryck');
+    ok((await textOf(p2.locator('[data-testid=err-accent]'))).includes('saknas eller är fel'), 'klassen har en förklaring (i det fällbara avsnittet)');
     const ex = await det.locator('ul > li').allInnerTexts();
     ok(ex.length === 3, `högst tre exempel per klass (${ex.length})`);
     ok(ex.some((t) => /Du skrev\s+(esta|frio|compre|manana),\s+rätt är\s+(está|frío|compré|mañana)/.test(t)) && ex.every((t) => t.includes('___')), `exemplen visar meningen med lucka, svar och facit (${ex[0].replace(/\s+/g, ' ')})`);
@@ -188,6 +192,8 @@ async function answerTyped({ p, state }, text) {
     await p2.waitForSelector('#answer');
     ok(/\/runda\/type\?errorKind=typo$/.test(p2.url()), 'stavfel startar också i Skriv');
     await p2.goto(base + '/statistik');
+    await p2.waitForSelector('[data-testid=err-accent]');
+    await p2.locator('[data-testid=errors-toggle]').click();
     await p2.waitForSelector('[data-testid=err-other-word]');
     await p2.locator('[data-testid=train-err-other-word]').click();
     await p2.waitForSelector('.option');

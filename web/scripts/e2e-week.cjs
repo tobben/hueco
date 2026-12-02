@@ -85,6 +85,7 @@ async function tooSmall(p, selector) {
     ok((await textOf(p.locator('[data-testid=week-empty]'))).includes('inte övat den här veckan än'), 'tomt läge är vänligt och säger vad som händer');
     ok(await p.locator('[data-testid=week-empty] [role=status]').count() === 1, 'tomt läge är en status för skärmläsare');
     ok(await p.locator('[data-testid=week-suggestion]').isVisible(), 'förslaget finns även i tomt läge (pågående vecka)');
+    ok((await textOf(p.locator('[data-testid=week-headline]'))) === 'Dags att börja, Veckan', 'varv 2B: rubriken hälsar vid förnamn ("Dags att börja, Veckan") i tomt läge');
     ok(await p.locator('[data-testid=week-answers]').count() === 0, 'inga siffror visas i tomt läge');
     ok(await p.locator('[data-testid=week-offset-0]').getAttribute('aria-pressed') === 'true', 'den här veckan är vald (aria-pressed)');
 
@@ -97,6 +98,7 @@ async function tooSmall(p, selector) {
     await p.goto(base + '/vecka');
     await p.waitForSelector('[data-testid=week-answers]');
     ok(await p.locator('[data-testid=week-empty]').count() === 0, 'tomt läge borta när det finns svar');
+    ok((await textOf(p.locator('[data-testid=week-headline]'))) === 'Ett steg i taget, Veckan', 'varv 2B: rubriken säger hur veckan gick (1 av 4 dagar)');
     ok((await textOf(p.locator('[data-testid=week-played]'))) === '1 av 4 dagar', 'dagar du övat står som text: "1 av 4 dagar"');
     const dots = await p.locator('[data-testid=week-days] [role=img]').getAttribute('aria-label');
     ok(/^Måndag: .*Söndag: /.test(dots) && dots.includes('spelad'), 'veckans prickar är en bild med hela veckan som text (VoiceOver)');

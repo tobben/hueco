@@ -197,13 +197,14 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   }
   ok(await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'Framsteg: ingen horisontell scroll på 390 px');
   ok((await p.locator('[data-testid=chart-learned] circle').count()) === 12 && (await p.locator('[data-testid=chart-points] rect').count()) === 12, 'Framsteg: 12 punkter och 12 staplar');
+  await p.locator('[data-testid=progress-how] summary').click();   // varv 2B: förklaringen är hopfällbar
   const how = await p.getByTestId('progress-how').innerText();
   ok(/Så räknar vi/.test(how) && /60 dagar/.test(how), 'Framsteg: "Så räknar vi"-förklaring finns');
   await p.locator('.progress-table summary').click();
   const rows = p.locator('[data-testid=progress-table] tbody tr');
   ok((await rows.count()) === 12, 'Framsteg: tabellen för skärmläsare har 12 veckor');
   const lastLearned = (await rows.last().locator('td').first().innerText()).replace(/\s/g, '');
-  const tileLearned = (await p.locator('.tiles .tile').nth(1).locator('b').innerText()).replace(/\s/g, '');
+  const tileLearned = (await p.getByTestId('coverage-words').innerText()).replace(/\s/g, '');
   ok(lastLearned === tileLearned, `Framsteg: sista veckan (${lastLearned}) stämmer med rutan "inlärda ord" (${tileLearned})`);
   ok(/\+\d+ på 11 veckor/.test((await p.getByTestId('progress-change').innerText()).replace(/\s/g, ' ')), 'Framsteg: förändring över perioden visas');
   await p.getByTestId('progress').scrollIntoViewIfNeeded();

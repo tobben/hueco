@@ -369,6 +369,7 @@ const noScroll = (p) => p.evaluate(() => document.documentElement.scrollWidth <=
     ok(await sp.getByTestId('coverage-goals').locator('li').count() === 3, 'avståndet till 80, 90 och 95 % visas');
     ok((await covText('coverage-goals')).includes('80 %') && (await covText('coverage-goals')).includes('95 %') && /Du saknar/.test(await covText('coverage-goals')), `målen: "${(await covText('coverage-goals')).slice(0, 120)}"`);
     ok(await sp.locator('[data-testid=coverage-goals] li[data-next=true]').count() === 1 && (await sp.locator('[data-testid=coverage-goals] li[data-next=true]').innerText()).startsWith('80 %'), 'nästa mål (80 %) är markerat');
+    await sp.locator('[data-testid=coverage-more] > summary').click();   // varv 2B: kurvan och förklaringen ligger bakom ett fällbart avsnitt
     await sp.getByTestId('coverage-how').locator('summary').click();
     const how = await covText('coverage-how');
     ok(how.includes('Så här räknar vi') && how.includes('undertexter') && how.includes('uppskattning ur frekvenser, inte ett test') && how.includes('grundformer') , 'förklaringen "Så här räknar vi" nämner korpusen, att det är en uppskattning och lemmatiseringens fel');
