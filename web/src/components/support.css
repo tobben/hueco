@@ -1,0 +1,20 @@
+/* Stötta Hueco (S2): kort, knapp, inställningsrad och den diskreta raden på Hem. Tokens bara, inga hårdkodade färger; ingen hover utan (hover: hover). */
+.support-card { gap: var(--sp-3); }
+.support-head { display: flex; align-items: center; gap: var(--sp-3); }
+.support-ico { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: var(--r-md); background: var(--accent-soft); color: var(--accent-ink); }
+.support-h { margin: 0; font-family: var(--font-serif); font-weight: 450; font-size: var(--fs-lead); letter-spacing: -0.005em; }
+.support-text-p { margin: 0; font-size: var(--fs-body); line-height: 1.5; color: var(--text); overflow-wrap: anywhere; }
+.support-fine { margin: 0; font-size: var(--fs-small); line-height: 1.45; color: var(--muted); }
+.support-btn { color: var(--text); align-self: stretch; text-align: center; }
+.support-btn:active { transform: scale(0.985); background: var(--surface-2); }
+.support-text { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--text); font-size: var(--fs-label); text-decoration: underline; text-underline-offset: 3px; }
+.support-text:active { opacity: .65; }
+
+/* Raden i Inställningar: en listrad som övriga (.sr.sr-btn), med en rad hjälptext under etiketten. */
+.support-row-hint { display: block; margin-top: 2px; font-size: var(--fs-small); font-weight: 400; line-height: 1.4; color: var(--muted); }
+
+/* Hem: en lugn rad med en egen stängknapp (44 px) bredvid. Sist på sidan, så den kan inte flytta något ovanför. */
+.support-nudge { display: flex; align-items: center; gap: var(--sp-2); }
+.support-nudge-link { flex: 1; min-width: 0; }
+.support-nudge-x { flex: none; }
+.support-nudge .lrow-sub { overflow-wrap: anywhere; }

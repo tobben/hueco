@@ -781,6 +781,8 @@ Ett nytt kort som besvaras rätt men snabbt (under 4 s i skriv/lyssna) får bety
 
 `version` visar vilken serverversion som körs: `buildTimeUtc` är byggtiden i UTC (bakad i assemblyn vid bygget, `null` om den saknas) och `environment` är miljönamnet (Development, Production). Inga sökvägar, nycklar eller andra interna uppgifter.
 
+`supportUrl` är en https-adress till en frivillig donationssida (serverns `Support__Url`) eller `null` när funktionen är av; då visar klienten ingenting. `supportLabel` är knappens text (`Support__Label`, standard "Stötta Hueco") eller `null` när av. Adressen valideras vid start (bara https, högst 300 tecken).
+
 ## Fel
 
 `401` utan giltig token, `403` med `code` (`email_not_verified`) eller vid fel lösenord för en känslig åtgärd, `400` med `{ "error": "..." }` vid ogiltig indata, `404` om cloze saknas.

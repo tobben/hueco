@@ -10,6 +10,7 @@ import { HiddenList } from '../components/HiddenList';
 import { SettingsSection } from '../components/SettingsSection';
 import { NumberStepper } from '../components/NumberStepper';
 import { ActionRow, Group, GroupRow, Row, SwitchRow } from '../components/SettingsRows';
+import { SupportSettingsRow } from '../components/SupportCard';
 import { validateEmail, validatePasswordPair } from '../lib/forms';
 import { getAuth, setMe, signOut, useAuth } from '../lib/auth';
 import { keptNotice, leaveAccount } from '../lib/leaveAccount';
@@ -384,6 +385,7 @@ export function Settings() {
           <Group title="Om">
             {auth.me?.role === 'admin' && <ActionRow icon="flag" label="Administrera rapporter" to="/admin/rapporter" testId="admin-link" />}
             <ActionRow icon="info" label="Om Hueco och källor" to="/om" id="om" />
+            <SupportSettingsRow />
             <details className="adv">
               <summary>Avancerat</summary>
               <div className="field">

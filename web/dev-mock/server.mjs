@@ -9,6 +9,9 @@
 //   MOCK_REGISTRATION=open|invite|closed  vem som får registrera sig (standard open, som Development). MOCK_INVITE_CODE=...  koden i läget invite
 //                         (standard mock-inbjudan-2026). Adressen MOCK_ADMIN_EMAIL får alltid registrera sig, som AdminEmails på servern.
 //   MOCK_PUBLIC_URL=...   bas för länkarna i mejlen (standard http://localhost:4173)
+//   MOCK_SUPPORT_URL=https://ko-fi.com/hueco   slår på donationslänken i GET /about (som Support__Url; tomt = av). MOCK_SUPPORT_LABEL=...  knappens text.
+//                         POST /__mock/support {url, label} ändrar det under körning.
+//   MOCK_ACCOUNT_AGE_DAYS=N  nya konton räknas som N dagar gamla (createdAt i GET /me; standard 0). POST /__mock/support {accountAgeDays} ändrar det.
 // Mejl skrivs i konsolen och finns dev-only på GET /__mock/mails?to=<epost> (DELETE rensar). POST /__mock/advance {ms} flyttar
 // mockens klocka framåt (för token-utgång).
 // Inget konto finns från start: registrera dig. Allt ligger i minnet och försvinner när mocken stoppas.
@@ -186,6 +189,11 @@ const explainCache = new Set();    // `${språk}:${clozeId}`
 /** Styrs via POST /__mock/explain så att tester kan simulera av, fel och dagsgräns. */
 /** Push och påminnelser (ADR 0013). Styrs via POST /__mock/push {available}. Publik VAPID-nyckel: ett giltigt exempel, ingen riktig hemlighet. */
 const pushCtl = { available: process.env.MOCK_PUSH !== 'off', publicKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM' };
+/** Frivilliga donationer (Support__Url på servern). Samma regler som SupportPolicy: bara https, högst 300 tecken, annars av. */
+const supportCtl = { url: '', label: '', accountAgeDays: Number(process.env.MOCK_ACCOUNT_AGE_DAYS ?? 0) };
+const supportOk = (u) => typeof u === 'string' && u.length <= 300 && /^https:\/\/[^\s"<>\\@]+\.[^\s"<>\\@]+$/.test(u);
+if (process.env.MOCK_SUPPORT_URL) { if (!supportOk(process.env.MOCK_SUPPORT_URL.trim())) throw new Error('MOCK_SUPPORT_URL måste vara en https-adress (högst 300 tecken)'); supportCtl.url = process.env.MOCK_SUPPORT_URL.trim(); }
+supportCtl.label = (process.env.MOCK_SUPPORT_LABEL ?? '').trim();
 const explainCtl = { enabled: process.env.MOCK_EXPLAIN !== 'off', fail: false, dailyLimit: 30 };
 const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowerCase();
 const REGISTRATION = process.env.MOCK_REGISTRATION ?? 'open';
@@ -800,7 +808,7 @@ function courseOf(u, c) {
   const last = u.state.placements.at(-1);
   return { ...c, startRank: u.state.startRank, estimatedVocabulary: last?.estimatedVocabulary ?? null, cefr: last?.cefr ?? null, placementAt: last?.takenAt ?? null };
 }
-function meOf(u) { return { ...publicUser(u), courses: COURSES.map((c) => courseOf(u, c)), activeCourseId: COURSES[0].id, emailVerified: !!u.emailVerifiedAt }; }
+function meOf(u) { return { ...publicUser(u), createdAt: new Date(u.createdAt ?? Date.now()).toISOString(), courses: COURSES.map((c) => courseOf(u, c)), activeCourseId: COURSES[0].id, emailVerified: !!u.emailVerifiedAt }; }
 
 // ---------- placeringstest (docs/API.md) ----------
 const BANDS = [[1, 500], [501, 1500], [1501, 3000], [3001, 6000], [6001, 12000]];
@@ -961,6 +969,13 @@ const server = http.createServer(async (req, res) => {
     const to = url.searchParams.get('to')?.toLowerCase();
     return send(200, mails.filter((m) => !to || m.to === to));
   }
+  if (path === '/__mock/support' && req.method === 'POST') {
+    const b = await readBody(req);
+    if (typeof b?.url === 'string') { if (b.url.trim() && !supportOk(b.url.trim())) return send(400, { error: 'Ogiltig adress.' }); supportCtl.url = b.url.trim(); }
+    if (typeof b?.label === 'string') supportCtl.label = b.label.trim();
+    if (typeof b?.accountAgeDays === 'number') supportCtl.accountAgeDays = b.accountAgeDays;
+    return send(200, { ...supportCtl });
+  }
   if (path === '/__mock/push' && req.method === 'POST') {
     const b = await readBody(req);
     if (typeof b?.available === 'boolean') pushCtl.available = b.available;
@@ -1036,7 +1051,7 @@ const server = http.createServer(async (req, res) => {
       }
       if (!EMAIL.test(email) || String(b.password ?? '').length < MIN_PASSWORD) return send(400, { error: `Ogiltig e-post eller lösenord (minst ${MIN_PASSWORD} tecken).` });
       if (byEmail.has(email)) return send(409, { error: 'E-posten används redan.' });
-      const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: email === ADMIN_EMAIL ? 'admin' : 'user', emailVerifiedAt: null, state: newState() };
+      const u = { id: crypto.randomUUID(), email, password: b.password, displayName: String(b.displayName ?? '').trim() || email.split('@')[0], role: email === ADMIN_EMAIL ? 'admin' : 'user', emailVerifiedAt: null, createdAt: Date.now() - supportCtl.accountAgeDays * 864e5, state: newState() };
       users.set(u.id, u); byEmail.set(email, u.id);
       sendMail(u.email, 'verify-email', u);
       return send(201, issue(u));
@@ -1116,7 +1131,8 @@ const server = http.createServer(async (req, res) => {
     { name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' },
     { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare.' },
     { name: 'Wiktionary via doozan/spanish_data', url: 'https://github.com/doozan/spanish_data', license: 'CC BY-SA 3.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/', description: 'Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare.' },
-  ], version: { buildTimeUtc: MOCK_BUILD_TIME, environment: 'Development' } });
+  ], version: { buildTimeUtc: MOCK_BUILD_TIME, environment: 'Development' },
+    supportUrl: supportCtl.url || null, supportLabel: supportCtl.url ? (supportCtl.label || 'Stötta Hueco') : null });
 
   // ----- allt annat kräver bearer -----
   const user = authed(req);

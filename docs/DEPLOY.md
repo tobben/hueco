@@ -227,6 +227,17 @@ Av som standard. När det är på får varje användare som valt det **ett** med
 6. **Vad som lagras:** enhetens push-adress och nycklar (tabellen `PushSubscriptions`) samt valet (`ReminderPreferences`). Adresserna är hemligheter i praktiken och loggas aldrig. Allt raderas när kontot raderas.
 7. **Provat och inte:** kryptering mot RFC 8291:s testvektor, VAPID, schemaläggning, 410/429/5xx och en falsk push-tjänst är provat i `dotnet test`. **Inte provat:** leverans via Apples, Googles eller Mozillas riktiga push-tjänster och visning på en riktig iPhone (hemskärmsapp, iOS 16.4+). Prova själv första gången: slå på påminnelsen på din telefon, sätt tiden till om två minuter, lås skärmen och vänta; tryck på notisen ska öppna Hueco på startsidan.
 
+### 3.2 Frivilliga donationer ("bjud på en kaffe")
+
+Av som standard. Sätter du en adress visar appen en lugn länk till din betalsida på tre ställen: ett kort på Om-sidan, en rad i Inställningar (Övrigt, Om) och en diskret, avfärdbar rad på Hem för den som haft kontot i minst 14 dagar och övat minst 10 dagar. Ingen betalning sker i Hueco: länken är en vanlig `<a target="_blank" rel="noopener noreferrer">`, ingenting bäddas in och ingen tredjepartskod laddas (CSP är oförändrad).
+
+* **Slå på:** sätt `SUPPORT_URL=https://ko-fi.com/dittnamn` i `.env` (valfritt `SUPPORT_LABEL=Bjud på en kaffe`, högst 40 tecken, standard "Stötta Hueco") och `docker compose up -d`. Klienten läser adressen ur `GET /about` (`supportUrl`), så klienten behöver inte byggas om.
+* **Slå av:** töm raden (eller ta bort den) och `docker compose up -d`. Ingenting visas då, och inget annat ändras.
+* **Exempel:** `https://ko-fi.com/dittnamn`, `https://www.buymeacoffee.com/dittnamn`, eller en egen sida som visar ditt Swish-nummer eller en QR-kod (`https://example.se/stotta`).
+* **Krav:** bara `https://`, högst 300 tecken, inga blanksteg, inga inloggningsuppgifter i adressen och ett värdnamn med punkt. Annars **startar API:t inte**, med ett fel som nämner `Support__Url` (`docker compose logs api`), enligt samma mönster som hemligheterna.
+* **Bara webben:** länkar till externa betalsidor gäller webbversionen. Apple kräver i regel köp i appen för native-appar (App Store-riktlinjerna 3.1 och 3.2), så donationslänken ska **inte** följa med in i en framtida App Store-version utan ett eget, medvetet beslut (stäng av den i det bygget eller låt klienten dölja den i Capacitor).
+* **Integritet:** Hueco skickar ingenting till betalsidan och spårar inte klick. När någon trycker på länken lämnar de appen och betalsidans egna villkor gäller.
+
 ## 4. Importera innehåll
 
 Appen har inget innehåll förrän databasen fyllts. Importern körs **från en utvecklardator** (den behöver .NET 10 SDK, och för riktig data nätverk, spaCy m.m. enligt `README.md`) och

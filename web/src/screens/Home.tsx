@@ -14,6 +14,7 @@ import { StorageWarning } from '../components/StorageWarning';
 import { LoadError } from '../components/LoadError';
 import { FIRST_ROUND_PATH, isFirstRun } from '../lib/firstRun';
 import { CollectionProgress } from '../components/CollectionProgress';
+import { SupportNudge } from '../components/SupportCard';
 import './home.css';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
@@ -342,6 +343,8 @@ export function Home() {
           )}
         </div>
       </div>
+
+      <SupportNudge stats={stats} createdAt={auth.me?.createdAt} />
     </Shell>
   );
 }

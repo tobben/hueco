@@ -88,6 +88,9 @@ services:
       Push__VapidPublicKey: ${PUSH_VAPID_PUBLIC_KEY:-}
       Push__VapidPrivateKey: ${PUSH_VAPID_PRIVATE_KEY:-}
       Push__Subject: ${PUSH_SUBJECT:-}
+      # Frivilliga donationer (docs/DEPLOY.md avsnitt 3.2). AV som standard (tom). Bara https-adress, högst 300 tecken, annars startar API:t inte.
+      Support__Url: ${SUPPORT_URL:-}
+      Support__Label: ${SUPPORT_LABEL:-}
     volumes:
       - ./work/audio:/audio:ro   # ljud från importern. Mappen måste finnas och vara läsbar för alla (chmod -R a+rX work/audio)
     expose:

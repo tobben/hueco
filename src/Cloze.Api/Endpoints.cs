@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Options;
 using Cloze.Api.Auth;
 using Cloze.Api.Demo;
+using Cloze.Api.Support;
 using Cloze.Api.Services;
 using Cloze.Core.Fsrs;
 using Cloze.Core.Grading;
@@ -340,14 +341,15 @@ public static class Endpoints
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);
 
-        api.MapGet("/about", (IHostEnvironment env) => Results.Ok(new AboutDto([
+        api.MapGet("/about", (IHostEnvironment env, IOptions<SupportOptions> support) => Results.Ok(new AboutDto([
                 new AboutSource("Tatoeba", "https://tatoeba.org", "CC BY 2.0 FR", "https://creativecommons.org/licenses/by/2.0/fr/",
                     "Meningar och översättningar. Författare anges på varje kort."),
                 new AboutSource("FrequencyWords (Hermit Dave)", "https://github.com/hermitdave/FrequencyWords", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
                     "Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare."),
                 new AboutSource("Wiktionary via doozan/spanish_data", "https://github.com/doozan/spanish_data", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/",
                     "Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare."),
-            ], new AboutVersion(BuildInfo.BuildTimeUtc, env.EnvironmentName)))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
+            ], new AboutVersion(BuildInfo.BuildTimeUtc, env.EnvironmentName),
+            SupportPolicy.PublicUrl(support.Value), SupportPolicy.PublicUrl(support.Value) is null ? null : SupportPolicy.EffectiveLabel(support.Value)))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
     }
 
     private static void MapAuth(RouteGroupBuilder g)
@@ -442,7 +444,7 @@ public static class Endpoints
             ? new CourseInfoDto(r.Id, r.Name, r.TargetLanguage, r.SupportLanguage, r.StartRank, p.Vocabulary, p.Cefr, DateTime.SpecifyKind(p.TakenAt, DateTimeKind.Utc))
             : new CourseInfoDto(r.Id, r.Name, r.TargetLanguage, r.SupportLanguage, r.StartRank)).ToList();
         var active = user.ActiveCourseId is { } a && courses.Any(c => c.Id == a) ? a : courses.FirstOrDefault()?.Id;
-        return new MeDto(user.Id, user.Email, user.DisplayName, RoleResolver.For(user, auth), courses, active, user.EmailVerifiedAt is not null);
+        return new MeDto(user.Id, user.Email, user.DisplayName, RoleResolver.For(user, auth), courses, active, user.EmailVerifiedAt is not null, DateTime.SpecifyKind(user.CreatedAt, DateTimeKind.Utc));
     }
 
     private static void MapMe(RouteGroupBuilder g)

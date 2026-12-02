@@ -5,13 +5,17 @@ import { Back } from '../components/Icons';
 import { IllusWelcome } from '../components/Illustrations';
 import { APP_BUILD_TIME, buildLabel } from '../lib/buildInfo';
 import { Group, Row } from '../components/SettingsRows';
+import { SupportCard } from '../components/SupportCard';
+import { supportOf } from '../lib/support';
 import type { About } from '../lib/types';
 import './settings.css';
 import './about.css';
 
 const FALLBACK: About = {
   sources: [{ name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' }],
-  version: { buildTimeUtc: null, environment: '' }
+  version: { buildTimeUtc: null, environment: '' },
+  supportUrl: null,
+  supportLabel: null
 };
 
 export function AboutPage() {
@@ -46,6 +50,7 @@ export function AboutPage() {
             </div>
           </div>
         ))}
+        <SupportCard support={supportOf(about)} />
       </main>
     </div>
   );
