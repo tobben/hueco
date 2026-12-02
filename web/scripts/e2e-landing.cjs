@@ -102,10 +102,41 @@ async function scrollThrough(p) {
       ok(/Tatoeba/.test(txt) && /CC BY 2\.0 FR/.test(txt) && /CC BY-SA 3\.0/.test(txt), 'källor och licenser (Tatoeba, Wiktionary) står på sidan');
       ok(/FSRS-5/.test(txt) && /525/.test(txt) && /ingen reklam/i.test(txt) && /tidig tillgång/i.test(txt), 'sanna fakta finns med: FSRS-5, täckningströsklar, ingen reklam, tidig tillgång');
       ok(!/\bgratis\b/i.test(txt), 'inget löfte om gratis (ingen betalmodell lovas)');
-      ok(!requests.slice(before).some((u) => /\/api\//.test(u)), 'landningssidan gör inga API-anrop');
+      ok(!requests.slice(before).some((u) => /\/api\//.test(u) && !/\/api\/v1\/about$/.test(u)), 'landningssidan gör inga API-anrop (utom det anonyma GET /about som ger donationslänken till sidfoten)');
       const csp = await p.evaluate(() => window.__csp);
       ok(csp.length === 0, `inga CSP-överträdelser (${csp.join('; ')})`);
       await ctx.close();
+    }
+
+    // ------------------------------------------------------------ 1b) ordmärket, Stötta-länken i sidfoten, "Så ser det ut", fulla rutnät
+    {
+      const ctl = (b) => fetch(`http://127.0.0.1:${MOCK}/__mock/support`, { method: 'POST', body: JSON.stringify(b) });
+      await ctl({ url: '' });
+      let v = await visitor({ viewport: { width: 768, height: 1024 }, colorScheme: 'dark' });
+      await v.p.goto(base + '/');
+      await v.p.getByTestId('landing').waitFor();
+      await scrollThrough(v.p);
+      ok((await v.p.getByTestId('lp-support').count()) === 0, 'utan Support__Url finns ingen Stötta-länk i sidfoten');
+      ok((await v.p.locator('.lp-header .wordmark svg, .lp-footer .wordmark svg').count()) === 2, 'ordmärket (Wordmark, banor) används i huvud och sidfot, inte text');
+      ok(/lp-show/.test(await v.p.locator('#sa-ser-det-ut [role=img]').first().getAttribute('class') || ''), '"Så ser det ut" finns med en beskrivande bild');
+      const rows = await v.p.evaluate(() => {
+        const ul = document.querySelector('.lp-modes'); const r = ul.getBoundingClientRect();
+        const items = [...ul.children].map((li) => li.getBoundingClientRect());
+        const byRow = {}; items.forEach((b) => { (byRow[Math.round(b.top)] ||= []).push(b); });
+        return Object.values(byRow).map((row) => ({ n: row.length, left: Math.min(...row.map((b) => b.left)) - r.left, right: r.right - Math.max(...row.map((b) => b.right)) }));
+      });
+      ok(rows.length === 2 && rows.every((r) => Math.abs(r.left - r.right) <= 2), `fem lägen fyller rutnätet på 768 px utan tom ruta (${JSON.stringify(rows.map((r) => [r.n, Math.round(r.left), Math.round(r.right)]))})`);
+      await v.ctx.close();
+      await ctl({ url: 'https://ko-fi.com/hueco' });
+      v = await visitor({ ...devices['iPhone 15'], colorScheme: 'light' });
+      await v.p.goto(base + '/');
+      await v.p.getByTestId('lp-support').waitFor();
+      const a = v.p.getByTestId('lp-support');
+      const box = await a.boundingBox();
+      ok(/^https:\/\/ko-fi\.com\/hueco/.test(await a.getAttribute('href')) && (await a.getAttribute('target')) === '_blank' && /noopener/.test(await a.getAttribute('rel')), 'med Support__Url finns Stötta-länken i sidfoten (ny flik, noopener)');
+      ok(/öppnas i ny flik/.test(await a.getAttribute('aria-label')) && box.height >= 44, `Stötta-länken har ett namn som säger ny flik och en tryckyta på minst 44 px (${Math.round(box.height)} px)`);
+      await v.ctx.close();
+      await ctl({ url: '' });
     }
 
     // ------------------------------------------------------------ 2) CTA:er, direktlänkar, skyddade rutter
@@ -279,9 +310,9 @@ async function scrollThrough(p) {
       ok(anims === 0, `reducerad rörelse: inga animationer eller övergångar pågår (${anims})`);
       const hidden = await rm.p.evaluate(() => [...document.querySelectorAll('[data-reveal]')].filter((e) => parseFloat(getComputedStyle(e).opacity) < 0.99).length);
       ok(hidden === 0, 'reducerad rörelse: allt innehåll syns direkt (ingen scroll-reveal)');
-      const phase = await rm.p.locator('.lp-demo').getAttribute('data-phase');
-      ok(phase === 'learn' && (await rm.p.locator('.lp-demo .confetti').count()) === 0, `reducerad rörelse: demon är en still bild med rätt svar och stigande behärskning (fas ${phase}, ingen konfetti)`);
-      ok(/Rätt!/.test(await rm.p.locator('.lp-demo').innerText()) && (await rm.p.locator('.lp-demo .lp-gap.filled').count()) === 1, 'still bild: luckan är ifylld och "Rätt!" syns');
+      const phase = await rm.p.locator('.lp-hero .lp-demo').getAttribute('data-phase');
+      ok(phase === 'learn' && (await rm.p.locator('.lp-hero .lp-demo .confetti').count()) === 0, `reducerad rörelse: demon är en still bild med rätt svar och stigande behärskning (fas ${phase}, ingen konfetti)`);
+      ok(/Rätt!/.test(await rm.p.locator('.lp-hero .lp-demo').innerText()) && (await rm.p.locator('.lp-hero .lp-demo .lp-gap.filled').count()) === 1, 'still bild: luckan är ifylld och "Rätt!" syns');
       await rm.ctx.close();
 
       const mo = await visitor({ viewport: { width: 390, height: 844 }, reducedMotion: 'no-preference', colorScheme: 'dark' });

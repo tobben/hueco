@@ -47,7 +47,7 @@ export const CHART: ChartGeometry = { w: 640, h: 300, padL: 44, padR: 16, padT: 
 export const CHART_COMPACT: ChartGeometry = { ...CHART, w: 360, padR: 12 };
 
 const x = (d: number, g: ChartGeometry) => g.padL + (d / g.days) * (g.w - g.padL - g.padR);
-/** Lodräta axeln visar 30–100 %: kurvorna under 30 % säger ingenting nytt, och 90–100 % behöver luft. */
+/** Lodräta axeln visar 30–100 %: kurvorna under 30 % säger ingenting nytt, och 90–100 % behöver luft. */
 export const Y_MIN = 0.3;
 const y = (r: number, g: ChartGeometry) => g.padT + ((1 - r) / (1 - Y_MIN)) * (g.h - g.padT - g.padB);
 const f = (n: number) => String(Math.round(n * 10) / 10);
@@ -135,7 +135,7 @@ export const DEMO_POINTS = 12;
 /* ---------------- Fakta på sidan ---------------- */
 
 export const MODES = [
-  { icon: 'choice', name: 'Flerval', text: 'Välj ordet som passar. Bra för att komma igång.' },
+  { icon: 'choice', name: 'Flerval', text: 'Välj ordet som passar. Bäst för att komma igång.' },
   { icon: 'pencil', name: 'Skriv', text: 'Skriv ordet själv. Stavfel förlåts, accenter styr du.' },
   { icon: 'headphones', name: 'Lyssna', text: 'Hör meningen och skriv ordet som saknas.' },
   { icon: 'waveform', name: 'Diktamen', text: 'Hör hela meningen och skriv ner den.' },
@@ -143,10 +143,10 @@ export const MODES = [
 ] as const;
 
 export const FAQ: Array<{ q: string; a: string }> = [
-  { q: 'Kostar Hueco något?', a: 'Det finns ingen betalmodell i dag och ingen reklam i appen. Hueco är i tidig tillgång, så vi lovar inte hur det ser ut längre fram.' },
-  { q: 'Vilken nivå behöver jag?', a: 'Ingen särskild. Du kan börja från noll, eller göra ett kort nivåtest på under fem minuter som placerar dig bland de vanligaste orden.' },
-  { q: 'Behöver jag kunna engelska?', a: 'Ja, lite. Appen är på svenska, men meningarnas översättningar och ordboken är på engelska just nu.' },
-  { q: 'Fungerar det utan nät?', a: 'En förhämtad runda går att spela offline, och dina svar sparas på enheten och skickas när nätet är tillbaka. Ordslagning och nya rundor kräver nät.' },
-  { q: 'Vad händer med mina data?', a: 'De är dina. Du kan hämta all din data, exportera dina kort till Anki och radera kontot för gott, allt i inställningarna.' },
-  { q: 'Är meningarna kontrollerade?', a: 'De kommer från Tatoeba, ett öppet projekt där frivilliga skriver och översätter. Kvaliteten är oftast god men inte garanterad. Du kan dölja eller rapportera en mening direkt i appen.' }
+  { q: 'Kostar Hueco något?', a: 'Nej. Det finns ingen betalmodell och ingen reklam i appen. Hueco är i tidig tillgång, så vi lovar inget om hur det ser ut längre fram.' },
+  { q: 'Vilken nivå behöver jag?', a: 'Ingen särskild. Börja från noll, eller gör ett kort nivåtest på under fem minuter som placerar dig bland de vanligaste orden.' },
+  { q: 'Behöver jag kunna engelska?', a: 'Ja, lite. Appen är på svenska, men översättningarna och ordboken är på engelska just nu.' },
+  { q: 'Fungerar det utan nät?', a: 'En förhämtad runda går att spela utan nät. Dina svar sparas på enheten och skickas när nätet är tillbaka. Ordslagning och nya rundor kräver nät.' },
+  { q: 'Vad händer med mina data?', a: 'De är dina. Hämta allt, exportera korten till Anki eller radera kontot för gott, allt i inställningarna.' },
+  { q: 'Är meningarna kontrollerade?', a: 'De kommer från Tatoeba, ett öppet projekt där frivilliga skriver och översätter. Kvaliteten är oftast god, men inte garanterad. Du kan dölja eller rapportera en mening direkt i appen.' }
 ];
