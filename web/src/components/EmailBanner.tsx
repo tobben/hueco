@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../lib/auth';
-import { Icon } from '../ui';
+import { TipRow } from './TipRow';
 
 type State = 'idle' | 'sending' | 'sent' | 'error';
 
@@ -13,7 +13,7 @@ let hiddenThisSession = false;
  * tar spärrskärmen över. "Skicka igen" svarar alltid lyckat från servern, även när den av throttling inte skickar något nytt, så texten
  * lovar bara att mejlet "är skickat" (eller redan på väg).
  */
-export function EmailBanner() {
+export function EmailBanner({ open = false }: { open?: boolean } = {}) {
   const auth = useAuth();
   const [state, setState] = useState<State>('idle');
   const [error, setError] = useState('');
@@ -36,20 +36,15 @@ export function EmailBanner() {
   /** Bryt-möjligheter efter @ . _ -, så att adressen bryts vid ett naturligt tecken i stället för mitt i ett ord. */
   const parts = auth.me.email.split(/(?<=[@._-])/);
   return (
-    <div className="tip mail verify" role="region" aria-label="Bekräfta din e-postadress">
-      <div className="tip-ico"><Icon name="mail" /></div>
-      <div className="tip-body">
-        <div className="tip-t">Bekräfta din e-postadress</div>
-        <div className="tip-d">Vi har skickat en länk till <b className="addr">{parts.map((x, i) => <span key={i}>{i > 0 && <wbr />}{x}</span>)}</b>.</div>
-        {state === 'sent' && <div className="tip-msg good" role="status">Mejlet är skickat. Titta även i skräpposten.</div>}
-        {state === 'error' && <div className="tip-msg bad" role="alert">{error}</div>}
-        <div className="tip-actions">
-          <button className="btn-text verify-btn" onClick={() => void resend()} disabled={state === 'sending'}>
-            {state === 'sending' ? 'Skickar…' : 'Skicka igen'}
-          </button>
-        </div>
+    <TipRow icon="mail" tone="mail" title="Bekräfta din e-postadress" label="Bekräfta din e-postadress" onDismiss={hide} dismissLabel="Dölj påminnelsen" defaultOpen={open} forceOpen={state === 'sent' || state === 'error'}>
+      <div className="tip-d">Vi har skickat en länk till <b className="addr">{parts.map((x, i) => <span key={i}>{i > 0 && <wbr />}{x}</span>)}</b></div>
+      {state === 'sent' && <div className="tip-msg good" role="status">Mejlet är skickat. Titta även i skräpposten.</div>}
+      {state === 'error' && <div className="tip-msg bad" role="alert">{error}</div>}
+      <div className="tip-actions">
+        <button className="btn-text verify-btn" onClick={() => void resend()} disabled={state === 'sending'}>
+          {state === 'sending' ? 'Skickar…' : 'Skicka igen'}
+        </button>
       </div>
-      <button className="tip-x" onClick={hide} aria-label="Dölj påminnelsen"><Icon name="close" /></button>
-    </div>
+    </TipRow>
   );
 }

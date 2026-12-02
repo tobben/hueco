@@ -143,8 +143,8 @@ let uid = 0;
     const sizes = await section(p).evaluate((el) => {
       const h = (e) => Math.round(e.getBoundingClientRect().height);
       return {
-        button: h(el.querySelector('button.btn-primary')),
-        rows: [...el.querySelectorAll('label.radio-row')].map(h),
+        button: h([...el.querySelectorAll('button.sr-btn')].find((b) => /Ladda ner/.test(b.textContent))),
+        rows: [...el.querySelectorAll('label.sr-choice')].map(h),
         select: h(el.querySelector('select'))
       };
     });
@@ -156,8 +156,8 @@ let uid = 0;
       const lum = ([r, g, b]) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
       const ratio = (x, y) => { const [hi, lo] = [lum(x), lum(y)].sort((u, v) => v - u); return (hi + 0.05) / (lo + 0.05); };
       const bg = parse(getComputedStyle(document.body).backgroundColor);
-      const hint = el.querySelector('.muted');
-      return { hint: ratio(parse(getComputedStyle(hint).color), bg), text: ratio(parse(getComputedStyle(el.querySelector('p')).color), bg) };
+      const hint = el.querySelector('.muted, .hint, .sr-note');
+      return { hint: ratio(parse(getComputedStyle(hint).color), bg), text: ratio(parse(getComputedStyle(el.querySelector('p, .sr-note')).color), bg) };
     });
     ok(contrast.hint >= 4.5 && contrast.text >= 4.5, `${theme}: texten har kontrast ${contrast.text.toFixed(1)}:1 och förklaringen ${contrast.hint.toFixed(1)}:1 (minst 4,5)`);
 

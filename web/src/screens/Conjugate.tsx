@@ -231,8 +231,8 @@ function Pick({ tenses, tense, onChoose, onStart, error }: { tenses: Conjugation
         </fieldset>
       )}
       {error && <div className="notice" role="alert" data-testid="conj-start-error">{error}</div>}
-      {!empty && <Button onClick={onStart} disabled={!canStart} data-testid="conj-start" haptic="light">Starta runda</Button>}
       <p className="muted conj-fine">Rätt eller fel här påverkar inte repetitionsschemat och räknas inte i dagens mål. Verbformerna kommer från meningarna i appen och är inte kontrollerade av en lärare.</p>
+      {!empty && <div className="cta-bar" data-testid="conj-cta"><Button onClick={onStart} disabled={!canStart} data-testid="conj-start" haptic="light">Starta runda</Button></div>}
     </Shell>
   );
 }

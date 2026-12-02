@@ -3,7 +3,6 @@
 .home-top-r { display: flex; align-items: center; gap: var(--sp-2); }
 .hello-part { font-size: var(--fs-label); }
 .home-card { gap: var(--sp-4); }
-.skeleton-card { min-height: 236px; }
 
 /* Hjältekortet: Dagens runda dominerar; streak och nivå delar rad i spelraden under */
 .hero-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--sp-3); }

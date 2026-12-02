@@ -48,6 +48,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     // iPhone (Safari): stegen via Dela-menyn
     let h = await homeFor(devices['iPhone 13']);
     ok(await h.hint.isVisible(), 'iPhone: tipset syns');
+    await h.hint.getByRole('button', { name: 'Lägg Hueco på hemskärmen' }).click();   // varv 4C: tipset är en kompakt rad som fälls ut
     ok(/Dela/.test(await h.hint.innerText()) && /Lägg till på hemskärmen/.test(await h.hint.innerText()), 'iPhone: förklarar Dela → Lägg till på hemskärmen');
     ok(await h.hint.getByRole('button', { name: 'Installera' }).count() === 0, 'iPhone: ingen Installera-knapp (finns inte på iOS)');
     await h.hint.getByRole('button', { name: 'Inte nu' }).click();
@@ -58,6 +59,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
 
     // Android utan prompt: menystegen
     h = await homeFor(devices['Pixel 7']);
+    await h.hint.getByRole('button', { name: 'Lägg Hueco på hemskärmen' }).click();
     ok(await h.hint.isVisible() && /Installera app|Lägg till på startskärmen/.test(await h.hint.innerText()), 'Android: menystegen visas när webbläsaren inte erbjudit en prompt');
     await h.ctx.close();
 
@@ -71,6 +73,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
         window.dispatchEvent(e);
       }, 300);
     });
+    await h.hint.getByRole('button', { name: 'Lägg Hueco på hemskärmen' }).click();
     await h.hint.getByRole('button', { name: 'Installera' }).waitFor();
     ok(true, 'Android: Installera-knappen syns när webbläsaren skickat beforeinstallprompt');
     await h.hint.getByRole('button', { name: 'Installera' }).click();

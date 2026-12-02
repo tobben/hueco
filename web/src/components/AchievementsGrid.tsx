@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Lock, Medal } from './Icons';
+import { Lock } from './Icons';
+import { AchIcon } from './IconsPolish';
 import { ProgressBar, ProgressRing, Sheet } from '../ui';
 import { achievementPct, sortAchievements } from '../lib/statsView';
 import type { Achievement, Achievements } from '../lib/types';
@@ -14,9 +15,11 @@ export function achievementStatus(a: Achievement): string {
 function Badge({ a, size }: { a: Achievement; size: number }) {
   const pct = achievementPct(a);
   return (
-    <ProgressRing value={a.earned ? 100 : pct} size={size} stroke={size > 56 ? 6 : 4}>
-      <span className={`ach-ico${a.earned ? ' on' : ''}`}>{a.earned ? <Medal width={size * 0.5} height={size * 0.5} /> : <Lock width={size * 0.46} height={size * 0.46} />}</span>
-    </ProgressRing>
+    <span className={`ach-badge${a.earned ? ' on' : ''}`}>
+      <ProgressRing value={a.earned ? 100 : pct} size={size} stroke={size > 56 ? 6 : 4}>
+        <span className={`ach-ico${a.earned ? ' on' : ''}`} data-ach={a.id}>{a.earned ? <AchIcon id={a.id} size={size * 0.5} /> : <Lock width={size * 0.4} height={size * 0.4} />}</span>
+      </ProgressRing>
+    </span>
   );
 }
 
