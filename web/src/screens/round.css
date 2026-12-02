@@ -344,3 +344,91 @@ html.kb-open .screen[data-mode] .actions { margin-top: var(--sp-2); }
   .fb-body .diff-legend { font-size: var(--fs-caption); }
   .replay-chip { min-height: 44px; }
 }
+
+/* =====================================================================================================
+   Varv 5B: Rundans finputsning (docs/DESIGN.md, "Varv 5B")
+   ===================================================================================================== */
+
+/* Belöningskortet upprepar inte ordet när lemmat är samma ord som står i meningen: etikett och märke på en rad, mätaren under. */
+.fb-rise.same { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'label badge' 'meter meter'; align-items: center; column-gap: var(--sp-3); }
+.fb-rise.same .rise-head { display: contents; }
+.fb-rise.same .rise-lemma { display: none; }
+.fb-rise.same .rise-new { grid-area: badge; justify-self: end; }
+.fb-rise.same .rise-label { grid-area: label; min-height: 0; font-size: var(--fs-label); }
+.fb-rise.same .rise-meter { grid-area: meter; }
+.rise-new { white-space: nowrap; }
+.rise-label { white-space: nowrap; }
+/* Låga skärmar och Översätt/Diktamen: en rad. Ordet kortas med ellips i stället för att brytas mitt i; samma ord som i meningen visas inte. */
+@media (max-height: 640px) {
+  .fb-rise.same { display: flex; }
+  .rise-head { min-width: 0; gap: var(--sp-2); }
+  .rise-lemma { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+}
+:is(.screen[data-mode='translate'], .screen[data-mode='dictate']).fb .rise-head { min-width: 0; gap: var(--sp-2); }
+:is(.screen[data-mode='translate'], .screen[data-mode='dictate']).fb .rise-lemma { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+:is(.screen[data-mode='translate'], .screen[data-mode='dictate']).fb .fb-rise.same .rise-label { font-size: var(--fs-small); }
+
+/* Höga skärmar: komposition något ovanför mitten (optisk mitt) och en större mening, så att det lediga ytorna känns avsiktliga. */
+@media (min-height: 780px) and (max-width: 599px) {
+  .screen:is([data-mode="choice"], [data-mode="type"]):not(.len-l):not(.len-xl) .fb-center { padding-bottom: var(--sp-6); }
+}
+
+/* 320 × 568, Flerval: frågan ryms utan scroll. */
+@media (max-height: 640px) {
+  .screen[data-mode] .option { min-height: 60px; }
+  .screen[data-mode] .options { gap: var(--sp-2); }
+}
+/* Liggande telefon: tangentraden i 44 px så att Diktamen och Översätt ryms. */
+@media (min-width: 600px) and (max-height: 499px) {
+  .screen[data-mode] .keyrow button { min-height: 44px; }
+  .screen[data-mode] .keyrow { padding-top: 4px; padding-bottom: 4px; }
+  html .screen[data-mode] .field-head { min-height: 28px; }
+  html .screen[data-mode] .text-input.area { min-height: 3.75rem; height: 3.75rem; }
+}
+
+/* Smal och låg skärm (320 × 568): "Spela igen" flyttar upp till raden med Ångra och Mer (en rad i stället för två), och tätare knappar, så att en lång mening ryms utan scroll. */
+.screen.fb .fb-more .replay-compact { display: none; }
+@media (max-width: 599px) and (max-height: 640px) {
+  .fb-body .replay-chip:not(.replay-compact) { display: none; }
+  .screen.fb .fb-more .replay-compact { display: inline-flex; min-height: 44px; padding: 0 var(--sp-4); }
+  .screen.fb .fb-more { margin: 0; }
+  .screen.fb .sticky-next .btn-primary { min-height: 52px; }
+  .screen.fb .fb-banner { padding: 8px var(--sp-3); }
+}
+
+/* Långa meningar (Round.tsx sätter `len-l` över 85 tecken och `len-xl` över 130): typen minskar i steg och radbryts, så att Översätt och Diktamen
+   ryms utan scroll på små skärmar. Bara på små skärmar (under 600 px bredd eller 640 px höjd); på stora skärmar finns plats. */
+@media (max-width: 599px), (max-height: 640px) {
+  .screen.len-l[data-mode] .sentence, .screen.len-l.fb .fb-body .sentence-words { font-size: 1.3235rem; line-height: 1.28; }
+  .screen.len-xl[data-mode] .sentence, .screen.len-xl.fb .fb-body .sentence-words { font-size: 1.1765rem; line-height: 1.26; }
+  .screen.len-l[data-mode] .prompt-card .sentence { font-size: 1.1176rem; }
+  .screen.len-xl[data-mode] .prompt-card .sentence { font-size: 1rem; }
+  .screen.len-l .fb-body .translation { font-size: var(--fs-label); }
+  .screen.len-l .fb-body .diff-text { font-size: var(--fs-label); line-height: 1.26; }
+  .screen.len-xl .fb-body .diff-text { font-size: var(--fs-small); line-height: 1.24; }
+}
+@media (max-width: 599px) {
+  .screen.len-l.fb .fb-center .fb-body, .screen.len-xl.fb .fb-center .fb-body { margin-bottom: var(--sp-3); gap: var(--sp-2); }
+  .screen.len-l.fb .fb-center, .screen.len-xl.fb .fb-center { margin-top: var(--sp-2); }
+  .screen.len-l.fb .fb-banner, .screen.len-xl.fb .fb-banner { margin-top: var(--sp-3); }
+}
+/* Stor skärm: samma steg, men större (kolumnen är 40 rem bred, men höjden 800 px räcker inte för 20 ord i 2,6 rem). */
+@media (min-width: 600px) and (min-height: 500px) {
+  .screen.len-l.fb .fb-body .sentence-words { font-size: clamp(1.5rem, 1.1rem + 0.9vw, 1.9rem); }
+  .screen.len-xl.fb .fb-body .sentence-words { font-size: clamp(1.3rem, 1rem + 0.7vw, 1.6rem); }
+  .screen.len-l.fb .fb-center .fb-body, .screen.len-xl.fb .fb-center .fb-body { margin-bottom: var(--sp-3); gap: var(--sp-2); }
+  .screen.len-l.fb .fb-center, .screen.len-xl.fb .fb-center { margin: var(--sp-2) 0 0; }
+  .screen.len-l.fb .fb-banner, .screen.len-xl.fb .fb-banner { margin-top: var(--sp-2); padding: var(--sp-3) var(--sp-4); }
+  .screen.len-l.fb .fb-body .diff, .screen.len-xl.fb .fb-body .diff { padding: var(--sp-3); gap: var(--sp-1); }
+  .screen.len-l.fb .fb-body .diff-text, .screen.len-xl.fb .fb-body .diff-text { font-size: var(--fs-ui); line-height: 1.3; }
+  .screen.len-l[data-mode] .sentence { font-size: clamp(1.5rem, 1.1rem + 0.9vw, 2rem); }
+  .screen.len-xl[data-mode] .sentence { font-size: clamp(1.3rem, 1rem + 0.7vw, 1.7rem); }
+}
+@media (min-width: 600px) and (max-height: 499px) {
+  .screen.len-l[data-mode] .sentence { font-size: 1.2353rem; }
+  .screen.len-xl[data-mode] .sentence { font-size: 1.0588rem; }
+  .screen.len-l[data-mode] .prompt-card .sentence { font-size: 1.1176rem; }
+  .screen.len-xl[data-mode] .prompt-card .sentence { font-size: 1rem; }
+  .screen.len-l.fb .fb-body .sentence-words { font-size: 1.3235rem; }
+  .screen.len-xl.fb .fb-body .sentence-words { font-size: 1.1765rem; }
+}

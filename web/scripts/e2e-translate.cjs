@@ -69,7 +69,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     ok(!fit.clipped && !fit.pageOverflow, `fem segment ryms på 390 px utan avklippt text eller sidscroll (smalaste knappen ${Math.round(fit.minWidth)} px)`);
 
     // ---- Välj Översätt och en samling, starta runda
-    await p.locator('.coll-row').first().click();
+    await p.getByTestId('own-more').click();   // Varv 5B: samlingarna ligger i arket "Fler val"
+    await p.locator('.coll-row[aria-label]').first().click();
     await seg.getByRole('button', { name: 'Översätt' }).click();
     ok(await seg.getByRole('button', { name: 'Översätt' }).getAttribute('aria-pressed') === 'true', 'Översätt blir valt');
     await p.getByRole('button', { name: /Starta runda/ }).click();

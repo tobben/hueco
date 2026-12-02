@@ -689,3 +689,39 @@ Appen är en PWA och används på surfplatta, i liggande läge på telefon och p
 Mått (helsidans höjd, mocken): Statistik 1280 px 2 586 till 2 223, 768 px 3 251 till 3 147; Inställningar 1280 px 3 171 till 2 508; Samlingar 1280 px 1 010 till 1 159 (ett udda kort spänner nu över båda kolumnerna i stället för att lämna hål).
 
 Kvar: Mina ord och Böj verbet har fortfarande den smala läskolumnen på bred skärm; prestationsrutnätet på mobil (15 rutor) är den största kvarvarande längden på Statistik.
+
+## Varv 5B: Hem och Rundan (G2)
+
+Bara `Home.tsx`, `RoundFeedback.tsx`, `Round.tsx`, `home.css` och `round.css` (plus medvetna ändringar i e2e-skript, se nedan). Inga nya tokens, paket eller externa resurser.
+
+### Hem (veteran): det viktigaste först, ett kompakt "Välj själv"
+* **Ordning på smal skärm** (under 900 px, med CSS `order` så att DOM- och tangentbordsordningen är oförändrad; kortet med målet har inget fokuserbart): Dagens runda (hjälten), nivå/streak/vecka (kompakta skärmar), **dagens mål och inlärda ord**, Välj själv, sist e-postbanner, hemskärmstips, nivåraden och stödraden. Bred layout (två kolumner) oförändrad: hjälte och Välj själv till vänster, mål och tips till höger.
+* **Dagens mål är en ring** (`ProgressRing`, 60 px, procenten i mitten, `role=progressbar` med samma `aria-valuetext` som stapeln) ovanför "Inlärda ord". Kortet är en rad kortare än förut och målet står först.
+* **Välj själv** är ett kort på tre rader: lägesraden (ikon över etikett, en rad även på 320 px: under 375 px visar bara det valda läget sin etikett, de andra är ikoner med etiketten kvar för skärmläsare, alla minst 44 px breda), "Starta runda · N kort" och en **"Fler val"-rad** med vald samling som understöd (`data-testid="active-collection"`, "Övar: …"). Raden öppnar ett ark (`own-more-sheet`) med "Alla samlingar" (`coll-all`) och de fyra första samlingarna med framsteg (samma `coll-row` och etiketter som förut), "Visa alla N samlingar" (`all-collections`) och "Träna mina svåra ord" (`own-hard`). Det som förut var avsnittet **Samlingar** på Hem (rubrik, tre rader, länk, tom-text) och "Övar"-brickan är borta ur sidan; frågetecknet (`own-help`) finns kvar för förklaringen av läge och samling.
+* **Välkomströrelse, en gång per appstart** (`home-intro` på sidan; `introPlayed` på modulnivå, så att den inte spelas om vid flikbyte): streaklågan tänds (`flame-on`, bara `transform`/`opacity`) och målringen fylls (den befintliga `ring-in`). Inget annat rör sig. Skelettet (`HomeSkeleton`) är oförändrat och Hems CLS är 0.
+* **Första gången (nytt konto)**: en komposition utan scroll från 390 × 844. Fem korta meningar-raden är ledtexten, de två andra punkterna är små piller ("Ca 1 minut", "Fel är okej"), nivåfrågan är en rad (illustration, rubrik, "Ett kort test, under 5 minuter.", pil) i stället för ett kort med knapp. På 320 × 568 syns "Börja" och nivåraden utan att hälsningstexten tar plats.
+
+### Rundan
+* **Belöningskortet upprepar inte ordet** när lemmat är samma ord som står i meningen (`fb-rise.same`: etikett och "Nytt ord" på en rad, mätaren under). I enradsläget (Översätt/Diktamen och låga skärmar) kortas ett ord som inte är samma med ellips i stället för att brytas mitt i ("import/ante", "apren/der" på 320 px är borta) och etiketten radbryts inte.
+* **Långa meningar** (`len-l` över 85 tecken, `len-xl` över 130; `Round.tsx` mäter svenska/engelska och spanska, det längsta): typen i frågan, jämförelsen och feedbackmeningen minskar i steg och feedbackens luft krymper. På 320 × 568 flyttar "Spela igen" upp i raden med Ångra och Mer (`replay-compact`, en rad i stället för två), Fortsätt är 52 px och utfallskortet tätare. På liggande telefon är tangentraden 44 px och fältet lägre så att Diktamen och Översätt ryms (före: 403 px på 390).
+* Höga mobiler: Flerval och Skriv får lite mer luft under meningen (optisk mitt); Diktamen och Översätt rörs inte (de har långt innehåll).
+* Granskade i rätt/fel (och nästan där läget har det) för alla fem lägen på 390 × 844, 320 × 568, 844 × 390 och 1280 × 800 (mörkt, och ljust på mobil).
+
+### Mått (Chromium, iPhone 15-emulering, mocken; helsidans `scrollHeight`)
+| Mått | Före | Efter |
+|---|---|---|
+| Hem veteran 390 × 844 | 1 650 px = 1,95 skärmhöjder | 1 294 px = 1,53 |
+| Hem veteran 320 × 568 | 1 810 px = 3,19 | 1 397 px = 2,46 |
+| "Välj själv" + samlingar (sammanlagd höjd) 390 | ca 640 px | ca 250 px (ett kort) |
+| Nytt konto 390 × 844 | 1 000 px (scroll) | ryms (844) |
+| Nytt konto 320 × 568 | 700 px | 583 px (bara bottenluften under menyn), "Börja" och nivåraden över menyn |
+| 95 tecken Översätt/Diktamen/Lyssna/Skriv, feedback 320 × 568 | 586 till 607 px (4 av 4 scrollar) | 568 (ingen scroll) |
+| 95 tecken, 390 × 844 | Diktamen/Översätt 994 till 1 069 px | 850 till 868 px (tidigare 1 000+) |
+| Liggande 844 × 390, Diktamen fråga | 403 px | 390 px |
+
+### Medvetna ändringar i e2e-skript
+`e2e-account`, `e2e-translate` och `e2e-learning` öppnar "Fler val" före samlingsvalet respektive "Träna mina svåra ord"; `e2e-a11y` (Hem har inte längre rubriken "Samlingar"); `e2e-support` (nivåraden i stället för `.coll-section` som mätpunkt).
+
+### Kvar
+* Mycket långa meningar (över ca 120 tecken) i Diktamen/Översätt på 390 × 844 scrollar fortfarande en bit (feedbacken visar meningen, översättningen och jämförelsen); frågevyn i Översätt på 320 × 568 med en lång mening scrollar innan tangentbordet är uppe (med tangentbordet uppe gäller `html.kb-open`).
+* Streaklågans och ringens rörelse är bara provade i Chromium. Hem på bred skärm har en tom yta under högerkolumnen när vänsterkolumnen är högre.

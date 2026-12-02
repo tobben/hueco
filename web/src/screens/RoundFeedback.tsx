@@ -235,6 +235,8 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
   const showCombo = tone === 'good' && combo >= 3;
   /** Kortet steg i nivå: belöningsögonblicket under meningen (meter som fylls, procenten som räknas upp). */
   const rise = masteryChanged && res.outcome.masteryAfter! > res.outcome.masteryBefore;
+  /** Lemmat är samma ord som står i meningen: belöningskortet behöver inte upprepa det. */
+  const sameWord = card.lemma.trim().toLowerCase() === card.answer.trim().toLowerCase();
   const toneIcon = tone === 'good' ? <Check width={30} height={30} /> : res.verdict === 'accent' || res.verdict === 'almost' ? <Almost width={30} height={30} /> : <Retry width={30} height={30} />;
 
   return (
@@ -285,7 +287,7 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
       {!simple && (
         <div className="fb-rise-slot">
           {(rise || (tone === 'good' && card.isNew)) && (
-            <div className={`fb-rise${rise ? ' up' : ''}`} data-testid="word-rise" style={{ ['--from' as string]: (res.outcome.masteryBefore / 100).toFixed(2), ['--to' as string]: ((rise ? res.outcome.masteryAfter! : res.outcome.masteryBefore) / 100).toFixed(2) }}>
+            <div className={`fb-rise${rise ? ' up' : ''}${sameWord ? ' same' : ''}`} data-testid="word-rise" style={{ ['--from' as string]: (res.outcome.masteryBefore / 100).toFixed(2), ['--to' as string]: ((rise ? res.outcome.masteryAfter! : res.outcome.masteryBefore) / 100).toFixed(2) }}>
               <div className="rise-head">
                 <span className="rise-lemma" lang="es">{card.lemma}</span>
                 {tone === 'good' && card.isNew && <span className="rise-new" data-testid="new-word"><Sparkle width={14} height={14} />Nytt ord</span>}
@@ -303,6 +305,7 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
 
       <div className="fb-more">
         {canUndo ? <button type="button" className="btn-text" onClick={onUndo}>Ångra</button> : <span />}
+        {listenMode && hasAudio(card) && <button className="btn-chip replay-chip replay-compact" onClick={() => void playCard(card, slow ? 0.75 : 1)}><Replay />Spela igen</button>}
         <button type="button" className="btn-text" data-testid="more-open" aria-haspopup="dialog" aria-label="Mer: ord, förklaring, anteckning och fler val" onClick={() => setMore(true)}>Mer</button>
       </div>
       <div className="sticky-next">
