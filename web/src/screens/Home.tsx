@@ -25,9 +25,11 @@ import { cefrLabel, estimateText, goalText } from '../lib/learning';
 import { shieldNotice, shieldsText } from '../lib/game';
 import { updateSettings, useSettings } from '../lib/settings';
 import { canSpeak } from '../lib/audio';
+import { GoalPlanCard } from '../components/GoalPlan';
+import { isTheme, planLine, planSpoken, syncPending } from '../lib/goalPlan';
 import { goalDone, planCounts, planText, smartButtonText } from '../lib/smartRound';
 import { peekRound } from '../lib/roundResume';
-import type { CollectionInfo, Mode, SessionResponse, Stats } from '../lib/types';
+import type { CollectionInfo, Mode, ServerSettings, SessionResponse, Stats } from '../lib/types';
 
 const MODES: { id: Mode; label: string; icon: IconName; help: string }[] = [
   { id: 'choice', label: 'Flerval', icon: 'choice', help: 'Välj rätt ord bland alternativen.' },
@@ -204,6 +206,9 @@ export function Home() {
   const [intro] = useState(() => !introPlayed);
   const [roundSize, setRoundSize] = useState<number | null>(null);
   const [weeklyDays, setWeeklyDays] = useState(4);
+  /** Mål och plan (ADR 0024): serverns inställningar som planraden visar (null tills de hämtats). */
+  const [planSrv, setPlanSrv] = useState<Pick<ServerSettings, 'dailyMinutes' | 'weeklyDays' | 'dailyGoalPoints' | 'goalTheme'> | null>(null);
+  const [pickGoal, setPickGoal] = useState(false);
   /** Dagens runda (ADR 0016): den förhämtade blandningen, för "12 kort" och vad den innehåller. Null tills den hämtats (eller offline utan cache). */
   const [plan, setPlan] = useState<SessionResponse | null>(null);
   const active = useActiveCollection();
@@ -213,7 +218,9 @@ export function Home() {
     setError(false);
     api.stats().then((r) => { setStats(r); noteStats(auth.user?.id, r); }).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
-    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); }).catch(() => undefined);
+    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); setPlanSrv(r); }).catch(() => undefined);
+    // Svar på målfrågorna som inte nådde servern (offline vid första försöket) skickas nu.
+    void syncPending().then((r) => { if (r) { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); setPlanSrv(r); } });
   }, [courseId, attempt]);
 
   // En vald samling som inte finns längre nollställs, så att man inte fastnar på en tom runda.
@@ -249,6 +256,8 @@ export function Home() {
   const hasPlacement = placed?.estimatedVocabulary != null;
   /** Förstagångsflödet (ADR 0019): ett konto utan besvarat kort ser bara ett stort "Börja". Okänt (stats saknas) räknas inte som nytt. */
   const firstRun = !!stats && isFirstRun(stats);
+  const planRow = planLine(planSrv);
+  const hasGoalChoice = isTheme(planSrv?.goalTheme);
   const goalInfo = stats?.goal ? goalText(stats.goal) : null;
   // Dagens runda: antal kort, vad den innehåller, om dagens mål är klart, och en påbörjad (sparad) runda som återupptas som vanligt.
   const planInfo = plan ? planCounts(plan.cards) : null;
@@ -365,6 +374,11 @@ export function Home() {
           </button>
         </div>
       </div>
+      {pickGoal && (
+        <Sheet onClose={() => setPickGoal(false)} labelledBy="goal-ask-h" testId="goal-sheet">
+          {() => <GoalPlanCard onSaved={(r) => { if (r) { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); setPlanSrv(r); } }} onClose={() => setPickGoal(false)} />}
+        </Sheet>
+      )}
       {help && <OwnHelp modes={modes} onClose={() => setHelp(false)} />}
       {more && <OwnMore cols={cols} shown={shownCols} hidden={hiddenCols} active={active} hasHard={!!stats && stats.hardest.length > 0} onPick={setActiveCollection} onHard={() => nav(`/runda/${s.mode}${roundQuery(active, { focus: 'hard' })}`)} onClose={() => setMore(false)} />}
 
@@ -405,6 +419,9 @@ export function Home() {
           </div>
           <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
         </div>
+        {planRow && <p className="plan-line" data-testid="plan-line"><span className="plan-text" aria-label={planSpoken(planRow)}>{planRow}</span>
+          <Link to="/installningar#ovning" className="plan-edit" data-testid="plan-edit" aria-label="Ändra planen i Inställningar">Ändra</Link>
+          {!hasGoalChoice && <button type="button" className="plan-edit" data-testid="plan-pick" onClick={() => setPickGoal(true)}>Välj mål</button>}</p>}
       </div>
 
       {hasPlacement ? (

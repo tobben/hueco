@@ -28,7 +28,7 @@ public class SettingsService(ClozeDb db, ICurrentUser currentUser)
     }
 
     public static SettingsDto ToDto(AppSettings s) =>
-        new(s.NewPerDay, s.MaxReviewsPerDay, s.TargetRetention, s.PreferredVoice, s.TimeZone, s.RoundSize, s.MaxReviewsPerRound, s.DailyGoalPoints, s.Accents, s.WeeklyDays);
+        new(s.NewPerDay, s.MaxReviewsPerDay, s.TargetRetention, s.PreferredVoice, s.TimeZone, s.RoundSize, s.MaxReviewsPerRound, s.DailyGoalPoints, s.Accents, s.WeeklyDays, s.GoalTheme, s.DailyMinutes);
 
     /// <summary>Returnerar felmeddelande, eller null om allt är giltigt.</summary>
     public static string? Validate(SettingsDto d)
@@ -39,6 +39,8 @@ public class SettingsService(ClozeDb db, ICurrentUser currentUser)
         if (d.MaxReviewsPerRound is < 0 or > 50) return "maxReviewsPerRound måste vara 0–50.";
         if (d.DailyGoalPoints is < 0 or > 10_000) return "dailyGoalPoints måste vara 0–10 000.";
         if (d.WeeklyDays is < 1 or > 7) return "weeklyDays måste vara 1–7.";
+        if (d.GoalTheme is { Length: > 0 } gt && !Cloze.Core.Game.GoalThemes.IsValid(gt)) return "goalTheme måste vara resa, jobb, vanner eller skoj.";
+        if (d.DailyMinutes is not (null or 0 or 5 or 10 or 20)) return "dailyMinutes måste vara 5, 10 eller 20.";
         if (d.TargetRetention is < 0.7 or > 0.97) return "targetRetention måste vara 0,70–0,97.";
         if (string.IsNullOrWhiteSpace(d.PreferredVoice) || d.PreferredVoice.Length > 80) return "preferredVoice saknas.";
         if (d.Accents is not null && !Cloze.Core.Grading.AccentModeExtensions.TryParse(d.Accents, out _)) return "accents måste vara forgiving eller strict.";

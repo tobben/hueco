@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
 import { Almost, Check, FlameFill, Retry } from '../components/Icons';
 import { Confetti, CountUp, ProgressRing } from '../ui';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import { GoalPlanCard } from '../components/GoalPlan';
+import { loadLocal, shouldAsk } from '../lib/goalPlan';
 import { haptics } from '../platform';
 import { SyncBadge } from '../components/SyncBadge';
 import { RoundRewardView } from '../components/RoundReward';
@@ -35,6 +37,8 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
     if ((r === 'good' || r === 'easy') && (c.isNew || up) && !learned.includes(c.lemma)) learned.push(c.lemma);
   });
   const streak = reward.stats?.streak ?? 0;
+  // Mål och plan (ADR 0024): bara efter första rundan, och bara om frågorna inte redan besvarats eller hoppats över på den här enheten.
+  const [askGoal] = useState(() => first && shouldAsk(loadLocal()));
   useEffect(() => { if (pct >= 50) haptics.notification('success'); }, [pct]);
   const context = focus === 'hard' ? 'Extra övning' : smart ? 'Dagens runda' : errorKind ? 'Träna dina vanligaste fel' : null;
   const emblem = (
@@ -65,6 +69,7 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
           </div>
           {sum.unconfirmed > 0 && <p className="muted done-small">{sum.unconfirmed} svar väntar på synk. Poäng visas när de är skickade.</p>}
           {ready && <RoundRewardView sum={sum} total={total} missed={again} data={reward} />}
+          {askGoal && <GoalPlanCard />}
         </div>
         <div className="sticky-next done-actions">
           <Link to={`/runda/${mode}${roundQuery(null, { smart: true })}`} className="btn-primary" data-testid="first-next">Dagens runda</Link>

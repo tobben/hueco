@@ -249,6 +249,10 @@ public class AppSettings
     public int DailyGoalPoints { get; set; } = 100;
     /// <summary>Veckomål: så många spelade dagar per vecka (1–7).</summary>
     public int WeeklyDays { get; set; } = 4;
+    /// <summary>Mål-tema (<c>resa</c>, <c>jobb</c>, <c>vanner</c>, <c>skoj</c>), eller null = ej valt (ADR 0024). Styr bara vad Dagens runda föreslår först.</summary>
+    public string? GoalTheme { get; set; }
+    /// <summary>Valt antal minuter per dag (5, 10 eller 20), eller null = ej valt. Bara för att visa planen; poängmålet och rundstorleken är de egna inställningarna.</summary>
+    public int? DailyMinutes { get; set; }
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";

@@ -294,6 +294,13 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, weeklyDays: 6 }, expect: 200 });
     const { weeklyDays: _w, ...withoutWeekly } = settings as Record<string, unknown>;
     expect(((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: withoutWeekly, expect: 200 })).body as { weeklyDays: number }).weeklyDays).toBe(6);
+    // Mål och plan (ADR 0024): null som standard, ogiltigt ger 400, utelämnat lämnar oförändrat, tom sträng och 0 rensar.
+    expect(settings).toMatchObject({ goalTheme: null, dailyMinutes: null });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, goalTheme: 'annat' }, expect: 400 });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, dailyMinutes: 7 }, expect: 400 });
+    expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, goalTheme: 'jobb', dailyMinutes: 20 }, expect: 200 })).body).toMatchObject({ goalTheme: 'jobb', dailyMinutes: 20 });
+    expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: withoutWeekly, expect: 200 })).body, 'äldre klient (null) rör inte målet').toMatchObject({ goalTheme: 'jobb', dailyMinutes: 20 });
+    expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, goalTheme: '', dailyMinutes: 0 }, expect: 200 })).body).toMatchObject({ goalTheme: null, dailyMinutes: null });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, weeklyDays: 4 }, expect: 200 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 7, maxReviewsPerRound: 0 }, expect: 200 });
     // Rundstorleken styr sessionen när size utelämnas, och 0 förfallna per runda ger bara nya kort.

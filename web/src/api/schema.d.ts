@@ -3471,6 +3471,9 @@ export interface components {
             /** Format: int32 */
             dailyGoalPoints: number;
             /** Format: int32 */
+            dailyMinutes: number | null;
+            goalTheme: string | null;
+            /** Format: int32 */
             maxReviewsPerDay: number;
             /** Format: int32 */
             maxReviewsPerRound: number;

@@ -1,0 +1,9 @@
+/* Mål och plan (ADR 0024): två lätta frågor efter första rundan. Chips är minst 48 px höga, "Senare" minst 44 px. */
+.goal-ask { display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4); border-radius: var(--r-lg); text-align: left; width: 100%; }
+.goal-ask .sec-title { margin: 0; }
+.goal-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+.goal-chips .btn-chip { padding: var(--sp-2) var(--sp-3); text-align: center; line-height: 1.25; overflow-wrap: anywhere; }
+.goal-times { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.goal-ask-line { margin: 0; font-size: var(--fs-label); line-height: 1.4; }
+.goal-later { align-self: center; min-width: 44px; padding: 0 var(--sp-4); }
+@media (max-width: 359px) { .goal-times { grid-template-columns: minmax(0, 1fr); } }

@@ -267,7 +267,11 @@ public record SettingsDto(
     /// <summary><c>forgiving</c> (standard) eller <c>strict</c>: om en saknad accent räknas som rätt. Se docs/API.md. Utelämnad i PUT = oförändrad.</summary>
     string? Accents = null,
     /// <summary>Veckomål: så många dagar per vecka (1–7, standard 4). Utelämnad i PUT = oförändrad.</summary>
-    int? WeeklyDays = null);
+    int? WeeklyDays = null,
+    /// <summary>Mål-tema (ADR 0024): <c>resa</c>, <c>jobb</c>, <c>vanner</c>, <c>skoj</c>; tom sträng rensar; null = ej valt (i PUT: oförändrat). Styr bara vad Dagens runda föreslår först.</summary>
+    string? GoalTheme = null,
+    /// <summary>Valda minuter per dag: 5, 10 eller 20; 0 rensar; null = ej valt (i PUT: oförändrat). Visas bara i planen.</summary>
+    int? DailyMinutes = null);
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 

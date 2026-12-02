@@ -338,6 +338,8 @@ public static class Endpoints
                 s.DailyGoalPoints = dto.DailyGoalPoints;
                 if (dto.Accents is not null) s.Accents = dto.Accents.ToLowerInvariant();
                 if (dto.WeeklyDays is { } wd) s.WeeklyDays = wd;
+                if (dto.GoalTheme is { } gt) s.GoalTheme = gt.Length == 0 ? null : gt;
+                if (dto.DailyMinutes is { } dm) s.DailyMinutes = dm == 0 ? null : dm;
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);
