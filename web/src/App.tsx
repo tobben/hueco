@@ -1,5 +1,5 @@
 import { useEffect, type ReactElement } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { RequireAuth, VERIFY_GATE_PATH } from './components/RequireAuth';
 import { Collections } from './screens/Collections';
 import { Conjugate } from './screens/Conjugate';
@@ -17,6 +17,8 @@ import { Settings } from './screens/Settings';
 import { Stats } from './screens/Stats';
 import { Week } from './screens/Week';
 import { AboutPage } from './screens/AboutPage';
+import { NotFound } from './screens/NotFound';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { useAuth } from './lib/auth';
 import { flushQueue } from './lib/queue';
 import { startAppLifecycle } from './lib/resume';
@@ -45,6 +47,7 @@ export function App() {
   return (
     <BrowserRouter>
       <UpdateBanner />
+      <ErrorBoundary>
       <Routes>
         <Route path="/logga-in" element={<Login />} />
         <Route path="/glomt-losenord" element={<ForgotPassword />} />
@@ -63,8 +66,9 @@ export function App() {
         <Route path="/admin/rapporter" element={guard(<AdminReports />)} />
         <Route path="/placering" element={guard(<Placement />)} />
         <Route path="/installningar" element={guard(<Settings />)} />
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<NotFound />} />
       </Routes>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

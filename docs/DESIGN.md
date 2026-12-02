@@ -317,3 +317,24 @@ Skärmdumpar före/efter: `…/scratchpad/design2c/before|after/<bredd>-<tema>-<
 **Skuld och förslag**: Samlingar är fortfarande 3,9 skärmhöjder (tio grammatikkort); nästa steg är att fälla ihop grammatikspår utan svar bakom en rad "Visa alla tio". "Starta runda" i Böj verbet ligger under chipsen på 320 × 568 (scrollar); gör den till en fast knapp. Brytarnas fjäder och bockens form är inte provade på riktig iOS. `ReminderSettings`, `AnkiExport` och `DeviceStorage` har bara fått ny yta via CSS, inte egen radmarkup.
 
 Bundle efter varv 2C (vite): JS 531,03 kB / 161,43 gzip (+10,4 kB mot varv 1), CSS 73,40 kB / 14,06 gzip (+16,5 kB; ny CSS för Samlingar, Inställningar och Böj verbet), förhämtning 1 718,95 KiB (+26 KiB). `npm test` 897 gröna, hela `npm run e2e` grön (e2e-smart föll en gång på att Hem inte hunnit rita under last, grön vid omkörning), `e2e-real` och `e2e-real-learning` gröna mot riktig backend i Production.
+
+## Varv 2D: första intrycket (Logga in, onboarding, nivåtest, app-skal)
+
+Ägs av D5. Egna filer: `web/src/auth.css`, `onboarding.css`, `shell.css` (importeras i `main.tsx` efter `styles.css`; `ios.test.ts` kontrollerar dem med samma regler som `styles.css`). Inga tokens eller primitiver ändrade; bara tillägg.
+
+**Nytt (additivt)**
+* `components/Illustrations.tsx`: inline-SVG-illustrationer i identitetens språk (papper, bläck, saffran, luckan): `IllusMail`, `IllusLost` (404, ogiltig länk), `IllusOffline` (felskärm), `IllusStairs` (nivåtest), `IllusGapEmpty` (tomt läge, fritt att använda i `EmptyState icon=`), `IllusWelcome`, samt `GapSentence` (gap-demon "Yo ___ español.": luckan väntar, ordet landar med fjäder; statiskt ifylld vid reducerad rörelse). Färgerna kommer från `.il-*` i onboarding.css, så de följer tema och accent.
+* `components/IconsOnboarding.tsx` (registrerade i `ICONS`): `eye`, `eye-off`, `share` (iOS Dela), `add-square`, `mail`, `clock`, `heart`, `alert`, `key`, `home-fill`.
+* `components/PasswordField.tsx`: lösenordsfält med Visa/Dölj (`aria-pressed`; knappen heter bara "Visa" så att `getByLabel('Lösenord')` är entydigt), `passwordrules` för Safari, `new-password`/`current-password`.
+* `lib/authMessages.ts`: vänliga texter (nätfel, för många försök, e-postkontroll) för formulären.
+* `components/ErrorBoundary.tsx` och `screens/NotFound.tsx`: felskärm och 404 (tidigare omdirigerades okända adresser tyst till `/`).
+* Klasser: `.af` (fält), `.auth-*` (auth-sidor), `.tip` (tips-kort: e-postbekräftelse, hemskärm; behåller `.verify` för e2e), `.steps` (numrerade bildsteg), `.ob-*` (förstagångsläge), `.pl-*` (nivåtest), `.about-*`, `.gs` (gap-demo), `.il-*`, `.shell-center`.
+
+**Beslut**
+* Logga in/Skapa konto: loggan centrerad (understrecket ritas som saffransstreck, texten `_` finns kvar), välkomstkort med animerad gap-demo, serifrubrik, segment med accentram på vald flik, 54 px-fält 16 px, `noValidate` med egna vänliga fel (ett enda `role=alert`, ikon + text), Visa/Dölj, inbjudningsnotis (key-ikon) och kodfält vid invite, stängd registrering som mjukt kort. Demo-inloggning visas medvetet inte (e2e-demo kräver att inloggningssidan inte avslöjar att ett demokonto finns). Integritet/villkor: sidorna finns inte, ingen länk.
+* Glömt/återställ/länkfel/spärr: samma skal (`PublicPage` med `art`), illustration, `PasswordField`, en primär knapp.
+* Förstagångsläget: hälsning först, demo med tre svarsalternativ (visas från 760 px höjd; valet "trycks" och luckan fylls), ett hjältekort med tre punkter (ikon + mening) och "Börja" 64 px, nivåfrågan som kort med trappa. Under 600 px höjd visas bara hälsning, första punkten och "Börja" (e2e-first: "Börja" ovanför menyn på 659 och 568 px).
+* EmailBanner/InstallHint: `.tip`-kort med ikonplatta. EmailBanner kan döljas (tills appen laddas om). InstallHint på iPhone: tre numrerade steg med riktiga ikoner (Dela, Lägg till på hemskärmen, Lägg till) och en rad om varför.
+* Nivåtest: egen lugn upplevelse (`.pl`): intro med trappa och två punkter, framsteg som stapel + "n av N", frågekort, "Vet inte" som textknapp, resultat som hjältekort (≈ ord, CEFR, återhållen konfetti) och två tydliga val.
+* App-skal: menyn är 94 % täckande med 22 px blur (innehåll skymtar inte igenom) och en mjuk övertoning upp mot sidan, aktiv flik = pill med accentram som studsar in, 56 px tryckyta. Sidövergång: `.app > main.page` får en 220 ms uppfade (bara transform/opacity, `backwards` så inget transform blir kvar). 404 och felskärm med illustration och väg tillbaka.
+* Om-sidan: hjältekort med illustration och logga; källor som kort.

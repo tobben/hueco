@@ -3,6 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { registerSW } from 'virtual:pwa-register';
 import { App } from './App';
 import './styles.css';
+import './auth.css';
+import './onboarding.css';
+import './shell.css';
 import { applyTheme, getSettings } from './lib/settings';
 import { audioGate, updates } from './platform';
 

@@ -1,0 +1,67 @@
+/* ==========================================================================
+   Varv 2D: Logga in, Skapa konto, glömt/återställ lösenord, länkar ur mejl och e-postspärren (docs/DESIGN.md, "Varv 2D").
+   Bara tokens ur styles.css. Fält 16 px, tryckytor >= 44 px, ingen hover, all rörelse bakom no-preference.
+   ========================================================================== */
+.page.auth-page { gap: var(--sp-5); padding: calc(var(--sp-5) + var(--sat)) var(--gr) calc(var(--sp-8) + var(--sab)) var(--gl); }
+.auth-brand { display: flex; justify-content: center; padding-top: var(--sp-1); }
+.auth-brand .logo { font-size: 2.1176rem; }
+.auth-hero { padding: var(--sp-6) var(--sp-5); gap: var(--sp-2); }
+.auth-head { display: flex; flex-direction: column; gap: var(--sp-2); }
+.auth-title { font-family: var(--font-serif); font-size: var(--fs-headline); font-weight: 600; line-height: 1.15; letter-spacing: -0.012em; }
+.auth-sub { margin: 0; font-size: var(--fs-ui); line-height: 1.45; color: var(--muted); }
+.auth-art { padding-top: var(--sp-2); }
+.auth-form { display: flex; flex-direction: column; gap: var(--sp-4); }
+.auth-links { display: flex; flex-direction: column; align-items: center; gap: 0; }
+.auth-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 var(--sp-3); color: var(--text); font-size: var(--fs-ui); font-weight: 550; text-underline-offset: 3px; }
+.auth-link.quiet { color: var(--muted); font-weight: 450; font-size: var(--fs-label); }
+
+/* Segment Logga in / Skapa konto */
+.page.auth-page .tabs { padding: var(--sp-1); gap: var(--sp-1); border-radius: var(--r-lg); background: var(--surface-2); }
+.page.auth-page .tabs button { min-height: 48px; border-radius: var(--r-md); font-size: var(--fs-ui); font-weight: 550; transition: background var(--d-base) var(--ease-out), color var(--d-base) var(--ease-out); }
+.page.auth-page .tabs button[aria-selected='true'] { background: var(--surface); color: var(--text); font-weight: 650; box-shadow: var(--e1), inset 0 0 0 1.5px var(--accent-ink); }
+
+/* Fält */
+.af { display: flex; flex-direction: column; gap: var(--sp-2); }
+.af label { font-size: var(--fs-label); font-weight: 600; color: var(--text); }
+.af input { width: 100%; min-height: 54px; padding: 0 var(--sp-4); border-radius: var(--r-md); border: 1.5px solid var(--ctl-border); background: var(--surface); color: var(--text); font-size: max(16px, 0.9412rem); }
+.af input:focus-visible { border-color: var(--accent-ink); outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent); }
+.af input[aria-invalid='true'] { border-color: var(--bad); }
+.af-hint { font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
+.af-err { display: flex; align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-label); line-height: 1.4; color: var(--text); }
+.af-err svg { flex: none; margin-top: 1px; color: var(--bad); width: 18px; height: 18px; }
+.pw { position: relative; }
+.pw input { padding-right: 84px; }
+.pw-toggle { position: absolute; top: 5px; right: 4px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }
+.pw-toggle:active { background: var(--surface-2); }
+.pw-toggle[aria-pressed='true'] { color: var(--accent-ink); }
+
+/* Besked i formuläret: fel (mjuk korall med ikon), lyckat, stängd registrering, inbjudan */
+.auth-page .notice, .auth-page .notice-ok, .auth-note { display: flex; align-items: flex-start; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); font-size: var(--fs-label); line-height: 1.45; color: var(--text); }
+.auth-page .notice { background: var(--bad-bg); border: 1px solid var(--bad-border); }
+.auth-page .notice svg { flex: none; width: 20px; height: 20px; color: var(--bad); margin-top: 1px; }
+.auth-page .notice-ok { background: var(--good-bg); border: 1px solid var(--good-border); }
+.auth-page .notice-ok svg { flex: none; width: 20px; height: 20px; color: var(--good); margin-top: 1px; }
+.auth-note { background: var(--accent-soft); border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border)); }
+.auth-note svg { flex: none; width: 20px; height: 20px; color: var(--accent-ink); margin-top: 1px; }
+.auth-note.closed { background: var(--surface-2); border-color: var(--border); }
+.auth-note.closed svg { color: var(--muted); }
+
+/* Publika sidor (PublicPage) och spärr */
+.auth-card { display: flex; flex-direction: column; gap: var(--sp-4); }
+.auth-addr { display: inline-flex; align-items: center; gap: var(--sp-2); max-width: 100%; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-pill); background: var(--surface-2); font-weight: 650; font-size: var(--fs-ui); overflow-wrap: anywhere; }
+.auth-text { margin: 0; font-size: var(--fs-body); line-height: 1.55; }
+.auth-actions { display: flex; flex-direction: column; gap: var(--sp-3); }
+.auth-actions .btn-ghost { width: 100%; }
+.auth-actions .btn-text { align-self: center; }
+
+/* Låga skärmar: demon krymper så att formuläret syns direkt */
+@media (max-height: 700px) {
+  .auth-hero { padding: var(--sp-4); }
+  .auth-hero .gs-t { display: none; }
+  .auth-art .il { max-width: 112px; }
+  .page.auth-page { gap: var(--sp-4); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auth-form { animation: auth-in var(--d-base) var(--ease-out) backwards; }
+}
+@keyframes auth-in { from { opacity: 0; transform: translateY(6px); } }

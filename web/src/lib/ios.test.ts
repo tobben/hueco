@@ -9,7 +9,8 @@ import splash from './splashLinks.json';
  * det som kräver en riktig webbläsare (layout, tangentbord, tryckytor) ligger i scripts/e2e-ios.cjs.
  */
 const root = new URL('../../', import.meta.url);
-const css = readFileSync(new URL('src/styles.css', root), 'utf8');
+// styles.css plus varv 2D:s egna filer (auth, onboarding, shell): samma regler gäller dem. Raderna i styles.css kommer först (find tar första träffen).
+const css = ['styles.css', 'auth.css', 'onboarding.css', 'shell.css'].map((f) => readFileSync(new URL(`src/${f}`, root), 'utf8')).join('\n');
 const html = readFileSync(new URL('index.html', root), 'utf8');
 const pub = new URL('public/', root).pathname;
 

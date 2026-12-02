@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Back } from '../components/Icons';
+import { IllusWelcome } from '../components/Illustrations';
 import { APP_BUILD_TIME, buildLabel } from '../lib/buildInfo';
 import type { About } from '../lib/types';
 
@@ -16,11 +17,15 @@ export function AboutPage() {
   return (
     <div className="app">
       <main className="page tall">
-        <div className="row" style={{ gap: 8 }}>
+        <div className="about-top">
           <Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link>
           <h1 className="title">Om Hueco</h1>
         </div>
-        <p style={{ lineHeight: 1.5 }}>Hueco är en personlig app för att träna spanska med luckmeningar. Meningarna kommer från projektet Tatoeba. Ljudet läses upp med enhetens egen röst, eller spelas från en ljudfil när meningen har en.</p>
+        <div className="about-hero">
+          <IllusWelcome />
+          <div className="logo" style={{ textAlign: 'center' }}>hueco<span>_</span></div>
+          <p>Hueco är en personlig app för att träna spanska med luckmeningar. Meningarna kommer från projektet Tatoeba. Ljudet läses upp med enhetens egen röst, eller spelas från en ljudfil när meningen har en.</p>
+        </div>
         <h2 className="sec-title">Version</h2>
         <dl className="version" data-testid="version">
           <div><dt>Appen</dt><dd data-testid="version-app">{buildLabel(APP_BUILD_TIME)}</dd></div>
@@ -28,9 +33,9 @@ export function AboutPage() {
         </dl>
         <h2 className="sec-title">Källor och licenser</h2>
         {about.sources.map((s) => (
-          <div className="word-card" key={s.name}>
-            <div className="serif" style={{ fontSize: '1.1765rem', fontWeight: 600 }}>{s.name}</div>
-            <div style={{ fontSize: '0.8235rem', lineHeight: 1.5 }}>
+          <div className="card flat about-src word-card" key={s.name}>
+            <div className="name">{s.name}</div>
+            <div className="desc">
               {s.description} <a className="ext-link" href={s.url} target="_blank" rel="noreferrer">{s.url.replace(/^https?:\/\//, '')}</a>, licens{' '}
               <a className="ext-link" href={s.licenseUrl} target="_blank" rel="noreferrer">{s.license}</a>.
             </div>

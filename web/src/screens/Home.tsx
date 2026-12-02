@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Arrow, Chevron, Gear, Shield } from '../components/Icons';
-import { Button, Icon, Skeleton, type IconName } from '../ui';
+import { Button, Card, Icon, Skeleton, type IconName } from '../ui';
+import { GapSentence, IllusStairs } from '../components/Illustrations';
 import { haptics } from '../platform';
 import { GameStrip } from '../components/GameStrip';
 import { SyncBadge } from '../components/SyncBadge';
@@ -49,17 +50,6 @@ function TopRow({ streak }: { streak?: number }) {
   );
 }
 
-/** Förstagångsvyns illustration: en mening med en lucka, så att nybörjaren ser vad appen går ut på innan första trycket. Dekorativ. */
-function GapDemo() {
-  return (
-    <div className="gap-demo" aria-hidden="true">
-      <div className="gap-demo-s serif" lang="es">Me gusta <span className="gap-demo-gap">caminar</span> por la playa.</div>
-      <div className="gap-demo-t" lang="en">I like walking on the beach.</div>
-      <div className="gap-demo-o"><span lang="es">correr</span><span lang="es" className="on">caminar</span><span lang="es">nadar</span></div>
-    </div>
-  );
-}
-
 /** Hur många lägessegment som visas styr layouten (se .seg i styles.css): tre eller färre i en rad, fyra i en rad (två rader under 360 px), fem som 3 + 2. */
 const SEG_CLASS: Record<number, string> = { 4: 'seg four', 5: 'seg five' };
 
@@ -69,7 +59,8 @@ const showStrip = (s: Stats) => s.points.total > 0 || s.streak > 0;
 /** Placeringstestet är valfritt och aldrig ett hinder: ett lugnt kort. `intro` = förstagångsvyn, med frågan i klartext. */
 function PlacementCard({ intro }: { intro?: boolean }) {
   return (
-    <Link to="/placering" className="card placement-card" data-testid="placement-card">
+    <Link to="/placering" className={`card placement-card${intro ? ' intro' : ''}`} data-testid="placement-card">
+      {intro && <IllusStairs />}
       <h2 className="sec-title">{intro ? 'Kan du redan lite spanska?' : 'Hitta din nivå'}</h2>
       <div className="muted" style={{ fontSize: '0.8235rem', lineHeight: 1.45 }}>
         {intro ? 'Gör ett kort test (under 5 minuter) så börjar du på rätt nivå och slipper ord du redan kan. Du kan också göra det senare.' : 'Ett kort test (cirka 20 frågor, under 5 minuter) uppskattar hur många ord du kan, så att nya ord börjar på rätt ställe.'}
@@ -180,16 +171,20 @@ export function Home() {
   if (firstRun) return (
     <Shell>
       <TopRow />
-      <GapDemo />
-      <div>
+      <div className="ob-hello">
         <h1 className="hello first-h">Hej{first ? `, ${first}` : ''}!</h1>
-        <p className="muted" style={{ fontSize: 'var(--fs-ui)', lineHeight: 1.5, marginTop: 6 }}>Du lär dig spanska genom att fylla i ordet som saknas i en mening.</p>
+        <p>Du lär dig spanska genom att fylla i ordet som saknas i en mening.</p>
       </div>
-      <div className="card first-card" data-testid="first-run">
+      <Card className="ob-demo"><GapSentence before="Yo " word="hablo" after=" español." translation="Jag talar spanska." options={['hablo', 'hablas', 'habla']} /></Card>
+      <Card tone="hero" className="ob-card first-card" data-testid="first-run">
         <h2 className="sec-title">Din första runda</h2>
-        <p style={{ margin: 0, lineHeight: 1.5 }}>Fem korta meningar. Välj det ord som passar i luckan. Det tar ungefär en minut, och det gör inget om du svarar fel.</p>
-        <Button className="first-start" data-testid="first-start" haptic="light" iconRight={<Arrow />} onClick={() => nav(FIRST_ROUND_PATH)}>Börja</Button>
-      </div>
+        <ul className="ob-points">
+          <li><span className="p-ico"><Icon name="choice" /></span><span>Fem korta meningar. Välj det ord som passar i luckan.</span></li>
+          <li><span className="p-ico"><Icon name="clock" /></span><span>Det tar ungefär en minut.</span></li>
+          <li><span className="p-ico"><Icon name="heart" /></span><span>Det gör inget om du svarar fel.</span></li>
+        </ul>
+        <Button className="first-start ob-start" data-testid="first-start" haptic="light" iconRight={<Arrow />} onClick={() => nav(FIRST_ROUND_PATH)}>Börja</Button>
+      </Card>
       <PlacementCard intro />
     </Shell>
   );

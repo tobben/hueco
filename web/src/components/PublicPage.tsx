@@ -1,14 +1,15 @@
 import type { ReactNode } from 'react';
 
-/** Skal för publika kontosidor (glömt lösenord, länkar i mejl): samma språk som inloggningen, utan bottennav. */
-export function PublicPage({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+/** Skal för publika kontosidor (glömt lösenord, länkar i mejl, e-postspärren): samma språk som inloggningen, utan bottennav. `art` är en illustration (components/Illustrations.tsx). */
+export function PublicPage({ title, subtitle, art, children }: { title: string; subtitle?: string; art?: ReactNode; children: ReactNode }) {
   return (
     <div className="app">
-      <main className="page tall auth">
-        <div className="logo">hueco<span>_</span></div>
-        <div>
-          <h1 className="title">{title}</h1>
-          {subtitle && <p className="muted" style={{ marginTop: 6, fontSize: '0.8235rem' }}>{subtitle}</p>}
+      <main className="page tall auth auth-page">
+        <div className="auth-brand"><div className="logo">hueco<span>_</span></div></div>
+        {art && <div className="auth-art">{art}</div>}
+        <div className="auth-head">
+          <h1 className="auth-title">{title}</h1>
+          {subtitle && <p className="auth-sub">{subtitle}</p>}
         </div>
         {children}
       </main>
