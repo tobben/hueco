@@ -190,6 +190,6 @@ inte som exakta tal.
 
 ## Underhåll
 
-- Reglerna ligger i `src/Cloze.Importer/Steps/ContentRules.cs` (listor och rena funktioner) och `ContentFilters.cs` (det som behöver korpusen eller ordboken). Varje lista har ett test.
+- Reglerna ligger i `src/Cloze.Content/Steps/ContentRules.cs` (listor och rena funktioner) och `ContentFilters.cs` (det som behöver korpusen eller ordboken). Varje lista har ett test.
 - En ny bedömning: `audit sample` med ett nytt frö, bedöm raderna, spara som `docs/content-quality/verdicts-<frö>.tsv` (format: `mening|samling<TAB>koder`), kör `audit report`.
 - `filter --no-llm` använder nu blocklistan; med LLM-filtret (`ANTHROPIC_API_KEY`) bedöms meningarna efter de här reglerna, som tar bort det en LLM inte behöver slösas på.

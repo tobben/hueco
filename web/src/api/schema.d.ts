@@ -2885,6 +2885,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AboutDto: {
+            content: components["schemas"]["ContentStatusDto"];
             sources: components["schemas"]["AboutSource"][];
             supportLabel: string | null;
             supportUrl: string | null;
@@ -3038,6 +3039,12 @@ export interface components {
             /** Format: int32 */
             verbs: number;
             weak: boolean;
+        };
+        ContentStatusDto: {
+            /** Format: int32 */
+            clozes: number;
+            ready: boolean;
+            seeding: boolean;
         };
         CourseInfoDto: {
             cefr: string | null;

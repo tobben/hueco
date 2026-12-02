@@ -12,7 +12,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useSettings } from '../lib/settings';
 import { Chevron } from '../components/Icons';
-import { Badge, Button, Card, ListRow, ProgressRing, Skeleton } from '../ui';
+import { Badge, Button, Card, EmptyState, ListRow, ProgressRing, Skeleton } from '../ui';
+import { useContentSeeding } from '../lib/contentSeeding';
 import { haptics } from '../platform';
 import './collections.css';
 
@@ -33,6 +34,8 @@ export function Collections() {
   const mine = (cols ?? []).find((c) => c.kind === 'personal');
   const vocabulary = (cols ?? []).filter((c) => c.kind !== 'grammar' && c.kind !== 'personal');
   const grammar = (cols ?? []).filter((c) => c.kind === 'grammar');
+  // Tom databas: servern laddar in innehållet i bakgrunden. Visa det i stället för tomma samlingar och hämta om när det är klart.
+  const seeding = useContentSeeding(cols !== null && vocabulary.length === 0 && grammar.length === 0, () => setAttempt((n) => n + 1));
   const train = (slug: string) => { haptics.impact('light'); setActiveCollection(slug); nav(`/runda/${mode}${roundQuery(slug)}`); };
   useEffect(() => {
     setError(false);
@@ -105,7 +108,12 @@ export function Collections() {
           )}
         </section>
       )}
-      {cols && cols.length === 0 && <p className="muted" data-testid="coll-empty">Inga samlingar finns än. En samling är en grupp meningar att öva på. Under tiden väljer Dagens runda på Hem åt dig.</p>}
+      {seeding && (
+        <EmptyState data-testid="coll-seeding" title="Innehållet laddas in">
+          Det tar någon minut. Samlingarna dyker upp här av sig själva när det är klart.
+        </EmptyState>
+      )}
+      {cols && cols.length === 0 && !seeding && <p className="muted" data-testid="coll-empty">Inga samlingar finns än. En samling är en grupp meningar att öva på. Under tiden väljer Dagens runda på Hem åt dig.</p>}
     </Shell>
   );
 }

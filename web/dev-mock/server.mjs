@@ -1142,6 +1142,7 @@ const server = http.createServer(async (req, res) => {
     { name: 'FrequencyWords (Hermit Dave)', url: 'https://github.com/hermitdave/FrequencyWords', license: 'CC BY-SA 4.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0/', description: 'Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare.' },
     { name: 'Wiktionary via doozan/spanish_data', url: 'https://github.com/doozan/spanish_data', license: 'CC BY-SA 3.0', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/', description: 'Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare.' },
   ], version: { buildTimeUtc: MOCK_BUILD_TIME, environment: 'Development' },
+    content: { ready: true, seeding: false, clozes: 17126 },
     supportUrl: supportCtl.url || null, supportLabel: supportCtl.url ? (supportCtl.label || 'Stötta Hueco') : null });
 
   // ----- allt annat kräver bearer -----

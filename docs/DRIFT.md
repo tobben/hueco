@@ -44,6 +44,21 @@ docker compose up -d --build
 
 ## 2. Innehåll (import)
 
+### 2a. Automatisk inläsning vid uppstart (standard i produktion)
+
+Bilden innehåller `content/hueco-content-v1.tar.gz`. Saknar databasen innehåll läser API:t in det i bakgrunden vid uppstart (`ContentSeeder`, `docs/CONTENT.md`). Ingen manuell import behövs för en ny installation.
+
+* **Följa förloppet:** `docker compose logs -f hueco` (i `docker-compose.prod.yml` heter tjänsten `api`). Raderna, i ordning:
+  `Innehåll saknas (…). Läser in innehållspaketet i bakgrunden` → `Packar upp …` → `Läser in innehållet …` → `Inläst: 15032 meningar, 17126 nya luckor …` → `ANALYZE klart.` → `Innehållet är klart efter 15 s: 17126 luckor …`.
+  Finns innehållet redan står det `Ingen innehållsinläsning: innehållet finns redan` (så ska det se ut vid varje vanlig omstart). Klienten och `GET /api/v1/about` visar läget som `content: { ready, seeding, clozes }`.
+* **Fel:** `Innehållsinläsningen misslyckades` med orsaken (paketet saknas eller är trasigt, databasen otillgänglig, för lite minne). API:t fortsätter köra; åtgärda och starta om, så försöker den igen. Är en annan instans mitt i en inläsning väntar den här (`En annan instans läser in…`).
+* **Tvinga omimport** (t.ex. efter att en ny bild med en nyare paketversion deployats): sätt `Content__ForceSeed=true` (`CONTENT_FORCE_SEED=true` i `.env` för `docker-compose.prod.yml`; en rad `Content__ForceSeed=true` i `.env` på tillim), kör `docker compose up -d`, vänta på `Innehållet är klart`, **ta bort raden igen** och kör `up -d` en gång till (annars laddas det om vid varje omstart). Det är idempotent och rör aldrig kort, historik eller statistik; luckor som försvunnit ur urvalet dras inte tillbaka (det görs med `retire`, avsnitt 2b).
+* **Stänga av:** `Content__AutoSeed=false` (`CONTENT_AUTOSEED=false`). Då görs ingenting, inte ens med `ForceSeed`. Utanför Production är den av som standard (slå på med `Content__AutoSeed=true`).
+* **Minne:** inläsningen toppar på ca 420 MB; `docker-compose.prod.yml` ger API:t 768 MB. Sätter du en lägre gräns kan inläsningen misslyckas med `OutOfMemoryException` (loggas, API:t lever).
+* **Hälsokontroller:** inläsningen påverkar inte `/healthz`. Deployens kontroll (`publish.yml`) väntar upp till 2 minuter; compose-kontrollen (`start_period` 40 s, 15 s × 5 försök) räcker för en start på 2-30 s.
+
+### Manuell import (nya innehållsversioner, enskilda steg)
+
 Importen körs på en dator med nätverk (Tatoeba, spaCy, ev. Anthropic/Azure) och skriver direkt till databasen. Den lokala `docker-compose.yml` publicerar Postgres på `127.0.0.1:5432` för det.
 **På en server** är Postgres inte publicerad: använd SSH-tunneln och tilläggsfilen `deploy/docker-compose.import.yml` (`docs/DEPLOY.md`, avsnitt 4).
 
@@ -184,7 +199,7 @@ curl -s https://din-domän/api/v1/about | grep -o '"supportUrl":[^,]*'     # kon
 * **Inloggning ger 429 för en enskild adress:** högst 10 försök per adress och 15 minuter (`Retry-After` anger hur länge). Gränsen ligger i minnet och nollställs vid omstart.
 * **Alla fick 401 direkt efter uppgraderingen till 0005:** äldre access-tokens saknar `iat` och avvisas en gång; appen förnyar med sin refresh-token och användaren märker inget.
 * **Alla loggas ut efter omstart:** signeringsnyckeln är inte satt, och en tillfällig används (bara tillåtet i utveckling).
-* **Tomt i appen:** databasen har inget innehåll ännu, kör importen (avsnitt 2).
+* **Tomt i appen eller "Det här ordet finns inte i ordboken" för vanliga ord:** innehållet är inte inläst. Läs loggen (`Innehållsinläsningen misslyckades`, `Ingen innehållsinläsning: …`); `Content__AutoSeed=false` stänger av inläsningen. Se avsnitt 2a.
 
 ## 9. Checklista innan registreringen öppnas för andra
 

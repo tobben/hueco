@@ -91,6 +91,10 @@ services:
       # Frivilliga donationer (docs/DEPLOY.md avsnitt 3.2). AV som standard (tom). Bara https-adress, högst 300 tecken, annars startar API:t inte.
       Support__Url: ${SUPPORT_URL:-}
       Support__Label: ${SUPPORT_LABEL:-}
+      # Innehållet (docs/CONTENT.md): en tom databas fylls vid uppstart i bakgrunden ur paketet i bilden. CONTENT_AUTOSEED=false stänger av,
+      # CONTENT_FORCE_SEED=true laddar om paketet en gång (ta bort raden efteråt).
+      Content__AutoSeed: ${CONTENT_AUTOSEED:-true}
+      Content__ForceSeed: ${CONTENT_FORCE_SEED:-false}
     volumes:
       - ./work/audio:/audio:ro   # ljud från importern. Mappen måste finnas och vara läsbar för alla (chmod -R a+rX work/audio)
     expose:
@@ -113,7 +117,7 @@ services:
     deploy:
       resources:
         limits:
-          memory: 512M
+          memory: 768M   # inläsningen av innehållspaketet vid första starten toppar på ca 420 MB (docs/CONTENT.md); 512M ger för litet utrymme
 
   caddy:
     image: caddy:2

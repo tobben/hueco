@@ -50,11 +50,23 @@ public record ClozeRecord(
     /// <summary>Ordning inom samlingen när lemmats frekvensrang inte duger (ser/estar och por/para växlar mellan formerna). Null = <see cref="FrequencyRank"/>.</summary>
     int? Order = null);
 
-/// <summary>Steg 6: LLM-bedömning 0–3. Skrivs till quality.jsonl.</summary>
-public record QualityRecord(long SentenceId, int Score, string? Note);
+/// <summary>Steg 6: LLM-bedömning 0–3. Skrivs till quality.jsonl. Allt under <see cref="MinScore"/> slängs vid inläsningen.</summary>
+public record QualityRecord(long SentenceId, int Score, string? Note)
+{
+    public const int MinScore = 2;
+}
 
 /// <summary>Steg 7: genererat ljud. Skrivs till audio.jsonl.</summary>
 public record AudioRecord(long SentenceId, string Url, string Voice);
+
+/// <summary>
+/// En rad i <c>glosses.jsonl</c> (och tabellen <c>WordGlosses</c>). Egen post: <see cref="Glosses"/> har innehåll och <see cref="Lemma"/>
+/// är ordet självt. Pekare: <see cref="Glosses"/> är tom och <see cref="Lemma"/> är grundformen vars poster ska visas.
+/// <see cref="Pos"/> är på en pekare den ordklass ordformen oftast har i korpusen (så att rätt ordklass visas först), annars tom.
+/// <see cref="Rank"/> (bara på sense 0) är ordets plats bland de vanligaste orden: det bästa av grundformens, lemmatiseringens och formens
+/// egen rang, högst 20 000; null om ordet inte är med. Utan det skulle <c>un</c> (lemma <c>uno</c>) och <c>tan</c> (<c>tanto</c>) visas som ovanliga.
+/// </summary>
+public sealed record GlossRecord(string Form, int Sense, string Lemma, string Pos, string? Gender, List<string> Glosses, string? Relation, int? Rank = null);
 
 public static class Jsonl
 {

@@ -275,7 +275,13 @@ public record AboutSource(string Name, string Url, string License, string Licens
 public record AboutVersion(string? BuildTimeUtc, string Environment);
 
 /// <summary><c>SupportUrl</c>: https-adress till en frivillig donationssida, eller null när funktionen är av (då visas ingenting). <c>SupportLabel</c>: knappens text (null när av).</summary>
-public record AboutDto(IReadOnlyList<AboutSource> Sources, AboutVersion Version, string? SupportUrl = null, string? SupportLabel = null);
+public record AboutDto(IReadOnlyList<AboutSource> Sources, AboutVersion Version, ContentStatusDto Content, string? SupportUrl = null, string? SupportLabel = null);
+
+/// <summary>
+/// Läget för kursens innehåll. <c>Ready</c>: ordbok, frekvensluckor och grammatikspår finns. <c>Seeding</c>: servern laddar just nu in innehållet
+/// i bakgrunden (klienten visar då "Innehållet laddas in" i stället för tomma samlingar). <c>Clozes</c>: antal aktiva luckor.
+/// </summary>
+public record ContentStatusDto(bool Ready, bool Seeding, int Clozes);
 
 public record ErrorDto(string Error, string? Code = null);
 

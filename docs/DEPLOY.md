@@ -238,9 +238,15 @@ Av som standard. Sätter du en adress visar appen en lugn länk till din betalsi
 * **Bara webben:** länkar till externa betalsidor gäller webbversionen. Apple kräver i regel köp i appen för native-appar (App Store-riktlinjerna 3.1 och 3.2), så donationslänken ska **inte** följa med in i en framtida App Store-version utan ett eget, medvetet beslut (stäng av den i det bygget eller låt klienten dölja den i Capacitor).
 * **Integritet:** Hueco skickar ingenting till betalsidan och spårar inte klick. När någon trycker på länken lämnar de appen och betalsidans egna villkor gäller.
 
-## 4. Importera innehåll
+## 4. Innehåll
 
-Appen har inget innehåll förrän databasen fyllts. Importern körs **från en utvecklardator** (den behöver .NET 10 SDK, och för riktig data nätverk, spaCy m.m. enligt `README.md`) och
+**Innehåll laddas automatiskt vid första uppstart; manuell import behövs bara för nya innehållsversioner.** Docker-bilden innehåller innehållspaketet (`content/hueco-content-v1.tar.gz`, 10 MB). När
+API:t startar mot en databas som saknar innehåll (ingen ordbok, färre än 1 000 frekvensluckor eller inga grammatikspår) packar det upp paketet och läser in det i **bakgrunden**: `/healthz`
+svarar direkt (deployens hälsokontroll påverkas inte), och innehållet är på plats efter ca 20 sekunder. Appen visar "Innehållet laddas in" under tiden. Du behöver inte göra något; följ förloppet med
+`docker compose logs -f hueco` (eller `api`): raderna börjar med `Innehåll saknas`, och slutar med `Innehållet är klart efter … s`. Detaljer, inställningar och licensfrågor: `docs/CONTENT.md`; att tvinga omimport eller stänga av: `docs/DRIFT.md`, avsnitt 2.
+
+Det som följer (importern från en utvecklardator via SSH-tunnel) behövs bara om du vill läsa in en **nyare innehållsversion än den som ligger i bilden**, köra om enskilda steg eller bygga eget innehåll.
+Importern körs då **från en utvecklardator** (den behöver .NET 10 SDK, och för riktig data nätverk, spaCy m.m. enligt `README.md`) och
 skriver direkt till databasen på servern. Eftersom Postgres inte är publicerad använder du en **SSH-tunnel** och en tillfällig tilläggsfil som öppnar databasen på serverns *egen* loopback (127.0.0.1, inte internet).
 
 **Steg 1: på servern:** öppna databasen för tunneln.

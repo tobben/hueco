@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using Cloze.Api.Auth;
+using Cloze.Api.Content;
 using Cloze.Api.Demo;
 using Cloze.Api.Support;
 using Cloze.Api.Services;
@@ -341,14 +342,14 @@ public static class Endpoints
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);
 
-        api.MapGet("/about", (IHostEnvironment env, IOptions<SupportOptions> support) => Results.Ok(new AboutDto([
+        api.MapGet("/about", async (IHostEnvironment env, IOptions<SupportOptions> support, ContentStatus content, ClozeDb db, CancellationToken ct) => Results.Ok(new AboutDto([
                 new AboutSource("Tatoeba", "https://tatoeba.org", "CC BY 2.0 FR", "https://creativecommons.org/licenses/by/2.0/fr/",
                     "Meningar och översättningar. Författare anges på varje kort."),
                 new AboutSource("FrequencyWords (Hermit Dave)", "https://github.com/hermitdave/FrequencyWords", "CC BY-SA 4.0", "https://creativecommons.org/licenses/by-sa/4.0/",
                     "Frekvenslista byggd på filmundertexter (OpenSubtitles). Används bara för att rangordna orden efter hur vanliga de är och för att räkna ut hur stor del av vanlig text dina ord täcker; själva listan delas inte vidare."),
                 new AboutSource("Wiktionary via doozan/spanish_data", "https://github.com/doozan/spanish_data", "CC BY-SA 3.0", "https://creativecommons.org/licenses/by-sa/3.0/",
                     "Ordbok för ordslagning: grundform, ordklass, genus och engelska översättningar, ur den spansk–engelska Wiktionary-ordboken. Ordboken delas inte som fil, bara som uppslag i appen. Ordet kan slås upp direkt på Wiktionary, som har originalet och dess författare."),
-            ], new AboutVersion(BuildInfo.BuildTimeUtc, env.EnvironmentName),
+            ], new AboutVersion(BuildInfo.BuildTimeUtc, env.EnvironmentName), await content.GetAsync(db, ct),
             SupportPolicy.PublicUrl(support.Value), SupportPolicy.PublicUrl(support.Value) is null ? null : SupportPolicy.EffectiveLabel(support.Value)))).AllowAnonymous().WithTags("Om").Produces<AboutDto>();
     }
 

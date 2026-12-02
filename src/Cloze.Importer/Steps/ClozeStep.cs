@@ -219,7 +219,7 @@ public static class ClozeStep
     public const int DefaultPerLemma = 2;
 
     /// <summary>Sentenslängd (ord) som är bäst för övning: tillräckligt mycket sammanhang utan att bli en textmassa.</summary>
-    public const int IdealWords = 8;
+    public const int IdealWords = ContentRules.DefaultIdealWords;
 
     /// <summary>
     /// Urval: Tatoeba har hundratusentals meningspar, men appen siktar på ~10 000. Utan urval skulle LLM-filtret och TTS köras på allt
