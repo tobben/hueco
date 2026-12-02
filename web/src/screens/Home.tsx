@@ -19,6 +19,7 @@ import './home.css';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { dayPart, greeting, milestone, thousands } from '../lib/format';
 import { useAuth } from '../lib/auth';
+import { noteStats } from '../lib/railStats';
 import { cacheSet, sessionCacheKey } from '../lib/queue';
 import { cefrLabel, estimateText, goalText } from '../lib/learning';
 import { shieldNotice, shieldsText } from '../lib/game';
@@ -166,7 +167,7 @@ export function Home() {
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setError(false);
-    api.stats().then(setStats).catch(() => setError(true));
+    api.stats().then((r) => { setStats(r); noteStats(auth.user?.id, r); }).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
     api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); }).catch(() => undefined);
   }, [courseId, attempt]);
@@ -221,14 +222,16 @@ export function Home() {
 
   // Tills statistiken kommit vet vi inte om kontot är nytt: visa bara hälsningen, så att nya konton inte ser den fulla startsidan blinka förbi.
   if (!stats && !error) return (
-    <Shell>
+    <Shell wide className="home-page">
       <TopRow ph={compact && kv.get(SHAPE_KEY) !== 'plain'} />
       <div>
         <div className="muted hello-part">{dayPart()}</div>
         <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       </div>
       <p className="sr-only" role="status">Hämtar…</p>
-      <HomeSkeleton strip={!compact && kv.get(SHAPE_KEY) !== 'plain'} />
+      <div className="home-col home-a">
+        <HomeSkeleton strip={!compact && kv.get(SHAPE_KEY) !== 'plain'} />
+      </div>
     </Shell>
   );
 
@@ -257,7 +260,7 @@ export function Home() {
   const hiddenCols = cols.length - shownCols.length;
 
   return (
-    <Shell>
+    <Shell wide className="home-page">
       <TopRow streak={compact || (stats && !showStrip(stats)) ? stats?.streak : undefined} />
 
       <div>
@@ -268,6 +271,7 @@ export function Home() {
       <SyncBadge />
       {error && !stats && <LoadError message="Kunde inte hämta dagens runda. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
 
+      <div className="home-col home-a">
       <div className="card hero home-card">
         <div className="hero-top">
           <div className="hero-main">
@@ -327,6 +331,9 @@ export function Home() {
         </div>
       )}
 
+      </div>
+
+      <div className="home-col home-b">
       <EmailBanner />
       <StorageWarning />
       <InstallHint />
@@ -378,6 +385,7 @@ export function Home() {
       </div>
 
       <SupportNudge stats={stats} createdAt={auth.me?.createdAt} />
+      </div>
     </Shell>
   );
 }

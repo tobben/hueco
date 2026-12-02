@@ -10,6 +10,7 @@ import './shell.css';
 import './motion.css';
 import './brand.css';
 import './polish.css';
+import './wide.css';
 import { applyTheme, getSettings } from './lib/settings';
 import { audioGate, updates } from './platform';
 

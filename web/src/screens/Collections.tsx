@@ -51,7 +51,7 @@ export function Collections() {
   const shownGrammar = folded ? grammar.filter((g) => previewSlugs.has(g.slug)) : grammar;
 
   return (
-    <Shell tall>
+    <Shell tall wide>
       <header className="coll-head">
         <h1 className="title">Samlingar</h1>
         <p className="muted coll-lead">Ditt bibliotek. Välj en samling att öva på.</p>

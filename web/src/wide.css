@@ -1,0 +1,249 @@
+/* ==========================================================================
+   Varv 4B: adaptiv layout för stora skärmar (docs/DESIGN.md, "Varv 4B").
+   Allt här gäller bara från 600 px bredd (surfplatta, liggande telefon, dator) eller är dolt under det: den smala mobilupplevelsen (320 till 430 px)
+   är pixel för pixel oförändrad (scripts/e2e-wide.cjs och bildjämförelsen i docs/DESIGN.md bevisar det). Laddas sist i kaskaden (main.tsx).
+   Layouten är ren CSS (grid, flex, mediafrågor); brytpunkterna är desamma som i src/lib/layout.ts (src/lib/layout.test.ts jämför dem):
+     600 px   surfplatta: sidolist (kompakt) + centrerad kolumn
+     900 px   bred: tvåkolumnslayout på översikterna, Inställningar med alla avsnitt öppna
+     1200 px  dator: utfälld sidomeny, bredare kolumner
+   Höjd under 500 px (liggande telefon): kompakt sidolist och kompakt runda. Hover och muspekare bara bakom (hover: hover) and (pointer: fine).
+   Bara tokens; typsnitt i rem (följer Dynamic Type och webbläsarzoom); tryckytor minst 44 px på touch.
+   ========================================================================== */
+
+:root {
+  --rail-w: 5.75rem;
+  --col-read: 40rem;
+  --col-wide: 72rem;
+  --gut: clamp(1.25rem, 3vw, 2.25rem);
+}
+
+/* Under 600 px finns ingen sidolist: loggan, sammanfattningen och Inställningar i menyn är dolda, och en meny som bara hör hemma som sidolist försvinner. */
+.nav-brand, .nav-foot { display: none; }
+.nav.rail-only { display: none; }
+.home-col, .set-cols, .set-col { display: contents; }
+.set-fixed { cursor: default; }
+
+/* ======================================================================== */
+/* 600 px och uppåt: appens skal                                            */
+/* ======================================================================== */
+@media (min-width: 600px) {
+  .app { max-width: none; margin: 0; }
+  .app.has-nav { display: grid; grid-template-columns: calc(var(--rail-w) + var(--sal)) minmax(0, 1fr); grid-template-rows: minmax(100dvh, auto); }
+  .app.has-nav > main { grid-column: 2; grid-row: 1; min-width: 0; }
+  .app.has-nav > .nav { grid-column: 1; grid-row: 1; }
+
+  /* Sidolisten: samma element som bottenmenyn, nu en lodrät kolumn som följer med vid scroll. */
+  .nav { position: sticky; top: 0; bottom: auto; align-self: start; height: 100dvh; display: flex; flex-direction: column; align-items: stretch; gap: 0.25rem;
+    padding: calc(1.25rem + var(--sat)) 0.5rem calc(1rem + var(--sab)) max(0.5rem, var(--sal)); border-top: 0; border-right: 1px solid var(--divider); background: var(--bg);
+    -webkit-backdrop-filter: none; backdrop-filter: none; overflow: hidden auto; }
+  .nav::before { display: none; }
+  .nav.rail-only { display: flex; }
+  .nav-brand { display: block; align-self: center; margin-bottom: 1rem; font-size: 1.2353rem; }
+  .nav a { flex: none; min-height: 4rem; border-radius: var(--r-lg); }
+  .nav-foot { display: flex; flex-direction: column; gap: 0.25rem; margin-top: auto; }
+  .nav-set { min-height: 4rem; }
+  .nav .nav-sum { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 0.5rem; min-height: 0; padding: 0.625rem 0.25rem; margin-bottom: 0.5rem; border-radius: var(--r-lg); background: var(--surface-2); color: var(--text); font-size: inherit; font-weight: 400; }
+  .nav .nav-sum svg { width: 16px; height: 16px; padding: 0; border-radius: 0; background: none; }
+  .nav .nav-streak { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; color: var(--accent-ink); font-size: var(--fs-label); font-weight: 700; font-family: var(--font-num); line-height: 1.1; }
+  .nav-streak-d { display: none; }
+  .nav-lvl { display: none; }
+  .nav-lvl-t { font-size: var(--fs-label); font-weight: 600; line-height: 1.25; }
+  .nav-lvl-s { font-size: var(--fs-caption); color: var(--muted); line-height: 1.3; }
+
+  /* Innehållet: en centrerad kolumn. Läs- och rundskärmar smala, översikter bredare (.wide). */
+  .page { width: 100%; max-width: var(--col-read); margin-inline: auto; padding: calc(1.5rem + var(--sat)) max(var(--gut), var(--sar)) 3rem var(--gut); gap: 1.25rem; }
+  .page.tall { gap: 1.25rem; padding-top: calc(1.75rem + var(--sat)); }
+  .page.wide { max-width: 46rem; }
+  .page.auth-page, .page.shell-center { padding-inline: max(var(--gut), var(--sar)) var(--gut); }
+  h1.title { font-size: clamp(1.6471rem, 1.25rem + 1.1vw, 2.3rem); }
+  .hello { font-size: clamp(1.5294rem, 1.1rem + 1.3vw, 2.3rem); }
+  .home-top { display: none; }
+  html .coll-head { gap: 0.25rem; }
+
+  /* Ark: en centrerad modal i stället för ett bottenark. Fokusfälla, Escape och tryck utanför som förut (Sheet.tsx). */
+  .sheet-backdrop { align-items: center; padding: max(1.5rem, var(--sat)) max(1.5rem, var(--sar)) max(1.5rem, var(--sab)) max(1.5rem, var(--sal)); }
+  .sheet, .sheet.sheet-mer { max-width: 34rem; max-height: calc(100dvh - 3rem); border: 1px solid var(--border); border-radius: var(--r-xl); padding: 1.25rem 1.5rem 1.25rem; box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.55), var(--e1); }
+  .sheet::before { display: none; }
+  .sheet-word { font-size: 1.8235rem; }
+}
+@media (min-width: 600px) and (prefers-reduced-motion: no-preference) {
+  .sheet { animation: sheet-pop var(--d-base) var(--ease-out) backwards; }
+  @keyframes sheet-pop { from { transform: scale(0.96); opacity: 0; } }
+}
+
+/* Sidolistens kompakta läge (600 till 1199 px, och alltid på låga skärmar): ikon över text, som bottenmenyn. */
+@media (min-width: 600px) and (max-height: 499px) {
+  .nav { padding-top: calc(0.5rem + var(--sat)); padding-bottom: calc(0.5rem + var(--sab)); gap: 0.125rem; }
+  .nav-brand { display: none; }
+  .nav a { min-height: 3.25rem; }
+  .nav a svg { height: 28px; }
+  .nav-set { min-height: 3.25rem; }
+  .nav .nav-sum { margin-bottom: 0.25rem; }
+}
+
+/* ======================================================================== */
+/* 1200 px och uppåt, och minst 500 px hög: utfälld sidomeny                */
+/* ======================================================================== */
+@media (min-width: 1200px) and (min-height: 500px) {
+  :root { --rail-w: 15.5rem; }
+  .nav { padding: calc(1.75rem + var(--sat)) 1rem calc(1.25rem + var(--sab)) max(1rem, var(--sal)); gap: 0.25rem; }
+  .nav-brand { align-self: flex-start; margin: 0 0 1.75rem 0.75rem; font-size: 1.7647rem; }
+  .nav a { flex-direction: row; justify-content: flex-start; gap: 0.875rem; min-height: 3rem; padding: 0 0.75rem; font-size: var(--fs-ui); }
+  .nav a svg, .nav a[aria-current='page'] svg { width: 24px; height: 24px; padding: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+  .nav a[aria-current='page'] { background: var(--accent-soft); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 38%, transparent); }
+  .nav a:active { background: var(--surface-2); }
+  .nav a:active svg { background: none; }
+  .nav-set { min-height: 3rem; }
+  .nav .nav-sum { align-items: stretch; gap: 0.75rem; padding: 0.875rem; margin-bottom: 0.75rem; }
+  .nav .nav-streak { flex-direction: row; align-self: flex-start; gap: 0.375rem; padding: 0.25rem 0.625rem; border-radius: var(--r-pill); background: var(--accent-soft); font-size: var(--fs-label); }
+  .nav-streak-d { display: inline; font-weight: 650; }
+  .nav-lvl { display: flex; flex-direction: column; gap: 0.25rem; }
+  .page { padding-top: calc(2rem + var(--sat)); gap: 1.5rem; }
+  .page.tall { padding-top: calc(2.25rem + var(--sat)); gap: 1.5rem; }
+}
+
+/* ======================================================================== */
+/* 900 px och uppåt: tvåkolumnslayout på översikterna                       */
+/* ======================================================================== */
+@media (min-width: 900px) {
+  .page.wide { max-width: var(--col-wide); }
+
+  /* Hem: hjälte och "Välj själv" till vänster, framsteg, nivå och samlingar till höger. Hälsningen spänner över båda. */
+  .home-page { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); column-gap: 1.75rem; row-gap: 1.25rem; align-content: start; }
+  .home-page > :not(.home-col) { grid-column: 1 / -1; }
+  .home-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; align-self: start; }
+  .home-a { grid-column: 1; }
+  .home-b { grid-column: 2; }
+  .home-card { padding: 1.5rem; }
+  .smart-start { min-height: 4rem; font-size: var(--fs-lead); }
+  .big-num { font-size: 2.4rem; }
+  .own-card { padding: 1.25rem; }
+  .home-page .game-strip { padding: 0.875rem 1rem; }
+
+  /* Statistik: ett rutnät av kort. Hjälten över hela bredden; nivå och poäng staplas bredvid streak-kortet; diagram och tabeller parvis. */
+  html .st-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: stretch; }
+  html .st-page > * { min-width: 0; }
+  html .st-page > .st-hero, html .st-page > [data-testid='achievements'], html .st-page > [data-testid='how-we-count'], html .st-page > .st-history { grid-column: 1 / -1; }
+  html .st-page > .st-streak { grid-column: 2; grid-row: span 2; }
+  html .st-page > .st-level, html .st-page > .st-points { grid-column: 1; }
+  html .st-page > [data-testid='progress'] { grid-row: span 2; }
+  html .st-page .card { height: 100%; }
+  html .st-page > [aria-labelledby='reps-h'], html .st-page > .st-tiles { align-self: start; height: auto; }
+  html .st-page > [aria-labelledby='reps-h'] { height: auto; }
+  html .st-page .st-points { display: flex; flex-direction: column; gap: 0.75rem; justify-content: center; }
+  html .st-page .tiles { gap: 0.75rem; }
+
+  /* Samlingar: kort i rutnät. */
+  html .coll-quick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  html .coll-section { display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem 1.25rem; align-items: stretch; }
+  html .coll-section > .sec-title, html .coll-section > .coll-note, html .coll-section > .coll-more, html .coll-section > .coll-h { grid-column: 1 / -1; }
+  html .coll-section > .coll-list, html .coll-section > .coll-card { min-width: 0; }
+  html .coll-section > .coll-list { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(20rem, 1fr)); gap: 1rem 1.25rem; }
+  html .coll-section .coll-card { height: 100%; }
+
+  /* Vecka: två kolumner. */
+  html .wk2-page { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: stretch; }
+  html .wk2-page > .wk-range, html .wk2-page > .wk2-suggest, html .wk2-page > .wk-how, html .wk2-page > .wk2-empty { grid-column: 1 / -1; }
+  html .wk2-page .card { height: 100%; }
+  html .wk2-headline { font-size: clamp(2rem, 1.4rem + 1.2vw, 2.8rem); }
+
+  /* Inställningar: två kolumner, alla avsnitt öppna (hopfällningen gäller bara smalare skärmar). */
+  html .set-cols { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: start; }
+  html .set-col { display: flex; flex-direction: column; gap: 1.25rem; min-width: 0; }
+  html .set-sec .set-btn.set-fixed { min-height: 4.25rem; }
+  html .set-sec .set-fixed::after { white-space: normal; }
+  html .set-page .set-sec .set-body { padding: 1.25rem 1.25rem 1.5rem; }
+}
+
+/* ======================================================================== */
+/* Rundan och andra fokusskärmar: smal, centrerad kolumn                    */
+/* ======================================================================== */
+@media (min-width: 600px) {
+  .screen { width: 100%; max-width: var(--col-read); margin-inline: auto; }
+  .screen[data-mode], .screen.done-screen, .screen.pl, .screen.conj-screen { padding-top: calc(1.25rem + var(--sat)); padding-bottom: calc(2rem + var(--sab)); }
+  /* Kompositionen centreras lodrätt i det lediga (förut låg alternativen längst ner, långt från frågan). */
+  .screen[data-mode] > .topbar + *, .screen[data-mode] > .topbar + .meta-row { margin-top: auto; }
+  .screen[data-mode] > :last-child { margin-bottom: auto; }
+  .screen[data-mode] .options { margin-top: var(--sp-2); }
+  .screen[data-mode] .q-area, .screen[data-mode] .fb-center { flex: none; }
+  .screen[data-mode] > div:empty { display: none; }
+  .screen[data-mode] .sentence { font-size: clamp(1.8235rem, 1.35rem + 1.1vw, 2.5rem); line-height: 1.32; }
+  .screen[data-mode] .prompt-card .sentence { font-size: clamp(1.5294rem, 1.2rem + 0.9vw, 2.1rem); }
+  .screen[data-mode] .hueco-card { padding: 2rem 2rem 1.75rem; gap: 1.25rem; }
+  .screen[data-mode] .option { min-height: 5rem; font-size: clamp(1.3235rem, 1.1rem + 0.55vw, 1.6rem); }
+  .screen[data-mode] .translation { font-size: var(--fs-lead); }
+  .screen[data-mode] .text-input { min-height: 3.75rem; }
+  .screen[data-mode] .keyrow { margin: var(--sp-3) 0 0; border: 1px solid var(--divider); border-radius: var(--r-lg); }
+  .screen.fb .fb-banner { margin-top: var(--sp-5); }
+  .screen.fb .fb-body .sentence-words { font-size: clamp(1.9412rem, 1.4rem + 1.2vw, 2.6rem); }
+  .screen.fb .fb-body .sentence-words.big { font-size: 1.6471rem; }
+  /* "Fortsätt": ingen kant-till-kant-list; knappen ligger kvar i vyn men som en del av kolumnen. */
+  .sticky-next { margin: 0; padding: 0.875rem 0 calc(0.5rem + var(--sab)); border-top: 0; box-shadow: none; background: linear-gradient(to top, var(--bg) 70%, transparent); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .screen.fb { padding-bottom: 0; }
+  .done-screen .done-center { justify-content: center; }
+}
+
+/* ======================================================================== */
+/* Liggande telefon och andra låga skärmar (höjd under 500 px)              */
+/* ======================================================================== */
+@media (min-width: 600px) and (max-height: 499px) {
+  .page, .page.tall { padding-top: calc(0.75rem + var(--sat)); padding-bottom: 1.5rem; gap: 1rem; }
+  .screen { max-width: none; padding-left: max(1.5rem, var(--sal)); padding-right: max(1.5rem, var(--sar)); }
+}
+
+/* Rundan i liggande: två kolumner. Frågan till vänster, svaret (alternativ, fält, knappar) till höger, så att allt ryms utan att klippas. */
+@media (min-width: 600px) and (max-height: 499px) {
+  .screen[data-mode] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto auto auto auto 1fr; column-gap: 1.5rem; row-gap: 0.5rem; align-content: start; min-height: 100dvh; padding-top: calc(0.5rem + var(--sat)); padding-bottom: calc(0.75rem + var(--sab)); }
+  .screen[data-mode] > *, .screen[data-mode] > .topbar + *, .screen[data-mode] > .topbar + .meta-row, .screen[data-mode] > :last-child { grid-column: 1 / -1; margin: 0; }
+  .screen[data-mode] > .topbar { grid-row: 1; min-height: 40px; }
+  .screen[data-mode] > .meta-row { grid-column: 1; grid-row: 2; min-height: 0; }
+  .screen[data-mode] > .q-area { display: contents; }
+  .screen[data-mode] .q-card { grid-column: 1; grid-row: 3 / span 3; align-self: start; padding: var(--sp-4); gap: var(--sp-2); }
+  .screen[data-mode] .hueco-card { padding: var(--sp-4); gap: var(--sp-2); }
+  .screen[data-mode] .sentence { font-size: 1.5294rem; }
+  .screen[data-mode] .prompt-card .sentence { font-size: 1.3235rem; }
+  .screen[data-mode] .options { grid-column: 2; grid-row: 2 / span 3; align-self: start; margin: 0; }
+  .screen[data-mode] .option { min-height: 3.5rem; font-size: 1.2353rem; }
+  .screen[data-mode] .field-tray, .screen[data-mode] > .field-tray, .screen[data-mode] .q-area > .field-tray { grid-column: 2; grid-row: 2 / span 2; align-self: start; margin: 0; }
+  .screen[data-mode] .keyrow { grid-column: 2; grid-row: 4; margin: 0; }
+  .screen[data-mode] .actions, .screen[data-mode] .q-links { grid-column: 2; grid-row: 5; margin: 0; align-self: start; }
+  .screen[data-mode] .q-links { grid-row: 5; justify-content: flex-start; }
+  .screen[data-mode] .text-input { min-height: 3rem; }
+  .screen[data-mode] .text-input.area { min-height: 4.5rem; height: 4.5rem; }
+  .screen[data-mode] > .toast, .screen[data-mode] > .offline-chip, .screen[data-mode] > .note-line, .screen[data-mode] > .sync, .screen[data-mode] > .reason-line { grid-column: 1; }
+  /* Svarsvyn: banderollen till vänster, ordet och översättningen till höger, "Fortsätt" under båda. */
+  .screen.fb .fb-banner { grid-column: 1; grid-row: 2; margin: 0; align-self: start; }
+  .screen.fb .fb-center { grid-column: 2; grid-row: 2 / span 2; }
+  .screen.fb .fb-more { grid-column: 1; grid-row: 3; align-self: start; }
+  .screen.fb .sticky-next { grid-column: 1 / -1; grid-row: 4; position: static; padding: 0; background: none; }
+  .screen.fb .fb-rise-slot { display: none; }
+}
+
+/* ======================================================================== */
+/* Mus och tangentbord (dator): fina hover- och fokusstilar, genvägarna syns */
+/* Varje hover-regel ligger på en egen rad bakom (hover: hover); se src/lib/ios.test.ts. */
+/* ======================================================================== */
+@media (hover: hover) and (pointer: fine) { .btn-primary:hover { background: color-mix(in srgb, var(--accent) 90%, #fff); } }
+@media (hover: hover) and (pointer: fine) { .btn-ghost:hover, .btn-chip:hover, .own-row:hover, .lrow:hover, .coll-row:hover, .icon-btn:hover, .seg button:hover:not([aria-pressed='true']), .stepper button:hover:not(:disabled) { background: var(--surface-2); } }
+@media (hover: hover) and (pointer: fine) { .btn-text:hover, .more-link:hover, .auth-link:hover { color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .option:hover { border-color: var(--accent-ink); background: var(--accent-soft); } }
+@media (hover: hover) and (pointer: fine) { .nav a:hover:not([aria-current='page']) { background: var(--surface-2); color: var(--text); } }
+@media (hover: hover) and (pointer: fine) { .card:hover:not(.flat):not(.hero) { border-color: color-mix(in srgb, var(--text) 18%, var(--border)); } }
+@media (hover: hover) and (pointer: fine) { .set-sec .set-btn:hover, .nav .nav-sum:hover { background: var(--surface-2); } }
+@media (hover: hover) and (pointer: fine) { .sheet-backdrop .icon-btn:hover { background: var(--surface-2); } }
+@media (hover: hover) and (pointer: fine) {
+  ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
+  /* Fokus: samma tydliga ram överallt, med lite luft mot ytan; tangentbordsfokus syns också på kort som är länkar. */
+  .btn-primary:focus-visible, .btn-ghost:focus-visible, .btn-chip:focus-visible, .option:focus-visible { outline-offset: 3px; }
+  .nav a:focus-visible { outline-offset: -2px; }
+  /* Musrullning: tunna rullningslister som följer temat. */
+  * { scrollbar-width: thin; scrollbar-color: var(--ctl-border) transparent; }
+  /* Genvägarna: en liten tangent på knappen (Enter, 0, Mellanslag). Visas aldrig på touch. Alternativens siffra ligger redan i styles.css. */
+  [data-kbd]::after { content: attr(data-kbd); margin-left: 0.625rem; padding: 0.125rem 0.4375rem; border-radius: 6px; border: 1px solid color-mix(in srgb, currentColor 35%, transparent); font: 600 0.6471rem/1.3 var(--font-ui); letter-spacing: 0.02em; opacity: 0.72; white-space: nowrap; }
+  .btn-text[data-kbd]::after { border-color: var(--ctl-border); }
+  .btn-primary[data-kbd]::after { border-color: color-mix(in srgb, var(--on-accent) 45%, transparent); }
+  .sheet::after { content: 'Esc stänger'; align-self: center; margin-top: 0.25rem; font-size: var(--fs-micro); color: var(--muted); }
+  /* Text går att markera där det är vettigt (inte i rundans tryckytor, som behåller sitt skydd). */
+  .page { -webkit-user-select: text; user-select: text; }
+  .page button, .page a, .page summary, .page .btn-primary, .nav { -webkit-user-select: none; user-select: none; }
+}
