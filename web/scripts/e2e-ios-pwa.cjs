@@ -91,7 +91,7 @@ const swOriginal = fs.readFileSync(swFile, 'utf8');
       await ctx.setOffline(true);
       await p.reload();
       await p.waitForFunction(() => document.getElementById('root') && document.getElementById('root').children.length > 0);
-      ok((await p.title()) === 'Hueco' && (await p.locator('#root').innerText()).trim().length > 0, 'offline: appen startar från cachen (hemskärmsstart utan nät)');
+      ok((await p.title()).startsWith('Hueco') && (await p.locator('#root').innerText()).trim().length > 0, 'offline: appen startar från cachen (hemskärmsstart utan nät)');
       await ctx.setOffline(false);
       await p.reload();
       await p.waitForSelector('text=Starta runda');

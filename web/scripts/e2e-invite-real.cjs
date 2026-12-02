@@ -52,7 +52,7 @@ const ok = (n, c) => { console.log((c ? 'OK   ' : 'FEL  ') + n); if (!c) failed+
 
   if (MODE === 'invite') {
     const p = await page();
-    await p.goto(BASE + '/'); await p.waitForURL(/logga-in/);
+    await p.goto(BASE + '/'); await p.getByTestId('lp-cta').first().click(); await p.waitForURL(/logga-in/);   // landningssidans Kom igång
     await p.getByRole('tab', { name: 'Skapa konto' }).click();
     await p.getByLabel('Inbjudningskod').waitFor();
     ok('fältet Inbjudningskod visas', true);

@@ -12,6 +12,7 @@ import {
   AboutScreen, AdminReportsScreen, CollectionsScreen, ConfirmEmailChangeScreen, ConjugateScreen, ForgotPasswordScreen, MyWordsScreen, PlacementScreen,
   ResetPasswordScreen, SettingsScreen, StatsScreen, VerifyEmailScreen, VerifyGateScreen, WeekScreen, prefetchScreens
 } from './lib/lazyScreens';
+import { RootRoute } from './landing/RootRoute';
 import { useAuth } from './lib/auth';
 import { flushQueue } from './lib/queue';
 import { startAppLifecycle } from './lib/resume';
@@ -59,7 +60,7 @@ export function App() {
         <Route path="/bekrafta-epost" element={later(<ConfirmEmailChangeScreen />, false)} />
         <Route path={VERIFY_GATE_PATH} element={guard(later(<VerifyGateScreen />))} />
         <Route path="/om" element={later(<AboutScreen />)} />
-        <Route path="/" element={guard(<Home />)} />
+        <Route path="/" element={<RootRoute home={<Home />} />} />
         <Route path="/samlingar" element={guard(later(<CollectionsScreen />))} />
         <Route path="/mina-ord" element={guard(later(<MyWordsScreen />))} />
         <Route path="/bojning" element={guard(later(<ConjugateScreen />))} />

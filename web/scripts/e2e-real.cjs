@@ -36,7 +36,7 @@ const linkFrom = (path, to) => {                      // senaste länken av en s
   const body = async () => (await p.locator('body').innerText()).replace(/\s+/g, ' ');
 
   // --- registrera och verifiera med riktig länk ur serverloggen ---
-  await p.goto(BASE + '/'); await p.waitForURL(/logga-in/);
+  await p.goto(BASE + '/'); await p.getByTestId('lp-cta').first().click(); await p.waitForURL(/logga-in/);   // landningssidans Kom igång
   await p.getByRole('tab', { name: 'Skapa konto' }).click();
   await p.getByLabel('Visningsnamn').fill('Anna');
   await p.getByLabel('E-postadress').fill(EMAIL);

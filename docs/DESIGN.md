@@ -484,3 +484,35 @@ Skärmdumpar och frame-serier (scratchpad `…/design3b/`): `before/` och `after
 * `ProgressRing` fyller fortfarande med `stroke-dashoffset` (inte transform); en transformbaserad ring kräver ett nytt primitiv.
 * Home, Samlingar, Statistik och Vecka har inte fått `CountUp`; användningen är medvetet begränsad till rundan i det här varvet.
 * Mycket långa meningar i Diktamen/Översätt på 320 × 568 kan skrolla några pixlar.
+
+## Landningssida (L1)
+
+Den första sidan en oinloggad besökare ser på `/`. Egen kod i `web/src/landing/` (ingenting av den ligger i appens huvudchunk utom `RootRoute.tsx`, ca 1 kB), egen CSS `landing.css` (allt under `.lp`, tokens från `styles.css`, så sidan följer mörkt/ljust och accentfärg).
+
+### Vad som rörts utanför `web/src/landing/` (för enkel sammanslagning)
+* **`web/src/App.tsx` (två rader):** `import { RootRoute } from './landing/RootRoute';` och rutten `/` är nu `<Route path="/" element={<RootRoute home={<Home />} />} />` (var `guard(<Home />)`). `RootRoute` lägger själv `RequireAuth` runt `home`, så om Home lazy-laddas i E3 räcker det att skicka in det elementet. Inget annat i App.tsx är ändrat.
+* `web/src/screens/Login.tsx`: första fliken är Skapa konto om adressen har `?skapa=1` (landningssidans "Kom igång"). Stängd registrering växlar tillbaka till Logga in när servern svarat (befintlig effekt).
+* `web/index.html`: title, description, canonical, Open Graph, Twitter-kort. `web/public/`: `robots.txt`, `sitemap.xml`, `og-image.png` (1200 × 630, 60 kB, genererad av `scripts/make-og.cjs`). `vite.config.ts`: `og-image.png` ur förhandscachen och `robots.txt`/`sitemap.xml`/`og-image.png` ur `navigateFallbackDenylist` (annars svarar service workern med appskalet). API:t (`UseStaticFiles` + `PwaCache`: `no-cache`) serverar filerna utan ändring i `src/`; CSP gäller bara HTML.
+* e2e: `package.json` (`e2e-landing` efter onboarding), nya `scripts/e2e-landing.cjs` och `scripts/perf-landing.cjs`; `e2e-auth`, `e2e-demo`, `e2e-invite-real`, `e2e-real` klickar sig nu från landningssidan (de väntade förut omdirigering från `/` till inloggning); `e2e-ios-pwa` kräver att titeln *börjar* med "Hueco".
+
+### Beslut
+* **Routing.** `rootView(loggedIn, standalone)` (`logic.ts`, testad): inloggad = Hem; oinloggad i installerad app (`display-mode: standalone` eller iOS `navigator.standalone`) = direkt `/logga-in`, eftersom den som redan installerat appen inte behöver övertygas och ska landa i inloggningen utan ett extra steg; annars landningssidan. `start_url` är oförändrad (`/`). Direktlänkar och skyddade rutter är oförändrade.
+* **Lazy chunk, inte statisk HTML.** Landningen är `lazy(() => import('./LandingPage'))`: 31,6 kB JS (8,9 gzip) + 33,7 kB CSS (7,3 gzip), laddas bara av oinloggade. Statisk HTML hade gett snabbare första paint men två källor till sanning (React-demon, rörelsen, temat) och en dubbel hydrering; mätt LCP är i nivå med inloggningssidan (se Mått).
+* **Sanning först.** Allt som är fakta kommer ur `docs/` (ADR 0003/0010/0011/0012/0016/0018, README): FSRS-5 (R = 90 % vid intervallet, formeln är samma som `FsrsScheduler`), täckningströsklarna 50 → 56,2 %, 525 / 2 008 / 4 772 grundformer för 80 / 90 / 95 % (ADR 0012, "mätt på riktig data"), Dagens runda 60/20/20 (ADR 0016), streakskydd var sjunde dag högst två (ADR 0010), tio grammatikspår, fem lägen, Tatoeba (CC BY 2.0 FR) och Wiktionary via doozan/spanish_data (CC BY-SA 3.0), export/radera/Anki. Inga användarsiffror, omdömen, betyg, pressloggor eller pris (`e2e-landing` letar efter det). Ärligt sagt på sidan: tidig tillgång, översättningar och ordbok är på engelska, skärmbilderna är exempeldata, täckningen är en uppskattning ur undertexter och ingen tidsram lovas, läsläge och tal saknas. Demomeningarna är egna, inte ur Tatoeba.
+* **Rörelse.** Allt som rör sig ligger i `prefers-reduced-motion: no-preference` och är bara `transform`/`opacity` (plus små färgövergångar i demon). Reducerad rörelse: inga animationer alls (`document.getAnimations()` = 0), allt innehåll syns direkt, demon är en still bild med rätt svar. Scroll-reveal (`useReveal`, IntersectionObserver) döljer bara inom `no-preference`; saknas IO visas allt. Parallaxen är en rAF-strypt passiv scroll-lyssnare som sätter `--p` (translate på glöden och telefonerna). Demon pausar utanför bild och när appen går till bakgrunden (`platform/lifecycle`).
+* **Layout.** Bredd från 320 till 1440+: hero i två kolumner från 960 px (levande telefon + bakre Statistik-telefon), bento i 1/2/3 kolumner, "Din väg" som trappa (stående staplar) från 760 px och som liggande staplar under. Typ: Source Serif 4 i `clamp()` upp till 5,25 rem på h1 med `font-optical-sizing: auto` och `text-wrap: balance`; den understrukna luckan ("en lucka") är samma form som i appen. Skärmbilderna är appens egna delar (`Badge`, `ProgressBar`, `ProgressRing`, `WeekDots`, `Icon`) i en CSS-telefonram skalad med `em` (`--pw`).
+* **Vaktprovet.** `ios.test.ts` skannar `landing.css` som alla andra: hover bara på samma rad som `(hover: hover)`, inga px-typsnitt, ingen horisontell scroll-container. Sidan använder `overflow-x: clip`.
+
+### Mått (Chromium, iPhone 15-emulering, CDP 4× CPU + Slow 4G, kall cache, median av 5, `node scripts/perf-landing.cjs`)
+| Sida | FCP | LCP | CLS | Överfört |
+|---|---|---|---|---|
+| `/` landning 390 px | 2 184 ms | 2 184 ms | 0 | 503 kB (okomprimerat, 9 begäranden) |
+| `/` landning 1440 px | 2 176 ms | 2 176 ms | 0 | 503 kB |
+| `/logga-in` (jämförelse) 390 px | 1 756 ms | 2 156 ms | 0,0009 | 359 kB |
+`vite preview` komprimerar inte; JS i huvudchunken är 557 kB (170 kB gzip). FCP = LCP: första målningen är redan rubriken (den animeras inte). `e2e-landing` kräver CLS < 0,01 vid laddning och scroll.
+
+### Test
+`web/src/landing/logic.test.ts` (rootView, glömskekurvan = 90 % vid t = S, sågtand, trösklar, demons tidslinje, FAQ), `scripts/e2e-landing.cjs` (77 kontroller: landning/Hem/standalone, CTA:er, FAQ med tangentbord, ingen sidscroll 320/390/768/1440 i båda teman, reducerad rörelse, scroll-reveal, demons faser, CSP/externa anrop/konsolfel, AA-kontrast, tryckytor ≥ 44 px, rubriknivåer och landmärken, metataggar, robots, sitemap, OG-bild).
+
+### Skuld
+Landningssidan är inte provad i riktig WebKit/iOS (`backdrop-filter` på huvudet, `mask-image` på telefonutsnitten, container-fria `em`-skalan). Hjältens LCP vore snabbare med förrenderad HTML i `index.html` (kräver att React hydrerar över den).
