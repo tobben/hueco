@@ -37,17 +37,17 @@ export function AdminReports() {
   const back = <div className="row" style={{ gap: 8 }}><Link to="/installningar" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link><h1 className="title">Rapporter</h1></div>;
 
   if (role !== undefined && role !== 'admin' || forbidden) return (
-    <div className="screen">
+    <main className="screen">
       {back}
       <div className="center">
         <div className="notice" role="alert" data-testid="admin-forbidden">Den här sidan är bara för administratörer. Du har inte behörighet att se den.</div>
         <Link to="/" className="btn-primary" style={{ maxWidth: 240 }}>Till startsidan</Link>
       </div>
-    </div>
+    </main>
   );
 
   return (
-    <div className="screen" style={{ gap: 14 }}>
+    <main className="screen" style={{ gap: 14 }}>
       {back}
       <div className="seg two" role="group" aria-label="Visa rapporter">
         <button aria-pressed={!resolved} onClick={() => setResolved(false)}>Att hantera</button>
@@ -105,6 +105,6 @@ export function AdminReports() {
           </li>
         ))}
       </ul>
-    </div>
+    </main>
   );
 }

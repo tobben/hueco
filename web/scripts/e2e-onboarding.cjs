@@ -121,6 +121,7 @@ const UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/6
     await p.waitForURL('**/logga-in');
     ok(true, '404: väg tillbaka');
     await p.goto(base + '/om');
+    await p.locator('.about-hero').waitFor();   // Om-sidan är en egen chunk
     ok(await p.locator('.about-hero .il').count() === 1 && await p.getByTestId('version').isVisible(), 'Om-sidan: illustration och version');
     await ctx.close();
   }

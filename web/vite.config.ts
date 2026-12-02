@@ -56,6 +56,15 @@ export default defineConfig({
       }
     })
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        // React och routern i en egen, sällan ändrad chunk: en ny version av appen ändrar bara appens chunkar, så webbläsarens cache (och
+        // service workerns uppdatering) behåller ca 300 kB som inte ändrats.
+        codeSplitting: { groups: [{ name: 'vendor', test: /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler)[\\/]/ }] }
+      }
+    }
+  },
   server: {
     proxy: {
       '/api': target,
