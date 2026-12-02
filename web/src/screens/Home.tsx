@@ -2,7 +2,9 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
-import { Arrow, Flame, Gear, Shield } from '../components/Icons';
+import { Arrow, Chevron, Gear, Shield } from '../components/Icons';
+import { Button, Icon, Skeleton, type IconName } from '../ui';
+import { haptics } from '../platform';
 import { GameStrip } from '../components/GameStrip';
 import { SyncBadge } from '../components/SyncBadge';
 import { EmailBanner } from '../components/EmailBanner';
@@ -23,13 +25,40 @@ import { goalDone, planCounts, planText, smartButtonText } from '../lib/smartRou
 import { peekRound } from '../lib/roundResume';
 import type { CollectionInfo, Mode, SessionResponse, Stats } from '../lib/types';
 
-const MODES: { id: Mode; label: string }[] = [
-  { id: 'choice', label: 'Flerval' },
-  { id: 'type', label: 'Skriv' },
-  { id: 'listen', label: 'Lyssna' },
-  { id: 'dictate', label: 'Diktamen' },
-  { id: 'translate', label: 'Översätt' }
+const MODES: { id: Mode; label: string; icon: IconName }[] = [
+  { id: 'choice', label: 'Flerval', icon: 'choice' },
+  { id: 'type', label: 'Skriv', icon: 'pencil' },
+  { id: 'listen', label: 'Lyssna', icon: 'headphones' },
+  { id: 'dictate', label: 'Diktamen', icon: 'waveform' },
+  { id: 'translate', label: 'Översätt', icon: 'language' }
 ];
+
+/** Så många samlingar visas direkt på Hem (plus den valda); resten nås via "Alla samlingar" på Samlingar. Håller Hem kort. */
+const HOME_COLLECTIONS = 3;
+
+/** Hemmets övre rad: logotyp, streak (när den finns) och inställningar. */
+function TopRow({ streak }: { streak?: number }) {
+  return (
+    <div className="home-top">
+      <div className="logo">hueco<span>_</span></div>
+      <div className="home-top-r">
+        {streak !== undefined && <div className="streak" data-testid="streak"><Icon name="flame-fill" />{streak} {streak === 1 ? 'dag' : 'dagar'}</div>}
+        <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
+      </div>
+    </div>
+  );
+}
+
+/** Förstagångsvyns illustration: en mening med en lucka, så att nybörjaren ser vad appen går ut på innan första trycket. Dekorativ. */
+function GapDemo() {
+  return (
+    <div className="gap-demo" aria-hidden="true">
+      <div className="gap-demo-s serif" lang="es">Me gusta <span className="gap-demo-gap">caminar</span> por la playa.</div>
+      <div className="gap-demo-t" lang="en">I like walking on the beach.</div>
+      <div className="gap-demo-o"><span lang="es">correr</span><span lang="es" className="on">caminar</span><span lang="es">nadar</span></div>
+    </div>
+  );
+}
 
 /** Hur många lägessegment som visas styr layouten (se .seg i styles.css): tre eller färre i en rad, fyra i en rad (två rader under 360 px), fem som 3 + 2. */
 const SEG_CLASS: Record<number, string> = { 4: 'seg four', 5: 'seg five' };
@@ -135,69 +164,70 @@ export function Home() {
   // Tills statistiken kommit vet vi inte om kontot är nytt: visa bara hälsningen, så att nya konton inte ser den fulla startsidan blinka förbi.
   if (!stats && !error) return (
     <Shell>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <div className="logo">hueco<span>_</span></div>
-        <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
-      </div>
+      <TopRow />
       <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
-      <p className="muted" role="status">Hämtar…</p>
+      <p className="sr-only" role="status">Hämtar…</p>
+      {/* Skelett med samma mått som huvudkortet, så att sidan inte hoppar när statistiken kommer (och bara hälsningen avslöjar inget om kontot, ADR 0019). */}
+      <div className="card home-card skeleton-card" aria-hidden="true">
+        <Skeleton w={64} h={12} />
+        <div className="stats-row"><Skeleton w={56} h={34} r={10} /><Skeleton w={56} h={34} r={10} /></div>
+        <Skeleton h={56} r={20} />
+        <Skeleton w="70%" h={12} />
+      </div>
     </Shell>
   );
 
   if (firstRun) return (
     <Shell>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <div className="logo">hueco<span>_</span></div>
-        <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
-      </div>
+      <TopRow />
+      <GapDemo />
       <div>
-        <h1 className="hello">Hej{first ? `, ${first}` : ''}!</h1>
-        <p className="muted" style={{ fontSize: '0.8824rem', lineHeight: 1.5, marginTop: 6 }}>Du lär dig spanska genom att fylla i ordet som saknas i en mening.</p>
+        <h1 className="hello first-h">Hej{first ? `, ${first}` : ''}!</h1>
+        <p className="muted" style={{ fontSize: 'var(--fs-ui)', lineHeight: 1.5, marginTop: 6 }}>Du lär dig spanska genom att fylla i ordet som saknas i en mening.</p>
       </div>
       <div className="card first-card" data-testid="first-run">
         <h2 className="sec-title">Din första runda</h2>
         <p style={{ margin: 0, lineHeight: 1.5 }}>Fem korta meningar. Välj det ord som passar i luckan. Det tar ungefär en minut, och det gör inget om du svarar fel.</p>
-        <button className="btn-primary first-start" data-testid="first-start" onClick={() => nav(FIRST_ROUND_PATH)}>Börja <Arrow /></button>
+        <Button className="first-start" data-testid="first-start" haptic="light" iconRight={<Arrow />} onClick={() => nav(FIRST_ROUND_PATH)}>Börja</Button>
       </div>
       <PlacementCard intro />
     </Shell>
   );
 
+  const shownCols = cols.filter((c, i) => i < HOME_COLLECTIONS || c.slug === active);
+  const hiddenCols = cols.length - shownCols.length;
+
   return (
     <Shell>
-      <div className="row" style={{ justifyContent: 'space-between' }}>
-        <div className="logo">hueco<span>_</span></div>
-        <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
-      </div>
+      <TopRow streak={stats?.streak} />
 
       <div>
-        <div className="muted" style={{ fontSize: '0.8235rem' }}>{dayPart()}</div>
+        <div className="muted" style={{ fontSize: 'var(--fs-label)' }}>{dayPart()}</div>
         <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       </div>
 
       <SyncBadge />
       {error && !stats && <LoadError message="Kunde inte hämta dagens runda. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
 
-      <div className="card home-card">
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 12 }}>
-          <div style={{ flex: '1 1 6rem', minWidth: 0 }}>
+      <div className="card hero home-card">
+        <div className="hero-top">
+          <div style={{ minWidth: 0 }}>
             <h2 className="eyebrow">Idag</h2>
             {(stats || !error) && (
-              <div className="row" style={{ gap: 20, marginTop: 10, alignItems: 'flex-start' }}>
-                <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="muted" style={{ fontSize: '0.7647rem', marginTop: 4 }}>att repetera</div></div>
-                <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="muted" style={{ fontSize: '0.7647rem', marginTop: 4 }}>nya meningar</div></div>
+              <div className="stats-row">
+                <div><div className="big-num">{stats?.today.dueRemaining ?? '–'}</div><div className="stat-lab">att repetera</div></div>
+                <div><div className="big-num" style={{ color: 'var(--accent-ink)' }}>{stats?.today.newRemaining ?? '–'}</div><div className="stat-lab">nya meningar</div></div>
               </div>
             )}
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, alignItems: 'flex-end' }}>
-            {stats && <div className="streak" data-testid="streak"><Flame />{stats.streak} {stats.streak === 1 ? 'dag' : 'dagar'}</div>}
-            {stats && !compact && (stats.streak > 0 || stats.shields.count > 0) && <div className="shield-line" data-testid="shields"><Shield />{shieldsText(stats.shields)}</div>}
+          <div className="hero-side">
             {stats && <div className="pill-points" data-testid="points-today">{thousands(stats.points.today)} poäng idag</div>}
+            {stats && !compact && (stats.streak > 0 || stats.shields.count > 0) && <div className="shield-line" data-testid="shields"><Shield />{shieldsText(stats.shields)}</div>}
           </div>
         </div>
         <div className="smart-block" data-testid="smart-block">
           <button className="btn-primary smart-start" data-testid="smart-start" aria-describedby="smart-plan"
-            onClick={() => nav(`/runda/${s.mode}${roundQuery(null, { smart: true })}`)}>{smartText} <Arrow /></button>
+            onClick={() => { haptics.impact('light'); nav(`/runda/${s.mode}${roundQuery(null, { smart: true })}`); }}>{smartText} <Arrow /></button>
           <p className="smart-plan" id="smart-plan" data-testid="smart-plan">
             {savedLeft ? 'Du har en påbörjad runda. ' : ''}
             {done && !savedLeft ? 'Bra jobbat, dagens mål är klart. Vill du köra en till? ' : ''}
@@ -206,11 +236,14 @@ export function Home() {
         </div>
         {stats && !compact && shieldNotice(stats) && <p className="shield-note" data-testid="shield-notice"><Shield />{shieldNotice(stats)}</p>}
         {stats && !compact && showStrip(stats) && <GameStrip stats={stats} weeklyDays={weeklyDays} />}
+      </div>
+
+      <div className="card own-card">
         <h2 className="sec-title own-choice" id="own-choice">Välj själv</h2>
-        <p className="muted own-help" style={{ margin: 0, fontSize: '0.7647rem', lineHeight: 1.45 }}>Läge är hur du svarar. En samling är en grupp ord eller meningar att öva på.</p>
-        <div className={SEG_CLASS[modes.length] ?? 'seg'} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
+        <p className="muted own-help" style={{ margin: 0, fontSize: 'var(--fs-small)', lineHeight: 1.45 }}>Läge är hur du svarar. En samling är en grupp ord eller meningar att öva på.</p>
+        <div className={`${SEG_CLASS[modes.length] ?? 'seg'} modes`} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (
-            <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => updateSettings({ mode: m.id })}>{m.label}</button>
+            <button key={m.id} aria-pressed={s.mode === m.id} onClick={() => { haptics.selection(); updateSettings({ mode: m.id }); }}><Icon name={m.icon} width={20} height={20} />{m.label}</button>
           ))}
         </div>
         <div className="active-chip">
@@ -235,8 +268,8 @@ export function Home() {
       <InstallHint />
 
       {goalInfo && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} data-testid="daily-goal">
-          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <div className="card flat goal-card" data-testid="daily-goal">
+          <div className="row" style={{ justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
             <h2 className="sec-title" id="goal-label">{goalInfo.label}</h2>
             {goalInfo.reached && <span className="goal-done" data-testid="goal-reached">Målet är nått</span>}
           </div>
@@ -244,44 +277,47 @@ export function Home() {
         </div>
       )}
 
+      <div className="card flat words-card">
+        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+          <h2 className="sec-title">Inlärda ord</h2>
+          <div className="muted" style={{ fontSize: 'var(--fs-small)' }}>mot {thousands(goal)}</div>
+        </div>
+        <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
+          <span className="num" style={{ fontSize: 'var(--fs-headline)', fontWeight: 700 }}>{stats ? thousands(stats.learnedLemmas) : '–'}</span>
+          {stats && <span className="gain">+{stats.learnedThisWeek} denna vecka</span>}
+        </div>
+        <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
+      </div>
+
       {hasPlacement ? (
         <Link to="/placering" className="placement-row" data-testid="placement-row">
           <span>
-            <span className="muted" style={{ fontSize: '0.7647rem', display: 'block' }}>Din uppskattade nivå</span>
-            <span style={{ fontSize: '1rem', fontWeight: 600 }}>{estimateText(placed!.estimatedVocabulary!)}</span>
-            {placed!.cefr && <span className="muted" style={{ fontSize: '0.8235rem' }}> · {cefrLabel(placed!.cefr)}</span>}
+            <span className="muted" style={{ fontSize: 'var(--fs-small)', display: 'block' }}>Din uppskattade nivå</span>
+            <span style={{ fontSize: '1rem', fontWeight: 650 }}>{estimateText(placed!.estimatedVocabulary!)}</span>
+            {placed!.cefr && <span className="muted" style={{ fontSize: 'var(--fs-label)' }}> · {cefrLabel(placed!.cefr)}</span>}
           </span>
           <span className="btn-text">Gör om</span>
         </Link>
       ) : <PlacementCard />}
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
-          <h2 className="sec-title">Inlärda ord</h2>
-          <div className="muted" style={{ fontSize: '0.7647rem' }}>mot {thousands(goal)}</div>
-        </div>
-        <div className="row" style={{ alignItems: 'baseline', gap: 8 }}>
-          <span style={{ fontSize: '1.6471rem', fontWeight: 600 }}>{stats ? thousands(stats.learnedLemmas) : '–'}</span>
-          {stats && <span style={{ fontSize: '0.7647rem', color: 'var(--good)' }}>+{stats.learnedThisWeek} denna vecka</span>}
-        </div>
-        <div className="bar" role="progressbar" aria-label="Framsteg mot nästa milstolpe" aria-valuetext={stats ? `${thousands(stats.learnedLemmas)} av ${thousands(goal)} ord` : undefined} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}><div style={{ width: `${pct}%` }} /></div>
-      </div>
-
-      <div>
-        <h2 className="sec-title" style={{ marginBottom: 8 }}>Samlingar</h2>
-        {cols.length === 0 && <p className="muted" style={{ margin: 0, fontSize: '0.8235rem', lineHeight: 1.45 }}>Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          {cols.map((c) => (
+      <div className="coll-section">
+        <h2 className="sec-title">Samlingar</h2>
+        {cols.length === 0 && <p className="muted" style={{ margin: 0, fontSize: 'var(--fs-label)', lineHeight: 1.45 }}>Här dyker samlingarna upp, till exempel de vanligaste orden. Tills vidare väljer Dagens runda åt dig.</p>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {shownCols.map((c) => (
             <button key={c.slug} className="coll-row" aria-pressed={active === c.slug} aria-label={`${c.name}: inlärda ${c.learned} av ${c.total}. ${active === c.slug ? 'Vald, tryck för att välja alla samlingar' : 'Tryck för att öva bara den här'}`}
-              onClick={() => setActiveCollection(active === c.slug ? null : c.slug)}>
+              onClick={() => { haptics.selection(); setActiveCollection(active === c.slug ? null : c.slug); }}>
               <span className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
-                <span style={{ fontSize: '0.8824rem' }}>{c.name}</span>
-                <span style={{ fontSize: '0.8235rem', fontWeight: 600 }}>{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
+                <span style={{ fontSize: 'var(--fs-ui)', fontWeight: 600 }}>{c.name}</span>
+                <span className="num" style={{ fontSize: 'var(--fs-label)', fontWeight: 700 }}>{c.total ? Math.round((c.learned / c.total) * 100) : 0} %</span>
               </span>
               <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
-              <span className="muted" style={{ fontSize: '0.7647rem' }}>inlärda {thousands(c.learned)} av {thousands(c.total)} · sedda {thousands(c.seen)}</span>
+              <span className="muted" style={{ fontSize: 'var(--fs-small)' }}>inlärda {thousands(c.learned)} av {thousands(c.total)} · sedda {thousands(c.seen)}</span>
             </button>
           ))}
+          {hiddenCols > 0 && (
+            <Link to="/samlingar" className="more-link" data-testid="all-collections">Visa alla {cols.length} samlingar <Chevron /></Link>
+          )}
         </div>
       </div>
     </Shell>

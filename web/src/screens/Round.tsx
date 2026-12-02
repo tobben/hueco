@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
-import { Arrow, Back, Check, Close, Info, Play, Replay, Speaker } from '../components/Icons';
+import { Almost, Arrow, Back, Check, CheckBig, Close, Play, Replay, Retry, Speaker } from '../components/Icons';
+import { Confetti, ProgressRing, Skeleton, Toast } from '../ui';
 import { SyncBadge } from '../components/SyncBadge';
 import { FIRST_ROUND_SIZE } from '../lib/firstRun';
 import { roundQuery } from '../lib/activeCollection';
@@ -55,12 +56,15 @@ function collectionLabel(slug: string): string {
   return slug.replace(/-/g, ' ').replace(/\b(cefr)\b/i, 'CEFR').replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
-function TopBar({ n, total }: { n: number; total: number }) {
+function TopBar({ n, total, from }: { n: number; total: number; from?: number }) {
+  // Fyllnaden börjar på föregående kort och glider till det här (CSS stänger av övergången vid reducerad rörelse).
+  const [w, setW] = useState(from ?? n);
+  useEffect(() => { const id = requestAnimationFrame(() => setW(n)); return () => cancelAnimationFrame(id); }, [n]);
   return (
-    <div className="row" style={{ gap: 12 }}>
+    <div className="row topbar">
       <Link to="/" className="icon-btn plain" aria-label="Avsluta rundan" onClick={() => clearRound(getAuth().user?.id)}><Close /></Link>
-      <div className="bar" style={{ flex: 1 }} role="progressbar" aria-label={`Kort ${n} av ${total}`} aria-valuetext={`Kort ${n} av ${total}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(n / total) * 100}%` }} /></div>
-      <div className="muted" style={{ fontSize: '0.7647rem', minWidth: 36, textAlign: 'right' }} aria-hidden="true">{n}/{total}</div>
+      <div className="bar" role="progressbar" aria-label={`Kort ${n} av ${total}`} aria-valuetext={`Kort ${n} av ${total}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(w / total) * 100}%` }} /></div>
+      <div className="count" aria-hidden="true">{n}/{total}</div>
     </div>
   );
 }
@@ -83,7 +87,7 @@ function ReasonLine({ card }: { card: Card }) {
 function Pills({ card, mode }: { card: Card; mode: Mode }) {
   return (
     <>
-    <div className="row" style={{ gap: 8, marginTop: 28 }}>
+    <div className="meta-row">
       {mode === 'listen' ? <span className="pill">Lyssna</span> : mode === 'translate' ? <span className="pill">Översätt</span> : mode === 'dictate' ? <span className="pill">Diktamen</span> : <span className="pill">{collectionLabel(card.collection)}</span>}
       <span className="pill">{card.isNew ? 'Ny mening' : 'Repetition'}</span>
       {isVerbTrack(card.grammarTag) && (mode === 'choice' || mode === 'type') && <span className="pill" data-testid="gram-verb" lang="sv">Verb: <b lang="es" style={{ color: 'var(--text)' }}>{card.lemma}</b></span>}
@@ -103,7 +107,7 @@ function Sentence({ card, reveal, minGap, focusTarget }: { card: Card; reveal: b
     <p className="sentence" lang="es" {...(focusTarget ? { tabIndex: -1, 'data-focus-target': '' } : {})}>
       {card.before}
       {reveal ? (
-        <span style={{ fontWeight: 600, borderBottom: '2px solid var(--accent)' }}>{card.answer}</span>
+        <span className="filled filled-in">{card.answer}</span>
       ) : (
         <span className="gap" role="img" aria-label="lucka" lang="sv" style={{ minWidth: minGap ?? Math.max(60, card.answer.length * 14) }}>{'\u00a0'}</span>
       )}
@@ -134,19 +138,21 @@ function ChoiceView({ card, onAnswer, onSwitch }: { card: Card; onAnswer: (a: st
   return (
     <>
       <Pills card={card} mode="choice" />
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', gap: 20 }}>
-        <Sentence card={card} reveal={false} minGap={120} focusTarget />
-        <Translation card={card} />
-        {hasAudio(card) && (
-          <button className="btn-chip" style={{ alignSelf: 'flex-start', minHeight: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void playCard(card)} aria-pressed={playing}>
-            <Speaker />Lyssna
-          </button>
-        )}
+      <div className="q-area">
+        <div className="q-card">
+          <Sentence card={card} reveal={false} minGap={120} focusTarget />
+          <Translation card={card} />
+          {hasAudio(card) && (
+            <button className="btn-chip" style={{ alignSelf: 'flex-start', minHeight: 44, padding: '0 16px', borderRadius: 22 }} aria-label="Spela upp meningen" onClick={() => void playCard(card)} aria-pressed={playing}>
+              <Speaker />Lyssna
+            </button>
+          )}
+        </div>
       </div>
       <div className="options">
         {opts.map((o, i) => <button key={o} className="option" lang="es" data-key={i + 1} onClick={() => { haptics.impact('light'); onAnswer(o, false); }}>{o}</button>)}
       </div>
-      <div className="row" style={{ justifyContent: 'center', gap: 20, marginTop: 14 }}>
+      <div className="row" style={{ justifyContent: 'center', gap: 20, marginTop: 8 }}>
         <button className="btn-text" onClick={onSwitch}>Skriv i stället</button>
         <button className="btn-text" onClick={() => onAnswer(null, false)}>Visa svaret</button>
       </div>
@@ -175,11 +181,13 @@ function TypeView({ card, onAnswer }: { card: Card; onAnswer: (a: string | null,
   return (
     <>
       <Pills card={card} mode="type" />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 16, marginTop: 40 }}>
-        <Sentence card={card} reveal={false} minGap={84} />
-        <Translation card={card} />
+      <div className="q-area top">
+        <div className="q-card">
+          <Sentence card={card} reveal={false} minGap={84} />
+          <Translation card={card} />
+        </div>
       </div>
-      <div className="field" style={{ marginTop: 32 }}>
+      <div className="field">
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <label htmlFor="answer">Ditt svar</label>
           {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
@@ -226,12 +234,12 @@ function TranslateView({ card, onAnswer }: { card: Card; onAnswer: (a: string | 
   return (
     <>
       <Pills card={card} mode="translate" />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 32 }}>
+      <div className="q-card" style={{ marginTop: 'var(--sp-5)' }}>
         <div className="eyebrow">Översätt till spanska</div>
         <p className="sentence" data-testid="translate-prompt" lang="en">{card.translation}</p>
         <div className="muted" style={{ fontSize: '0.8235rem' }} data-testid="translate-lemma">Använd ordet <b lang="es" style={{ color: 'var(--text)' }}>{card.lemma}</b>{card.partOfSpeech ? <> ({posLabel(card.partOfSpeech).toLowerCase()})</> : null}, i rätt form. Skriv en hel mening, minst {minTranslateWords(card.before + card.answer + card.after)} ord.</div>
       </div>
-      <div className="field" style={{ marginTop: 24 }}>
+      <div className="field" style={{ marginTop: 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <label htmlFor="answer">Din mening på spanska</label>
           {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
@@ -379,7 +387,7 @@ function DictateView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nu
   return (
     <>
       <Pills card={card} mode="dictate" />
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 24 }}>
+      <div className="q-card" style={{ marginTop: 'var(--sp-5)' }}>
         <div className="eyebrow">Skriv det du hör</div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
           <button className="btn-chip" aria-pressed={!slow && playing} disabled={!playable} data-testid="dictate-play" onClick={() => { setSlow(false); play(1); }}><Replay />Spela igen</button>
@@ -389,7 +397,7 @@ function DictateView({ card, onAnswer }: { card: Card; onAnswer: (a: string | nu
           {!playable ? 'Det här kortet kan inte spelas upp på den här enheten. Tryck Visa text.' : failed ? 'Tryck på Spela igen för att höra meningen.' : playing ? 'Lyssnar…' : 'Skriv hela meningen. Texten visas när du svarat.'}
         </div>
       </div>
-      <div className="field" style={{ marginTop: 18 }}>
+      <div className="field" style={{ marginTop: 16 }}>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <label htmlFor="dictation">Meningen på spanska</label>
           {!hint && <button className="btn-text" style={{ minHeight: 44, padding: '0 4px' }} onClick={() => { setHint(true); ref.current?.focus(); }}>Ledtråd</button>}
@@ -555,8 +563,9 @@ function FeedbackView({ card, res, accents, n, total, simple = false, onKnown, o
   }, [onNext]);
 
   const banner = (
-    <div className={`banner ${tone}`} role="status" tabIndex={-1} data-focus-target="" style={{ marginTop: 24 }}>
-      {tone === 'good' ? <Check /> : <Info />}
+    <div className={`banner fb-banner ${tone}`} role="status" tabIndex={-1} data-focus-target="" style={{ marginTop: 'var(--sp-5)' }}>
+      {tone === 'good' && <Confetti />}
+      <span className="fb-ico">{tone === 'good' ? <Check width={26} height={26} /> : res.verdict === 'accent' || res.verdict === 'almost' ? <Almost width={26} height={26} /> : <Retry width={26} height={26} />}</span>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div className="t">{title}{(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned">{pointsText(res.outcome.points!)}</span>}</div>
         <div className="d">{detail}</div>
@@ -567,7 +576,7 @@ function FeedbackView({ card, res, accents, n, total, simple = false, onKnown, o
   if (lean) {
     return (
       <>
-        <TopBar n={n} total={total} />
+        <TopBar n={n} total={total} from={n} />
         {banner}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }} data-testid="first-feedback">
           <p className="sentence" lang="es" data-testid="first-sentence">{card.before}<span className="filled">{card.answer}</span>{card.after}</p>
@@ -586,7 +595,7 @@ function FeedbackView({ card, res, accents, n, total, simple = false, onKnown, o
 
   return (
     <>
-      <TopBar n={n} total={total} />
+      <TopBar n={n} total={total} from={n} />
       {banner}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 28 }}>
@@ -654,6 +663,20 @@ function FeedbackView({ card, res, accents, n, total, simple = false, onKnown, o
       </div>
       {picked && <WordSheet word={picked} clozeId={card.clozeId} onClose={() => setPicked(null)} />}
     </>
+  );
+}
+
+/**
+ * Rundans slut: en ring med andelen rätt och en bock i mitten, med återhållen konfetti när minst hälften blev rätt (aldrig vid reducerad rörelse).
+ * Ringen är dekorativ: "x av y rätt" står i texten och i brickorna.
+ */
+function DoneEmblem({ good, total }: { good: number; total: number }) {
+  const pct = total ? Math.round((good / total) * 100) : 0;
+  return (
+    <div className="done-emblem">
+      {pct >= 50 && <Confetti count={18} />}
+      <ProgressRing value={pct} size={120} stroke={10}><CheckBig /></ProgressRing>
+    </div>
   );
 }
 
@@ -865,7 +888,16 @@ export function Round() {
     setPhase('question');
   }, [idx, cards.length]);
 
-  if (phase === 'loading') return <div className="screen"><div className="center muted" role="status">Hämtar kort…</div></div>;
+  if (phase === 'loading') return (
+    <div className="screen">
+      <div className="row topbar"><span className="icon-btn plain" aria-hidden="true"><Close /></span><div className="bar" aria-hidden="true"><div style={{ width: 0 }} /></div><div className="count" aria-hidden="true">&nbsp;</div></div>
+      <p className="sr-only" role="status">Hämtar kort…</p>
+      <div className="q-area" aria-hidden="true">
+        <div className="q-card"><Skeleton w="90%" h={30} r={10} /><Skeleton w="62%" h={30} r={10} /><Skeleton w="45%" h={14} /></div>
+      </div>
+      <div className="options" aria-hidden="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={72} r={20} />)}</div>
+    </div>
+  );
   if (phase === 'error') return (
     <div className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
@@ -885,8 +917,9 @@ export function Round() {
     const sum = roundSum;
     if (first) return (
       <div className="screen">
-        <div className="center">
-          <h1 className="title" style={{ fontSize: '2rem' }} tabIndex={-1} data-focus-target="" data-testid="first-done">Snyggt, där satt den första rundan!</h1>
+        <div className="center done-center">
+          <DoneEmblem good={good} total={tally.length} />
+          <h1 className="title done-title" tabIndex={-1} data-focus-target="" data-testid="first-done">Snyggt, där satt den första rundan!</h1>
           <p style={{ lineHeight: 1.5 }} data-testid="first-done-line">{good} av {tally.length} rätt. {again === 0 ? 'Inga missar. ' : ''}Ord du missade kommer tillbaka snart, så att de fastnar.</p>
           {sum.unconfirmed > 0 && <p className="muted" style={{ fontSize: '0.7647rem' }}>{sum.unconfirmed} svar väntar på synk. Poäng visas när de är skickade.</p>}
           {reward.ready && <RoundRewardView sum={sum} total={tally.length} missed={again} data={reward.data} />}
@@ -899,13 +932,14 @@ export function Round() {
     );
     return (
       <div className="screen">
-        <div className="center">
-          <h1 className="title" style={{ fontSize: '2rem' }} tabIndex={-1} data-focus-target="">Bra jobbat!</h1>
+        <div className="center done-center">
+          <DoneEmblem good={good} total={tally.length} />
+          <h1 className="title done-title" tabIndex={-1} data-focus-target="">Bra jobbat!</h1>
           <p className="muted">{focus === 'hard' ? 'Extra övning' : smart ? 'Dagens runda' : errorKind ? 'Träna dina vanligaste fel' : null}{focus === 'hard' || smart || errorKind ? ' · ' : ''}{tally.length} kort i rundan</p>
           <div className="tiles" style={{ width: '100%' }}>
-            <div className="tile"><b style={{ color: 'var(--good)' }}>{good}</b><span>rätt</span></div>
-            <div className="tile"><b style={{ color: 'var(--warn)' }}>{hard}</b><span>svåra</span></div>
-            <div className="tile"><b style={{ color: 'var(--bad)' }}>{again}</b><span>missade</span></div>
+            <div className="tile good"><Check width={20} height={20} /><b style={{ color: 'var(--good)' }}>{good}</b><span>rätt</span></div>
+            <div className="tile warn"><Almost width={20} height={20} /><b style={{ color: 'var(--warn)' }}>{hard}</b><span>svåra</span></div>
+            <div className="tile bad"><Retry width={20} height={20} /><b style={{ color: 'var(--bad)' }}>{again}</b><span>missade</span></div>
           </div>
           <div className="tiles" style={{ width: '100%', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }} data-testid="round-summary">
             <div className="tile"><b style={{ color: 'var(--accent-ink)' }}>{thousands(sum.points)}</b><span>poäng i rundan</span></div>
@@ -925,14 +959,14 @@ export function Round() {
 
   if (!card) return null;
   return (
-    <main className={`screen${phase === 'feedback' ? ' fb' : ''}`} key={`${idx}-${phase}`}>
+    <main className={`screen${phase === 'feedback' ? ' fb' : ' q-in'}`} key={`${idx}-${phase}`}>
       {phase === 'feedback' && res ? (
         <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} onKnown={() => void known()} onUndo={() => void undo()} onNext={next} simple={first} onNote={saveNote} onSkipped={(m) => { next(); setToast(m); }} />
       ) : (
         <>
-          <TopBar n={idx + 1} total={cards.length} />
+          <TopBar n={idx + 1} total={cards.length} from={idx} />
           {offlineNote && idx === 0 && <div className="toast" style={{ marginTop: 12 }}>{offlineNote === 'throttled' ? 'Servern behöver en paus – spelar den hämtade rundan.' : 'Offline – spelar den hämtade rundan.'}</div>}
-          {toast && <div className="toast" role="status" style={{ marginTop: 12 }} data-testid="round-toast">{toast}</div>}
+          {toast && <Toast data-testid="round-toast">{toast}</Toast>}
           {card.note && <div className="note-line" data-testid="card-note">Din anteckning: {card.note}</div>}
           <SyncBadge />
           {cardMode === 'choice' && <ChoiceView card={card} onAnswer={answer} onSwitch={() => setTypeInstead(true)} />}

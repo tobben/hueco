@@ -44,6 +44,22 @@ describe('UI-kontrast (3:1)', () => {
     });
   }
 
+  // Designgrunden (docs/DESIGN.md): rätt/nästan/fel och dämpad text är brödtext och måste klara 4,5:1 mot sin egen bakgrund och mot kortytan.
+  for (const t of THEMES) {
+    it(`${t.name}: rätt, nästan, fel och dämpad text klarar 4,5:1`, () => {
+      const sel = t.sel.trim();
+      const surface = token(sel, '--surface');
+      for (const k of ['good', 'warn', 'bad']) {
+        expect(ratio(token(sel, `--${k}`), token(sel, `--${k}-bg`)), `${k} mot ${k}-bg`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio(token(sel, `--${k}`), surface), `${k} mot yta`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(ratio(token(sel, '--muted'), token(sel, '--bg'))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token(sel, '--muted'), surface)).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token(sel, '--muted'), token(sel, '--surface-2'))).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(token(sel, '--text'), token(sel, '--surface-2'))).toBeGreaterThanOrEqual(7);
+    });
+  }
+
   it('kvoten räknas rätt (kontrollvärden)', () => {
     expect(ratio('#000000', '#FFFFFF')).toBeCloseTo(21, 1);
     expect(ratio('#2A2E34', '#111315')).toBeCloseTo(1.36, 1); // gamla ramen: för låg

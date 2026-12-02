@@ -22,3 +22,18 @@ export const Check = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)} strokeWi
 export const Shield = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 14)} strokeWidth={2}><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg>);
 export const Medal = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 20)} strokeWidth={2}><circle cx="12" cy="14" r="5.5" /><path d="M8.5 3.5L12 9l3.5-5.5M12 11.5v5" /></svg>);
 export const Lock = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 20)} strokeWidth={2}><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>);
+
+/* ---- Designgrundens tillägg (docs/DESIGN.md): lägen, utfall, navigering. 24-rutnät, 1,8 i streck, currentColor. ---- */
+export const Pencil = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16z" /><path d="M14 7l3 3" /></svg>);
+export const Headphones = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3" y="14" width="4" height="6" rx="1.5" /><rect x="17" y="14" width="4" height="6" rx="1.5" /></svg>);
+export const Choice = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><rect x="4" y="4" width="7" height="7" rx="2" /><rect x="13" y="4" width="7" height="7" rx="2" /><rect x="4" y="13" width="7" height="7" rx="2" /><rect x="13" y="13" width="7" height="7" rx="2" /></svg>);
+export const Language = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M4 6h9M8.5 4v2M6 6c0 4 3 7 7 8M11 6c0 3-3 6-7 8" /><path d="M13 20l4-9 4 9M14.5 17h5" /></svg>);
+export const Waveform = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M4 11v2M8 8v8M12 5v14M16 8v8M20 11v2" /></svg>);
+export const Sparkle = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" /></svg>);
+export const Target = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)}><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r=".6" /></svg>);
+export const Chevron = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 18)} strokeWidth={2.2}><path d="M9 6l6 6-6 6" /></svg>);
+/** Utfall med olika former, så att rätt / nästan / fel aldrig skiljs åt bara med färg. */
+export const Almost = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)} strokeWidth={2}><circle cx="12" cy="12" r="9" /><path d="M8 10.5c1.3-1 2.7 1 4 0s2.7 1 4 0M8 14.5c1.3-1 2.7 1 4 0s2.7 1 4 0" /></svg>);
+export const Retry = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p)} strokeWidth={2}><path d="M20 12a8 8 0 1 1-2.6-5.9" /><path d="M20 4v4.5h-4.5" /></svg>);
+export const FlameFill = (p: SVGProps<SVGSVGElement>) => (<svg {...base({ fill: 'currentColor', ...p }, 16)} strokeWidth={1.2}><path d="M12 3c1 3 4 5 4 9a4 4 0 0 1-8 0c0-2 1-3 2-4 0 2 1 3 2 3 0-3-1-5 0-8z" /></svg>);
+export const CheckBig = (p: SVGProps<SVGSVGElement>) => (<svg {...base(p, 40)} strokeWidth={2.6}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>);

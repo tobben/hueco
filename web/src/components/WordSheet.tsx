@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
+import { Sheet } from '../ui/Sheet';
 import { Close } from './Icons';
 import { SaveWord } from './SaveWord';
 import { inflectionText, lookupErrorMessage, lookupWord, posLine, rankText, type LookupResult } from '../lib/lookup';
@@ -16,8 +16,6 @@ type State = { phase: 'loading' } | { phase: 'done'; result: LookupResult } | { 
 export function WordSheet({ word, clozeId, onClose }: { word: string; clozeId?: number; onClose: () => void }) {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const panel = useRef<HTMLDivElement>(null);
-  const opener = useRef<HTMLElement | null>(typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null));
 
   useEffect(() => {
     let live = true;
@@ -28,48 +26,11 @@ export function WordSheet({ word, clozeId, onClose }: { word: string; clozeId?: 
     return () => { live = false; };
   }, [word, attempt]);
 
-  const close = useCallback(() => {
-    onClose();
-    const el = opener.current;
-    // Efter stängningen: tillbaka till ordet man tryckte på (finns det kvar), annars lämnas fokus där webbläsaren lägger det.
-    if (el && el.isConnected) setTimeout(() => el.focus(), 0);
-  }, [onClose]);
-
-  useEffect(() => {
-    const root = document.getElementById('root');
-    root?.setAttribute('inert', '');
-    panel.current?.focus();
-    return () => root?.removeAttribute('inert');
-  }, []);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); return; }
-      if (e.key !== 'Tab' || !panel.current) return;
-      const f = [...panel.current.querySelectorAll<HTMLElement>('button, a[href]')].filter((x) => !x.hasAttribute('disabled'));
-      if (f.length === 0) { e.preventDefault(); return; }
-      const first = f[0], last = f[f.length - 1];
-      const active = document.activeElement;
-      if (e.shiftKey && (active === first || active === panel.current)) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && active === last) { e.preventDefault(); first.focus(); }
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  }, [close]);
-
   const key = lookupKey(word);
-  return createPortal(
-    <div className="sheet-backdrop" onClick={close} data-testid="word-sheet-backdrop">
-      <div
-        className="sheet"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="sheet-title"
-        tabIndex={-1}
-        ref={panel}
-        onClick={(e) => e.stopPropagation()}
-        data-testid="word-sheet"
-      >
+  return (
+    <Sheet onClose={onClose} labelledBy="sheet-title" testId="word-sheet" backdropTestId="word-sheet-backdrop">
+      {(close) => (
+      <>
         <div className="sheet-head">
           <h2 id="sheet-title" className="sheet-word" lang="es">{key}</h2>
           <button type="button" className="icon-btn plain" onClick={close} aria-label="Stäng ordboken"><Close /></button>
@@ -97,9 +58,9 @@ export function WordSheet({ word, clozeId, onClose }: { word: string; clozeId?: 
             <a className="ext-link" href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer">CC BY-SA 3.0</a>
           </div>
         </div>
-      </div>
-    </div>,
-    document.body
+      </>
+      )}
+    </Sheet>
   );
 }
 

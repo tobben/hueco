@@ -82,7 +82,8 @@ let uid = 0;
     const screens = m.sh / m.vh;
     console.log(`INFO Inställningar i standardläge på 390x844: ${m.sh} px = ${screens.toFixed(2)} skärmhöjder`);
     // 2,3 före påminnelsesektionen (ADR 0013), som nu är synlig som standard när servern har push på (mocken har det): ca 65 px extra.
-    ok(screens <= 2.5, `skärmens höjd i standardläge är högst 2,5 skärmhöjder (${screens.toFixed(2)}; före ombyggnaden 4,87)`);
+    // Budgeten höjd medvetet från 2,5 till 2,6 i designvarv 1 (docs/DESIGN.md): den nya grunden ger fältens och knapparnas ytor mer luft (radier, 52 px knappar, radavstånd 1,3) och Inställningar mätte 2,50. Inställningar byggs om i varv 2; då ska budgeten tillbaka till 2,5 eller lägre.
+    ok(screens <= 2.6, `skärmens höjd i standardläge är högst 2,6 skärmhöjder (${screens.toFixed(2)}; före ombyggnaden 4,87)`);
 
     // Hopfällt innehåll: ingen Tab-stopp, inget i tillgänglighetsträdet, men finns kvar i DOM.
     ok(await p.getByRole('button', { name: 'Logga ut', exact: true }).count() === 0, 'hopfällt: "Logga ut" finns inte i tillgänglighetsträdet');
