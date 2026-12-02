@@ -69,7 +69,7 @@ async function tooSmall(p, selector) {
     const ctx = await newContext(browser);
     const user = await register(ctx, 'Veckan', 'veckan@example.com');
     const { p, state } = user;
-    await p.goto(base + '/statistik');
+    await p.goto(base + '/statistik?flik=framsteg');   // varv 6A: länken ligger i fliken Framsteg
     await p.waitForSelector('[data-testid=week-link]');
     const link = p.locator('[data-testid=week-link]');
     ok((await textOf(link)) === 'Så gick din vecka', 'Statistik har en länk "Så gick din vecka" (i Framsteg-kortet)');

@@ -295,9 +295,10 @@ let uid = 0;
     for (const n of ['Inlärda ord', 'Idag', 'Välj själv']) ok(await p.getByRole('heading', { level: 2, name: n, exact: true }).count() === 1, `Hem: "${n}" är en h2`);
     ok(await p.getByRole('heading', { level: 2, name: /^Dagens mål: / }).count() === 1, 'Hem: "Dagens mål" är en h2');
     ok(/ av .* ord$/.test(await p.getByRole('progressbar', { name: 'Framsteg mot nästa milstolpe' }).getAttribute('aria-valuetext') ?? ''), 'Hem: milstolpens progressbar har aria-valuetext');
-    await p.goto(base + '/statistik');
+    await p.goto(base + '/statistik?flik=framsteg');
     await p.waitForSelector('.bars');
     for (const n of ['Poäng', 'Repetitioner per dag']) ok(await p.getByRole('heading', { level: 2, name: n, exact: true }).count() === 1, `Statistik: "${n}" är en h2`);
+    await p.goto(base + '/statistik?flik=svagheter'); await p.waitForSelector('.st-hardest');   // varv 6A: ligger i Svagheter
     ok(await p.getByRole('heading', { level: 2, name: 'Svårast just nu', exact: true }).count() === 1, 'Statistik: "Svårast just nu" är en h2');
     await ctx.close();
   }
@@ -502,7 +503,7 @@ let uid = 0;
     ok(tr >= 3, `Översätt ${theme}: textareans ram ${tr.toFixed(2)}:1 mot bakgrunden`);
 
     // Statistik
-    await p.goto(base + '/statistik');
+    await p.goto(base + '/statistik?flik=framsteg');
     await p.waitForSelector('.bars');
     await p.waitForTimeout(300);
     ok(await p.getByRole('heading', { level: 2, name: 'Framsteg', exact: true }).count() === 1, `Statistik ${theme}: "Framsteg" är en h2`);

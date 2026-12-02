@@ -29,8 +29,8 @@ let uid = 0;
 // [namn, url, väntar på]. Skärmar som kräver inloggning ligger efter "public".
 const PUBLIC = [['Logga in', '/logga-in', 'h1'], ['Glömt lösenord', '/glomt-losenord', 'h1'], ['Om', '/om', 'h1'], ['404', '/finns-inte', 'h1']];
 const APP = [
-  ['Hem', '/', 'text=Starta runda'], ['Samlingar', '/samlingar', 'main h1'], ['Mina ord', '/mina-ord', 'main h1'], ['Böj verbet', '/bojning', 'main h1'],
-  ['Statistik', '/statistik', 'main h1'], ['Vecka', '/vecka', 'main h1'], ['Placeringstest', '/placering', 'main'], ['Inställningar', '/installningar', 'main h1'],
+  ['Hem', '/', '[data-testid=smart-start]'], ['Samlingar', '/samlingar', 'main h1'], ['Mina ord', '/mina-ord', 'main h1'], ['Böj verbet', '/bojning', 'main h1'],
+  ['Statistik Översikt', '/statistik?flik=oversikt', 'main h1'], ['Statistik Framsteg', '/statistik?flik=framsteg', 'main h1'], ['Statistik Prestationer', '/statistik?flik=prestationer', 'main h1'], ['Statistik Svagheter', '/statistik?flik=svagheter', 'main h1'], ['Vecka', '/vecka', 'main h1'], ['Placeringstest', '/placering', 'main'], ['Inställningar', '/installningar', 'main h1'],
   ['Runda Skriv', '/runda/type', '#answer'], ['Runda Flerval', '/runda/choice', '.option'], ['Runda Lyssna', '/runda/listen', '#heard']
 ];
 
@@ -56,7 +56,7 @@ const APP = [
     await p.getByLabel('E-postadress').fill(`audit${++uid}-${Date.now()}@example.com`);
     await p.getByLabel('Lösenord').fill(PW);
     await p.getByRole('button', { name: 'Skapa konto' }).click();
-    await p.waitForSelector('text=Starta runda');
+    await p.waitForSelector('[data-testid=smart-start]');   // nytt konto: förstagångsvyn (5B) har "Börja", inte "Starta runda"
   }
   // Går till en skärm med riktig navigering i appen (så att lazy-chunken hämtas) och väntar tills skelettet är borta.
   async function visit(p, url, ready) {
@@ -112,7 +112,7 @@ const APP = [
     await register(p);
     ok(await p.getByRole('main').count() === 1, 'Hem: exakt ett main-landmärke');
     // "Hoppa till innehållet" är första fokusmålet, syns bara vid fokus och flyttar fokus till main
-    await visit(p, '/', 'text=Starta runda');   // ny sidladdning: Tab börjar från sidans början
+    await visit(p, '/', '[data-testid=smart-start]');   // ny sidladdning: Tab börjar från sidans början
     await p.keyboard.press('Tab');
     const first = await p.evaluate(() => { const a = document.activeElement; const r = a.getBoundingClientRect(); return { text: a.textContent.trim(), cls: a.className, top: r.top, left: r.left, w: r.width, h: r.height, onScreen: r.top >= 0 && r.left >= 0 && r.width > 1 && r.height > 1 }; });
     ok(/Hoppa till innehållet/.test(first.text) && first.onScreen, `Första Tab-stoppet är "Hoppa till innehållet" och syns (${first.text}, ${Math.round(first.w)}×${Math.round(first.h)})`);
@@ -121,10 +121,10 @@ const APP = [
     ok(tgt.inMain, `Hoppa-länken flyttar fokus till huvudinnehållet (${tgt.tag})`);
     // sidtitlar följer skärmen
     const titles = {};
-    for (const [name, url, ready] of APP.filter(([n]) => !/Runda|Placering/.test(n))) { await visit(p, url, ready); titles[name] = await p.title(); }
+    for (const [name, url, ready] of APP.filter(([n]) => !/Runda|Placering|Statistik (Framsteg|Prestationer|Svagheter)/.test(n))) { await visit(p, url, ready); titles[name] = await p.title(); }
     ok(new Set(Object.values(titles)).size === Object.keys(titles).length && Object.values(titles).every((t) => /Hueco/.test(t)), `Varje skärm har en egen titel med "Hueco" (${JSON.stringify(titles)})`);
     // navigering i appen flyttar fokus till sidans rubrik (annars ligger fokus kvar i ett element som försvunnit)
-    await visit(p, '/', 'text=Starta runda');
+    await visit(p, '/', '[data-testid=smart-start]');
     await p.getByRole('navigation', { name: 'Huvudmeny' }).getByRole('link', { name: 'Statistik' }).click();
     await p.waitForSelector('main h1');
     await p.waitForFunction(() => document.activeElement?.tagName === 'H1', null, { timeout: 5000 }).catch(() => {});
@@ -203,7 +203,7 @@ const APP = [
     await p.waitForTimeout(400);
     const inf = await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity).map((a) => a.animationName || a.id || 'okänd'));
     ok(inf.length === 0, `Reducerad rörelse: inga oändliga animationer på rundan (${inf.join(', ') || 'inga'})`);
-    await p.goto(base + '/'); await p.waitForSelector('text=Starta runda'); await p.waitForTimeout(500);
+    await p.goto(base + '/'); await p.waitForSelector('[data-testid=smart-start]'); await p.waitForTimeout(500);
     const inf2 = await p.evaluate(() => document.getAnimations().filter((a) => a.playState === 'running' && a.effect?.getComputedTiming().iterations === Infinity).length);
     ok(inf2 === 0, 'Reducerad rörelse: inga oändliga animationer på Hem');
     await ctx.close();

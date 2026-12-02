@@ -177,3 +177,49 @@
   .ach-tile { min-height: 84px; padding-top: 6px; gap: 4px; }
   .st-page .st-weak > li, .st-page .st-errs > li { padding-block: 8px; }
 }
+
+/* ==========================================================================
+   Varv 6A: Statistik på smal skärm som fyra flikar (Översikt, Framsteg, Prestationer, Svagheter). Allt ligger kvar i DOM:en;
+   under 900 px döljs det som hör till de andra flikarna (display: none, alltså också för skärmläsare), och 900 px och uppåt
+   är flikraden dold och rutnätet (wide.css) oförändrat. Fliken minns per enhet och nås via ?flik=… (lib/statsTabs.ts).
+   ========================================================================== */
+.st-tabs { margin: 0 0 12px; padding: 3px; gap: 2px; }
+.st-tabs button { min-height: 44px; padding: 0 2px; font-size: var(--fs-small); letter-spacing: 0; white-space: nowrap; }
+@media (max-width: 359px) {
+  .st-tabs.seg.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .st-tabs button { font-size: 0.6875rem; }
+}
+@media (min-width: 900px) { .st-tabs { display: none; } .ach-all { display: none; } }
+@media (max-width: 899px) {
+  .st-page[data-tab='oversikt'] > :not(.st-glance):not(.st-hero),
+  .st-page[data-tab='framsteg'] > :not(.st-streak):not(.st-points):not([data-testid='progress']):not(.st-reps),
+  .st-page[data-tab='prestationer'] > :not([data-testid='achievements']),
+  .st-page[data-tab='svagheter'] > :not([data-testid='weak-points']):not([data-testid='errors-card']):not([data-testid='how-we-count']):not(.st-hardest):not(.st-history) { display: none; }
+  /* Prestationer: de fyra senaste och de fyra närmaste, resten i arket. */
+  .st-page .ach-grid .ach.ach-extra { display: none; }
+  .ach-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .ach-all { align-self: stretch; }
+}
+@media (max-width: 359px) { .ach-name { font-size: 0.6875rem; } }
+/* Översikten ryms på 390 × 844 utan scroll: tätare luft mellan flikraden, läget och hjälten. */
+@media (max-width: 599px) {
+  .st-tabs { margin-bottom: -6px; }
+  .st-page[data-tab='oversikt'] { gap: 10px; }
+  .st-page[data-tab='oversikt'] .st-glance { padding: 8px 0; }
+  .st-page[data-tab='oversikt'] .st-hero { gap: 10px; padding-top: 14px; }
+  .st-page[data-tab='oversikt'] .st-cov .ring { width: 116px !important; height: 116px !important; }
+  .st-page[data-tab='oversikt'] .st-cov-mid b { font-size: 1.2353rem; }
+  .st-page[data-tab='oversikt'] .st-summary { font-size: var(--fs-body); line-height: 1.45; }
+  .st-page[data-tab='oversikt'] .st-goals { padding-top: 10px; }
+  .st-page[data-tab='oversikt'] .st-goal-cell { padding: 6px 10px; }
+}
+.ach-all-sheet { display: flex; flex-direction: column; gap: 10px; }
+.ach-all-sheet .ach-sheet-name { margin: 0; text-align: center; }
+.ach-all-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ach-all-list li + li { border-top: 1px solid var(--divider); }
+.ach-row { width: 100%; min-height: 56px; padding: 6px 2px; border: 0; background: transparent; color: var(--text); display: flex; align-items: center; gap: 12px; text-align: left; border-radius: var(--r-md); }
+.ach-row:active { background: var(--surface-2); }
+.ach-row-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.ach-row-main b { font-size: var(--fs-ui); font-weight: 600; }
+.ach-row-main .muted { font-size: var(--fs-small); }
+.ach-row.locked b { color: var(--muted); font-weight: 500; }

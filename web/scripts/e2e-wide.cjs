@@ -210,7 +210,7 @@ let uid = 0;
 
     // ================================================================ 6) rutnät och kolumner på bred skärm, oförändrat på smal
     {
-      const cols = (p, sel) => p.evaluate((s) => new Set([...document.querySelectorAll(s)].map((e) => Math.round(e.getBoundingClientRect().left))).size, sel);
+      const cols = (p, sel) => p.evaluate((s) => new Set([...document.querySelectorAll(s)].filter((e) => e.offsetParent !== null).map((e) => Math.round(e.getBoundingClientRect().left))).size, sel);
       for (const [w, h, wide] of [[1280, 800, true], [1024, 768, true], [768, 1024, false], [390, 844, false]]) {
         const { ctx, p } = await newPage({ w, h, touch: w <= 1024 });
         await register(p);

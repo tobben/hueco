@@ -86,7 +86,7 @@ async function answerTyped({ p, state }, text) {
     const { p, state } = user;
 
     // ================================================================ 1) Tomt läge
-    await p.goto(base + '/statistik');
+    await p.goto(base + '/statistik?flik=svagheter');
     await p.waitForSelector('[data-testid=errors-card]');
     ok(await p.getByRole('heading', { level: 2, name: 'Dina vanligaste fel' }).isVisible(), 'Statistik har en h2 "Dina vanligaste fel"');
     const empty = await textOf(p.locator('[data-testid=errors-empty]'));
@@ -111,7 +111,7 @@ async function answerTyped({ p, state }, text) {
     const plain = card2.answer.normalize('NFD').replace(/\p{M}/gu, '');
     const r2 = await answerTyped(user, plain === card2.answer ? card2.answer + card2.answer.at(-1) : plain);
     ok(['accent', 'almost'].includes(r2.verdict), `saknad accent eller extra bokstav är accent/almost (${r2.verdict})`);
-    await p.goto(base + '/statistik');
+    await p.goto(base + '/statistik?flik=svagheter');
     await p.waitForSelector('[data-testid=errors-empty]');
     ok((await textOf(p.locator('[data-testid=errors-empty]'))).includes('Hittills 2 fel'), 'två riktiga fel räknas ("Hittills 2 fel")');
 
@@ -125,7 +125,7 @@ async function answerTyped({ p, state }, text) {
       { kind: 'person', clozeId: 6, given: 'vivo', count: 1, daysAgo: 60 }
     ]);
     ok(logged === 14, `felen loggades (${logged})`);
-    await p2.goto(base + '/statistik');
+    await p2.goto(base + '/statistik?flik=svagheter');
     await p2.waitForSelector('[data-testid=err-accent]');
     ok(await p2.locator('[data-testid=errors-empty]').count() === 0, 'tomt läge borta när gränsen nåtts');
     const kinds = await p2.locator('[data-testid=errors-card] > ul > li').evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')));
@@ -184,14 +184,14 @@ async function answerTyped({ p, state }, text) {
     ok((await textOf(p2.locator('p:has-text("Träna dina vanligaste fel")').first())).includes('kort i rundan'), 'sammanfattningen säger att det var felträning');
 
     // Böjning/ord följer användarens läge (Flerval): klassen tense
-    await p2.goto(base + '/statistik');
+    await p2.goto(base + '/statistik?flik=svagheter');
     await p2.waitForSelector('[data-testid=err-accent]');
     ok(await p2.locator('[data-testid=train-err-wrong]').count() === 0, 'klassen utanför topp fem (helt fel) har ingen knapp');
     const typoTrain = p2.locator('[data-testid=train-err-typo]');
     await typoTrain.click();
     await p2.waitForSelector('#answer');
     ok(/\/runda\/type\?errorKind=typo$/.test(p2.url()), 'stavfel startar också i Skriv');
-    await p2.goto(base + '/statistik');
+    await p2.goto(base + '/statistik?flik=svagheter');
     await p2.waitForSelector('[data-testid=err-accent]');
     await p2.locator('[data-testid=errors-toggle]').click();
     await p2.waitForSelector('[data-testid=err-other-word]');
@@ -209,7 +209,7 @@ async function answerTyped({ p, state }, text) {
     ok(!state2.sessions.at(-1)?.includes('errorKind'), 'ett ogiltigt errorKind i adressen skickas aldrig till servern');
 
     // ================================================================ 5) iOS-krav och tillgänglighet (390 px)
-    await p2.goto(base + '/statistik');
+    await p2.goto(base + '/statistik?flik=svagheter');
     await p2.waitForSelector('[data-testid=err-accent]');
     const small = await tooSmall(p2, '[data-testid=errors-card] button, [data-testid=errors-card] summary');
     ok(small.length === 0, `alla knappar och sammanfattningar har tryckyta ≥ 44 px (${small.join(', ')})`);
@@ -223,7 +223,7 @@ async function answerTyped({ p, state }, text) {
 
     // ================================================================ 6) Andra användare ser inget
     const other = await register(await newContext(browser), 'Annan', 'annan-fel@example.com');
-    await other.p.goto(base + '/statistik');
+    await other.p.goto(base + '/statistik?flik=svagheter');
     await other.p.waitForSelector('[data-testid=errors-empty]');
     ok((await textOf(other.p.locator('[data-testid=errors-empty]'))).includes('Inga fel har räknats än'), 'en annan användare ser inga fel');
     ok(await other.p.locator('[data-testid=errors-card] li').count() === 0, 'och inga klasser eller exempel');
@@ -235,7 +235,7 @@ async function answerTyped({ p, state }, text) {
     const narrow = await newContext(browser, 320);
     const nu = await register(narrow, 'Smal', 'smal-fel@example.com');
     await seed(nu.email, [{ kind: 'accent', clozeId: 1, given: 'esta', count: 5 }, { kind: 'typo', clozeId: 5, given: 'trabajaa', count: 3 }, { kind: 'tense', clozeId: 9, given: 'iban', count: 2 }]);
-    await nu.p.goto(base + '/statistik');
+    await nu.p.goto(base + '/statistik?flik=svagheter');
     await nu.p.waitForSelector('[data-testid=err-accent]');
     await nu.p.locator('[data-testid=err-examples-accent] summary').click();
     ok(await noScroll(nu.p), 'felavsnittet med utfällda exempel ryms på 320 px');

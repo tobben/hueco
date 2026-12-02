@@ -5,6 +5,10 @@ import { ProgressBar, ProgressRing, Sheet } from '../ui';
 import { achievementPct, sortAchievements } from '../lib/statsView';
 import type { Achievement, Achievements } from '../lib/types';
 
+/** Så många uppnådda respektive nästa prestationer som förhandsvisas på smal skärm. */
+const PREVIEW_EARNED = 4;
+const PREVIEW_NEXT = 4;
+
 const dateText = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('sv-SE', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Status som text, så att ingenting bärs av färg eller ikon ensam: "Uppnådd 2 dec 2026", "Låst · 12 av 30". */
@@ -29,7 +33,11 @@ function Badge({ a, size }: { a: Achievement; size: number }) {
  */
 export function AchievementsGrid({ ach }: { ach: Achievements }) {
   const [open, setOpen] = useState<Achievement | null>(null);
+  const [all, setAll] = useState(false);
   const items = sortAchievements(ach.items);
+  // Smal skärm (varv 6A): en förhandsvisning av de fyra senaste uppnådda och de fyra närmaste; resten ligger i "Visa alla"-arket. Bred skärm visar alla (CSS).
+  const preview = new Set([...items.filter((a) => a.earned).slice(0, PREVIEW_EARNED), ...items.filter((a) => !a.earned).slice(0, PREVIEW_NEXT)].map((a) => a.id));
+  const rest = items.length - preview.size;
   return (
     <section className="card st-section" data-testid="achievements" aria-labelledby="ach-h">
       <div className="st-head">
@@ -38,7 +46,7 @@ export function AchievementsGrid({ ach }: { ach: Achievements }) {
       </div>
       <ul className="ach-grid">
         {items.map((a) => (
-          <li key={a.id} className={`ach${a.earned ? '' : ' locked'}`} data-testid={`ach-${a.id}`} data-earned={a.earned}>
+          <li key={a.id} className={`ach${a.earned ? '' : ' locked'}${preview.has(a.id) ? '' : ' ach-extra'}`} data-testid={`ach-${a.id}`} data-earned={a.earned}>
             <button type="button" className="ach-tile" onClick={() => setOpen(a)} aria-haspopup="dialog">
               <Badge a={a} size={52} />
               <span className="ach-name">{a.name}</span>
@@ -47,6 +55,29 @@ export function AchievementsGrid({ ach }: { ach: Achievements }) {
           </li>
         ))}
       </ul>
+      {rest > 0 && (
+        <button type="button" className="btn-ghost ach-all" data-testid="ach-all" aria-haspopup="dialog" onClick={() => setAll(true)}>Visa alla {items.length}</button>
+      )}
+      {all && (
+        <Sheet onClose={() => setAll(false)} labelledBy="ach-all-h" testId="ach-all-sheet" backdropTestId="ach-all-backdrop">
+          {(close) => (
+            <div className="ach-all-sheet">
+              <h2 id="ach-all-h" className="ach-sheet-name">Alla prestationer · {ach.earned} av {ach.total}</h2>
+              <ul className="ach-all-list">
+                {items.map((a) => (
+                  <li key={a.id}>
+                    <button type="button" className={`ach-row${a.earned ? '' : ' locked'}`} data-testid={`ach-all-${a.id}`} onClick={() => { setAll(false); setOpen(a); }} aria-haspopup="dialog">
+                      <Badge a={a} size={40} />
+                      <span className="ach-row-main"><b>{a.name}</b><span className="muted">{achievementStatus(a)}</span></span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <button type="button" className="btn-ghost" onClick={close}>Stäng</button>
+            </div>
+          )}
+        </Sheet>
+      )}
       {open && (
         <Sheet onClose={() => setOpen(null)} labelledBy="ach-sheet-h" testId="ach-sheet" backdropTestId="ach-sheet-backdrop">
           {(close) => (
