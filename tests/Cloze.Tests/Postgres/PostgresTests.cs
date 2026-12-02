@@ -465,7 +465,9 @@ public class PostgresTests
         var panes = J(await http.GetAsync("/api/v1/lookup?word=PANES"));
         Assert.Equal(("pan", "pan", "plural av pan", 2), (panes.GetProperty("lemma").GetString(), panes.GetProperty("inflectedFrom").GetString(), panes.GetProperty("relation").GetString(), panes.GetProperty("frequencyRank").GetInt32()));
         Assert.Equal(["bread", "loaf"], panes.GetProperty("glosses").EnumerateArray().Select(g => g.GetString()).ToArray());
-        Assert.Equal(HttpStatusCode.NotFound, (await http.GetAsync("/api/v1/lookup?word=nada")).StatusCode);
+        var nada = await http.GetAsync("/api/v1/lookup?word=nada");   // okänt ord: 200 med found=false (ADR 0023), inte 404
+        Assert.Equal(HttpStatusCode.OK, nada.StatusCode);
+        Assert.False(J(nada).GetProperty("found").GetBoolean());
 
         var coverage = J(await http.GetAsync("/api/v1/stats?progress=true")).GetProperty("coverage");
         Assert.Equal(20.0, coverage.GetProperty("pct").GetDouble());      // 200 av 1 000

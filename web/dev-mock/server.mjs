@@ -199,7 +199,7 @@ const ADMIN_EMAIL = (process.env.MOCK_ADMIN_EMAIL ?? 'admin@example.com').toLowe
 const REGISTRATION = process.env.MOCK_REGISTRATION ?? 'open';
 if (!['open', 'invite', 'closed'].includes(REGISTRATION)) throw new Error(`MOCK_REGISTRATION måste vara open, invite eller closed (fick ${REGISTRATION})`);
 const INVITE_CODE = process.env.MOCK_INVITE_CODE ?? 'mock-inbjudan-2026';
-const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other', 'alternative-answer'];
+const REPORT_REASONS = ['bad-sentence', 'wrong-translation', 'wrong-audio', 'other', 'alternative-answer', 'unknown-word'];
 const visible = (c, state) => !disabledClozes.has(c.clozeId) && !state.hidden.has(c.clozeId);
 const explainLeft = (state) => {
   const sod = new Date(); sod.setHours(0, 0, 0, 0);
@@ -586,24 +586,59 @@ const READ_LIMIT = Number(process.env.MOCK_READ_LIMIT ?? 240);
 const READ_PATHS = new Set(['/session', '/stats', '/stats/grammar', '/stats/errors', '/me/words', '/me/achievements', '/collections']);
 const MOCK_SOURCE = { name: 'Wiktionary via doozan/spanish_data', license: 'CC BY-SA 3.0', url: 'https://github.com/doozan/spanish_data', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/' };
 
-/** [status, body]: som GET /lookup på servern (400 invalid_word, 404 unknown_word). */
-function lookup(rawWord) {
+/** Tillägg till svaret (ADR 0023). Ett vanligt ord har found=true, kind=entry och tomma tillägg. */
+const LOOKUP_EXTRA = { found: true, kind: 'entry', rule: null, note: null, parts: null, hint: null, suggestions: null };
+const stripAccents = (x) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+const editDistance = (a, b) => {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+    d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+  }
+  return d[a.length][b.length];
+};
+
+/** [status, body]: som GET /lookup på servern (400 invalid_word; ett okänt ord är 200 med found=false, ADR 0023). `start`: ordet börjar en mening. */
+function lookup(rawWord, start = false) {
   const word = String(rawWord ?? '').trim();
   if (word.length === 0 || word.length > 64) return [400, { error: 'Skriv ett ord på högst 64 tecken.', code: 'invalid_word' }];
-  const w = word.normalize('NFC').toLowerCase();
-  const form = DICT_FORMS.get(w);
-  const entry = DICT.get(form ? form[0] : w);
-  if (!entry) return [404, { error: 'Ordet finns inte i ordboken.', code: 'unknown_word' }];
+  const edged = word.normalize('NFC').replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '');
+  const w = edged.toLowerCase();
+  const unknown = (hint, suggestions = []) => [200, {
+    word: w, lemma: '', partOfSpeech: '', glosses: [], gender: null, frequencyRank: null, inflectedFrom: null, relation: null, otherSenses: [], source: MOCK_SOURCE,
+    ...LOOKUP_EXTRA, found: false, kind: 'unknown', hint, suggestions
+  }];
+  if (!w) return unknown('Det där ser inte ut som ett ord. Skriv eller tryck på ett ord.');
+  const find = (x) => { const f = DICT_FORMS.get(x); const e = DICT.get(f ? f[0] : x); return e ? { entry: e, form: f } : null; };
+  let hit = find(w);
+  let rule = null;
+  let note = null;
+  if (!hit) {
+    if (/^\d[\d.,:/%º°ª€$-]*$/.test(w)) return [200, { ...unknown(null)[1], lemma: w, partOfSpeech: 'num', hint: null, suggestions: null, found: true, kind: 'number', note: /^\d{4}$/.test(w) ? 'Ett tal. Fyra siffror kan vara ett årtal.' : 'Ett tal.' }];
+    if (edged[0] !== edged[0].toLowerCase() && !start && /^[\p{L}'’.-]+$/u.test(edged))
+      return [200, { ...unknown(null)[1], lemma: edged, partOfSpeech: 'prop', hint: null, suggestions: null, found: true, kind: 'name', note: 'Ett namn (en person, en plats eller en titel). Namn finns inte i ordboken och behöver inte slås upp.' }];
+    const plain = stripAccents(w);
+    const accented = [...DICT.keys(), ...DICT_FORMS.keys()].find((k) => k !== w && stripAccents(k) === plain);
+    if (accented) { hit = find(accented); rule = 'accent'; note = `Ordet stavas vanligen ”${accented}”.`; }
+  }
+  if (!hit) {
+    const near = [...new Set([...DICT.keys(), ...DICT_FORMS.keys()])]
+      .map((k) => [k, editDistance(stripAccents(k), stripAccents(w))]).filter(([, d]) => d <= (w.length <= 4 ? 1 : 2)).sort((x, y) => x[1] - y[1] || x[0].localeCompare(y[0])).slice(0, 3).map(([k]) => k);
+    return unknown('Kontrollera stavningen, eller prova ordets grundform (infinitiv för verb, singular för substantiv).', near);
+  }
+  const { entry, form } = hit;
   const pref = form?.[2];
   const senses = [...entry.senses].sort((a, b) => (b.pos === pref) - (a.pos === pref));
   const [first, ...rest] = senses;
   const inflected = form && form[0] !== w;
+  if (!note && !start && edged[0] !== edged[0].toLowerCase() && /\p{Ll}/u.test(edged) && first.pos !== 'prop') note = 'Skrivs med stor bokstav här, så det kan vara ett namn eller en titel.';
   return [200, {
     word: w, lemma: entry.lemma, partOfSpeech: first.pos, glosses: first.glosses, gender: first.gender,
     frequencyRank: entry.rank <= 20000 ? entry.rank : null,
     inflectedFrom: inflected ? entry.lemma : null, relation: inflected ? form[1] : null,
     otherSenses: rest.map((s) => ({ partOfSpeech: s.pos, gender: s.gender, glosses: s.glosses })),
-    source: MOCK_SOURCE
+    source: MOCK_SOURCE, ...LOOKUP_EXTRA, rule, note
   }];
 }
 
@@ -1241,7 +1276,7 @@ const server = http.createServer(async (req, res) => {
       const wait = Math.max(1, Math.ceil((w.start + 60000 - now) / 1000));
       return send(429, { error: `För många anrop. Försök igen om ${wait} sekunder.`, code: 'rate_limited' }, { 'Retry-After': String(wait) });
     }
-    const [code, out] = lookup(url.searchParams.get('word'));
+    const [code, out] = lookup(url.searchParams.get('word'), url.searchParams.get('start') === 'true');
     return send(code, out);
   }
   // Mina ord (ADR 0014)
@@ -1252,6 +1287,7 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'PUT' && wordPath) {
     const [code, found] = lookup(decodeURIComponent(wordPath[1]));
     if (code !== 200) return send(code, found);
+    if (found.kind !== 'entry') return send(404, { error: 'Ordet finns inte i ordboken.', code: 'unknown_word' });   // som servern: bara riktiga ordboksord kan sparas
     const existing = st.words.get(found.lemma);
     if (!existing) {
       if (st.words.size >= MY_WORDS_MAX) return send(409, { error: `Du kan spara högst ${MY_WORDS_MAX} ord. Ta bort några först.`, code: 'words_limit' });
@@ -1418,6 +1454,7 @@ const server = http.createServer(async (req, res) => {
         return send(204);
       }
       st.reports.push({ clozeId: id, reason: b.reason, comment: comment || null, createdAt: iso(new Date()), resolved: false });
+      if (b.reason === 'unknown-word') return send(204);   // ordet saknas i ordboken (ADR 0023): meningen döljs inte
       if (!st.hidden.has(id)) st.hidden.set(id, iso(new Date()));
       return send(204);
     }

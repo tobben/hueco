@@ -482,9 +482,15 @@ Kräver token. `?course=<id>` väljer kurs (som övriga vägar). Slår upp **ett
 * `inflectedFrom` = grundformen när ordet är en böjd form eller variant, annars `null`. `relation` = hur formen hänger ihop med den, på svenska och med ordbokens egna ord
   ("plural av casa", "alternativ stavning av ésta"), eller `null` när kopplingen bara kommer från lemmatiseringen.
 * `frequencyRank` = grundformens plats bland de vanligaste orden i frekvenslistan (1 = vanligast), `null` utanför topp 20 000.
-* **Fel:** `400` med `{ "code": "invalid_word" }` om ordet saknas, är tomt eller längre än 64 tecken (före normaliseringen); `404` med `{ "code": "unknown_word" }` om ordet inte finns i ordboken
-  (aldrig med ordet i felet); `404` utan kod om kursen inte finns; `401` utan token; `429` med `Retry-After` och `{ "code": "rate_limited" }` efter **60 uppslag per minut och användare**
-  (`Security__LookupRateLimitPerMinute`; okända ord räknas också).
+* **Fallback-kedja och tillägg (ADR 0023):** ett ord som ordboken inte har ger aldrig `404`. `?start=true` (valfri) säger att ordet börjar sin mening (en stor bokstav säger då inget om namn); ett ord med
+  stor bokstav mitt i meningen är ett namn. Nya, additiva fält: `found` (false = okänt ord; äldre fält är då tomma), `kind` (`entry`, `contraction`, `number`, `name`, `unknown`), `rule` (`accent`, `stretch`, `mente`,
+  `plural`, `feminine`, `plural+feminine`, `clitic`, `diminutive`, `superlative`, `participle`, `gerund`, `verb-form`; `null` = ordets egen form), `note` (förklaring på svenska), `parts` (delarna av `dímelo` eller `del`:
+  `form`, `role` = verb/pronoun/preposition/article, `lemma`, `partOfSpeech`, `glosses`), `hint` och `suggestions` (grundformen och högst tre närmaste kända ord). Exempel: `dijo` -> `rule: "accent"`;
+  `peros` -> `relation: "plural av pero"`; `dímelo` -> `rule: "clitic"`, `parts: [di, me, lo]`; `del` -> `kind: "contraction"`; `1984` -> `kind: "number"`; `María` -> `kind: "name"`.
+* **Fel:** `400` med `{ "code": "invalid_word" }` om ordet saknas, är tomt eller längre än 64 tecken (före normaliseringen); `404` utan kod om kursen inte finns; `401` utan token; `429` med `Retry-After` och
+  `{ "code": "rate_limited" }` efter **60 uppslag per minut och användare** (`Security__LookupRateLimitPerMinute`; okända ord räknas också). Äldre servrar svarade `404 { "code": "unknown_word" }` för okända ord; klienten
+  hanterar båda.
+* **Mäta:** `scripts/lookup-coverage.sh "<anslutning>"` mäter hur stor andel av ordformerna i de inlästa meningarna som löses, före och efter kedjan (ADR 0023).
 * **Begränsningar att känna till:** ordboken har bara ord som behövs (frekvenslistans 50 000 vanligaste ordformer och orden i luckornas meningar) och för de flesta böjningar
   bara det lemma spaCy gav (`fue` blir bara `ser`, inte `ir`). Servern vet inte vilken fas rundan är i: att bara orden i en **besvarad** mening går att trycka på är klientens
   ansvar. Det läcker inget nytt: kortet bär redan svaret (rättningen sker också offline), se ADR 0012.
@@ -676,6 +682,7 @@ utelämnat eller passerat datum betyder ingen paus. `pushAvailable=false` och `v
 * `POST /api/v1/cards/{clozeId}/report` `{ "reason": "bad-sentence|wrong-translation|wrong-audio|other", "comment": "…" }` → `204`.
   Rapporten döljer också meningen för den som rapporterade. `comment` högst 300 tecken. `400` vid okänd orsak. `429 limit_reached` efter 20
   rapporter på ett dygn.
+  **`reason: "unknown-word"`** (ordet gick inte att slå upp, ADR 0023): `comment` är ordet; döljer inte meningen.
   **`reason: "alternative-answer"`** ("Mitt svar borde ha godkänts", efter ett `wrong`/`almost` i Skriv eller Lyssna): `comment` är svaret och krävs. Det ska vara ett enda ord,
   högst 60 tecken, och inte målordet (eller målordet utan accent) → annars `400`. Det sparas normaliserat (NFC, gemener). Rapporten döljer **inte** meningen och ändrar inte
   rättningen. En rapport per användare, lucka och svar: samma svar igen, eller ett som redan godkänts, ger `204` utan ny rad (unikt index i databasen). Räknas mot samma

@@ -261,14 +261,17 @@ public static class Endpoints
             .WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<StatsDto>().Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         // Ordslagning (E3): bara orden i en besvarad mening ska gå att trycka på (klientens ansvar, ADR 0012). Per användare: 60/min.
-        api.MapGet("/lookup", async (string? word, int? course, LookupService lookup, CourseContext courses, CancellationToken ct) =>
+        // ADR 0023: ett okänt ord ger 200 med found=false, en förklaring och förslag (aldrig 404), så att uppslaget inte är en återvändsgränd.
+        // start=true: ordet står först i sin mening, så en stor bokstav säger inget om att det är ett namn.
+        api.MapGet("/lookup", async (string? word, bool? start, int? course, LookupService lookup, CourseContext courses, CancellationToken ct) =>
             {
                 if (LookupService.Normalize(word) is null) return Results.BadRequest(new ErrorDto($"Skriv ett ord på högst {LookupService.MaxWordLength} tecken.", "invalid_word"));
                 if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
-                return await lookup.LookupAsync(courseId, word, ct) switch
+                return await lookup.LookupAsync(courseId, word, ct, start == true) switch
                 {
                     LookupService.Outcome.Found f => Results.Ok(f.Result),
-                    _ => Results.NotFound(new ErrorDto("Ordet finns inte i ordboken.", "unknown_word")),
+                    LookupService.Outcome.Info i => Results.Ok(i.Result),
+                    _ => Results.BadRequest(new ErrorDto($"Skriv ett ord på högst {LookupService.MaxWordLength} tecken.", "invalid_word")),
                 };
             }).WithTags("Ordbok").RequireRateLimiting(Policies.Lookup)
             .Produces<LookupDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);

@@ -160,8 +160,8 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
   const explain = useExplainStatus();
   // Ordslagning (E3): bara här, efter svaret. "Stora ordknappar" (i Mer) ger orden stora tryckytor; valet kommer ihåg per enhet.
   const [lookupMode, setLookupMode] = useState(loadLookupMode);
-  const [picked, setPicked] = useState<string | null>(null);
-  const pickedRef = useRef<string | null>(null);
+  const [picked, setPicked] = useState<{ word: string; start: boolean } | null>(null);
+  const pickedRef = useRef<{ word: string; start: boolean } | null>(null);
   pickedRef.current = picked;
   // Tipset om att orden går att trycka på visas bara de första gångerna.
   const [hint] = useState(() => wordHintLeft());
@@ -289,7 +289,7 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
       <div className="fb-center">
       <div className="fb-body" data-testid="first-feedback">
         {res.mode === 'dictate' && <h2 className="sec-title" data-testid="dictate-heading">Så här lät meningen</h2>}
-        <SentenceWords text={reference} answerStart={card.before.length} answerLength={card.answer.length} enlarged={lookupMode} onPick={setPicked} />
+        <SentenceWords text={reference} answerStart={card.before.length} answerLength={card.answer.length} enlarged={lookupMode} onPick={(word, start) => setPicked({ word, start })} />
         <p className="translation" lang="en">{card.translation}</p>
         {hint && <p className="word-hint" aria-hidden="true"><span className="word-hint-dot" />Orden går att trycka på</p>}
         {gram && (
@@ -400,7 +400,7 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
           )}
         </Sheet>
       )}
-      {picked && <WordSheet word={picked} clozeId={card.clozeId} onClose={() => setPicked(null)} />}
+      {picked && <WordSheet word={picked.word} start={picked.start} clozeId={card.clozeId} onClose={() => setPicked(null)} />}
     </>
   );
 }

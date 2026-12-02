@@ -411,7 +411,9 @@ public class SentenceReport
     public const string Other = "other";
     /// <summary>"Mitt svar borde ha godkänts": <see cref="Comment"/> är svaret (normaliserat). Döljer inte meningen för den som rapporterar.</summary>
     public const string AlternativeAnswer = "alternative-answer";
-    public static readonly string[] Reasons = [BadSentence, WrongTranslation, WrongAudio, Other, AlternativeAnswer];
+    /// <summary>"Ordet saknas i ordboken" (ADR 0023): <see cref="Comment"/> är ordet som inte gick att slå upp. Döljer inte meningen.</summary>
+    public const string UnknownWord = "unknown-word";
+    public static readonly string[] Reasons = [BadSentence, WrongTranslation, WrongAudio, Other, AlternativeAnswer, UnknownWord];
 
     public long Id { get; set; }
     public Guid UserId { get; set; }

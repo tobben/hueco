@@ -624,3 +624,12 @@ details.adv > summary { min-height: 44px; display: flex; align-items: center; cu
 .tile.good svg { color: var(--good); } .tile.warn svg { color: var(--warn); } .tile.bad svg { color: var(--bad); }
 .reward .bar { height: 12px; }
 @media (prefers-reduced-motion: no-preference) { .done-emblem .ring { animation: fb-pop .5s var(--ease-spring) both; } .done-title { animation: fb-settle .4s var(--ease-out) .15s both; } }
+
+/* Ordboken: tal, namn, sammansatta ord och okända ord (ADR 0023). */
+.sheet-note { margin: 0 0 8px; font-size: 0.8824rem; line-height: 1.4; }
+.sheet-parts { margin: 0 0 8px; padding-left: 20px; display: flex; flex-direction: column; gap: 2px; font-size: 0.8824rem; line-height: 1.4; }
+.sheet-unknown-title { margin: 0 0 4px; font-weight: 600; }
+.sheet-suggest-label { margin: 8px 0 4px; font-size: 0.8824rem; }
+.sheet-suggest { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-suggest .btn-chip { min-width: 44px; min-height: 44px; padding-inline: 14px; }
+.sheet-report { width: 100%; margin-top: 12px; }

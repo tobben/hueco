@@ -17,6 +17,23 @@ public class CardMetaTests
     private static List<long> SessionIds(HttpClient h, string query = "mode=type&size=50") =>
         J(Blocking.Run(() => h.GetAsync($"/api/v1/session?{query}"))).GetProperty("cards").EnumerateArray().Select(c => c.GetProperty("clozeId").GetInt64()).ToList();
 
+    // ---------- rapportera ett ord som saknas i ordboken (ADR 0023) ----------
+
+    [Fact]
+    public async Task Reporting_an_unknown_word_is_saved_with_the_word_as_comment_and_does_not_hide_the_sentence()
+    {
+        using var f = new ApiFactory();
+        f.Init(db => Seed.Clozes(db, 3));
+        var http = (await f.RegisterAsync()).Http;
+        var before = SessionIds(http);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await Report(http, 1, "unknown-word", "lingotes")).StatusCode);
+
+        Assert.Equal(("unknown-word", "lingotes"), f.Query(db => db.SentenceReports.IgnoreQueryFilters().Select(r => new { r.Reason, r.Comment }).AsEnumerable().Select(r => (r.Reason, r.Comment!)).Single()));
+        Assert.Equal(0, f.Query(db => db.HiddenClozes.IgnoreQueryFilters().Count()));   // meningen är bra: bara ordboken saknar ordet
+        Assert.Equal(before, SessionIds(http));
+    }
+
     // ---------- anteckningar ----------
 
     [Fact]

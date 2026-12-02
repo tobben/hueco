@@ -346,7 +346,7 @@ export const api = {
   unsubscribePush: (endpoint: string) =>
     req<void>(`${V1}/push/unsubscribe`, { method: 'POST', body: JSON.stringify({ endpoint } satisfies Schemas['PushUnsubscribeRequest']) }),
   /** Ordslagning (E3). Ett okänt ord ger 404 med koden `unknown_word`; gränsen är 60 uppslag per minut. */
-  lookup: (word: string) => req<Lookup>(`${V1}/lookup?word=${encodeURIComponent(word)}${course(false)}`),
+  lookup: (word: string, start = false) => req<Lookup>(`${V1}/lookup?word=${encodeURIComponent(word)}${start ? '&start=true' : ''}${course(false)}`),
   /** Mina ord (ADR 0014): sparade ord, nyast först. Kräver nät (köas aldrig). */
   myWords: () => req<UserWords>(`${V1}/me/words${course(true)}`),
   /** Sparar ordet (en form eller grundformen) som grundformen. Idempotent. `clozeId` är meningen ordet slogs upp i. 409 `words_limit` vid taket. */

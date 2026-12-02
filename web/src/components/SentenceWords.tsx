@@ -1,5 +1,5 @@
 import { Fragment, useMemo } from 'react';
-import { chunkSentence, overlapsRange } from '../lib/words';
+import { chunkSentence, overlapsRange, sentenceStarts } from '../lib/words';
 
 /**
  * Den besvarade meningen med ord som går att trycka på (E3). Används bara i feedbacken: före svaret visas aldrig några tryckbara ord
@@ -10,11 +10,12 @@ import { chunkSentence, overlapsRange } from '../lib/words';
  */
 export function SentenceWords({
   text, answerStart, answerLength, enlarged, onPick
-}: { text: string; answerStart: number; answerLength: number; enlarged: boolean; onPick: (word: string) => void }) {
+}: { text: string; answerStart: number; answerLength: number; enlarged: boolean; onPick: (word: string, start: boolean) => void }) {
   const { chunks, tail } = useMemo(() => chunkSentence(text), [text]);
+  const starts = useMemo(() => sentenceStarts(chunks), [chunks]);
   return (
     <p className={`sentence sentence-words${enlarged ? ' big' : ''}`} lang="es" data-testid="sentence-words">
-      {chunks.map((c) => (
+      {chunks.map((c, i) => (
         <Fragment key={c.start}>
           {c.sep}
           <span className="wchunk">
@@ -22,7 +23,7 @@ export function SentenceWords({
             <button
               type="button"
               className={`word-btn${overlapsRange(c, answerStart, answerLength) ? ' answer' : ''}`}
-              onClick={() => onPick(c.word)}
+              onClick={() => onPick(c.word, starts[i])}
             >
               {c.word}
             </button>

@@ -69,9 +69,27 @@ export function overlapsRange(c: Pick<Chunk, 'start' | 'end'>, from: number, len
   return c.start < from + length && c.end > from;
 }
 
+/**
+ * Vilka ord som börjar en mening (ADR 0023): det första, och ord efter . ! ? … : eller ¿ ¡. En stor bokstav där säger inget om att ordet är ett namn;
+ * mitt i en mening betyder den att det är ett namn, så servern får veta det med `start`.
+ */
+export function sentenceStarts(chunks: Pick<Chunk, 'sep' | 'before' | 'after'>[]): boolean[] {
+  return chunks.map((c, i) => i === 0 || /[.!?…:¿¡]/.test(chunks[i - 1].after + c.sep + c.before));
+}
+
 /** Ordet som det skickas till ordboken: gemener, NFC, utan omgivande blanksteg. */
 export function lookupKey(word: string): string {
   return word.normalize('NFC').toLocaleLowerCase('es').trim();
+}
+
+/**
+ * Ordet så som servern ska få det (ADR 0023): gemener och NFC, utom ett ord med stor bokstav som behåller den, så att servern kan se ett namn (María, Tom).
+ * Om ordet börjar meningen skickas `start=true` med (en versal där säger inget), annars är en versal ett namn.
+ */
+export function lookupParam(word: string): string {
+  const nfc = word.normalize('NFC').trim();
+  const capital = nfc.length > 0 && nfc[0] !== nfc[0].toLocaleLowerCase('es');
+  return capital ? nfc : lookupKey(nfc);
 }
 
 /** Länk till ordet på engelska Wiktionary, spanska avsnittet (där ordboken kommer ifrån). */

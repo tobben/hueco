@@ -41,6 +41,7 @@ export type Lookup = Schemas['LookupDto'];
 export type UserWords = Schemas['UserWordsDto'];
 export type UserWord = Schemas['UserWordDto'];
 export type LookupSense = Schemas['LookupSenseDto'];
+export type LookupPart = Schemas['LookupPartDto'];
 
 export type User = Schemas['UserDto'];
 export type AuthResponse = Schemas['AuthResponse'];
