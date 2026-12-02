@@ -45,7 +45,7 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
 
   if (first) {
     return (
-      <div className="screen done-screen">
+      <main className="screen done-screen">
         <div className="center done-center">
           {emblem}
           <h1 className="title done-title" tabIndex={-1} data-focus-target="" data-testid="first-done">Snyggt, där satt den första rundan!</h1>
@@ -57,12 +57,12 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
           <Link to={`/runda/${mode}${roundQuery(null, { smart: true })}`} className="btn-primary" data-testid="first-next">Dagens runda</Link>
           <Link to="/" className="btn-ghost">Till startsidan</Link>
         </div>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="screen done-screen">
+    <main className="screen done-screen">
       <div className="center done-center">
         {emblem}
         <h1 className="title done-title" tabIndex={-1} data-focus-target="">Bra jobbat!</h1>
@@ -99,6 +99,6 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
         <button className="btn-primary" onClick={onAgain}>{focus === 'hard' ? 'Mer extra övning' : smart ? 'Dagens runda igen' : errorKind ? 'Mer träning på det här' : 'En runda till'}</button>
         <Link to="/" className="btn-ghost">Till startsidan</Link>
       </div>
-    </div>
+    </main>
   );
 }

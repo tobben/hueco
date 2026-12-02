@@ -60,7 +60,7 @@ export function Collections() {
             <Card tone="flat" className="coll-shortcut" data-testid="coll-mina-ord-empty">
               <div className="coll-sc-head">
                 <span className="coll-plate"><Ico name="bookmark" /></span>
-                <div className="coll-main"><h3 className="coll-name">Mina ord</h3></div>
+                <div className="coll-main"><h2 className="coll-name">Mina ord</h2></div>
               </div>
               <div className="muted coll-desc">Spara ord från ordboken (tryck på ett ord efter ett svar) och träna just de orden här.</div>
               <Button to="/mina-ord" variant="secondary">Så sparar du ord</Button>

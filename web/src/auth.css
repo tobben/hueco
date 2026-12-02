@@ -27,8 +27,6 @@
 .af input:focus-visible { border-color: var(--accent-ink); outline-offset: 2px; box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 18%, transparent); }
 .af input[aria-invalid='true'] { border-color: var(--bad); }
 .af-hint { font-size: var(--fs-small); line-height: 1.4; color: var(--muted); }
-.af-err { display: flex; align-items: flex-start; gap: var(--sp-2); font-size: var(--fs-label); line-height: 1.4; color: var(--text); }
-.af-err svg { flex: none; margin-top: 1px; color: var(--bad); width: 18px; height: 18px; }
 .pw { position: relative; }
 .pw input { padding-right: 84px; }
 .pw-toggle { position: absolute; top: 5px; right: 4px; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 0 var(--sp-3); border: 0; border-radius: var(--r-md); background: transparent; color: var(--muted); font-size: var(--fs-label); font-weight: 600; }

@@ -251,7 +251,7 @@ export function Round() {
   useEffect(() => () => { if (leaveTimer.current) clearTimeout(leaveTimer.current); }, []);
 
   if (phase === 'loading') return (
-    <div className="screen rnd-loading">
+    <main className="screen rnd-loading">
       <div className="row topbar"><span className="icon-btn plain" aria-hidden="true"><Close /></span><div className="bar" aria-hidden="true"><div style={{ width: 0 }} /></div><div className="count" aria-hidden="true">&nbsp;</div></div>
       <p className="sr-only" role="status">Hämtar kort…</p>
       <div className="meta-row" aria-hidden="true"><Skeleton w={96} h={22} r={11} /><Skeleton w={84} h={22} r={11} /></div>
@@ -260,10 +260,10 @@ export function Round() {
       </div>
       <div className="options" aria-hidden="true">{[0, 1, 2, 3].map((i) => <Skeleton key={i} h={72} r={20} />)}</div>
       <div className="row q-links" aria-hidden="true"><Skeleton w={110} h={20} /><Skeleton w={90} h={20} /></div>
-    </div>
+    </main>
   );
   if (phase === 'error') return (
-    <div className="screen">
+    <main className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
       <div className="center rnd-state">
         <EmptyState icon={<Icon name={errorOffline ? 'language' : 'retry'} width={30} height={30} />} title={errorOffline ? 'Du är offline' : 'Rundan kunde inte hämtas'}
@@ -272,10 +272,10 @@ export function Round() {
         </EmptyState>
         <div className="notice" role="alert">{error}</div>
       </div>
-    </div>
+    </main>
   );
   if (phase === 'empty') return (
-    <div className="screen">
+    <main className="screen">
       <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>
       <div className="center rnd-state">
         <EmptyState icon={<Icon name="sparkle" width={30} height={30} />} title={errorKind ? 'Inget att träna just nu' : focus === 'hard' ? 'Inga svåra ord än' : 'Klart för idag'}
@@ -283,7 +283,7 @@ export function Round() {
           {errorKind ? 'Det finns inga luckor kvar där just det här felet hänt de senaste 90 dagarna, eller så har de dolts. Kom tillbaka när det dykt upp fler.' : focus === 'hard' ? 'Du har inga svåra ord just nu. Ord du ofta missar dyker upp här, så kom tillbaka efter några fler rundor.' : mode === 'listen' ? 'Inga meningar med ljud väntar just nu. Ljud skapas i importen, så prova Flerval eller Skriv under tiden.' : mode === 'dictate' ? 'Inga meningar att skriva ner just nu. Diktamen behöver ljud eller en enhet som kan läsa upp spanska, så prova Flerval eller Skriv under tiden.' : 'Inga kort väntar just nu. Kom tillbaka senare, eller höj gränserna i Inställningar.'}
         </EmptyState>
       </div>
-    </div>
+    </main>
   );
   if (phase === 'done') {
     return <RoundDone cards={cards} tally={tally} outcomes={outcomes} sum={roundSum} reward={reward.data} ready={reward.ready} first={first} mode={mode} smart={smart} focus={focus} errorKind={errorKind} onAgain={() => void load()} />;
@@ -293,6 +293,7 @@ export function Round() {
   const combo = comboOf(tally);
   return (
     <main className={`screen${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
+      <h1 className="sr-only">Runda</h1>
       {phase === 'feedback' && res ? (
         <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} combo={combo} topBar={<TopBar n={idx + 1} total={cards.length} from={idx + 1} />}
           onKnown={() => void known()} onUndo={() => void undo()} onNext={next} simple={first} onNote={saveNote} onSkipped={(m) => { nextNow(); setToast(m); }} />

@@ -75,7 +75,7 @@ export function Placement() {
   const back = <div className="row"><Link to="/" className="icon-btn plain" aria-label="Tillbaka"><Back /></Link></div>;
 
   if (phase === 'intro') return (
-    <div className="screen pl">
+    <main className="screen pl">
       {back}
       <div className="pl-intro">
         <div className="il-wrap"><IllusStairs /></div>
@@ -87,15 +87,15 @@ export function Placement() {
         <p className="pl-note">Resultatet är en uppskattning av hur många ord du kan, inte ett facit. Testet påverkar inte dina repetitioner. Det kräver nät.</p>
       </div>
       <Button haptic="light" iconRight={<Arrow />} onClick={() => void start()}>Starta testet</Button>
-    </div>
+    </main>
   );
 
   if (phase === 'loading' || phase === 'submitting') return (
-    <div className="screen pl"><div className="center muted" role="status"><div className="il-wrap"><IllusStairs /></div>{phase === 'loading' ? 'Hämtar frågor…' : 'Räknar ut din nivå…'}</div></div>
+    <main className="screen pl"><div className="center muted" role="status"><div className="il-wrap"><IllusStairs /></div>{phase === 'loading' ? 'Hämtar frågor…' : 'Räknar ut din nivå…'}</div></main>
   );
 
   if (phase === 'error') return (
-    <div className="screen">
+    <main className="screen">
       {back}
       <div className="center">
         <div className="notice" role="alert">{error}</div>
@@ -103,13 +103,13 @@ export function Placement() {
           ? <button className="btn-primary" style={{ maxWidth: 260 }} onClick={() => void submit(answers)}>Skicka svaren igen</button>
           : <button className="btn-primary" style={{ maxWidth: 260 }} onClick={() => void start()}>Försök igen</button>}
       </div>
-    </div>
+    </main>
   );
 
   if (phase === 'result' && result) {
     const thin = hasThinBand(result.bands);
     return (
-      <div className="screen pl">
+      <main className="screen pl">
         {back}
         <div className="pl-hero">
           <div className="eyebrow">Din uppskattade nivå</div>
@@ -147,7 +147,7 @@ export function Placement() {
           <small>Nya ord börjar vid frekvensrang {thousands(result.suggestedStartRank)}.</small>
           <Button variant="secondary" disabled={saving} onClick={() => void choose(0)}>Börja från början</Button>
         </div>
-      </div>
+      </main>
     );
   }
 
@@ -155,7 +155,7 @@ export function Placement() {
   if (!item) return null;
   const prog = placementProgress(answers.length, items.length);
   return (
-    <div className="screen pl" key={answers.length}>
+    <main className="screen pl" key={answers.length}>
       <div className="pl-top">
         <Link to="/" className="icon-btn plain" aria-label="Avbryt testet"><Close /></Link>
         <div className="bar" role="progressbar" aria-label="Framsteg i testet" aria-valuemin={0} aria-valuemax={prog.total} aria-valuenow={prog.done}><div style={{ width: `${prog.pct}%` }} /></div>
@@ -171,6 +171,6 @@ export function Placement() {
         {item.options.map((o) => <button key={o} className="option" lang="es" onClick={() => answer(o)}>{o}</button>)}
       </div>
       <Button variant="text" className="pl-skip" onClick={() => answer(null)}>Vet inte</Button>
-    </div>
+    </main>
   );
 }

@@ -6,7 +6,6 @@
 .wk2-page { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .wk2-page > * { min-width: 0; }
 .wk2-page .wk-card { padding: 16px; gap: 12px; border-radius: var(--r-xl); }
-.wk2-center { text-align: center; margin: 0; }
 
 /* Hjältekortet: dagar, prickar och streak */
 .wk2-page .wk2-hero { padding: 18px; gap: 12px; }

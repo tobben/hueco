@@ -338,3 +338,53 @@ Bundle efter varv 2C (vite): JS 531,03 kB / 161,43 gzip (+10,4 kB mot varv 1), C
 * Nivåtest: egen lugn upplevelse (`.pl`): intro med trappa och två punkter, framsteg som stapel + "n av N", frågekort, "Vet inte" som textknapp, resultat som hjältekort (≈ ord, CEFR, återhållen konfetti) och två tydliga val.
 * App-skal: menyn är 94 % täckande med 22 px blur (innehåll skymtar inte igenom) och en mjuk övertoning upp mot sidan, aktiv flik = pill med accentram som studsar in, 56 px tryckyta. Sidövergång: `.app > main.page` får en 220 ms uppfade (bara transform/opacity, `backwards` så inget transform blir kvar). 404 och felskärm med illustration och väg tillbaka.
 * Om-sidan: hjältekort med illustration och logga; källor som kort.
+
+## Varv 3C: prestanda, bundle och tillgänglighet (E3)
+
+Tekniskt lyft utan visuell förändring. Egna filer: `web/src/lib/lazyScreens.ts`, `components/RouteFallback.tsx`, `components/RouteA11y.tsx`, `src/fonts.css`, `scripts/css-unused.mjs`, `scripts/a11y-rules.cjs`, `scripts/e2e-a11y-audit.cjs`, `scripts/e2e-chunks.cjs`.
+
+**Mätning** (`vite build`; `scripts/e2e`-mocken; Chromium med iPhone 13-emulering, CPU 4× nedstrypt, Slow 4G via CDP: 1,6 Mbit/s ned, 150 ms latens; kall cache, service worker avstängd; 5 körningar efter en uppvärmning, median; servern gzippar som produktion. Mätskriptet ligger i sessionens scratchpad, inte i repot, eftersom det är engångsverktyg).
+
+| | Före | Efter |
+|---|---|---|
+| JS som laddas vid start (rå / gzip) | 538,6 / 162,1 KiB (en chunk) | 422 / 134 KiB (index 129, vendor 252, Icons 37, delad 4) |
+| CSS vid start (rå / gzip) | 115,0 / 21,1 KiB | 78,6 / 15,0 KiB |
+| Antal JS-chunkar | 1 (+ workbox-window) | 23 (14 skärmar och delar i egna chunkar) |
+| Precache (service worker) | 33 poster, 1 782 KiB | 46 poster, 1 278 KiB (kyrilliska, grekiska och vietnamesiska typsnitt borta) |
+| Hem, tid till interaktiv (knappen "Starta runda" syns) | 2 118 ms (2 140 / 2 096) | 1 871 ms (1 889 / 1 852), −12 % |
+| Runda, tid till interaktiv (fältet syns) | 2 146 ms (2 136 / 2 155) | 1 767 ms (1 783 / 1 751), −18 % |
+| FCP Hem / Runda | 1 476 / 1 430 ms | 1 284 / 1 298 ms |
+| LCP Hem / Runda (proxy: Chromiums `largest-contentful-paint`) | 1 874 / 1 894 ms | 1 698 / 1 826 ms |
+| Överförda byte till interaktiv (Hem) | 203 kB | 172 kB |
+| CLS Hem / Runda | 0,0229 / 0,0004 | oförändrat (0,0229 / 0,0004) |
+| Långa uppgifter (summa över 50 ms) före interaktiv, Hem | 110–121 ms | 82–84 ms |
+
+Det som återstår är bandbredd och rundturer: HTML, JS och CSS, därefter typsnitten och API-svaren. Försök som **inte** gav något och därför inte är med: `<link rel="preload">` för typsnitten (långsammare: fonterna tävlar med JS om bandbredden, Hem 2 695 ms), och byte av Source Serif 4 till varianten utan `opsz`-axeln (−71 kB per fil men ingen mätbar skillnad i tid till interaktiv, eftersom typsnitten visas med `font-display: swap`; ändrar dessutom utseendet på rubrikerna). **CLS 0,023 på Hem** kommer från att huvudkortet byter från skelett (236 px) till riktigt innehåll med nivåraden (`.game-strip`), vilket flyttar "Eget val"-kortet. Det är Hems utseende (E1): ge skelettet samma höjd som innehållet så försvinner det.
+
+**Lazy loading** (`lib/lazyScreens.ts`, `App.tsx`). Hem, Rundan, Inloggningen och 404 ligger i huvudchunken. Statistik, Vecka, Inställningar, Böj verbet, Mina ord, Placering, Om, Samlingar, Rapporter, Glömt/Återställ lösenord, e-postlänkar och Verifiera-spärren är egna chunkar (`React.lazy`) med `Suspense`. Skelettet (`RouteFallback`) har samma yttre mått som en skärm, menyn på plats och `role="status"` "Laddar…". `chunk()` gör ett omförsök efter 400 ms. När Hem/Rundan är igång förhämtas övriga chunkar i tur och ordning i webbläsarens lediga tid (`prefetchScreens`, hoppar över Data Saver och 2G), så att nästa navigering är omedelbar. React, React DOM och routern ligger i en egen `vendor`-chunk (`build.rolldownOptions.output.codeSplitting`): en ny version av appen ändrar bara appens chunkar, och webbläsarens cache behåller de ca 250 KiB som inte ändrats. Tid till interaktiv är oförändrad av det (mätt), det är en cachevinst vid nästa deploy.
+
+**Offline och uppdatering.** `globPatterns` i `vite.config.ts` täcker redan alla `*.js` och `*.css`, så precachen innehåller varje chunk (kontrolleras av `e2e-chunks`: alla 23 JS- och 6 CSS-filer finns i precachen, och en djuplänk till Statistik startar offline, liksom navigering vidare till Samlingar). `registerType: 'prompt'` är oförändrat: en ny version väntar tills användaren trycker "Uppdatera nu". Den gamla versionen fortsätter under tiden att servera sina egna chunkar ur sin gamla precache, så en öppen flik får ingen vit skärm av en ny deploy. Det som återstår är tre fall, alla fångas av `ErrorBoundary` (se nedan): (1) en flik öppen mot en gammal version utan service worker när chunken är borta, (2) en annan flik har tagit den nya versionen i bruk och rensat den gamla precachen, (3) offline utan precache.
+
+**Chunkfel** (`components/ErrorBoundary.tsx`). `isChunkError` känner igen webbläsarnas felmeddelanden (Chromium, Safari, Firefox, Vite). Då visas "Sidan kunde inte hämtas" med "Ladda om" och "Till startsidan" (`data-testid="crash" data-kind="chunk"`), inte den generella "Något gick snett". "Ladda om" tar en väntande ny version i bruk om det finns en (`updates.apply()`), annars laddas sidan om; vid felet ber appen service workern kolla efter en ny version. `ErrorBoundary` får `resetKey` (sökvägen) så att felet släpps vid sidbyte och ett trasigt val inte låser resten av appen. Provas av `e2e-chunks.cjs`: blockerad chunk, server som svarar `index.html` i stället för JS (typiskt efter deploy), "Ladda om" när nätet är tillbaka, skelett vid långsam chunk.
+
+**CSS.** `scripts/css-unused.mjs` (`npm run css:unused`; `--write` tar bort) korsrefererar klassnamn i `src/**/*.css` mot `src/**/*.{ts,tsx}` (utan kommentarer och testfiler) och `index.html`; dynamiska namn (`k${n}`, `chip-${x}`) skyddar alla klasser med samma prefix, och en regel tas bara bort när alla dess selektorer är döda. Varv 1 och 2 hade redan gjort det mesta (`.level-card`, `.err-*`, `.weak-*`, `.coverage-*` används alla); borttaget är 36 döda regler (`.gap-demo*`, `.pair`, `.word-*`, `.list-row`, `.wk-big` m.fl., ca 3,5 kB). Den stora vinsten är i stället att skärmarnas CSS (`stats.css`, `settings.css`, `week.css`, `conjugate.css`, `collections.css`) följer sin chunk och inte längre laddas på Hem (−36 KiB), och att `src/fonts.css` bara har latin och latin-ext (blocken kopierade ur Fontsource, `unicode-range` oförändrad): −420 kB i precachen och −5 kB CSS. Saknas ett tecken faller det på systemtypsnittet.
+
+**Tillgänglighet.** Strukturerad granskning av alla skärmar (Logga in, Glömt lösenord, Om, 404, Hem, Samlingar, Mina ord, Böj verbet, Statistik, Vecka, Placering, Inställningar med alla avsnitt öppna, Runda Skriv/Flerval/Lyssna) i mörkt och ljust, 390 och 320 px, med egna regler (`scripts/a11y-rules.cjs`, inget axe-core): bilder utan alt, `role=img` och svg utan namn, knappar/länkar/flikar utan namn, fält utan etikett, dubbla id, exakt en h1 och inga rubrikhopp, `tabindex` > 0, `aria-hidden` med fokuserbart innehåll, exakt ett `main`, `nav` med etikett bland flera, `aria-*`-referenser som pekar på inget, `lang` och titel, tryckytor under 44 px (löpande textlänkar undantagna) och horisontell scroll. `e2e-a11y-audit.cjs` provar dessutom rot-storlek 14/23/31 px på alla skärmar, tangentbord (Tab runt hela sidan, fokusring på varje mål, Shift+Tab), Mer-arkets fokusfälla (25 steg framåt och bakåt, Escape, fokus tillbaka, `inert`), live-region för svarsfeedbacken och reducerad rörelse (inga oändliga animationer). Kontrasten i de tre temablocken låses redan av `lib/contrast.test.ts`.
+
+Hittat och åtgärdat (minimal diff):
+* Placering, Rundans laddnings-/fel-/tomvyer, Rundans slutvy och Rapporter saknade `main`-landmärke (`<div className="screen">` → `<main>`).
+* Rundan saknade h1 (nu `<h1 className="sr-only">Runda</h1>`; skärmläsaren får en rubrik att navigera till).
+* Samlingar hade h1 → h3 ("Mina ord"); nu h2.
+* Ingen "Hoppa till innehållet" (`SkipLink`, första fokusmålet, syns bara vid fokus, flyttar fokus till `main`).
+* Sidtiteln var alltid "Hueco": `RouteA11y` sätter "Skärm · Hueco" per sida (Hem heter fortfarande "Hueco").
+* Efter navigering låg fokus kvar i ett element som försvunnit: `RouteA11y` flyttar det till sidans h1 (om skärmen inte själv satt fokus, t.ex. i ett fält på rundan).
+* Ett misslyckat lazy-fall gav inget val: se Chunkfel ovan.
+
+Redan bra (ingen ändring): Sheet är `role="dialog" aria-modal`, fokusfälla, `inert` på resten, Escape och fokus tillbaka; toasts är `role="status"`; svarsbanderollen ligger i en live-region; alla ikonknappar har namn; alla fält har etikett; inga dubbla id; ingen `tabindex` över 0.
+
+**Kräver beslut / återstår**
+* Hems CLS 0,023 (skelettets höjd mot det riktiga huvudkortet): åtgärdas av den som äger Hem (E1).
+* Typsnittsfilerna är det största på Hem efter JS (Source Serif 4 latin 122 kB). `font-display: swap` gör att de inte blockerar, så ingen åtgärd rekommenderas; en variant utan `opsz` skulle ändra rubrikernas utseende utan mätbar vinst.
+* "Hoppa till innehållet" är mest till nytta för tangentbord på iPad/dator (menyn ligger sist i DOM); VoiceOver-användare har landmärkesrotorn. Behåll eller ta bort är en smaksak.
+* Kan inte provas utan riktig enhet: VoiceOver/TalkBack-ljudet, Safari-beteendet vid saknad chunk, faktisk nätprestanda på iPhone (mätningarna är Chromium med strypning).
+* `prefetchScreens` hämtar ca 110 KiB JS (gzip ca 40) och 30 KiB CSS i bakgrunden efter start. På mätta nät kan det vägas mot Data Saver-kollen som redan finns.
