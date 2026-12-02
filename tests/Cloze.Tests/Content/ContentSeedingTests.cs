@@ -105,7 +105,8 @@ public class ContentSeederTests
 
             var before = (await user.Http.GetFromJsonAsync<JsonElement>("/api/v1/about")).GetProperty("content");
             Assert.False(before.GetProperty("ready").GetBoolean());
-            Assert.Equal(404, (int)(await user.Http.GetAsync("/api/v1/lookup?word=dijo")).StatusCode);
+            var unknown = await user.Http.GetFromJsonAsync<JsonElement>("/api/v1/lookup?word=dijo");
+            Assert.False(unknown.GetProperty("found").GetBoolean());
 
             await seeder.RunAsync(CancellationToken.None);
 
