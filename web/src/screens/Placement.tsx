@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Arrow, Back, Close, Info } from '../components/Icons';
 import { IllusStairs } from '../components/Illustrations';
+import { LoadError, loadErrorTone, type LoadErrorTone } from '../components/LoadError';
 import { Button, Confetti, Icon, motionOk, wait } from '../ui';
 import { haptics } from '../platform';
 import { setMe, useAuth } from '../lib/auth';
@@ -10,9 +11,12 @@ import { thousands } from '../lib/format';
 import { bandPct, bandRange, bandsSummary, cefrLabel, estimateText, hasThinBand, NEEDS_NETWORK, placementProgress } from '../lib/learning';
 import type { PlacementItem, PlacementResult } from '../lib/types';
 
+const CEFR_STEPS = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
+
 type Phase = 'intro' | 'loading' | 'question' | 'submitting' | 'result' | 'error';
 
 function message(e: unknown): string {
+  if (e instanceof ApiError && e.status === 429) return 'Du gör det för snabbt just nu. Vänta en stund och försök igen.';
   if (e instanceof ApiError) return e.network ? `Placeringstestet kräver nät. ${NEEDS_NETWORK}` : e.message;
   return 'Något gick fel. Försök igen.';
 }
@@ -24,6 +28,7 @@ export function Placement() {
   const courseId = auth.me?.activeCourseId ?? undefined;
   const [phase, setPhase] = useState<Phase>('intro');
   const [error, setError] = useState('');
+  const [errorTone, setErrorTone] = useState<LoadErrorTone>('error');
   const [items, setItems] = useState<PlacementItem[]>([]);
   const [answers, setAnswers] = useState<{ clozeId: number; answer: string | null }[]>([]);
   const [result, setResult] = useState<PlacementResult | null>(null);
@@ -36,10 +41,10 @@ export function Placement() {
     setPhase('loading'); setError('');
     try {
       const p = await api.placement();
-      if (p.items.length === 0) { setError('Det finns inga osedda meningar att testa dig på just nu.'); setPhase('error'); return; }
+      if (p.items.length === 0) { setError('Det finns inga osedda meningar att testa dig på just nu.'); setErrorTone('error'); setPhase('error'); return; }
       setItems(p.items); setAnswers([]); locked.current = false;
       setPhase('question');
-    } catch (e) { setError(message(e)); setPhase('error'); }
+    } catch (e) { setError(message(e)); setErrorTone(loadErrorTone(e)); setPhase('error'); }
   }, []);
 
   const submit = useCallback(async (all: { clozeId: number; answer: string | null }[]) => {
@@ -50,7 +55,7 @@ export function Placement() {
       // Profilen får den nya uppskattningen så att startsidans "Hitta din nivå" försvinner.
       void api.me().then(setMe).catch(() => undefined);
       setPhase('result');
-    } catch (e) { setError(message(e)); setPhase('error'); }
+    } catch (e) { setError(message(e)); setErrorTone(loadErrorTone(e)); setPhase('error'); }
   }, []);
 
   /** Valt alternativ och utgång: svaret syns ett ögonblick (ingen rätt/fel-återkoppling i testet), sedan tonas kortet ut och nästa glider in. */
@@ -102,24 +107,28 @@ export function Placement() {
   if (phase === 'error') return (
     <main className="screen">
       {back}
-      <div className="center">
-        <div className="notice" role="alert">{error}</div>
-        {answers.length > 0 && answers.length >= items.length
-          ? <button className="btn-primary" style={{ maxWidth: 260 }} onClick={() => void submit(answers)}>Skicka svaren igen</button>
-          : <button className="btn-primary" style={{ maxWidth: 260 }} onClick={() => void start()}>Försök igen</button>}
+      <div className="center pl-error">
+        <LoadError tone={errorTone} message={error} onRetry={() => void (answers.length > 0 && answers.length >= items.length ? submit(answers) : start())} />
       </div>
     </main>
   );
 
   if (phase === 'result' && result) {
     const thin = hasThinBand(result.bands);
+    const stepNow = Math.max(0, CEFR_STEPS.indexOf(result.cefr));
     return (
       <main className="screen pl pl-res">
         {back}
         <div className="pl-hero">
-          <div className="eyebrow">Din uppskattade nivå</div>
-          <div className="pl-est" data-testid="placement-estimate">{estimateText(result.estimatedVocabulary)}</div>
-          <div className="pl-cefr" data-testid="placement-cefr">{cefrLabel(result.cefr)}</div>
+          <div className="pl-hero-main">
+            <div className="eyebrow">Din uppskattade nivå</div>
+            <div className="pl-est" data-testid="placement-estimate">{estimateText(result.estimatedVocabulary)}</div>
+            <div className="pl-cefr" data-testid="placement-cefr">{cefrLabel(result.cefr)}</div>
+            <ol className="pl-ladder" aria-hidden="true">
+              {CEFR_STEPS.map((c, i) => <li key={c} className={i < stepNow ? 'done' : i === stepNow ? 'now' : ''}>{c}</li>)}
+            </ol>
+          </div>
+          <span className="pl-hero-art" aria-hidden="true"><IllusStairs /></span>
           <Confetti />
         </div>
 
@@ -148,8 +157,8 @@ export function Placement() {
 
         {saveError && <div className="notice" role="alert">{saveError}</div>}
         <div className="pl-actions">
-          <Button disabled={saving} haptic="light" iconRight={<Arrow />} onClick={() => void choose(result.suggestedStartRank)}>Börja på min nivå</Button>
-          <small>Nya ord börjar vid frekvensrang {thousands(result.suggestedStartRank)}.</small>
+          <Button disabled={saving} haptic="light" iconRight={<Arrow />} onClick={() => void choose(result.suggestedStartRank)} data-testid="placement-start">Börja på min nivå</Button>
+          <small>{result.suggestedStartRank === 0 ? 'Nya ord börjar bland de vanligaste orden.' : `Nya ord börjar vid frekvensrang ${thousands(result.suggestedStartRank)}.`}</small>
           <Button variant="secondary" disabled={saving} onClick={() => void choose(0)}>Börja från början</Button>
         </div>
       </main>

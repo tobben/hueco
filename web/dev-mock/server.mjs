@@ -997,6 +997,16 @@ const server = http.createServer(async (req, res) => {
     u.state.game = { ...u.state.game, ...rest, ...(shields ? { shields: { ...u.state.game.shields, ...shields } } : {}) };
     return send(200, u.state.game);
   }
+  if (path === '/__mock/words' && req.method === 'POST') {
+    // Sparar de N första orden ur den lilla ordboken för ett konto (Mina ord med en lång lista): { email, count }. count 0 tömmer listan.
+    const b = await readBody(req);
+    const u = [...users.values()].find((x) => x.email === String(b?.email ?? '').toLowerCase());
+    if (!u) return send(404, { error: 'Okänt konto.' });
+    u.state.words.clear();
+    const n = Math.max(0, Math.min(MY_WORDS_MAX, Number(b?.count ?? 0)));
+    [...DICT.values()].slice(0, n).forEach((e, i) => u.state.words.set(e.lemma, { lemma: e.lemma, form: e.lemma, savedAt: iso(new Date(Date.now() - i * 36e5)), sourceClozeId: null }));
+    return send(200, { saved: u.state.words.size });
+  }
   if (path === '/__mock/grammar' && req.method === 'POST') {
     // Lägger rader i svarsloggen för ett konto så att svagpunkter kan testas utan tio rundor: { email, tag, answers, correct, daysAgo }.
     const b = await readBody(req);

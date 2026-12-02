@@ -47,6 +47,9 @@
 
 .wk2-page .wk-how { margin: 0; }
 .wk2-empty { padding: 28px 18px; }
+.wk2-empty-art .il { width: 8.5rem; height: auto; }
+.wk2-page > .wk-range { align-self: flex-start; padding: 5px 12px; border-radius: var(--r-pill); background: var(--surface-2); font-size: var(--fs-small); }
+.wk2-sug-text { font-size: var(--fs-title); }
 
 /* Laddning */
 .wk2-skel { display: flex; flex-direction: column; gap: 14px; }

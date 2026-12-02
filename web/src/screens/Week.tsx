@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
-import { LoadError } from '../components/LoadError';
+import { IllusGapEmpty } from '../components/Illustrations';
+import { LoadError, loadErrorMessage, loadErrorTone, type LoadErrorTone } from '../components/LoadError';
 import { Medal } from '../components/Icons';
 import { WeekDots } from '../components/WeekDots';
 import { HowWeCountBody } from '../components/HowWeCount';
@@ -51,7 +52,7 @@ export function Week() {
   const [params, setParams] = useSearchParams();
   const offset = parseOffset(params.get('vecka'));
   const [report, setReport] = useState<WeekReport | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<LoadErrorTone | null>(null);
   const [attempt, setAttempt] = useState(0);
   const nav = useNavigate();
   const { mode } = useSettings();
@@ -62,9 +63,9 @@ export function Week() {
 
   useEffect(() => {
     let alive = true;
-    setError(false);
+    setError(null);
     setReport(null);
-    api.weekReport(offset).then((r) => { if (alive) setReport(r); }).catch(() => { if (alive) setError(true); });
+    api.weekReport(offset).then((r) => { if (alive) setReport(r); }).catch((e) => { if (alive) setError(loadErrorTone(e)); });
     return () => { alive = false; };
   }, [offset, courseId, attempt]);
 
@@ -92,7 +93,7 @@ export function Week() {
         ))}
       </div>
 
-      {error && <LoadError message="Kunde inte hämta veckan. Det kräver nät. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
+      {error && <LoadError tone={error} message={loadErrorMessage(error, 'veckan')} onRetry={() => setAttempt((n) => n + 1)} />}
       {!error && !report && (<><p className="sr-only" role="status" data-testid="week-loading">Hämtar veckan …</p><WeekSkeleton /></>)}
 
       {report && (
@@ -103,7 +104,7 @@ export function Week() {
 
           {!report.hasData ? (
             <section className="card empty wk2-empty" data-testid="week-empty" aria-labelledby="wk-empty-h">
-              <div className="empty-ico" aria-hidden="true"><Icon name="calendar" width={30} height={30} /></div>
+              <div className="wk2-empty-art" aria-hidden="true"><IllusGapEmpty /></div>
               <h2 className="empty-title" id="wk-empty-h">{report.inProgress ? 'Ingen övning än' : 'Ingen övning den veckan'}</h2>
               <p role="status" className="muted empty-text">{emptyText(report.inProgress)}</p>
               {report.newWords > 0 && <p className="muted empty-text">Du markerade ändå {newWordsText(report.newWords, report.inProgress)} som kända.</p>}
@@ -162,7 +163,7 @@ export function Week() {
                 <h2 className="sec-title" id="wk-words-h">Nya ord</h2>
                 <dl className="wk-stats">
                   <div className="wk-stat" data-testid="week-words">
-                    <dt>Du lärde dig</dt>
+                    <dt className="sr-only">Du lärde dig</dt>
                     <dd className="wk-val">{newWordsText(report.newWords, report.inProgress)}</dd>
                     {report.newWordSamples.length > 0 && (
                       <dd className="wk-note">

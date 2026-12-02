@@ -157,3 +157,14 @@
 .ob-demo.card { background: var(--surface); }
 @media (max-height: 600px) { .pl-intro .il-wrap { display: none; } .pl-intro { gap: var(--sp-3); } .pl-intro h1 { font-size: var(--fs-headline); } .pl-facts li { font-size: var(--fs-ui); } }
 @media (max-width: 359px) { .tip-ico { display: none; } .tip-body { padding-right: var(--sp-8); } .tip.calm .tip-body { padding-right: 0; } }
+
+/* Varv 6C: resultatet som ett belöningsögonblick. Siffran stor, nivån på CEFR-stegen (de tagna stegen tonade, nuvarande i saffran), trappan som bild på bred skärm. */
+.pl-hero-main { display: flex; flex-direction: column; gap: var(--sp-2); min-width: 0; }
+.pl-hero-art { display: none; }
+.pl-ladder { list-style: none; margin: var(--sp-2) 0 0; padding: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: var(--sp-1); }
+.pl-ladder li { display: grid; place-items: center; min-height: 34px; border-radius: var(--r-sm); background: var(--surface-2); color: var(--muted); font-family: var(--font-num); font-size: var(--fs-small); font-weight: 650; }
+.pl-ladder li.done { background: var(--accent-soft); color: var(--accent-ink); }
+.pl-ladder li.now { background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+@media (prefers-reduced-motion: no-preference) { .pl-ladder li { animation: pl-step .4s var(--ease-out) backwards; } .pl-ladder li:nth-child(2) { animation-delay: .08s; } .pl-ladder li:nth-child(3) { animation-delay: .16s; } .pl-ladder li:nth-child(4) { animation-delay: .24s; } .pl-ladder li:nth-child(5) { animation-delay: .32s; } .pl-ladder li:nth-child(6) { animation-delay: .4s; } }
+@keyframes pl-step { from { opacity: 0; transform: translateY(6px); } }
+.pl-error { width: 100%; }

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
-import { LoadError } from '../components/LoadError';
+import { IllusGapEmpty } from '../components/Illustrations';
+import { LoadError, loadErrorMessage, loadErrorTone, type LoadErrorTone } from '../components/LoadError';
 import { WordSheet } from '../components/WordSheet';
 import { Ico } from '../components/Icons2C';
 import { roundQuery, setActiveCollection } from '../lib/activeCollection';
@@ -22,7 +23,7 @@ import './collections.css';
 export function MyWords() {
   const [words, setWords] = useState<UserWord[] | null>(null);
   const [max, setMax] = useState(500);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<LoadErrorTone | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [removing, setRemoving] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<UserWord | null>(null);
@@ -34,8 +35,8 @@ export function MyWords() {
   const courseId = useAuth().me?.activeCourseId;
 
   useEffect(() => {
-    setError(false);
-    api.myWords().then((r) => { primeSavedWords(r.words); setWords([...r.words]); setMax(r.max); }).catch(() => setError(true));
+    setError(null);
+    api.myWords().then((r) => { primeSavedWords(r.words); setWords([...r.words]); setMax(r.max); }).catch((e) => setError(loadErrorTone(e)));
   }, [courseId, attempt]);
 
   const remove = useCallback(async (w: UserWord) => {
@@ -55,19 +56,20 @@ export function MyWords() {
   const train = () => { setActiveCollection(MY_WORDS); nav(`/runda/${mode}${roundQuery(MY_WORDS)}`); };
 
   return (
-    <Shell tall>
+    <Shell tall wide className="mw-page">
       <header className="coll-head">
         <h1 className="title">Mina ord</h1>
         <p className="muted coll-lead">Ord du har sparat ur ordboken. Här tränar du just dem.</p>
       </header>
-      {error && !words && <LoadError message="Kunde inte hämta dina ord. Det kräver nät. Kontrollera nätet och försök igen." onRetry={() => setAttempt((n) => n + 1)} />}
+      {error && !words && <LoadError tone={error} message={loadErrorMessage(error, 'dina ord')} onRetry={() => setAttempt((n) => n + 1)} />}
       {!words && !error && (
         <div role="status" className="coll-section"><span className="sr-only">Hämtar dina ord…</span><Skeleton h={120} r={28} /><Skeleton h={72} r={20} /><Skeleton h={72} r={20} /><Skeleton h={72} r={20} /></div>
       )}
 
       {words && words.length === 0 && (
         <Card className="mw-empty" data-testid="mywords-empty">
-          <span className="empty-ico" aria-hidden="true"><Ico name="bookmark" size={32} /></span>
+          <span className="mw-empty-art" aria-hidden="true"><IllusGapEmpty /></span>
+          <div className="mw-empty-body">
           <h2 className="empty-title">Inga sparade ord än</h2>
           <p className="muted mw-empty-lead">Så här sparar du ett ord:</p>
           <ol className="mw-steps">
@@ -77,6 +79,7 @@ export function MyWords() {
           </ol>
           <p className="muted mw-empty-lead">Sedan kan du träna just de orden här, i korta meningar där ordet är luckan.</p>
           <Button to="/samlingar" variant="secondary">Till samlingarna</Button>
+          </div>
         </Card>
       )}
 
@@ -86,6 +89,7 @@ export function MyWords() {
             <div className="mw-count">
               <span className="mw-big" data-testid="mywords-count">{words.length} av {max} ord sparade</span>
               <ProgressBar value={(words.length / Math.max(1, max)) * 100} thin label={`${words.length} av ${max} ord sparade`} />
+              {withSentences > 0 && <span className="muted mw-sub" data-testid="mywords-sub">{sentencesText(withSentences)} väntar i rundan, med just dina ord som luckor.</span>}
             </div>
             {withSentences > 0 ? (
               <Button onClick={train} data-testid="mywords-train">Träna dessa ord</Button>
@@ -101,12 +105,12 @@ export function MyWords() {
             {words.map((w) => (
               <li key={w.lemma} className="word-item" data-testid={`myword-${w.lemma}`}>
                 <button type="button" className="mw-open" onClick={() => setLookup(w.lemma)} aria-label={`${w.lemma}, öppna ordboken`}>
-                  <span className="mw-lemma" lang="es">{w.lemma}</span>
-                  <span className="mw-meta">
+                  <span className="mw-top">
+                    <span className="mw-lemma" lang="es">{w.lemma}</span>
                     {w.partOfSpeech && <Badge>{dictPosLabel(w.partOfSpeech)}</Badge>}
-                    <span lang="en" className="mw-gloss">{w.glosses.slice(0, 2).join('; ')}</span>
                   </span>
-                  <span className="word-count" data-zero={w.sentences === 0}>{sentencesText(w.sentences)}{w.sentences === 0 && ' (öppna ordboken för att läsa om ordet)'}</span>
+                  <span lang="en" className="mw-gloss">{w.glosses.slice(0, 2).join('; ')}</span>
+                  <span className="word-count" data-zero={w.sentences === 0}>{sentencesText(w.sentences)}{w.sentences === 0 && <span className="mw-hint"> (öppna ordboken för att läsa om ordet)</span>}</span>
                 </button>
                 <button type="button" className="mw-remove" disabled={removing === w.lemma} onClick={() => setConfirm(w)} aria-label={`Ta bort ${w.lemma}`}><Ico name="trash" /></button>
               </li>

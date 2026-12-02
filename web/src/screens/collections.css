@@ -46,8 +46,10 @@
 .mw-open { flex: 1; min-width: 0; min-height: 64px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: var(--sp-3) var(--sp-4); border: 0; background: transparent; color: var(--text); text-align: left; transition: background var(--d-fast); }
 .mw-open:active { background: var(--surface-2); }
 .mw-lemma { font-family: var(--font-serif); font-size: var(--fs-lead); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-.mw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); font-size: var(--fs-label); color: var(--muted); }
-.mw-gloss { overflow-wrap: anywhere; }
+/* Varv 6C: orden som kort. Överst grundformen med ordklass, sedan översättningen, nederst hur många meningar ordet finns i. */
+.mw-top { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--sp-1) var(--sp-2); min-width: 0; }
+.mw-sub { font-size: var(--fs-small); line-height: 1.45; }
+.mw-gloss { overflow-wrap: anywhere; font-size: var(--fs-label); color: var(--muted); line-height: 1.4; }
 .mw-list .word-count { font-size: var(--fs-small); }
 .mw-remove { flex: none; width: 56px; display: grid; place-items: center; border: 0; border-left: 1px solid var(--divider); background: transparent; color: var(--muted); transition: background var(--d-fast), color var(--d-fast); }
 .mw-remove:active { background: var(--bad-bg); color: var(--bad); }
@@ -63,3 +65,8 @@
 .mw-steps li { display: flex; align-items: center; gap: var(--sp-3); padding: var(--sp-3); border-radius: var(--r-lg); background: var(--surface-2); font-size: var(--fs-ui); line-height: 1.4; }
 .mw-num { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-weight: 700; font-size: var(--fs-label); }
 .mw-empty .btn-ghost { align-self: stretch; }
+
+/* Tomt läge i Mina ord: illustration, tre steg och en väg vidare. */
+.mw-empty-art { display: grid; place-items: center; }
+.mw-empty-art .il { width: 8.5rem; height: auto; }
+.mw-empty-body { display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); width: 100%; }

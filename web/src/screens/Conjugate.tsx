@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from '../api';
 import { Almost, Arrow, CheckBig, Close, Retry } from '../components/Icons';
-import { Ico } from '../components/Icons2C';
-import { LoadError } from '../components/LoadError';
+import { IllusGapEmpty } from '../components/Illustrations';
+import { LoadError, loadErrorMessage, loadErrorTone, type LoadErrorTone } from '../components/LoadError';
 import { Shell } from '../components/Shell';
 import { getAuth } from '../lib/auth';
 import {
@@ -30,7 +30,7 @@ type Phase = 'loading' | 'error' | 'pick' | 'starting' | 'ask' | 'feedback' | 'd
 export function Conjugate() {
   const userId = getAuth().user?.id;
   const [phase, setPhase] = useState<Phase>('loading');
-  const [error, setError] = useState('');
+  const [error, setError] = useState<LoadErrorTone | null>(null);
   const [tenses, setTenses] = useState<ConjugationTense[]>([]);
   const [tense, setTense] = useState<string>(AUTO);
   const [queue, setQueue] = useState<Task[]>([]);
@@ -41,7 +41,7 @@ export function Conjugate() {
   const focusNext = useRef(false);
 
   const loadOverview = useCallback(async () => {
-    setPhase('loading'); setError('');
+    setPhase('loading'); setError(null);
     try {
       const set = await api.conjugation({ size: 5 });
       setTenses(set.tenses);
@@ -50,7 +50,7 @@ export function Conjugate() {
       setTense(saved === AUTO || (set.tenses.find((t) => t.tense === saved)?.forms ?? 0) > 0 ? saved : AUTO);
       setPhase('pick');
     } catch (e) {
-      setError(e instanceof ApiError && e.network ? 'Kunde inte hämta verbformerna. Det kräver nät. Kontrollera nätet och försök igen.' : (e as Error).message);
+      setError(loadErrorTone(e));
       setPhase('error');
     }
   }, [userId]);
@@ -122,7 +122,7 @@ export function Conjugate() {
 
   if (phase === 'loading' || phase === 'starting') {
     return (
-      <Shell tall>
+      <Shell tall wide className="conj-page">
         <h1 className="title">Böj verbet</h1>
         <div role="status" className="conj-loading">
           <span className="sr-only">{phase === 'starting' ? 'Hämtar en runda…' : 'Hämtar verbformerna…'}</span>
@@ -134,7 +134,7 @@ export function Conjugate() {
     );
   }
   if (phase === 'error') {
-    return <Shell tall><h1 className="title">Böj verbet</h1><LoadError message={error} onRetry={() => void loadOverview()} /></Shell>;
+    return <Shell tall wide className="conj-page"><h1 className="title">Böj verbet</h1><LoadError tone={error ?? 'error'} message={loadErrorMessage(error ?? 'error', 'verbformerna')} onRetry={() => void loadOverview()} /></Shell>;
   }
   if (phase === 'pick') return <Pick tenses={tenses} tense={tense} onChoose={choose} onStart={() => void start()} error={startError} />;
 
@@ -202,8 +202,11 @@ function Pick({ tenses, tense, onChoose, onStart, error }: { tenses: Conjugation
   const canStart = tense === AUTO ? !empty : (chosenInfo?.forms ?? 0) > 0;
   const autoDetail = weak.length > 0 ? `Svaga punkter först: ${weak.map((w) => w.name).join(', ')}.` : 'Appen blandar tempusen. Svaga punkter från dina grammatikspår kommer först.';
   const chosenDetail = tense === AUTO ? autoDetail : chosenInfo ? (chosenInfo.forms > 0 ? `${chosenInfo.description} ${tenseCounts(chosenInfo)}.` : 'Inga bekräftade former än.') : '';
+  const err = error ? <div className="notice" role="alert" data-testid="conj-start-error">{error}</div> : null;
+  const fine = <p className="muted conj-fine">Rätt eller fel här påverkar inte repetitionsschemat och räknas inte i dagens mål. Verbformerna kommer från meningarna i appen och är inte kontrollerade av en lärare.</p>;
+  const chosenName = tense === AUTO ? 'Anpassat' : chosenInfo?.name ?? '';
   return (
-    <Shell tall>
+    <Shell tall wide className="conj-page">
       <header className="coll-head">
         <h1 className="title">Böj verbet</h1>
         <p className="muted coll-lead">
@@ -211,28 +214,42 @@ function Pick({ tenses, tense, onChoose, onStart, error }: { tenses: Conjugation
         </p>
       </header>
       {empty ? (
-        <Card className="conj-empty" data-testid="conj-empty">
-          <span className="empty-ico" aria-hidden="true"><Ico name="verb" size={32} /></span>
-          <h2 className="empty-title">Inga verbformer att öva än</h2>
-          <p className="muted conj-empty-text">Formerna hämtas ur meningarna i grammatikspåren och de vanliga samlingarna, och bara de som finns bekräftade där visas. Just nu finns inga. Öva ett grammatikspår först, eller kom tillbaka när fler meningar har importerats.</p>
-          <Button to="/samlingar" variant="secondary">Till samlingarna</Button>
-        </Card>
+        <>
+          <Card className="conj-empty" data-testid="conj-empty">
+            <span className="conj-empty-art" aria-hidden="true"><IllusGapEmpty /></span>
+            <div className="conj-empty-body">
+              <h2 className="empty-title">Inga verbformer att öva än</h2>
+              <p className="muted conj-empty-text">Formerna hämtas ur meningarna i grammatikspåren och de vanliga samlingarna, och bara de som finns bekräftade där visas. Just nu finns inga. Öva ett grammatikspår först, eller kom tillbaka när fler meningar har importerats.</p>
+              <Button to="/samlingar" variant="secondary">Till samlingarna</Button>
+            </div>
+          </Card>
+          {err}
+          {fine}
+        </>
       ) : (
-        <fieldset className="conj-pick">
-          <legend className="sec-title conj-legend">Vilket tempus vill du öva?</legend>
-          <div role="radiogroup" aria-label="Tempus" className="conj-tenses">
-            <TenseOption value={AUTO} checked={tense === AUTO} onChoose={onChoose} name="Anpassat" meta="Blandat" detail={autoDetail} />
-            {tenses.map((t) => (
-              <TenseOption key={t.tense} value={t.tense} checked={tense === t.tense} onChoose={onChoose} name={t.name} lang="es"
-                meta={t.forms > 0 ? tenseCounts(t) : 'Inga former än'} detail={t.forms > 0 ? `${t.description} ${tenseCounts(t)}.` : 'Inga bekräftade former än.'} disabled={t.forms === 0} weak={t.weak} />
-            ))}
-          </div>
-          <p className="conj-detail" aria-hidden="true" data-testid="conj-detail">{chosenDetail}</p>
-        </fieldset>
+        <div className="conj-grid">
+          <fieldset className="conj-pick">
+            <legend className="sec-title conj-legend">Vilket tempus vill du öva?</legend>
+            <div role="radiogroup" aria-label="Tempus" className="conj-tenses">
+              <TenseOption value={AUTO} checked={tense === AUTO} onChoose={onChoose} name="Anpassat" meta="Blandat" detail={autoDetail} />
+              {tenses.map((t) => (
+                <TenseOption key={t.tense} value={t.tense} checked={tense === t.tense} onChoose={onChoose} name={t.name} lang="es"
+                  meta={t.forms > 0 ? tenseCounts(t) : 'Inga former än'} detail={t.forms > 0 ? `${t.description} ${tenseCounts(t)}.` : 'Inga bekräftade former än.'} disabled={t.forms === 0} weak={t.weak} />
+              ))}
+            </div>
+          </fieldset>
+          <aside className="conj-side">
+            <div className="conj-preview" aria-hidden="true">
+              <span className="conj-pv-eyebrow">Valt tempus</span>
+              <span className="conj-pv-name serif" lang={tense === AUTO ? 'sv' : 'es'}>{chosenName}</span>
+              <p className="conj-detail" data-testid="conj-detail">{chosenDetail}</p>
+            </div>
+            {err}
+            {fine}
+            <div className="cta-bar" data-testid="conj-cta"><Button onClick={onStart} disabled={!canStart} data-testid="conj-start" haptic="light">Starta runda</Button></div>
+          </aside>
+        </div>
       )}
-      {error && <div className="notice" role="alert" data-testid="conj-start-error">{error}</div>}
-      <p className="muted conj-fine">Rätt eller fel här påverkar inte repetitionsschemat och räknas inte i dagens mål. Verbformerna kommer från meningarna i appen och är inte kontrollerade av en lärare.</p>
-      {!empty && <div className="cta-bar" data-testid="conj-cta"><Button onClick={onStart} disabled={!canStart} data-testid="conj-start" haptic="light">Starta runda</Button></div>}
     </Shell>
   );
 }
@@ -295,7 +312,7 @@ function Ask({ task, onAnswer }: { task: Task; onAnswer: (a: string | null) => v
           onChange={(e) => { setVal(e.target.value); setEmpty(false); }} onKeyDown={(e) => { if (e.key === 'Enter') submit(); }} data-testid="conj-input" />
         {empty && <div className="muted conj-empty-hint" id="conj-empty-hint" role="alert">Skriv en form först, eller tryck på Visa svaret.</div>}
       </div>
-      <div style={{ flex: 1 }} />
+      <div className="conj-spacer" />
       <div className="accent-keys" role="group" aria-label="Specialtecken">
         {ACCENT_KEYS.map((k) => <button key={k} type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(k)} aria-label={`Infoga ${k}`}>{k}</button>)}
       </div>
@@ -303,6 +320,7 @@ function Ask({ task, onAnswer }: { task: Task; onAnswer: (a: string | null) => v
         <button type="button" className="btn-ghost" onClick={() => onAnswer(null)} data-testid="conj-show">Visa svaret</button>
         <button ref={submitRef} type="button" className="btn-primary" data-kbd="Enter" style={{ flex: 1, width: 'auto' }} onClick={submit} data-testid="conj-submit">Svara</button>
       </div>
+      <p className="conj-keyhint" aria-hidden="true"><kbd>Enter</kbd> svarar. Skriv accenterna direkt, eller tryck på tecknen ovanför.</p>
     </>
   );
 }
@@ -351,11 +369,11 @@ function Feedback({ task, check, last, onNext }: { task: Task; check: FormCheck;
           <h2 className="conj-fb-title" tabIndex={-1} data-focus-target="">{TITLES[check.verdict]}</h2>
         </div>
         <p className="serif conj-fb-answer" lang="es" data-testid="conj-answer-shown">{marks ? marks.map((m, i) => (m.diff ? <mark key={i}>{m.ch}</mark> : m.ch)) : check.answer}</p>
-        {!ok && check.given && check.verdict !== 'shown' && <p className="conj-fb-line" data-testid="conj-given">Du skrev <span lang="es">{check.given}</span>.</p>}
-        {check.message && <p className="conj-fb-line" lang="sv" data-testid="conj-message">{check.message}</p>}
+        {!ok && check.given && check.verdict !== 'shown' && <p className={`conj-fb-line${check.verdict === 'accent' ? ' sr-only' : ''}`} data-testid="conj-given">Du skrev <span lang="es">{check.given}</span>.</p>}
+        {check.message && <p className={`conj-fb-line${check.message === `Rätt form: ${check.answer}.` ? ' sr-only' : ''}`} lang="sv" data-testid="conj-message">{check.message}</p>}
         {!ok && !task.again && <p className="conj-fb-line muted">Du får den här igen sist i rundan.</p>}
       </section>
-      <div style={{ flex: 1 }} />
+      <div className="conj-spacer" />
       <div className="sticky-next">
         <button className="btn-primary" data-kbd="Enter" onClick={onNext} data-testid="conj-next">{last ? 'Avsluta' : 'Fortsätt'}<Arrow /></button>
       </div>
