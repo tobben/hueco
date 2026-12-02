@@ -16,6 +16,9 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=api /out ./
 COPY --from=web /web/dist ./web
+# Innehållspaketet (docs/CONTENT.md): ContentSeeder packar upp det och fyller en tom databas vid första uppstarten. Måste vara committat och
+# får inte stå i .dockerignore.
+COPY content/hueco-content-v1.tar.gz ./content/hueco-content-v1.tar.gz
 ENV ASPNETCORE_URLS=http://+:8080 \
     Web__Directory=/app/web \
     Audio__Directory=/audio

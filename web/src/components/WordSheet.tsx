@@ -5,6 +5,7 @@ import { SaveWord } from './SaveWord';
 import { inflectionText, lookupErrorMessage, lookupWord, posLine, rankText, type LookupResult } from '../lib/lookup';
 import { lookupKey, wiktionaryUrl } from '../lib/words';
 import type { Lookup } from '../lib/types';
+import { useContentSeeding } from '../lib/contentSeeding';
 
 type State = { phase: 'loading' } | { phase: 'done'; result: LookupResult } | { phase: 'error'; text: string; retry: boolean };
 
@@ -27,6 +28,9 @@ export function WordSheet({ word, clozeId, onClose }: { word: string; clozeId?: 
   }, [word, attempt]);
 
   const key = lookupKey(word);
+  // Ordet saknas medan servern laddar in ordboken: säg det i stället för att påstå att ordet inte finns.
+  const unknown = state.phase === 'done' && state.result.kind === 'unknown';
+  const seeding = useContentSeeding(unknown, () => setAttempt((n) => n + 1));
   return (
     <Sheet onClose={onClose} labelledBy="sheet-title" testId="word-sheet" backdropTestId="word-sheet-backdrop">
       {(close) => (
@@ -44,7 +48,10 @@ export function WordSheet({ word, clozeId, onClose }: { word: string; clozeId?: 
               {state.retry && <button type="button" className="btn-chip" style={{ width: '100%' }} onClick={() => setAttempt((n) => n + 1)}>Försök igen</button>}
             </div>
           )}
-          {state.phase === 'done' && state.result.kind === 'unknown' && (
+          {unknown && seeding && (
+            <p data-testid="sheet-seeding">Ordboken laddas in just nu, det tar någon minut. Ordet visas här av sig själv när den är klar.</p>
+          )}
+          {unknown && !seeding && (
             <p data-testid="sheet-unknown">Det här ordet finns inte i ordboken. Det kan vara ett namn eller en ovanlig böjning.</p>
           )}
           {state.phase === 'done' && state.result.kind === 'found' && <Entry r={state.result.data} />}

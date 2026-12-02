@@ -48,7 +48,7 @@ public static class LoadStep
         foreach (var c in clozes)
         {
             if (!pairs.TryGetValue(c.SentenceId, out var pair)) continue;
-            if (!quality.TryGetValue(c.SentenceId, out var q) || q.Score < FilterStep.MinScore) { lowQuality++; continue; }
+            if (!quality.TryGetValue(c.SentenceId, out var q) || q.Score < QualityRecord.MinScore) { lowQuality++; continue; }
 
             // --- mening ---
             if (!sentences.TryGetValue(pair.Id, out var sentence))
@@ -248,33 +248,58 @@ public static class LoadStep
         return wanted.Count;
     }
 
+    /// <summary>
+    /// Läser arbetskatalogens filer och laddar dem med <see cref="LoadAsync"/>. Delas av kommandot <c>load</c> och API:ts ContentSeeder,
+    /// så att det finns en enda laddningslogik. <paramref name="warn"/> får varningarna om valfria filer som saknas.
+    /// </summary>
+    public static async Task<LoadSummary> LoadWorkDirAsync(ClozeDb db, WorkDir work, int courseId, RetireOptions? retire, Action<string>? warn, CancellationToken ct)
+    {
+        // Minnessnålt (API:t läser in det här i en container med begränsat minne): luckorna läses först, och av de ~130 000 paren och ~70 000 betygen
+        // behålls bara de som en lucka pekar på. Alla pars texter räknas ändå med för de kända formerna, men strömmas förbi utan att sparas.
+        var clozes = Jsonl.Read<ClozeRecord>(work.Clozes).ToList();
+        var needed = clozes.Select(c => c.SentenceId).ToHashSet();
+        var quality = Jsonl.Read<QualityRecord>(work.Quality).Where(q => needed.Contains(q.SentenceId)).ToDictionary(q => q.SentenceId);
+        var audio = File.Exists(work.AudioResults)
+            ? Jsonl.Read<AudioRecord>(work.AudioResults).Where(a => needed.Contains(a.SentenceId)).ToDictionary(a => a.SentenceId)
+            : [];
+
+        // Kända ordformer ur hela korpusen (inte bara de valda luckorna) och frekvenslistan, för att skilja stavfel från andra ord.
+        var pairs = new Dictionary<long, PairRecord>();
+        IEnumerable<string> Texts()
+        {
+            foreach (var p in Jsonl.Read<PairRecord>(work.Pairs))
+            {
+                if (needed.Contains(p.Id)) pairs[p.Id] = p;
+                yield return p.Text;
+            }
+        }
+        var knownForms = KnownFormsStep.Build(Texts(), File.Exists(work.FrequencyList) ? File.ReadLines(work.FrequencyList) : null);
+
+        // Frekvenserna (E3-täckningen) och ordboken (E3-ordslagningen) är valfria: en arbetskatalog från före dem laddas som förut.
+        var ranks = File.Exists(work.LemmaRanks) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) : null;
+        var counts = File.Exists(work.LemmaCounts) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(work.LemmaCounts)) : null;
+        if (counts is null) warn?.Invoke("lemma_counts.json saknas; täckningen får ingen nämnare. Kör steget rank om.");
+        var glosses = File.Exists(work.Glosses) ? Jsonl.Read<GlossRecord>(work.Glosses).ToList() : null;
+        if (glosses is null) warn?.Invoke("glosses.jsonl saknas; ordslagningen får ingen ordbok. Kör fetch --source wiktionary och steget gloss.");
+
+        return await LoadAsync(db, pairs, clozes, quality, audio, courseId, ct, knownForms, ranks, counts, glosses, retire);
+    }
+
+    /// <summary>En rad som beskriver vad en inläsning gjorde (för konsolen och loggen).</summary>
+    public static string Describe(LoadSummary summary) =>
+        $"{summary.Sentences} meningar, {summary.NewClozes} nya luckor, {summary.UpdatedClozes} uppdaterade, " +
+        $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen; " +
+        $"alternativ: {summary.AlternativesAdded} nya, {summary.AlternativesRemoved} borttagna; {summary.KnownForms} kända former; " +
+        $"täckning: {summary.LemmaFrequencies} lemman med frekvens, {summary.WordCounts} ord med antal; ordbok: {summary.GlossRows} rader";
+
     public static async Task RunAsync(WorkDir work, string connectionString, bool migrate, int courseId, CancellationToken ct, RetireOptions? retire = null)
     {
         var options = new DbContextOptionsBuilder<ClozeDb>().UseNpgsql(connectionString).Options;
         await using var db = new ClozeDb(options);
         if (migrate) await db.Database.MigrateAsync(ct);
 
-        var pairs = Jsonl.Read<PairRecord>(work.Pairs).ToDictionary(p => p.Id);
-        var quality = Jsonl.Read<QualityRecord>(work.Quality).ToDictionary(q => q.SentenceId);
-        var audio = File.Exists(work.AudioResults)
-            ? Jsonl.Read<AudioRecord>(work.AudioResults).ToDictionary(a => a.SentenceId)
-            : [];
-
-        // Kända ordformer ur hela korpusen (inte bara de valda luckorna) och frekvenslistan, för att skilja stavfel från andra ord.
-        var knownForms = KnownFormsStep.Build(pairs.Values.Select(p => p.Text), File.Exists(work.FrequencyList) ? File.ReadLines(work.FrequencyList) : null);
-
-        // Frekvenserna (E3-täckningen) och ordboken (E3-ordslagningen) är valfria: en arbetskatalog från före dem laddas som förut.
-        var ranks = File.Exists(work.LemmaRanks) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(File.ReadAllText(work.LemmaRanks)) : null;
-        var counts = File.Exists(work.LemmaCounts) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, long>>(File.ReadAllText(work.LemmaCounts)) : null;
-        if (counts is null) Console.WriteLine("Varning: lemma_counts.json saknas; täckningen får ingen nämnare. Kör steget rank om.");
-        var glosses = File.Exists(work.Glosses) ? Jsonl.Read<GlossRecord>(work.Glosses).ToList() : null;
-        if (glosses is null) Console.WriteLine("Varning: glosses.jsonl saknas; ordslagningen får ingen ordbok. Kör fetch --source wiktionary och steget gloss.");
-
-        var summary = await LoadAsync(db, pairs, Jsonl.Read<ClozeRecord>(work.Clozes), quality, audio, courseId, ct, knownForms, ranks, counts, glosses, retire);
-        Console.WriteLine($"Inläst: {summary.Sentences} meningar, {summary.NewClozes} nya luckor, {summary.UpdatedClozes} uppdaterade, " +
-                          $"{summary.ResetCards} kort nollställda, {summary.SkippedLowQuality} under kvalitetsgränsen; " +
-                          $"alternativ: {summary.AlternativesAdded} nya, {summary.AlternativesRemoved} borttagna; {summary.KnownForms} kända former; " +
-                          $"täckning: {summary.LemmaFrequencies} lemman med frekvens, {summary.WordCounts} ord med antal; ordbok: {summary.GlossRows} rader");
+        var summary = await LoadWorkDirAsync(db, work, courseId, retire, w => Console.WriteLine("Varning: " + w), ct);
+        Console.WriteLine("Inläst: " + Describe(summary));
         if (summary.Retire is { } r)
         {
             foreach (var line in r.Lines(false)) Console.WriteLine(line);

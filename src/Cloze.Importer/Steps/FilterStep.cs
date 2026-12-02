@@ -18,7 +18,7 @@ public interface IQualityScorer
 public static class FilterStep
 {
     public const int BatchSize = 50;
-    public const int MinScore = 2;
+    public const int MinScore = QualityRecord.MinScore;
 
     public const string Prompt = """
         Du granskar meningar till en app som lär ut spanska (för engelsktalande) med luckövningar.

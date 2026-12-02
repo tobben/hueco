@@ -4,6 +4,9 @@
       "AboutDto": {
         "additionalProperties": false,
         "properties": {
+          "content": {
+            "$ref": "#/components/schemas/ContentStatusDto"
+          },
           "sources": {
             "items": {
               "$ref": "#/components/schemas/AboutSource"
@@ -475,6 +478,22 @@
             "type": "integer"
           },
           "weak": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ContentStatusDto": {
+        "additionalProperties": false,
+        "properties": {
+          "clozes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "seeding": {
             "type": "boolean"
           }
         },

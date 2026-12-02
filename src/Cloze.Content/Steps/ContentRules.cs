@@ -491,9 +491,12 @@ public static partial class ContentRules
     /// Straffpoäng för urvalet (lägre är bättre): avstånd från idealängden, egennamn, siffror, översättning som inte följer meningen och
     /// "bara versaler"/utropstecken i mängd. Ersätter ren närhet till åtta ord när flera meningar har samma ord, så att den renaste väljs.
     /// </summary>
-    public static int QualityPenalty(PairRecord pair, int idealWords = ClozeStep.IdealWords)
+    /// <summary>Idealängd i ord (samma värde som <c>ClozeStep.IdealWords</c>).</summary>
+    public const int DefaultIdealWords = 8;
+
+    public static int QualityPenalty(PairRecord pair, int idealWords = DefaultIdealWords)
     {
-        var words = PairStep.WordCount(pair.Text);
+        var words = pair.Text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length;
         var penalty = Math.Abs(words - idealWords);
         var matches = WordRegex().Matches(pair.Text);
         var names = 0;
@@ -501,7 +504,7 @@ public static partial class ContentRules
             if (char.IsUpper(matches[i].Value[0]) && matches[i].Value.Any(char.IsLower) && !AfterSentenceStart(pair.Text, matches[i].Index)) names++;
         penalty += 2 * Math.Min(names, 3);
         if (pair.Text.Any(char.IsDigit)) penalty += 3;
-        var en = Math.Max(1, PairStep.WordCount(pair.Translation));
+        var en = Math.Max(1, pair.Translation.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length);
         var ratio = (double)words / en;
         if (ratio < 0.6 || ratio > 1.7) penalty += 3;
         if (pair.Text.Count(c => c is '!' or '?') > 3) penalty += 2;

@@ -126,7 +126,7 @@ public static class RetireStep
         var quality = Jsonl.Read<QualityRecord>(work.Quality).ToDictionary(q => q.SentenceId);
         var selection = new HashSet<(long, string)>();
         foreach (var c in Jsonl.Read<ClozeRecord>(work.Clozes))
-            if (pairs.Contains(c.SentenceId) && quality.TryGetValue(c.SentenceId, out var q) && q.Score >= FilterStep.MinScore) selection.Add((c.SentenceId, c.Collection));
+            if (pairs.Contains(c.SentenceId) && quality.TryGetValue(c.SentenceId, out var q) && q.Score >= QualityRecord.MinScore) selection.Add((c.SentenceId, c.Collection));
         return (selection, selection.Select(s => s.Item2).ToHashSet());
     }
 

@@ -3,6 +3,7 @@
   <ItemGroup>
     <ProjectReference Include="..\Cloze.Core\Cloze.Core.csproj" />
     <ProjectReference Include="..\Cloze.Data\Cloze.Data.csproj" />
+    <ProjectReference Include="..\Cloze.Content\Cloze.Content.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -161,6 +161,8 @@ Filerna är **inte provkörda med Docker** (ingen Docker-daemon fanns där de sk
 
 ## Importera
 
+**På en server behövs ingen manuell import:** Docker-bilden innehåller ett färdigt innehållspaket som servern läser in själv vid första uppstarten (`docs/CONTENT.md`). Det här avsnittet gäller att bygga eget eller nytt innehåll.
+
 Importen är sju steg (plus `gloss` för ordslagningen) och varje steg läser och skriver filer i `--work`, så du kan köra om ett enskilt steg.
 
 ```bash

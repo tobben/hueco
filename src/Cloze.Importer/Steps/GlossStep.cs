@@ -4,15 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace Cloze.Importer.Steps;
 
-/// <summary>
-/// En rad i <c>glosses.jsonl</c> (och tabellen <c>WordGlosses</c>). Egen post: <see cref="Glosses"/> har innehåll och <see cref="Lemma"/>
-/// är ordet självt. Pekare: <see cref="Glosses"/> är tom och <see cref="Lemma"/> är grundformen vars poster ska visas.
-/// <see cref="Pos"/> är på en pekare den ordklass ordformen oftast har i korpusen (så att rätt ordklass visas först), annars tom.
-/// <see cref="Rank"/> (bara på sense 0) är ordets plats bland de vanligaste orden: det bästa av grundformens, lemmatiseringens och formens
-/// egen rang, högst 20 000; null om ordet inte är med. Utan det skulle <c>un</c> (lemma <c>uno</c>) och <c>tan</c> (<c>tanto</c>) visas som ovanliga.
-/// </summary>
-public sealed record GlossRecord(string Form, int Sense, string Lemma, string Pos, string? Gender, List<string> Glosses, string? Relation, int? Rank = null);
-
 /// <summary>Vad importen vet om en ordform som behövs: lemmat enligt lemmatiseringen och hur ofta formen har varje ordklass (Wiktionarys koder).</summary>
 /// <param name="Lemma">Lemmat enligt lemmatiseringen (null = okänt).</param>
 /// <param name="PosVotes">Hur många förekomster i luckornas meningar som har varje ordklass (Wiktionarys koder; en förekomst kan ge flera).</param>

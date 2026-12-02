@@ -17,6 +17,7 @@ import './about.css';
 const FALLBACK: About = {
   sources: [{ name: 'Tatoeba', url: 'https://tatoeba.org', license: 'CC BY 2.0 FR', licenseUrl: 'https://creativecommons.org/licenses/by/2.0/fr/', description: 'Meningar och översättningar. Författare anges på varje kort.' }],
   version: { buildTimeUtc: null, environment: '' },
+  content: { ready: true, seeding: false, clozes: 0 },
   supportUrl: null,
   supportLabel: null
 };

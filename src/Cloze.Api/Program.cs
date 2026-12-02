@@ -2,6 +2,7 @@ using System.Net;
 using System.Threading.RateLimiting;
 using Cloze.Api;
 using Cloze.Api.Auth;
+using Cloze.Api.Content;
 using Cloze.Api.Demo;
 using Cloze.Api.Email;
 using Cloze.Api.Explain;
@@ -89,6 +90,11 @@ builder.Services.Configure<EmailOptions>(builder.Configuration.GetSection(EmailO
 builder.Services.AddScoped<CourseContext>();
 builder.Services.AddScoped<SettingsService>();
 builder.Services.AddSingleton<WordLists>();
+// Innehållet (docs/CONTENT.md): saknas det vid uppstart läser ContentSeeder in paketet i bakgrunden. Av med Content__AutoSeed=false.
+builder.Services.Configure<ContentSeedOptions>(builder.Configuration.GetSection(ContentSeedOptions.Section));
+builder.Services.AddSingleton<ContentStatus>();
+builder.Services.AddSingleton<ContentSeeder>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ContentSeeder>());
 builder.Services.AddSingleton<CoverageService>();
 builder.Services.AddScoped<LookupService>();
 builder.Services.AddScoped<MyWordsService>();

@@ -303,6 +303,8 @@ describe('mock-servern följer docs/openapi.json', () => {
     // Frivilliga donationer: av som standard (supportUrl null), på när adressen sätts, och bara https.
     const aboutOff = (await call('GET', '/api/v1/about', '/api/v1/about', { token, expect: 200 })).body as { supportUrl: string | null; supportLabel: string | null };
     expect(aboutOff).toMatchObject({ supportUrl: null, supportLabel: null });
+    // Innehållsläget (docs/CONTENT.md): klienten visar "Innehållet laddas in" bara när seeding är sant.
+    expect((aboutOff as unknown as { content: object }).content).toMatchObject({ ready: true, seeding: false });
     const setSupport = (b: object) => fetch(`${BASE}/__mock/support`, { method: 'POST', body: JSON.stringify(b) });
     expect((await setSupport({ url: 'http://ko-fi.com/hueco' })).status).toBe(400);
     expect((await setSupport({ url: 'https://ko-fi.com/hueco' })).status).toBe(200);

@@ -67,7 +67,8 @@ jobs:
             docker compose pull
             docker compose up -d --remove-orphans
             # /healthz frågar databasen, så deployen räknas bara som lyckad när API:t och Postgres fungerar.
-            for i in $(seq 1 30); do
+            # Upp till 2 minuter (starten tar 10-30 s med full innehållsdata). Innehållet läses in i bakgrunden och påverkar inte /healthz.
+            for i in $(seq 1 60); do
               code="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$(cat .port)/healthz" || true)"
               [ "$code" = 200 ] && exit 0
               sleep 2
