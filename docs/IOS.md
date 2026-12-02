@@ -96,10 +96,27 @@ Chromium-emulering ger rätt användaragent, skärm och touch men **inte** Safar
 1. 7-dagarsrensningen (kan inte påskyndas; kontrollera att `persist()` svarar `true` i hemskärmsläge på iOS 17+).
 2. Att `touchend`-upplåsningen räcker för både `<audio>`, `speechSynthesis` och `AudioContext`; ljudet hörs med ringsignalsknappen på tyst (`audioSession.type = 'playback'`); bakgrundsstopp vid låst skärm.
 3. Röstlistan: vilka es-röster som faktiskt visas (Premium/Enhanced måste hämtas under Inställningar → Hjälpmedel → Talat innehåll) och att nyhetsrösterna aldrig väljs.
-4. Uppdateringsflödet i en hemskärmsapp: ny `sw.js` upptäcks efter återupptagning, "Uppdatera nu" laddar om utan fastnad.
+4. Uppdateringsflödet i en hemskärmsapp (se "Uppdatering (U3)" nedan): hur lång tid efter en deploy telefonen faktiskt uppdateras, att den nya versionen tas i bruk av sig själv på Hem utan tryck, och att en pågående runda och offline-kön överlever.
 5. Offline-start från hemskärmen i flygplansläge, samt köat svar som skickas när nätet kommer tillbaka efter en natt i bakgrunden (token har gått ut).
 6. Delningsrutan för Anki-exporten ("Spara i Filer") och att filen går att importera i Anki.
 7. Push (kräver riktiga VAPID-nycklar på servern, `docs/DEPLOY.md` avsnitt 3.1): tillståndsfråga, prenumeration, notis (sätt tiden till om två minuter och lås skärmen) och tryck på notisen i en installerad app: Hueco ska öppnas på startsidan.
+
+## Uppdatering (U3)
+
+Problem: `registerType: 'prompt'` lät en ny service worker vänta på ett tryck på "Uppdatera nu", och en telefon kunde köra en flera dagar gammal version. Beslutet står i `docs/adr/0022-automatisk-uppdatering.md`. Så fungerar det nu:
+
+1. **Kontroll.** `registerServiceWorker` (`web/src/platform/updates.ts`) registrerar `/sw.js` med `updateViaCache: 'none'` (inte ens `push-sw.js` hämtas ur HTTP-cachen; servern skickar dessutom `no-cache` för `sw.js`, `push-sw.js`, `index.html` och manifestet, och `immutable` bara för hashade `assets/` och `workbox-*.js`, se `PwaCache`). `registration.update()` körs vid kallstart, vid varje återupptagning efter minst 30 s i bakgrunden (`lib/appUpdate.ts` via `lib/resume.ts`) och var 15:e minut medan appen är synlig. Om-sidan har en manuell knapp.
+2. **Aktivering.** När en ny worker väntar och `shouldActivateNow` (`platform/updatePolicy.ts`, ren funktion med tester) säger ja skickas `SKIP_WAITING` (när sidan inte har fetch-anrop på väg) och sidan laddas om först när den nya workern tagit över. Ja betyder: inte inom 20 s efter förra uppdateringsomladdningen (loopskydd), ingen osparad text (fokuserat fält med text, eller `data-dirty="true"`) och inte i en runda (`/runda`, `/placering`, `/bojning`). Rundan lämnas man genom att navigera (då tas versionen i bruk direkt), eller så tas den i bruk vid nästa återupptagning efter minst 30 s (`/runda` sparas efter varje svar och tas upp igen, `lib/roundResume`; nivåtestet och böjningen sparar inte och får vänta tills man lämnar dem). Vid kallstart med en väntande version från förra gången tas den i bruk innan första målningen (`main.tsx`, högst 1,5 s väntan). Bannern ("Ny version väntar: uppdateras när rundan är klar", knapp "Uppdatera nu") visas bara i en runda. Ett nytt försök görs var 15:e sekund medan något väntar.
+3. **Versionskoll.** `GET /api/v1/about` ger serverns `version.buildTimeUtc`, appens byggtid är `__APP_BUILD_TIME__`. Är servern nyare med mer än 30 minuter (webb- och API-bygget i samma deploy skiljer minuter) och ingen ny worker hittats inom 10 s görs en hård uppdatering: rensa Cache Storage (utom ljudcachen), avregistrera workern, ladda om. Högst en gång per 10 minuter och aldrig två gånger för samma serverbygge (`kv`-nyckeln `hueco.update.hard`), så ett API som deployats utan ny webbbundle ger ingen loop.
+4. **Nödutgång.** Är appen mer än 7 dygn äldre än servern gäller samma hårda uppdatering (avregistrera, ladda om), med samma spärrar.
+5. **Chunkfel.** "Ladda om" på felvyn (en lazy skärms chunk saknas efter en deploy) tar en väntande version i bruk om en finns, annars görs en hård uppdatering om servern svarar (`/sw.js` hämtas), och bara en vanlig omladdning offline (så att cachen inte rensas i onödan).
+6. **Synlighet.** Om-sidan visar byggnummer (`ÅÅÅÅMMDD.HHMM`, UTC), byggdatum för appen och servern, och "Sök efter uppdatering" som svarar "Du har senaste versionen." eller "Uppdaterar…".
+
+**Offline-kön överlever.** Kön ligger i IndexedDB (`asyncStore('hueco', 'queue')`), inte i service workerns cache, och hård uppdatering rör bara Cache Storage och service workern. En omladdning flyttar därför inga svar. Dubbelskick förhindras som förut av att tömningen är enkelspårig och att servern avvisar redan skickade `clientId`. Efter en hård uppdatering förnyas push-prenumerationen av `renewReminderSubscription` vid start (en avregistrerad worker tappar sin prenumeration).
+
+**Hur snabbt får en telefon en ny version?** Appen öppnas eller återupptas (efter minst 30 s borta), `update()` hittar den nya `sw.js` (under en sekund), ändrade filer laddas ned (några sekunder på 4G), sidan laddas om. Normalt alltså **inom ca 10 till 30 sekunder efter att appen öppnats**, på Hem; mitt i en runda när rundan lämnats. En app som ligger kvar i förgrunden får det inom 15 minuter. En telefon där appen aldrig öppnas uppdateras inte (iOS kör ingen bakgrundskontroll), men får den vid nästa öppning. Versionskollen fångar fallet då workern av någon anledning inte hittar något (10 s plus omladdning).
+
+**Måste provas på riktig iPhone** (Chromium-emuleringen i `e2e-ios-pwa.cjs` bevisar logiken, inte Safaris beteende): att `update()` hittar nya `sw.js` direkt vid öppning av en hemskärmsapp; att `SKIP_WAITING` aktiverar snabbt i WebKit (i Chromium fastnade aktiveringen och den efterföljande omladdningen när sidan hade fetch-anrop på väg; därför väntar `swap` in 300 ms tystnad och laddar bara om när den nya workern faktiskt tagit över, annars skjuts det till nästa försök); att hård uppdatering inte lämnar appen utan förhämtat skal offline (workern förhämtar om vid nästa registrering, online); att byggtiderna jämförs rätt (kontrollera "Version" på Om-sidan mot servern efter en deploy av bara API:t).
 
 ## WebKit-granskning (G3)
 
@@ -140,7 +157,7 @@ Statisk genomgång (ingen WebKit finns i miljön, inget laddades ned): bygge, CS
 | Startbilder | Saknade iPhone 17 Air (420 × 912, 3x): fick vit/tom startruta. 16e, 17 och 17 Pro delar storlek med befintliga. | Två bilder (mörk/ljus) och länkar tillagda via `scripts/make-ios-assets.cjs`; övriga bilder oförändrade. Nya modeller kräver ny rad i `PHONES`. | Medel (storlekarna från minnet) | Startbilden på just din modell |
 | 7-dagarsrensning | `persist()` begärs vid första köade svaret och när appen är installerad (`persistence.ts`); kontrollerat, logiken är intakt. | Inga. | Medel | Se punkt 1 i "Det som kräver riktig iPhone" |
 | Lagring Safari mot hemskärm | iOS ger hemskärmsappen EGEN lagring: inloggningen i Safari följer inte med vid installation, och e-postlänkar öppnas i Safari, inte i appen (osäkert hur iOS 17+/26 beter sig). | Dokumenterat; ingen kodändring. | Hög | Logga in på nytt i appen efter installation; verifieringslänk |
-| Uppdateringsflöde (`prompt`) | `updates.ts` kollar vid återupptagning och var 30:e minut; ny version väntar tills "Uppdatera". Risk: en hemskärmsapp som aldrig stängs ser ändå ny version först vid kontroll; `cleanupOutdatedCaches` rensar gammalt. | Inga ändringar. | Medel | Punkt 4 i checklistan |
+| Uppdateringsflöde | Ersatt i U3 (se "Uppdatering (U3)" och ADR 0022): den nya versionen tas i bruk automatiskt vid ett säkert tillfälle, med versionskoll och nödutgång som reserv; `cleanupOutdatedCaches` rensar gammalt. | Ändrat i U3. | Medel | Punkt 4 i checklistan |
 
 Det som INTE kan avgöras statiskt: verklig rendering (`backdrop-filter`, `-webkit-mask`, `-apple-system-body`), tangentbordsbeteendet, ljud i tysta-läget, push och att `persist()` svarar, `Range`-svar för `/audio/` (Safari spelar inte mp3 utan 206-svar, även ur service workerns cache; `rangeRequests: true` är satt), samt `<input type="time">` (iOS ritar egen väljare; höjd och bredd är osäkra).
 
@@ -155,6 +172,6 @@ Det som INTE kan avgöras statiskt: verklig rendering (`backdrop-filter`, `-webk
 7. Ljud: spela ett kort med tysta-läget på (HTMLAudio ska höras), och att rösten talar spanska.
 8. Ändra textstorlek i Inställningar → Skärm och ljusstyrka: texten växer, inget klipps.
 9. Flygplansläge: starta om appen från hemskärmen, svara, sätt på nätet, svaret skickas.
-10. Uppdatering: efter en ny version kommer "Uppdatera nu" och laddar om utan att tappa en pågående runda.
+10. Uppdatering: efter en deploy tas den nya versionen i bruk av sig själv (öppna appen och vänta en halv minut). Mitt i en runda visas "Ny version väntar: uppdateras när rundan är klar", och rundan och köade svar finns kvar efter omladdningen. Om-sidan: byggnumret och "Sök efter uppdatering".
 11. Påminnelse (bara hemskärm, iOS 16.4+): tillstånd, notis två minuter fram, tryck öppnar appen.
 12. Exportera Anki-filen: delningsrutan öppnas och filen går att spara i Filer.

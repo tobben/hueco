@@ -10,8 +10,10 @@ export default defineConfig({
   plugins: [
     react(),
     VitePWA({
-      // 'prompt': ny version visas som "Uppdatera"-banner i stället för att ladda om sidan av sig själv (se docs/IOS.md).
+      // 'prompt': workern aktiverar sig inte själv vid install. Klienten registrerar den (src/platform/updates.ts, med updateViaCache:'none')
+      // och skickar SKIP_WAITING när det är säkert, så ingen omladdning sker mitt i en runda (ADR 0022).
       registerType: 'prompt',
+      injectRegister: false,
       includeAssets: ['icon.svg', 'favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Hueco',

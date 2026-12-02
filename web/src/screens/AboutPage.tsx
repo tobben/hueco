@@ -3,7 +3,9 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { Back } from '../components/Icons';
 import { IllusWelcome } from '../components/Illustrations';
-import { APP_BUILD_TIME, buildLabel } from '../lib/buildInfo';
+import { APP_BUILD_TIME, buildId, buildLabel } from '../lib/buildInfo';
+import { appUpdate } from '../lib/appUpdate';
+import { updates, type CheckResult } from '../platform';
 import { Group, Row } from '../components/SettingsRows';
 import { SupportCard } from '../components/SupportCard';
 import { supportOf } from '../lib/support';
@@ -19,9 +21,26 @@ const FALLBACK: About = {
   supportLabel: null
 };
 
+type CheckState = 'busy' | CheckResult;
+const CHECK_TEXT: Record<string, string> = {
+  busy: 'Söker…',
+  latest: 'Du har senaste versionen.',
+  updating: 'Uppdaterar…',
+  offline: 'Det gick inte att söka: kolla nätet och försök igen.',
+  unsupported: 'Den här webbläsaren kan inte söka efter uppdatering. Ladda om sidan.'
+};
+
 export function AboutPage() {
   const [about, setAbout] = useState<About>(FALLBACK);
   useEffect(() => { api.about().then(setAbout).catch(() => undefined); }, []);
+  const [check, setCheck] = useState<CheckState | null>(null);
+  async function runCheck() {
+    setCheck('busy');
+    const r = await updates.check();
+    setCheck(r);
+    // En ny version som hittats tas i bruk här (Om-sidan är en säker plats), annars väntar den på rätt tillfälle.
+    if (r === 'updating') appUpdate.tryActivate();
+  }
   return (
     <div className="app">
       <main className="page tall">
@@ -39,7 +58,11 @@ export function AboutPage() {
           <Group>
             <Row label="Appen"><span className="sr-val" data-testid="version-app">{buildLabel(APP_BUILD_TIME)}</span></Row>
             <Row label="Servern"><span className="sr-val" data-testid="version-server">{buildLabel(about.version.buildTimeUtc)}{about.version.environment ? `, ${about.version.environment}` : ''}</span></Row>
+            <Row label={`Version ${buildId(APP_BUILD_TIME) ?? 'okänd'}`} hint={check ? undefined : 'Appen uppdateras annars av sig själv.'}>
+              <button className="btn-text" type="button" data-testid="check-update" disabled={check === 'busy'} onClick={() => void runCheck()}>Sök efter uppdatering</button>
+            </Row>
           </Group>
+          <p className="sr-val" role="status" data-testid="update-result" style={{ textAlign: 'left', minHeight: '1.4em' }}>{CHECK_TEXT[check ?? ''] ?? ''}</p>
         </div>
         <h2 className="sec-title">Källor och licenser</h2>
         {about.sources.map((s) => (

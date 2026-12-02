@@ -81,8 +81,8 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
     await p.goto(base + '/statistik');
     await p.getByTestId('crash').waitFor({ timeout: 15000 });
     await p.unroute('**/assets/Stats-*.js');
-    await p.getByRole('button', { name: 'Ladda om' }).click();
-    await p.waitForSelector('main h1');
+    await p.getByRole('button', { name: 'Ladda om' }).click();   // chunkfel: hård uppdatering (rensa skalet, avregistrera workern, ladda om) när servern svarar
+    await p.waitForFunction(() => !document.querySelector('[data-testid=crash]') && document.querySelector('main h1'), null, { timeout: 15000 });
     ok(/Statistik/.test(await p.locator('main h1').innerText()) && await p.getByTestId('crash').count() === 0, '"Ladda om" hämtar chunken när nätet är tillbaka (djuplänk till Statistik)');
     await ctx.close();
   }

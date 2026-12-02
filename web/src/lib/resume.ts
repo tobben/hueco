@@ -1,5 +1,6 @@
 import { refreshTokens } from '../api';
-import { lifecycle, persistence, isStandalone, updates, UPDATE_CHECK_INTERVAL_MS, type Lifecycle } from '../platform';
+import { lifecycle, persistence, isStandalone, UPDATE_CHECK_INTERVAL_MS, type Lifecycle } from '../platform';
+import { appUpdate } from './appUpdate';
 import { getAuth } from './auth';
 import { stop as stopAudio } from './audio';
 import { flushQueue } from './queue';
@@ -10,7 +11,7 @@ import { loadMe } from './session';
  * varken `load` eller `online` avfyras. Vid `visibilitychange`/`pageshow` gör vi därför, i ordning:
  *   1. förnya inloggningen om den gått ut (delar löfte med övriga anrop, så refresh-token används aldrig två gånger),
  *   2. tömma offline-kön (utan dubbelskick: tömningen är enkelspårig och servern avvisar redan skickade `clientId`),
- *   3. kolla efter ny appversion.
+ *   3. kolla efter ny appversion (och ta den i bruk av sig själv när det är säkert, se lib/appUpdate och ADR 0022).
  * När appen går till bakgrunden tystas ljud och uppläsning (inget ljud från en dold app).
  */
 export type TokenState = 'fresh' | 'refreshed' | 'signed-out' | 'offline';
@@ -38,7 +39,8 @@ export interface ResumeDeps {
   ensureToken: () => Promise<TokenState>;
   flush: () => Promise<unknown>;
   loadMe: () => Promise<unknown>;
-  checkUpdate: () => Promise<unknown>;
+  /** Kollar efter ny version. `awayMs` är frånvaron före återupptagningen (0 för intervallet). */
+  checkUpdate: (awayMs: number) => Promise<unknown>;
   stopAudio: () => void;
   /** Efter så här lång frånvaro hämtas kontoprofilen om (aktiv kurs kan ha ändrats på en annan enhet). */
   refetchMeAfterMs: number;
@@ -53,7 +55,7 @@ export function startAppLifecycle(over: Partial<ResumeDeps> = {}): () => void {
     ensureToken: () => ensureFreshToken(),
     flush: flushQueue,
     loadMe,
-    checkUpdate: () => updates.checkNow(),
+    checkUpdate: (awayMs) => appUpdate.check(awayMs),
     stopAudio,
     refetchMeAfterMs: 15 * 60 * 1000,
     setInterval: (fn, ms) => setInterval(fn, ms),
@@ -72,7 +74,7 @@ export function startAppLifecycle(over: Partial<ResumeDeps> = {}): () => void {
         if (awayMs >= d.refetchMeAfterMs) await d.loadMe();
         await d.flush();
       }
-      void d.checkUpdate();
+      void d.checkUpdate(awayMs);
       if (isStandalone()) void persistence.request(); // installerad nu? då kan Safari bevilja beständig lagring
     } catch {
       /* återupptagning får aldrig kasta */
@@ -83,7 +85,7 @@ export function startAppLifecycle(over: Partial<ResumeDeps> = {}): () => void {
 
   const offResume = d.lc.onResume(({ awayMs }) => void onResume(awayMs));
   const offSuspend = d.lc.onSuspend(() => d.stopAudio());
-  const timer = d.setInterval(() => { if (d.visible()) void d.checkUpdate(); }, UPDATE_CHECK_INTERVAL_MS);
+  const timer = d.setInterval(() => { if (d.visible()) void d.checkUpdate(0); }, UPDATE_CHECK_INTERVAL_MS);
   return () => {
     offResume();
     offSuspend();

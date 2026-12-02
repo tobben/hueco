@@ -10,6 +10,14 @@ export function buildDate(iso: string | null | undefined): string | null {
   return Number.isNaN(t) ? null : new Date(t).toISOString().slice(0, 10);
 }
 
+/** Byggnummer ur byggtiden, "20261202.1415" (UTC), eller null. Samma tid ger samma nummer; visas så att två telefoner går att jämföra. */
+export function buildId(iso: string | null | undefined): string | null {
+  const t = iso ? Date.parse(iso) : NaN;
+  if (Number.isNaN(t)) return null;
+  const s = new Date(t).toISOString();
+  return `${s.slice(0, 10).replace(/-/g, '')}.${s.slice(11, 13)}${s.slice(14, 16)}`;
+}
+
 /** Texten efter "Appen:" respektive "Servern:", eller "okänd byggtid" när byggtiden saknas. */
 export function buildLabel(iso: string | null | undefined): string {
   const d = buildDate(iso);

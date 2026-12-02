@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { APP_BUILD_TIME, buildDate, buildLabel } from './buildInfo';
+import { APP_BUILD_TIME, buildDate, buildId, buildLabel } from './buildInfo';
 
 describe('buildInfo', () => {
   it('tar UTC-datumet ur en ISO-tid, också nära midnatt med tidszonsförskjutning', () => {
@@ -11,6 +11,11 @@ describe('buildInfo', () => {
     expect(buildDate('inte en tid')).toBeNull();
     expect(buildLabel(undefined)).toBe('okänd byggtid');
     expect(buildLabel('2026-11-30T10:00:00Z')).toBe('byggd 2026-11-30 (UTC)');
+  });
+  it('byggnummer ur byggtiden (UTC)', () => {
+    expect(buildId('2026-12-02T14:15:09.000Z')).toBe('20261202.1415');
+    expect(buildId(null)).toBeNull();
+    expect(buildId('skräp')).toBeNull();
   });
   it('appens byggtid injiceras av Vite som en giltig ISO-tid', () => {
     expect(buildDate(APP_BUILD_TIME)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
