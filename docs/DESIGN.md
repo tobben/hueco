@@ -568,3 +568,39 @@ Scratchpad `…/design4a/before/` och `after/`: `home-screen-{light,dark}.png` (
 * Alla bilder är provade i Chromium; ingen riktig iPhone/Android: startskärmens matchning mot iOS egen skalning, ikonens maskning i launchers och monochrome-ikonens utseende behöver ett ögonkast på enhet.
 * Launcher-genvägarnas ikon återanvänder `icon-192.png` (egna 96 px-glyfer saknas).
 * Laddningsbilden följer systemets färgläge, inte användarens val (ingen inline-JS).
+
+## Varv 4C: helhetsgranskning och finputsning (F3)
+
+Granskning av alla skärmar tillsammans (390 × 844 och 320 × 568, mörkt och ljust, 31 vyer per storlek och tema) med ett återanvändbart skript, `web/scripts/design-audit.cjs` (`node scripts/design-audit.cjs <utkatalog> [portförskjutning] [--only=390-dark] [--screens=20-hem,30-stat]`; kräver `npm run build`; startar eget mock-/preview-par). Det tar skärmdumpar (viewport och hel sida) och mäter med computed styles: textstorlekar utanför skalan och under 12 px, radier och avstånd utanför tokenmängden, tryckytor under 44 px, ensamma ord på sista raden, horisontell overflow, element utanför viewport, kontrast och Hems CLS med långsamt API. Resultat i `metrics.json` och `findings.json`. Ny CSS ligger i `web/src/polish.css` (importeras sist i `main.tsx`); tokens och primitiver är bara utökade additivt. **Obs:** skärmarnas egna CSS-filer är lazy chunkar som laddas *efter* `polish.css`; regler i `polish.css` som ska överstyra dem har därför `body` först i selektorn.
+
+### Skulden från tidigare varv, avklarad
+* **Hem:** hjälpikonen vid "Välj själv" är ett frågetecken (`help`, nytt i `components/IconsPolish.tsx`, registrerat i `ICONS`). "Nivå 14 · Samtalspartner" står på en rad bredvid streakpillen (spelraden är ett rutnät: titel + pill, stapel, text; namnet kortas med ellips före nivånumret om det inte ryms). **Hems CLS är 0**: skelettet (`HomeSkeleton`) är hjältekortets verkliga struktur med genomskinlig text (samma klasser, samma textrader, samma höjd, kontrollerat i `e2e-design`: skelett = kort ± 2 px), spelraden tas med om kontot sist visade den (`kv hueco.homeShape`), och på låga skärmar reserveras streakpillen i övre raden (det var den som gav 0,0074 på 320). **E-postbannern och hemskärmstipset är kompakta rader** (`components/TipRow.tsx`, 56 px, knapp med `aria-expanded` som fäller ut, kryss som döljer); i Inställningar är e-postraden utfälld från början. Adressen bryts inte längre så att en ensam punkt blir kvar.
+* **Prestationer:** egen ikon per prestation (15 st, inline SVG på 24-rutnätet, `ACH_PATHS` i `IconsPolish.tsx`, testat mot serverns id:n i `IconsPolish.test.ts`) och en upplåst-glans (varm gloria som är statisk, plus ett engångsstråk som snurrar runt ringen med rörelse tillåten; bara `transform`/`opacity`).
+* **Statistik:** nivå, streak och dagens mål är en gemensam rad överst (`st-glance`, tre celler) och syns utan scroll på båda storlekarna; hjältekortet är kortare (ring 112, mindre sammanfattning). Veckans täckningsrad hette "Vanlig text du förstår: +0,4 procentenheter av vanlig text"; etiketten är nu "Din förståelse".
+* **Inställningar:** `ReminderSettings`, `AnkiExport` och `DeviceStorage` har samma `Group`/`Row`/`ActionRow`-markup som resten (alternativ som rader med radioknapp/kryssruta, handlingar som `ActionRow`, anteckningar som `.sr-note`). Testid, roller och namn oförändrade.
+* **Böj verbet:** "Starta runda" är en fast knapp (`.cta-bar`, sticky ovanför menyn) som syns på 320 × 568 utan scroll.
+* Rundan: Diktamen på 390 × 844 scrollar inte längre (844), Diktamen och Översätt på 320 × 568 ryms (568). Legendens mikrotext i jämförelsen är 12 px i stället för 11.
+* Om-sidans versionsrad: värdet kunde läggas ovanpå etiketten (långt bygge, "Servern"); raden är nu `auto` + `1fr`.
+
+### Konsekvensgenomgång (avvikelser mot tokens/primitiver, före → efter; distinkta fynd över alla vyer)
+| Mätning | Före | Efter |
+|---|---|---|
+| Text under 12 px | 16 (st-cov, ring-%, jämförelsens legend) | 0 |
+| Text utanför `--fs-*` | 33 (varav h1.title 28 px, ring-tal 24 px) | 19 (kvar: logotypen, tangentraden, frågemeningen 31, böjverbets 40, rise-lemma 23: medvetna enskilda storlekar) |
+| Sidrubriken `h1.title` | 28 px (ingen token) | `--fs-headline` |
+| Ensamma ord på sista raden | 60 | 23 (`text-wrap: pretty` och `balance`; progressiv, Safari kan ignorera) |
+| Tryckytor under 44 px | 31 (inline ord i meningen, 38–46 × 40) | 0 utöver ord i meningen (undantag, se 2A: 47 px höga via padding) |
+| Radier utanför tokens (pill/cirkel borträknade) | 27 | 12 (staplar 5/7 px, tangenter 8 px, `details` 12 px: kvar) |
+| Kontrast under 4,5:1 | 1 (varningsbricka i ljust, 4,38) | 0 |
+| Hem-CLS 320 × 568 (långsamt API) | 0,0074 | 0 |
+| Avstånd som inte är 4-multiplar | 62 / 52 (padding / gap) | oförändrade i stort (nav-gap 3 → 4; resten är knappars 6 px och 10/18 px i äldre kort: kvar) |
+
+Sidhöjder (Chromium, iPhone 15-emulering, mocken, veteran): Hem 390 × 844 2 077 → 1 728 px (2,46 → 2,05 skärmhöjder), Hem 320 × 568 2 245 → 1 907 px (3,95 → 3,36), Statistik 390 3 394 → 3 313 px, 320 3 605 → 3 536 px, Böj verbet 891 → 912 (+21 px av den fasta knappens luft), Samlingar, Mina ord, Vecka, Om och Inställningar ±10 px. Rundans vyer oförändrade (844 / 568). Verifierat: `tsc`, `npm test` 921 (+3), `npm run build`, hela `npm run e2e` (utökad `e2e-design`: skelett = kort, Hem-CLS 0 på båda storlekarna, frågetecken, kompakta bannrar, ingen ensam punkt, nivå/streak/mål utan scroll, unika prestationsikoner och glans, fast knapp i Böj verbet) samt `e2e-real` (19 OK) och `e2e-real-learning` (27 OK) mot riktig backend i Production. Medvetna ändringar i e2e-skript: `e2e-install`, `e2e-account`, `e2e-ios-pwa` fäller ut tipsraden före kontrollen; `e2e-anki` läser de nya radklasserna.
+
+Skärmdumpar och kontaktblad: `…/scratchpad/design4c/before/` och `after/` (`<bredd>-<tema>-<nr>-<vy>.png`, `-full` = hela sidan), kontaktbladen `b-*.png`, `a*-sheet.png`, `s1.png`, `s2.png`. Verktyg: `sheet.py` (Pillow), `summ.py` (sammanfattar `findings.json`), `cls.cjs` (visar vilka element som flyttar sig).
+
+### Kvar
+* Hem 320 × 568 är 3,4 skärmhöjder (menyn, Välj själv, nivåraden och samlingarna ligger under Dagens runda av avsikt); nästa steg är att fälla "Välj själv" till en rad.
+* Statistik är fortfarande 3,9 skärmhöjder (nio kort); hjältekortet är ~470 px. Äldre regler i `styles.css` (`.verify`, `.tile`) kan rensas.
+* Mycket långa meningar i Översätt/Diktamen kan fortfarande scrolla några px. Brytarnas fjäder, glansen på prestationer och `text-wrap: pretty` är provade bara i Chromium (ingen riktig iPhone).
+* Avstånd utanför 4-skalan (6/10/18 px) i äldre kort och knappar, och radier 5/7/8/12 px, är inte rättade (liten visuell vinst, större regressionsrisk).

@@ -175,7 +175,7 @@ export function Week() {
                   </div>
                   {coverageText(report.coverageChangePp) !== null && (
                     <div className="wk-stat" data-testid="week-coverage">
-                      <dt>Vanlig text du förstår</dt>
+                      <dt>Din förståelse</dt>
                       <dd className="wk-val">{coverageText(report.coverageChangePp)}</dd>
                       {report.coveragePct !== null && <dd className="wk-note muted">Nu ungefär {decimal(report.coveragePct)} % av orden i vanlig spanska.</dd>}
                     </div>

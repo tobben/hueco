@@ -56,6 +56,7 @@ const swOriginal = fs.readFileSync(swFile, 'utf8');
     {
       const { ctx, p } = await iphone();
       await register(p);
+      await p.getByTestId('install-hint').getByRole('button', { name: 'Lägg Hueco på hemskärmen' }).click();
       const hint = await p.getByTestId('install-hint').innerText();
       ok(/Safari rensar/.test(hint) && /hemskärmen/i.test(hint), 'iPhone: installationstipset förklarar att Safari rensar data efter en vecka');
       ok(await p.getByTestId('storage-warning').count() === 0, 'vanlig lagring: ingen varning');

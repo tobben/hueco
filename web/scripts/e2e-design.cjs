@@ -198,6 +198,52 @@ let uid = 0;
     await ctx.close();
   }
 
+  // ================================================================ 6) Varv 4C: helhet (Hem utan hopp, kompakta rader, prestationsikoner, Statistik, fast knapp)
+  for (const vp of [{ width: 390, height: 844 }, { width: 320, height: 568 }]) {
+    const { ctx, p } = await newPage({ theme: 'dark', viewport: vp });
+    await register(p);
+    await sleep(500);
+    // Hem laddas långsamt: skelettet har innehållets verkliga mått, så ingenting flyttar sig (CLS 0)
+    await p.route('**/api/v1/stats**', async (r) => { await sleep(900); await r.continue().catch(() => {}); });
+    await p.goto(base + '/');
+    await p.waitForSelector('[data-testid=home-skeleton]', { timeout: 4000 }).catch(() => {});
+    const skH = await p.evaluate(() => document.querySelector('[data-testid=home-skeleton]')?.getBoundingClientRect().height ?? 0);
+    await p.waitForSelector('[data-testid=smart-start]'); await sleep(900);
+    const realH = await p.evaluate(() => document.querySelector('.home-card').getBoundingClientRect().height);
+    ok(skH > 0 && Math.abs(skH - realH) <= 2, `${vp.width}x${vp.height}: skelettet är exakt lika högt som huvudkortet (${Math.round(skH)} mot ${Math.round(realH)} px)`);
+    ok(await cls(p) === 0, `${vp.width}x${vp.height}: Hem har CLS 0 även när statistiken är långsam (${await cls(p)})`);
+    await p.unroute('**/api/v1/stats**');
+    // Hjälpikonen är ett frågetecken (inte ett utropstecken som ser ut som en varning)
+    const helpPath = await p.evaluate(() => document.querySelector('[data-testid=own-help] svg path')?.getAttribute('d') ?? '');
+    ok(/^M9\.6 9\.6/.test(helpPath), `${vp.width}x${vp.height}: "Välj själv" har ett frågetecken som hjälp`);
+    // Bannrarna är kompakta rader (en rad, inte hela kort) som fäller ut
+    const rows = await p.evaluate(() => [...document.querySelectorAll('.tiprow')].map((e) => ({ h: Math.round(e.getBoundingClientRect().height), open: e.classList.contains('open') })));
+    ok(rows.length >= 2 && rows.every((r) => r.h <= 64 && !r.open), `${vp.width}x${vp.height}: e-postbanner och hemskärmstips är kompakta rader (${rows.map((r) => r.h).join(', ')} px)`);
+    const addr = p.getByRole('button', { name: 'Bekräfta din e-postadress' });
+    await addr.click();
+    ok(await addr.getAttribute('aria-expanded') === 'true' && await p.getByRole('button', { name: 'Skicka igen' }).isVisible(), `${vp.width}x${vp.height}: raden fäller ut och visar "Skicka igen"`);
+    const lone = await p.evaluate(() => { const b = document.querySelector('.tiprow .addr'); const t = b.parentElement.innerText.trim(); return /(^|\s)\.$/.test(t); });
+    ok(!lone, `${vp.width}x${vp.height}: adressen följs inte av en ensam punkt`);
+    // Nivå och streak delar rad på Hem utan radbrytning i nivåtiteln (390)
+    if (vp.width >= 375) {
+      const t = await p.evaluate(() => { const l = document.querySelector('[data-testid=level-summary]'); const r = l.getBoundingClientRect(); return { h: r.height, ell: l.querySelector('.gs-name') ? l.querySelector('.gs-name').scrollWidth <= l.querySelector('.gs-name').clientWidth + 1 : true }; });
+      ok(t.h < 24 && t.ell, `390: "Nivå 14 · Samtalspartner" står på en rad utan att kapas (${Math.round(t.h)} px)`);
+    }
+    // Statistik: nivå, streak och dagens mål syns utan scroll; prestationerna har egna ikoner
+    await p.goto(base + '/statistik'); await p.waitForSelector('[data-testid=st-glance]'); await sleep(900);
+    const g = await p.evaluate(() => { const nav = document.querySelector('.nav').getBoundingClientRect().top; const r = (t) => document.querySelector(`[data-testid=${t}]`).getBoundingClientRect().bottom; return { nav, level: r('level-card'), streak: r('streak-mini'), goal: r('stats-goal') }; });
+    ok(g.level < g.nav && g.streak < g.nav && g.goal < g.nav, `${vp.width}x${vp.height}: nivå, streak och dagens mål syns utan scroll (underkant ${Math.round(Math.max(g.level, g.streak, g.goal))} < meny ${Math.round(g.nav)})`);
+    const icons = await p.evaluate(() => [...document.querySelectorAll('.ach-ico.on [data-ach-icon]')].map((e) => e.getAttribute('data-ach-icon') + '|' + e.querySelector('path').getAttribute('d')));
+    ok(icons.length >= 3 && new Set(icons.map((x) => x.split('|')[1])).size === icons.length, `${vp.width}x${vp.height}: uppnådda prestationer har olika ikoner (${icons.length} st)`);
+    ok(await p.locator('.ach-badge.on').count() === icons.length, `${vp.width}x${vp.height}: uppnådda prestationer har upplåst-glans`);
+    // Böj verbet: "Starta runda" är en fast knapp som alltid syns ovanför menyn
+    await p.goto(base + '/bojning'); await p.getByTestId('conj-start').waitFor(); await sleep(600);
+    const cta = await p.evaluate(() => { const b = document.querySelector('[data-testid=conj-start]').getBoundingClientRect(); const n = document.querySelector('.nav').getBoundingClientRect(); return { bottom: b.bottom, nav: n.top, h: b.height }; });
+    ok(cta.bottom <= cta.nav + 1 && cta.h >= 56, `${vp.width}x${vp.height}: "Starta runda" i Böj verbet syns ovanför menyn utan scroll (${Math.round(cta.bottom)} <= ${Math.round(cta.nav)})`);
+    ok(await overflowX(p) <= 0, `${vp.width}x${vp.height}: Böj verbet utan sidscroll`);
+    await ctx.close();
+  }
+
   if (errors.length) { console.log('Konsolfel:\n' + [...new Set(errors)].join('\n')); failures++; }
   await browser.close();
   children.forEach((c) => c.kill());

@@ -20,7 +20,7 @@ export function GameStrip({ stats, weeklyDays, shields = false, streak }: { stat
       <span className="gs-main">
         {streak !== undefined && <span className="streak" data-testid="streak"><Icon name="flame-fill" />{streakText}</span>}
         <span className="gs-level">
-          <span className="gs-title" data-testid="level-summary">{label}</span>
+          <span className="gs-title" data-testid="level-summary">{label.split(' · ')[0]}{label.includes(' · ') && <span className="gs-name"> · {label.split(' · ').slice(1).join(' · ')}</span>}</span>
           <span className="bar thin" aria-hidden="true"><div style={{ width: `${stats.level.pct}%` }} /></span>
           <span className="gs-sub">{toNext}</span>
         </span>

@@ -108,6 +108,7 @@ const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if 
   ok((await mails('anna@example.com')).filter((m) => m.purpose === 'verify-email').length === 1, 'verifieringsmejlet skickades vid registreringen');
   await shot('12-hem-verifieringsbanner');
 
+  await p.getByRole('button', { name: 'Bekräfta din e-postadress' }).click();   // varv 4C: bannern är en kompakt rad som fälls ut
   await p.getByRole('button', { name: 'Skicka igen' }).click();
   await p.waitForSelector('text=Mejlet är skickat');
   ok((await mails('anna@example.com')).filter((m) => m.purpose === 'verify-email').length === 1, '"Skicka igen" inom en minut: servern är tyst (inget nytt mejl), men appen lovar inte mer än "skickat"');

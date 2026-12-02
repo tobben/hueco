@@ -339,8 +339,8 @@ html.kb-open .screen[data-mode] .actions { margin-top: var(--sp-2); }
   .fb-center { margin: var(--sp-1) 0 0; }
   .fb-body { gap: var(--sp-1); }
   .fb-body .diff { padding: var(--sp-2) var(--sp-3); gap: 2px; }
-  .fb-body .diff .eyebrow { font-size: var(--fs-micro); line-height: 1.2; margin: 0; }
+  .fb-body .diff .eyebrow { font-size: var(--fs-caption); line-height: 1.2; margin: 0; }
   .fb-body .diff-row { gap: 0; }
-  .fb-body .diff-legend { font-size: var(--fs-micro); }
+  .fb-body .diff-legend { font-size: var(--fs-caption); }
   .replay-chip { min-height: 44px; }
 }

@@ -69,6 +69,29 @@ export function Stats() {
       {!s && !error && (<><p className="sr-only" role="status" data-testid="stats-loading">Hämtar statistiken …</p><StatsSkeleton /></>)}
       {s && (
         <div className="st-page">
+          {/* 1. Läget i en rad (varv 4C): nivå, streak och dagens mål syns utan scroll; detaljerna (vecka, streakskydd) ligger i kortet längre ner. */}
+          <div className="card st-glance" data-testid="st-glance">
+            <section className="st-cell st-level" data-testid="level-card">
+              <h2 className="sec-title" id="level-label">{levelLabel(s.level)}</h2>
+              <div className="sr-only" data-testid="level-next">{toNextText(s.level)} ({s.level.nextName})</div>
+              <ProgressRing value={s.level.pct} size={52} stroke={6} labelledBy="level-label" valueText={toNextText(s.level)}>
+                <span className="st-level-num">{s.level.level}</span>
+              </ProgressRing>
+            </section>
+            <section className="st-cell st-streak-mini" data-testid="streak-mini" aria-label="Streak">
+              <div className="st-flame"><Icon name="flame-fill" width={22} height={22} /><b className="num" data-testid="streak-num">{s.streak}</b></div>
+              <span className="st-cell-lab">{s.streak === 1 ? 'dag' : 'dagar'} i rad</span>
+            </section>
+            {goal && (
+              <section className="st-cell st-goal" data-testid="stats-goal" aria-label="Dagens mål">
+                <ProgressRing value={goal.pct} size={52} stroke={6} label="Dagens mål" valueText={`${goal.text}${goal.reached ? '. Målet är nått' : ''}`}>
+                  {goal.reached ? <Icon name="check" width={20} height={20} /> : <span className="st-ring-num">{goal.pct}<small>%</small></span>}
+                </ProgressRing>
+                <span className="st-cell-lab">Dagens mål</span>
+              </section>
+            )}
+          </div>
+
           {/* 1. Hjälten: vad du kan nu, i en mening och en stor siffra. */}
           {s.coverage ? (
             <CoverageCard coverage={s.coverage} summary={summaryText(s)} />
@@ -80,32 +103,9 @@ export function Stats() {
             </section>
           )}
 
-          {/* 2. Nivå och poäng. */}
-          <section className="card st-level" data-testid="level-card">
-            <h2 className="sec-title" id="level-label">{levelLabel(s.level)}</h2>
-            <div className="st-level-sub">{thousands(s.level.points)} poäng</div>
-            <div className="muted st-level-next" data-testid="level-next">{toNextText(s.level)} ({s.level.nextName})</div>
-            <ProgressRing value={s.level.pct} size={76} stroke={8} labelledBy="level-label" valueText={toNextText(s.level)}>
-              <span className="st-level-num">{s.level.level}</span>
-            </ProgressRing>
-          </section>
-
           {/* 3. Streak, streakskydd, veckan och dagens mål. */}
           <section className="card st-streak" data-testid="streak-card" aria-labelledby="streak-h">
-            <div className="st-streak-head">
-              <div>
-                <h2 className="sec-title" id="streak-h">Streak och vecka</h2>
-                <div className="st-flame"><Icon name="flame-fill" width={26} height={26} /><b className="num">{s.streak}</b><span>{s.streak === 1 ? 'dag' : 'dagar'} i rad</span></div>
-              </div>
-              {goal && (
-                <div className="st-goal" data-testid="stats-goal">
-                  <ProgressRing value={goal.pct} size={64} stroke={7} label="Dagens mål" valueText={`${goal.text}${goal.reached ? '. Målet är nått' : ''}`}>
-                    {goal.reached ? <Icon name="check" width={24} height={24} /> : <span className="st-ring-num">{goal.pct}<small>%</small></span>}
-                  </ProgressRing>
-                  <span className="st-goal-lab">Dagens mål</span>
-                </div>
-              )}
-            </div>
+            <h2 className="sec-title" id="streak-h">Streak och vecka</h2>
             <Badge tone="accent" icon={<Shield />} data-testid="stats-shields">Streakskydd: <b>{s.shields.count}</b> av {s.shields.max}</Badge>
             {shieldNotice(s) && <p className="shield-note" style={{ margin: 0 }}><Shield />{shieldNotice(s)}</p>}
             <WeekDots days={week} labels />

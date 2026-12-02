@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../api';
 import { Shell } from '../components/Shell';
 import { Arrow, Chevron, Gear, Shield } from '../components/Icons';
-import { Button, Card, Icon, ListRow, Sheet, Skeleton, Wordmark, type IconName } from '../ui';
+import { Button, Card, Icon, ListRow, Sheet, Wordmark, type IconName } from '../ui';
 import { GapSentence, IllusStairs } from '../components/Illustrations';
-import { haptics } from '../platform';
+import { haptics, kv } from '../platform';
 import { GameStrip } from '../components/GameStrip';
 import { SyncBadge } from '../components/SyncBadge';
 import { EmailBanner } from '../components/EmailBanner';
@@ -39,11 +39,12 @@ const MODES: { id: Mode; label: string; icon: IconName; help: string }[] = [
 const HOME_COLLECTIONS = 3;
 
 /** Hemmets övre rad: logotyp, streak (när den finns) och inställningar. */
-function TopRow({ streak }: { streak?: number }) {  // streak visas här bara när hjältekortets spelrad inte gör det (liten skärm, inga poäng än)
+function TopRow({ streak, ph }: { streak?: number; ph?: boolean }) {  // streak visas här bara när hjältekortets spelrad inte gör det (liten skärm, inga poäng än)
   return (
     <div className="home-top">
       <Wordmark />
       <div className="home-top-r">
+        {ph && <div className="streak sk-t" aria-hidden="true"><Icon name="flame-fill" />12 dagar</div>}
         {streak !== undefined && <div className="streak" data-testid="streak"><Icon name="flame-fill" />{streak} {streak === 1 ? 'dag' : 'dagar'}</div>}
         <Link to="/installningar" className="icon-btn" aria-label="Inställningar"><Gear /></Link>
       </div>
@@ -112,6 +113,39 @@ function useCompact(): boolean {
   );
 }
 
+const SHAPE_KEY = 'hueco.homeShape';
+
+/**
+ * Skelettet har huvudkortets verkliga struktur (samma klasser, samma textrader) men genomskinlig text, så att höjden blir exakt densamma som innehållets
+ * och sidan inte hoppar när statistiken kommer (CLS 0). Spelraden tas med om kontot sist visade den (annars ett nytt konto, ADR 0019: bara hälsningen avslöjar inget).
+ */
+function HomeSkeleton({ strip }: { strip: boolean }) {
+  return (
+    <div className="card hero home-card sk-hero" aria-hidden="true" data-testid="home-skeleton">
+      <div className="hero-top">
+        <div className="hero-main">
+          <div className="eyebrow sk-t">Idag</div>
+          <div className="stats-row">
+            <div><div className="big-num sk-t">0</div><div className="stat-lab sk-t">att repetera</div></div>
+            <div><div className="big-num sk-t">0</div><div className="stat-lab sk-t">nya meningar</div></div>
+          </div>
+        </div>
+        <div className="hero-side"><div className="pill-points sk-t">0 poäng idag</div></div>
+      </div>
+      <div className="smart-block">
+        <span className="btn-primary smart-start sk-block" />
+        <p className="smart-plan sk-t">Appen har valt åt dig: 6 repetitioner, 4 nya ord.</p>
+      </div>
+      {strip && (
+        <div className="game-strip sk-strip">
+          <span className="gs-main"><span className="streak sk-t"><Icon name="flame-fill" />12 dagar</span><span className="gs-level"><span className="gs-title sk-t">Nivå 14 · Samtalspartner</span><span className="bar thin" /><span className="gs-sub sk-t">240 poäng till nivå 15</span></span></span>
+          <span className="gs-week"><span className="weekdots"><span className="wd"><span className="dot" /></span></span><span className="gs-sub sk-t">2 av 4 dagar denna vecka</span></span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function Home() {
   const compact = useCompact();
   const s = useSettings();
@@ -158,6 +192,8 @@ export function Home() {
     return () => { live = false; };
   }, [s.mode, courseId, attempt]);
 
+  useEffect(() => { if (stats) kv.set(SHAPE_KEY, showStrip(stats) && !isFirstRun(stats) ? 'strip' : 'plain'); }, [stats]);
+
   const goal = stats ? milestone(stats.learnedLemmas) : 500;
   const pct = stats ? Math.min(100, Math.round((stats.learnedLemmas / goal) * 100)) : 0;
   const first = (auth.me?.displayName ?? auth.user?.displayName ?? '').trim();
@@ -185,16 +221,13 @@ export function Home() {
   // Tills statistiken kommit vet vi inte om kontot är nytt: visa bara hälsningen, så att nya konton inte ser den fulla startsidan blinka förbi.
   if (!stats && !error) return (
     <Shell>
-      <TopRow />
-      <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
-      <p className="sr-only" role="status">Hämtar…</p>
-      {/* Skelett med samma mått som huvudkortet, så att sidan inte hoppar när statistiken kommer (och bara hälsningen avslöjar inget om kontot, ADR 0019). */}
-      <div className="card home-card skeleton-card" aria-hidden="true">
-        <Skeleton w={64} h={12} />
-        <div className="stats-row"><Skeleton w={56} h={34} r={10} /><Skeleton w={56} h={34} r={10} /></div>
-        <Skeleton h={56} r={20} />
-        <Skeleton w="70%" h={12} />
+      <TopRow ph={compact && kv.get(SHAPE_KEY) !== 'plain'} />
+      <div>
+        <div className="muted hello-part">{dayPart()}</div>
+        <h1 className="hello">{greeting()}{first ? `, ${first}.` : '.'}</h1>
       </div>
+      <p className="sr-only" role="status">Hämtar…</p>
+      <HomeSkeleton strip={!compact && kv.get(SHAPE_KEY) !== 'plain'} />
     </Shell>
   );
 
@@ -266,7 +299,7 @@ export function Home() {
       <div className="card own-card">
         <div className="own-head">
           <h2 className="sec-title own-choice" id="own-choice">Välj själv</h2>
-          <button type="button" className="icon-btn plain own-help" data-testid="own-help" aria-haspopup="dialog" aria-label="Vad är läge och samling?" onClick={() => setHelp(true)}><Icon name="info" /></button>
+          <button type="button" className="icon-btn plain own-help" data-testid="own-help" aria-haspopup="dialog" aria-label="Vad är läge och samling?" onClick={() => setHelp(true)}><Icon name="help" /></button>
         </div>
         <div className={`${SEG_CLASS[modes.length] ?? 'seg'} modes`} role="group" aria-label="Spelläge" style={SEG_CLASS[modes.length] ? undefined : { gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}>
           {modes.map((m) => (

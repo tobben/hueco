@@ -204,7 +204,7 @@ export function Settings() {
           <h1 className="title">Inställningar</h1>
         </div>
 
-        <EmailBanner />
+        <EmailBanner open />
 
         <SettingsSection id="ovning" title="Övning" icon="sliders" summary={summaries.ovning} open={open.ovning} onToggle={() => toggle('ovning')}>
           {error && <div className="notice" role="alert">{error}</div>}

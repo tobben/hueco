@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from 'react';
+import { ActionRow, Group, Row } from './SettingsRows';
 import { api } from '../api';
 import { notifications } from '../platform';
 import { disableReminder, enableReminder, reminderUi, remindersEnabled, type EnableResult } from '../lib/reminders';
@@ -54,24 +55,23 @@ export function ReminderSettings() {
   }
 
   return (
-    <section className="sub-section" aria-labelledby={`${uid}-h`} data-testid="reminder-settings">
-      <h3 className="sec-title" id={`${uid}-h`}>Daglig påminnelse</h3>
-      {ui === 'needs-install' && <p style={{ margin: 0 }}>På iPhone och iPad fungerar påminnelser när Hueco ligger på hemskärmen. Tryck på Dela i Safari, välj Lägg till på hemskärmen och öppna Hueco därifrån.</p>}
-      {ui === 'unsupported' && <p style={{ margin: 0 }}>Den här webbläsaren kan inte ta emot påminnelser.</p>}
-      {ui === 'blocked' && <p style={{ margin: 0 }}>Aviseringar för Hueco är avstängda i telefonens inställningar. Slå på dem där om du vill ha en daglig påminnelse.</p>}
-      {(ui === 'ready' || ui === 'on') && (
-        <>
-          <p style={{ margin: 0 }}>Ett meddelande om dagen, aldrig fler, vid den tid du väljer. Inget skickas om du redan övat idag.</p>
-          <div className="field">
-            <label htmlFor={`${uid}-t`}>Tid på dagen</label>
-            <input id={`${uid}-t`} type="time" value={time} onChange={(e) => (ui === 'on' ? void saveTime(e.target.value) : setTime(e.target.value))} />
-          </div>
-          {ui === 'ready'
-            ? <button className="btn-primary" disabled={busy} onClick={() => void turnOn()}>Slå på påminnelse</button>
-            : <button className="btn-ghost" disabled={busy} onClick={() => void turnOff()}>Stäng av påminnelse</button>}
-        </>
-      )}
-      {msg && <div className="notice" role="alert">{msg}</div>}
-    </section>
+    <div data-testid="reminder-settings">
+      <Group title="Daglig påminnelse" heading id={`${uid}-g`}>
+        {ui === 'needs-install' && <p className="sr-note">På iPhone och iPad fungerar påminnelser när Hueco ligger på hemskärmen. Tryck på Dela i Safari, välj Lägg till på hemskärmen och öppna Hueco därifrån.</p>}
+        {ui === 'unsupported' && <p className="sr-note">Den här webbläsaren kan inte ta emot påminnelser.</p>}
+        {ui === 'blocked' && <p className="sr-note">Aviseringar för Hueco är avstängda i telefonens inställningar. Slå på dem där om du vill ha en daglig påminnelse.</p>}
+        {(ui === 'ready' || ui === 'on') && (
+          <>
+            <Row label="Tid på dagen" htmlFor={`${uid}-t`} hint="Ett meddelande om dagen, aldrig fler. Inget skickas om du redan övat idag.">
+              <input id={`${uid}-t`} type="time" value={time} onChange={(e) => (ui === 'on' ? void saveTime(e.target.value) : setTime(e.target.value))} />
+            </Row>
+            {ui === 'ready'
+              ? <ActionRow icon="bell" label="Slå på påminnelse" disabled={busy} onClick={() => void turnOn()} />
+              : <ActionRow icon="bell" label="Stäng av påminnelse" disabled={busy} onClick={() => void turnOff()} />}
+          </>
+        )}
+        {msg && <div className="notice" role="alert">{msg}</div>}
+      </Group>
+    </div>
   );
 }

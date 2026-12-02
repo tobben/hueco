@@ -1,6 +1,7 @@
 import type { ComponentType, SVGProps } from 'react';
 import * as I from '../components/Icons';
 import { ICONS_2D } from '../components/IconsOnboarding';
+import { ICONS_4C } from '../components/IconsPolish';
 
 /**
  * Ikonsystemet: en enda källa för alla ikoner (inline SVG, 24-rutnät, `currentColor`, ingen extern font eller CDN).
@@ -13,7 +14,9 @@ export const ICONS = {
   pencil: I.Pencil, headphones: I.Headphones, choice: I.Choice, language: I.Language, waveform: I.Waveform, sparkle: I.Sparkle, target: I.Target, chevron: I.Chevron,
   almost: I.Almost, retry: I.Retry,
   /* Varv 2D: konto, onboarding, app-skal (components/IconsOnboarding.tsx) */
-  ...ICONS_2D
+  ...ICONS_2D,
+  /* Varv 4C: hjälp-frågetecken m.fl. (components/IconsPolish.tsx) */
+  ...ICONS_4C
 } as const satisfies Record<string, ComponentType<SVGProps<SVGSVGElement>>>;
 
 export type IconName = keyof typeof ICONS;
