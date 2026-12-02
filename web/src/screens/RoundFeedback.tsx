@@ -1,6 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Almost, Arrow, Check, Close, FlameFill, Replay, Retry } from '../components/Icons';
-import { Confetti, Sheet } from '../ui';
+import { Almost, Arrow, Check, Close, FlameFill, Replay, Retry, Sparkle } from '../components/Icons';
+import { Confetti, CountUp, Sheet } from '../ui';
 import { MasteryMeter } from '../components/MasteryMeter';
 import { SentenceWords } from '../components/SentenceWords';
 import { WordSheet } from '../components/WordSheet';
@@ -233,28 +233,28 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
   const listenMode = res.mode === 'listen' || res.mode === 'dictate';
   const masteryChanged = res.outcome.masteryAfter !== undefined && res.outcome.masteryAfter !== res.outcome.masteryBefore;
   const showCombo = tone === 'good' && combo >= 3;
+  /** Kortet steg i nivå: belöningsögonblicket under meningen (meter som fylls, procenten som räknas upp). */
+  const rise = masteryChanged && res.outcome.masteryAfter! > res.outcome.masteryBefore;
   const toneIcon = tone === 'good' ? <Check width={30} height={30} /> : res.verdict === 'accent' || res.verdict === 'almost' ? <Almost width={30} height={30} /> : <Retry width={30} height={30} />;
 
   return (
     <>
       {topBar}
       <div className={`banner fb-banner ${tone}`} role="status" tabIndex={-1} data-focus-target="" data-testid="outcome">
-        {tone === 'good' && <Confetti />}
+        {tone === 'good' && <Confetti below />}
         <span className="fb-ico">{toneIcon}</span>
         <div className="fb-text">
           <div className="t">
             <span className="fb-title">{title}</span>
-            {(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned">{pointsText(res.outcome.points!)}</span>}
+            {(res.outcome.points ?? 0) > 0 && <span className="pts" data-testid="points-earned"><CountUp value={res.outcome.points!} format={(n) => pointsText(n)} duration={600} delay={180} /></span>}
             {showCombo && <span className="combo" data-testid="combo" aria-label={`${combo} rätt i rad`}><FlameFill width={14} height={14} />{combo} i rad</span>}
           </div>
           <div className="d">{detail}</div>
           {res.pending && <div className="fb-reward pending" data-testid="pending-line">Synkas när nätet är tillbaka</div>}
-          {!simple && masteryChanged && res.outcome.masteryAfter! > res.outcome.masteryBefore && (
-            <div className="fb-reward" data-testid="reward-line">Behärskning {res.outcome.masteryBefore} → {res.outcome.masteryAfter} %</div>
-          )}
         </div>
       </div>
 
+      <div className="fb-center">
       <div className="fb-body" data-testid="first-feedback">
         {res.mode === 'dictate' && <h2 className="sec-title" data-testid="dictate-heading">Så här lät meningen</h2>}
         <SentenceWords text={reference} answerStart={card.before.length} answerLength={card.answer.length} enlarged={lookupMode} onPick={setPicked} />
@@ -280,6 +280,25 @@ export function FeedbackView({ card, res, accents, n, total, combo, simple = fal
         )}
         {res.mode === 'translate' && res.verdict !== 'shown' && given && <TranslateDiffView given={given} reference={reference} />}
         {res.mode === 'dictate' && res.verdict !== 'shown' && given && <DictationDiffView given={given} reference={reference} />}
+      </div>
+
+      {!simple && (
+        <div className="fb-rise-slot">
+          {(rise || (tone === 'good' && card.isNew)) && (
+            <div className={`fb-rise${rise ? ' up' : ''}`} data-testid="word-rise" style={{ ['--from' as string]: (res.outcome.masteryBefore / 100).toFixed(2), ['--to' as string]: ((rise ? res.outcome.masteryAfter! : res.outcome.masteryBefore) / 100).toFixed(2) }}>
+              <div className="rise-head">
+                <span className="rise-lemma" lang="es">{card.lemma}</span>
+                {tone === 'good' && card.isNew && <span className="rise-new" data-testid="new-word"><Sparkle width={14} height={14} />Nytt ord</span>}
+              </div>
+              <div className="rise-meter" aria-hidden="true"><i /></div>
+              <div className="rise-label" data-testid={rise ? 'reward-line' : undefined}>
+                {rise ? <>Behärskning {res.outcome.masteryBefore} → <CountUp from={res.outcome.masteryBefore} value={res.outcome.masteryAfter!} duration={650} delay={250} /> %</> : '\u00a0'}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       </div>
 
       <div className="fb-more">

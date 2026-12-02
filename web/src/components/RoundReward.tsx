@@ -3,10 +3,12 @@ import { api } from '../api';
 import { getAuth } from '../lib/auth';
 import { earnedIds, seedSeen, takeNew } from '../lib/achievementsSeen';
 import { accuracy, dayWord, goalLine, levelLabel, roundReward, shieldsText, toNextText } from '../lib/game';
-import { thousands } from '../lib/format';
+import { pointsText } from '../lib/format';
+import { CountUp, motionOk } from '../ui';
+import { haptics } from '../platform';
 import type { RoundSummary } from '../lib/roundResult';
 import type { Achievement, Stats } from '../lib/types';
-import { Medal } from './Icons';
+import { FlameFill, Medal } from './Icons';
 
 /** Aktiv användare och kurs för sett-listan. */
 function who(): { userId: string; courseId: number } | null {
@@ -62,6 +64,29 @@ export function useRoundReward(done: boolean, unconfirmed: number, baseline: str
   return { ready, data };
 }
 
+/**
+ * Prestations-toast: en liten bricka som glider ned från toppen när något låses upp, en i taget (4 s var). Dekorativ (`aria-hidden`):
+ * uppgiften står som text i rundans belöning (`reward-achievement`). Ritas inte alls vid reducerad rörelse.
+ */
+function AchievementToast({ items }: { items: Achievement[] }) {
+  const [i, setI] = useState(0);
+  const on = items.length > 0 && motionOk();
+  useEffect(() => {
+    if (!on) return;
+    haptics.notification('success');
+    const t = setInterval(() => setI((n) => n + 1), 4300);
+    return () => clearInterval(t);
+  }, [on]);
+  const a = items[i];
+  if (!on || !a) return null;
+  return (
+    <div className="ach-toast" key={a.id} aria-hidden="true" data-testid="ach-toast">
+      <span className="at-ico"><Medal width={22} height={22} /></span>
+      <span className="at-text"><span className="at-kicker">Ny prestation</span><span className="at-name">{a.name}</span></span>
+    </div>
+  );
+}
+
 /** Rundans belöning: träffsäkerhet, poäng och nivå, streak och dagens mål, nya prestationer. Lugn ton, ingen konfetti, ingen skuld. */
 export function RoundRewardView({ sum, total, missed, data }: { sum: RoundSummary; total: number; missed: number; data: RewardData }) {
   const acc = accuracy(total, missed);
@@ -78,10 +103,11 @@ export function RoundRewardView({ sum, total, missed, data }: { sum: RoundSummar
   return (
     <section className="reward" aria-labelledby="reward-h" data-testid="round-reward">
       <h2 className="eyebrow" id="reward-h">Din runda</h2>
+      <AchievementToast items={data.fresh} />
 
       {data.fresh.map((a) => (
         <div className="r-block r-ach" key={a.id} data-testid="reward-achievement">
-          <span className="ico"><Medal /></span>
+          <span className="ico"><Medal width={22} height={22} /></span>
           <div>
             <h3>Ny prestation: {a.name}</h3>
             <p>{a.description}</p>
@@ -93,9 +119,9 @@ export function RoundRewardView({ sum, total, missed, data }: { sum: RoundSummar
 
       {reward && (
         <div className="r-block" data-testid="reward-level">
-          <div className="r-big" data-testid="reward-points">+{thousands(sum.points)} poäng</div>
+          <div className="r-big" data-testid="reward-points"><CountUp value={sum.points} format={(n) => pointsText(n)} duration={800} delay={300} /></div>
           <div className="bar" role="progressbar" aria-label={`Framsteg på ${levelLabel(reward.levelAfter)}`} aria-valuetext={toNextText(reward.levelAfter)} aria-valuenow={reward.toPct} aria-valuemin={0} aria-valuemax={100}>
-            <div style={{ width: `${pct}%` }} />
+            <div style={{ transform: `scaleX(${pct / 100})` }} />
           </div>
           <p className="r-line" data-testid="reward-next">
             {toNextText(reward.levelAfter)} <span className="muted">({levelLabel(reward.levelAfter)})</span>
@@ -105,9 +131,12 @@ export function RoundRewardView({ sum, total, missed, data }: { sum: RoundSummar
       )}
 
       {stats && (
-        <div className="r-block" data-testid="reward-streak">
-          <p className="r-line">Streak: <b>{dayWord(stats.streak)}</b> i rad · {shieldsText(stats.shields)}</p>
-          {goalLine(stats.goal) && <p className="r-line" data-testid="reward-goal">{goalLine(stats.goal)}</p>}
+        <div className="r-block r-streak" data-testid="reward-streak">
+          <span className={`r-flame${stats.streak > 0 ? ' flame-lit' : ' off'}`} aria-hidden="true"><FlameFill width={24} height={24} /></span>
+          <div className="r-streak-text">
+            <p className="r-line">Streak: <b>{dayWord(stats.streak)}</b> i rad · {shieldsText(stats.shields)}</p>
+            {goalLine(stats.goal) && <p className="r-line" data-testid="reward-goal">{goalLine(stats.goal)}</p>}
+          </div>
         </div>
       )}
 

@@ -112,7 +112,7 @@ function FieldHead({ id, label, hint, onHint }: { id: string; label: string; hin
 
 /* ---------- Flerval ---------- */
 
-export function ChoiceView({ card, combo, onAnswer, onSwitch }: { card: Card; combo: number; onAnswer: Answer; onSwitch: () => void }) {
+export function ChoiceView({ card, combo, reveal = null, onAnswer, onSwitch }: { card: Card; combo: number; reveal?: { given: string | null; ok: boolean; correct: string } | null; onAnswer: Answer; onSwitch: () => void }) {
   const opts = card.options ?? [card.answer];
   const [playing, setPlaying] = useState(false);
   useEffect(() => onPlayingChange(setPlaying), []);
@@ -144,7 +144,7 @@ export function ChoiceView({ card, combo, onAnswer, onSwitch }: { card: Card; co
         </div>
       </div>
       <div className="options">
-        {opts.map((o, i) => <button key={o} className="option" lang="es" data-key={i + 1} style={{ ['--i' as string]: i }} onClick={() => { haptics.impact('light'); onAnswer(o, false); }}>{o}</button>)}
+        {opts.map((o, i) => <button key={o} className={`option${reveal && o === reveal.given ? (reveal.ok ? ' picked ok' : ' picked bad') : ''}${reveal && !reveal.ok && reveal.correct && o === reveal.correct ? ' reveal' : ''}${reveal && o !== reveal.given && o !== reveal.correct ? ' dim' : ''}`} lang="es" data-key={i + 1} style={{ ['--i' as string]: i }} onClick={() => { haptics.impact('light'); onAnswer(o, false); }}>{o}</button>)}
       </div>
       <div className="row q-links">
         <button className="btn-text" onClick={onSwitch}>Skriv i stället</button>

@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { Almost, Check, FlameFill, Retry } from '../components/Icons';
-import { Confetti, ProgressRing } from '../ui';
+import { Confetti, CountUp, ProgressRing } from '../ui';
+import { useEffect } from 'react';
+import { haptics } from '../platform';
 import { SyncBadge } from '../components/SyncBadge';
 import { RoundRewardView } from '../components/RoundReward';
 import { roundQuery } from '../lib/activeCollection';
@@ -33,12 +35,13 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
     if ((r === 'good' || r === 'easy') && (c.isNew || up) && !learned.includes(c.lemma)) learned.push(c.lemma);
   });
   const streak = reward.stats?.streak ?? 0;
+  useEffect(() => { if (pct >= 50) haptics.notification('success'); }, [pct]);
   const context = focus === 'hard' ? 'Extra övning' : smart ? 'Dagens runda' : errorKind ? 'Träna dina vanligaste fel' : null;
   const emblem = (
     <div className="done-emblem done-emblem-big">
       {pct >= 50 && <Confetti count={20} />}
       <ProgressRing value={pct} size={148} stroke={12}>
-        <span className="done-score"><b>{good}</b><span>/{total}</span></span>
+        <span className="done-score"><b><CountUp value={good} duration={900} delay={250} /></b><span>/{total}</span></span>
       </ProgressRing>
     </div>
   );
@@ -50,6 +53,16 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
           {emblem}
           <h1 className="title done-title" tabIndex={-1} data-focus-target="" data-testid="first-done">Snyggt, där satt den första rundan!</h1>
           <p className="done-line" data-testid="first-done-line">{good} av {total} rätt. {again === 0 ? 'Inga missar. ' : ''}Ord du missade kommer tillbaka snart, så att de fastnar.</p>
+          {sum.points > 0 && (
+            <div className="done-points" data-testid="first-points">
+              <div className="done-big"><b><CountUp value={sum.points} format={thousands} duration={900} delay={450} /></b><span>poäng i första rundan</span></div>
+            </div>
+          )}
+          <div className="done-chips" role="group" aria-label="Rundans resultat">
+            <span className="done-chip good"><Check width={18} height={18} /><b>{good}</b> rätt</span>
+            {hard > 0 && <span className="done-chip warn"><Almost width={18} height={18} /><b>{hard}</b> svåra</span>}
+            {again > 0 && <span className="done-chip bad"><Retry width={18} height={18} /><b>{again}</b> missade</span>}
+          </div>
           {sum.unconfirmed > 0 && <p className="muted done-small">{sum.unconfirmed} svar väntar på synk. Poäng visas när de är skickade.</p>}
           {ready && <RoundRewardView sum={sum} total={total} missed={again} data={reward} />}
         </div>
@@ -69,7 +82,7 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
         <p className="muted done-context">{context}{context ? ' · ' : ''}{total} kort i rundan</p>
 
         <div className="done-points" data-testid="round-summary">
-          <div className="done-big"><b>{thousands(sum.points)}</b><span>poäng i rundan</span></div>
+          <div className="done-big"><b><CountUp value={sum.points} format={thousands} duration={900} delay={450} /></b><span>poäng i rundan</span></div>
           <div className="done-levels"><b>{sum.levelUps}</b>{' '}<span>kort steg i nivå</span></div>
         </div>
 
@@ -77,7 +90,7 @@ export function RoundDone({ cards, tally, outcomes, sum, reward, ready, first, m
           <span className="done-chip good"><Check width={18} height={18} /><b>{good}</b> rätt</span>
           <span className="done-chip warn"><Almost width={18} height={18} /><b>{hard}</b> svåra</span>
           <span className="done-chip bad"><Retry width={18} height={18} /><b>{again}</b> missade</span>
-          {streak > 0 && <span className="done-chip streak" data-testid="done-streak"><FlameFill width={18} height={18} /><b>{dayWord(streak)}</b> i rad</span>}
+          {streak > 0 && <span className="done-chip streak flame-lit" data-testid="done-streak"><FlameFill width={18} height={18} /><b>{dayWord(streak)}</b> i rad</span>}
         </div>
 
         {sum.unconfirmed > 0 && <p className="muted done-small">{sum.unconfirmed} svar väntar på synk. Poäng och nivå visas när de är skickade.</p>}

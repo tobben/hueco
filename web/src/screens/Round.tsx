@@ -3,7 +3,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Back, Close } from '../components/Icons';
 import { SyncBadge } from '../components/SyncBadge';
-import { EmptyState, Skeleton, Toast, reducedMotion } from '../ui';
+import { EmptyState, Skeleton, Toast, motionOk, reducedMotion, wait } from '../ui';
 import { Icon } from '../ui/Icon';
 import { FIRST_ROUND_SIZE } from '../lib/firstRun';
 import { seedAchievementBaseline, useRoundReward } from '../components/RoundReward';
@@ -13,6 +13,7 @@ import { deriveDictationRating, gradeDictation } from '../lib/dictation';
 import { canSpeak, playCard, soundOn, stop } from '../lib/audio';
 import { getAuth } from '../lib/auth';
 import { clearRound, loadRound, saveRound } from '../lib/roundResume';
+import { comboOf } from '../lib/combo';
 import { haptics } from '../platform';
 import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
@@ -22,13 +23,6 @@ import { ChoiceView, DictateView, ListenView, TopBar, TranslateView, TypeView } 
 import './round.css';
 
 const MODES: Mode[] = ['choice', 'type', 'listen', 'translate', 'dictate'];
-
-/** Antal rätt i rad längst bak i rundan (good/easy), för kombon. */
-function comboOf(tally: Rating[]): number {
-  let n = 0;
-  for (let i = tally.length - 1; i >= 0 && (tally[i] === 'good' || tally[i] === 'easy'); i--) n++;
-  return n;
-}
 
 /* ---------- container ---------- */
 
@@ -72,6 +66,9 @@ export function Round() {
   const [typeInstead, setTypeInstead] = useState(false);
   /** Kortet tonas ut efter Fortsätt (utgångsanimationen). */
   const [leaving, setLeaving] = useState(false);
+  /** Svaret visas ett ögonblick på kortet innan feedbacken tar över (valt alternativ lyfts eller sjunker, rätta svaret markeras). */
+  const [reveal, setReveal] = useState<{ given: string | null; ok: boolean; correct: string } | null>(null);
+  const answering = useRef(false);
   const cardMode: Mode = mode === 'choice' && typeInstead ? 'type' : mode;
 
   /** Lyssningsrundor får meningar utan ljudfil när enheten kan läsa upp dem själv. */
@@ -142,6 +139,12 @@ export function Round() {
   }, [phase, idx]);
 
   async function answer(given: string | null, hint: boolean) {
+    if (!card || answering.current) return;
+    answering.current = true;
+    try { await answerNow(given, hint); } finally { answering.current = false; }
+  }
+
+  async function answerNow(given: string | null, hint: boolean) {
     if (!card) return;
     const elapsedMs = Date.now() - shownAt.current;
     let verdict: Verdict;
@@ -157,6 +160,13 @@ export function Round() {
       verdict = g.verdict;
       rating = deriveRating(verdict, cardMode, elapsedMs, hint, Math.max(1, wordsOf(given).length), g.lenient);
     }
+    // Utgångsanimation: flerval visar valet (och rätta svaret) i 420 ms, övriga lägen tonar ut kortet i 170 ms. Inget av det vid reducerad rörelse.
+    if (motionOk()) {
+      const ok = verdict === 'correct' || verdict === 'alternative';
+      if (cardMode === 'choice') { setReveal({ given, ok, correct: card.answer }); await wait(420); }
+      else { setReveal({ given, ok, correct: '' }); await wait(170); }
+      setReveal(null);
+    }
     const at = idx;
     const before = card.masteryPct;
     const clientId = newId();
@@ -166,6 +176,7 @@ export function Round() {
     moveFocus.current = true;
     setPhase('feedback');
     haptics.notification(verdict === 'correct' || verdict === 'alternative' ? 'success' : verdict === 'accent' || verdict === 'almost' ? 'warning' : 'error');
+    if (comboOf([...tally, rating]) === 3) window.setTimeout(() => haptics.impact('medium'), 160);   // kombon tänds
     if (card.audioUrl && cardMode !== 'dictate') void playCard(card);   // efter svaret spelas bara riktiga ljudfiler automatiskt; talsyntes bara på begäran
     const body = { clozeId: card.clozeId, mode: cardMode, answer: given, elapsedMs, hintUsed: hint, clientId, answeredAt: new Date().toISOString() };
     const userId = getAuth().user?.id ?? '';
@@ -292,7 +303,7 @@ export function Round() {
   if (!card) return null;
   const combo = comboOf(tally);
   return (
-    <main className={`screen${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
+    <main className={`screen${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}${reveal ? ' answering' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
       {phase === 'feedback' && res ? (
         <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} combo={combo} topBar={<TopBar n={idx + 1} total={cards.length} from={idx + 1} />}
           onKnown={() => void known()} onUndo={() => void undo()} onNext={next} simple={first} onNote={saveNote} onSkipped={(m) => { nextNow(); setToast(m); }} />
@@ -304,7 +315,7 @@ export function Round() {
           {toast && <Toast data-testid="round-toast">{toast}</Toast>}
           {card.note && <div className="note-line" data-testid="card-note">Din anteckning: {card.note}</div>}
           <SyncBadge />
-          {cardMode === 'choice' && <ChoiceView card={card} combo={combo} onAnswer={answer} onSwitch={() => setTypeInstead(true)} />}
+          {cardMode === 'choice' && <ChoiceView card={card} combo={combo} reveal={reveal} onAnswer={answer} onSwitch={() => setTypeInstead(true)} />}
           {cardMode === 'type' && <TypeView card={card} combo={combo} onAnswer={answer} />}
           {cardMode === 'listen' && <ListenView card={card} combo={combo} onAnswer={answer} />}
           {cardMode === 'translate' && <TranslateView card={card} combo={combo} onAnswer={answer} />}

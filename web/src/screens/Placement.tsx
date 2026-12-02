@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { api, ApiError } from '../api';
 import { Arrow, Back, Close, Info } from '../components/Icons';
 import { IllusStairs } from '../components/Illustrations';
-import { Button, Confetti, Icon } from '../ui';
+import { Button, Confetti, Icon, motionOk, wait } from '../ui';
+import { haptics } from '../platform';
 import { setMe, useAuth } from '../lib/auth';
 import { thousands } from '../lib/format';
 import { bandPct, bandRange, bandsSummary, cefrLabel, estimateText, hasThinBand, NEEDS_NETWORK, placementProgress } from '../lib/learning';
@@ -52,9 +53,13 @@ export function Placement() {
     } catch (e) { setError(message(e)); setPhase('error'); }
   }, []);
 
-  function answer(value: string | null) {
+  /** Valt alternativ och utgång: svaret syns ett ögonblick (ingen rätt/fel-återkoppling i testet), sedan tonas kortet ut och nästa glider in. */
+  const [chosen, setChosen] = useState<string | null | undefined>(undefined);
+  async function answer(value: string | null) {
     if (locked.current) return;
     locked.current = true;
+    haptics.selection();
+    if (motionOk()) { setChosen(value); await wait(190); setChosen(undefined); }
     const item = items[answers.length];
     const next = [...answers, { clozeId: item.clozeId, answer: value }];
     setAnswers(next);
@@ -155,7 +160,7 @@ export function Placement() {
   if (!item) return null;
   const prog = placementProgress(answers.length, items.length);
   return (
-    <div className="screen pl" key={answers.length}>
+    <div className={`screen pl mo-stage${chosen !== undefined ? ' mo-leave' : ''}`} key={answers.length}>
       <div className="pl-top">
         <Link to="/" className="icon-btn plain" aria-label="Avbryt testet"><Close /></Link>
         <div className="bar" role="progressbar" aria-label="Framsteg i testet" aria-valuemin={0} aria-valuemax={prog.total} aria-valuenow={prog.done}><div style={{ width: `${prog.pct}%` }} /></div>
@@ -168,9 +173,9 @@ export function Placement() {
         </div>
       </div>
       <div className="options" role="group" aria-label="Svarsalternativ">
-        {item.options.map((o) => <button key={o} className="option" lang="es" onClick={() => answer(o)}>{o}</button>)}
+        {item.options.map((o, i) => <button key={o} className={`option${chosen === o ? ' chosen' : ''}`} lang="es" style={{ ['--i' as string]: i }} onClick={() => void answer(o)}>{o}</button>)}
       </div>
-      <Button variant="text" className="pl-skip" onClick={() => answer(null)}>Vet inte</Button>
+      <Button variant="text" className="pl-skip" onClick={() => void answer(null)}>Vet inte</Button>
     </div>
   );
 }

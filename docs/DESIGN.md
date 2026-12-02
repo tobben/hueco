@@ -338,3 +338,62 @@ Bundle efter varv 2C (vite): JS 531,03 kB / 161,43 gzip (+10,4 kB mot varv 1), C
 * Nivåtest: egen lugn upplevelse (`.pl`): intro med trappa och två punkter, framsteg som stapel + "n av N", frågekort, "Vet inte" som textknapp, resultat som hjältekort (≈ ord, CEFR, återhållen konfetti) och två tydliga val.
 * App-skal: menyn är 94 % täckande med 22 px blur (innehåll skymtar inte igenom) och en mjuk övertoning upp mot sidan, aktiv flik = pill med accentram som studsar in, 56 px tryckyta. Sidövergång: `.app > main.page` får en 220 ms uppfade (bara transform/opacity, `backwards` så inget transform blir kvar). 404 och felskärm med illustration och väg tillbaka.
 * Om-sidan: hjältekort med illustration och logga; källor som kort.
+
+## Varv 3B: rörelse, mikrointeraktioner och belöningsögonblick (E2)
+
+Gäller Rundan (`Round*.tsx`, `round.css`), nivåtestet (`Placement.tsx`) och ett gemensamt rörelsesystem. Ny delad CSS ligger i `web/src/motion.css` (importeras i `main.tsx` efter `shell.css`; `ios.test.ts` kontrollerar den som alla andra css-filer). Tokens och primitiver är bara utökade additivt: `ui/motion.tsx` (`CountUp`, `motionOk`, `wait`, exporterade från `ui/index.ts`) och `Confetti` fick propen `below`. Inga nya npm-paket, inga externa resurser, API-kontraktet oförändrat.
+
+### Rörelseregler (gäller allt som läggs till; `src/motion.test.ts` vaktar dem)
+1. All rörelse bakom `@media (prefers-reduced-motion: no-preference)`. Vid reducerad rörelse sker ingen animation alls och inga avsiktliga väntetider (svaret går direkt till feedbacken). JS frågar samma sak med `motionOk()`.
+2. Keyframes animerar bara `transform` och `opacity` (testet kontrollerar `motion.css` och `rise-fill`). Mätare fylls med `transform: scaleX()`, aldrig `width`. Undantag som redan fanns: `ProgressRing` (stroke-dashoffset) och `.bar > div` på andra skärmar. Alternativens tillståndsbyte vid svar är en övergång (inte keyframes) som även ändrar `box-shadow`.
+3. Ingen `translateX` (sidscroll, kantgesten för bakåt) och ingen slump: samma bild varje gång, så att e2e och skärmdumpar är jämförbara.
+4. Animationer döljer aldrig information. Utfall står alltid som text; dekorativa lager är `aria-hidden`.
+5. Ingen hover (`:active` får användas).
+
+### Det som är nytt
+* **Svar med utgång** (Round.tsx `answer`): Flerval visar valet i 420 ms innan feedbacken (valt rätt lyfts och blir grönt; valt fel sjunker och dämpas mjukt, aldrig skakning; det rätta alternativet markeras; övriga tonas ned). Övriga lägen tonar ut kortet på 170 ms. Dubbeltryck under tiden ignoreras (`answering`-ref, testat i `e2e-motion`). Vid reducerad rörelse väntar inget.
+* **Kortbyte**: barnen glider in efter varandra (20–110 ms mellanrum) och ut på 150 ms (`.screen.leaving`, som förut). Samma mönster som delat `.mo-stage` i `motion.css`, använt av **nivåtestet** (Placement): valt alternativ markeras neutralt (testet ger ingen rätt/fel-återkoppling) i 190 ms, kortet tonas ut, nästa glider in med alternativen i tur och ordning. Vid reducerad rörelse byts frågan direkt.
+* **Tal som räknas upp** (`CountUp`): den riktiga DOM-texten är alltid slutvärdet (skärmläsare, sökning och e2e läser den direkt); under uppräkningen görs bara textens färg genomskinlig och ett `::after`-lager med samma plats visar `data-now` (alternativtext `""` så att det inte läses två gånger). Används på poängbrickan (`points-earned`), behärskningsraden (`reward-line`: 50 → 75), rundans slutring, poängen i slutet (`done-big`) och `+N poäng` i belöningen. Ingen layoutändring.
+* **Feedbackens belöningsögonblick** (RoundFeedback): kompositionen centreras i det lediga (`.fb-center`: meningen och översättningen mitt på sidan i stället för klistrade mot kortet) och under meningen kommer ett kort (`word-rise`) med ordet (lemma, serif), en **"Nytt ord"**-bricka (första gången kortet ses och svaret är rätt) och en behärskningsmätare som fylls från förra nivån till den nya, med procenten som räknas upp. Kortets plats (`fb-rise-slot`, 112 px) är reserverad från början så att inget flyttar sig när servern svarat. Fel svar: platsen är tom, vyn är lugn. Förstarundan (`simple`) har inget belöningskort. På låga skärmar (≤ 640 px) krymper kortet till en rad ("Behärskning 50 → 75 %" med ordet) så att allt ryms. Raden bär fortfarande `data-testid="reward-line"`.
+* **Kombon** ("3 i rad"): flamman poppar och tänds (`flame-on`), och en medelstark haptik (`impact medium`) ges när raden blir tre. På slutskärmen tänds streakflamman (`flame-lit`, ikon + en ring som sprider sig).
+* **Konfetti** (3B-skulden): utfallskortets konfetti sprutar nu *under* kortet (`<Confetti below />`, `top: 100%`) ut i den lediga ytan och täcker aldrig texten. Under 640 px höjd utelämnas den (där är ytan under kortet meningen).
+* **Prestations-toast** (`ach-toast`, `RoundReward.tsx`): när en prestation låses upp glider en bricka upp över knapparna (4,2 s, en i taget), med haptik (`notification success`). Dekorativ och `aria-hidden`; uppgiften står som text i rundans belöning (`reward-achievement`). Ritas inte vid reducerad rörelse. Medvetet inte klassen `.toast` (e2e läser `.toast` på andra ställen).
+* **Slutskärmarna**: rundsammanfattningen och **första rundans slut** delar nu stil: ring, rubrik, poängen stora (uppräknade), brickor (rätt/svåra/missade; första rundan visar bara dem som är större än noll) och rundans belöning som kort (prestation med medalj som poppar, nivåkort med `+N poäng` och mätare som fylls med `scaleX`, streak med flamma). Testid:n är oförändrade; `first-points` är nytt (visas bara när poäng finns, alltså aldrig offline).
+* **Haptik** (`platform/haptics`, no-op på iOS-webben): svar (fanns), val i nivåtestet (`selection`), kombon tänds (`impact medium`), prestation (`notification success`), bra runda (`notification success`).
+* **Skelett**: shimmer fanns redan (`.skeleton::after`, translateX *inuti* ett `overflow: hidden`-element, ger alltså ingen sidscroll) och används av rundans laddning; oförändrat.
+
+### Skulden från 2A, avklarad
+* **Översätt/Diktamen på 320 × 568**: fråga och feedback ryms utan scroll (mätt 1,5 s efter svaret, ett kort; före: Översätt fråga 590, Översätt feedback 831, Diktamen fråga 568, Diktamen feedback 862 px; efter: 568 / 568 / 568 / 568; `e2e-motion` kontrollerar tre olika kort per läge). Uppgiftsmeningen är en rad (18,9 px), utfallskortet och jämförelsen tätare, tipsraden och den långa förklaringen under Översätt-jämförelsen utgår under 640 px höjd (färgförklaringen och själva jämförelsen finns kvar). I **Översätt och Diktamen** under 640 px flyttas den upprepade meningen, översättningen och rubriken ovanför jämförelsen ur bild (visuellt dolda med `sr-only`-mönstret, så de finns kvar i skärmläsarträdet och a11y-kontrollerna håller; jämförelsens rad visar samma mening). I Översätt och Diktamen är belöningen alltid en rad (även på höga skärmar) så att feedbacken inte växer. Gränsen: en mening med mer än två radbrytningar i båda jämförelseraderna kan fortfarande skrolla några pixlar.
+* **Konfetti över texten**: se ovan.
+* **Första rundans slut**: se ovan.
+* **Enhetstest för kombon**: `lib/combo.ts` (`comboOf`, flyttad ur `Round.tsx`) och `lib/combo.test.ts` (8 fall).
+
+### Test
+* `src/motion.test.ts` (6): keyframes bara transform/opacity, ingen translateX, ingen `Math.random` i rörelsekoden, `animation` bara inom `no-preference`, toasten dold vid reduce och `aria-hidden`.
+* `scripts/e2e-motion.cjs` (nytt, ingår i `npm run e2e`): reveal för fel svar och rätta svaret, dubbeltryck, slutvärdet som text under uppräkningen, konfettin under kortet, belöningskortet utan förskjutning och CLS, reducerad rörelse (ingen reveal, ingen cu-run, ingen konfetti, ingen toast, inga CSS-animationer), 320 × 568 för Översätt/Diktamen, nivåtestets in/ut (båda lägen), första rundans slut.
+* Regler för e2e-skript som gäller även framåt: läs aldrig räknare direkt efter ett klick utan att vänta (uppräkningen har slutvärdet som text, men reveal tar 420 ms i Flerval); vänta ut animationer (`.cu-run`, `.mo-leave`) före geometrimätning.
+
+### Mått (Chromium, iPhone 15-emulering, mocken)
+| Mått | Före (f4ac2c3) | Efter |
+|---|---|---|
+| Översätt, fråga / feedback, 320 × 568 | 590 / 831 px (scroll) | **568 / 568** |
+| Diktamen, feedback, 320 × 568 | 862 px | **568** (tre olika kort) |
+| Diktamen, feedback, 390 × 844 | 878 px | 856 px (12 px scroll kvar; jämförelsen är utfallet) |
+| Övriga feedbackvyer 390 × 844 och 320 × 568 | utan scroll | utan scroll (belöningsplatsen är reserverad) |
+| CLS i hela rundflödet (alla lägen, båda storlekar, båda teman) | 0 | 0 (och < 0,02 i `e2e-motion`) |
+| Meningen flyttar sig när belöningskortet kommer | – | 0 px (platsen reserverad) |
+| JS (`index-*.js`) | 551,53 kB / 166,13 gzip | 555,90 kB / 168,99 gzip (+4,4 kB) |
+| CSS (`index-*.css`) | 117,75 kB / 21,86 gzip | 129,57 kB / 23,86 gzip (+11,8 kB: `motion.css` och belöningar i `round.css`) |
+| `npm test` | 904 | 918 (+8 `combo.test.ts`, +6 `motion.test.ts`) |
+
+Skärmdumpar och frame-serier (scratchpad `…/design3b/`): `before/` och `after/` med `<bredd>-<tema>-<nr>-<vy>.png` (samma vyer som varv 2A, plus nya), och `after/frames/` + `before/frames/` med serier `<bredd>-<serie>-<nr>-<ms efter tryck>ms.png`: `a-flerval-ratt` (valt alternativ lyfts, feedbacken kommer in, konfetti och uppräkning), `b-flerval-fel` (valt sjunker, rätta svaret markeras), `c-kortbyte`, `d-skriv-ratt`, `e-runda-klar` (ring, poäng och prestations-toast), `f-forsta-klar` (första rundans slut), `g-nivatest` (nivåtestets frågebyte). Skript: `shots3b.cjs`, `frames.cjs`, `m320.cjs` (mått utan fullPage-skärmdump, som annars ändrar visningsytan och förvränger scrollmåttet), `sheet.py` (kontaktblad).
+
+### Verifierat
+`npx tsc --noEmit`, `npm test`, `npm run build`, hela `npm run e2e` (nu inklusive `e2e-motion`) och `e2e-real` + `e2e-real-learning` mot riktig backend i Production (egen Postgres, `Auth__RegistrationMode=open`, `Email__AllowLogProviderInProduction=true`): gröna. Ändrat e2e-skript (medvetet): `e2e-a11y` (Översätt på 320 × 568 *ska* inte längre kräva scroll, bara att "Fortsätt" syns).
+
+### Kvar
+* Haptiken, `backdrop-filter` och rörelsernas känsla (fjädrar, tid) är bara provade i Chromium; ingen riktig iPhone. Konfettin och toasten har inte setts med VoiceOver (toasten är `aria-hidden`).
+* Reveal i Flerval lägger 420 ms mellan tryck och feedback (170 ms i övriga lägen). Är det för segt på riktig enhet är det en konstant i `Round.tsx` (`answerNow`).
+* `ProgressRing` fyller fortfarande med `stroke-dashoffset` (inte transform); en transformbaserad ring kräver ett nytt primitiv.
+* Home, Samlingar, Statistik och Vecka har inte fått `CountUp`; användningen är medvetet begränsad till rundan i det här varvet.
+* Mycket långa meningar i Diktamen/Översätt på 320 × 568 kan skrolla några pixlar.
