@@ -91,7 +91,7 @@ services:
       Push__VapidPrivateKey: ${PUSH_VAPID_PRIVATE_KEY:-}
       Push__Subject: ${PUSH_SUBJECT:-}
       # Frivilliga donationer (docs/DEPLOY.md avsnitt 3.2). AV som standard (tom). Bara https-adress, högst 300 tecken, annars startar API:t inte.
-      Support__Url: ${SUPPORT_URL:-}
+      Support__Url: ${SUPPORT_URL-https://ko-fi.com/tobiasjo}
       Support__Label: ${SUPPORT_LABEL:-}
       # Innehållet (docs/CONTENT.md): en tom databas fylls vid uppstart i bakgrunden ur paketet i bilden. CONTENT_AUTOSEED=false stänger av,
       # CONTENT_FORCE_SEED=true laddar om paketet en gång (ta bort raden efteråt).
