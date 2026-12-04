@@ -5,10 +5,10 @@
 
 export type GrammarTag =
   | 'preteritum' | 'imperfekt' | 'presens-konjunktiv' | 'futurum' | 'konditionalis' | 'imperativ' | 'participio' | 'gerundio'
-  | 'ser-estar' | 'por-para';
+  | 'ser-estar' | 'por-para' | 'imperfekt-konjunktiv' | 'preteritum-imperfekt';
 
 /** Spår där luckan är en böjd form av ett verb som visas som "Verb: lemma" före svar (inte ser/estar och por/para: lemmat skulle avslöja svaret). */
-export const VERB_TRACKS: ReadonlySet<string> = new Set(['preteritum', 'imperfekt', 'presens-konjunktiv', 'futurum', 'konditionalis', 'imperativ', 'participio', 'gerundio']);
+export const VERB_TRACKS: ReadonlySet<string> = new Set(['preteritum', 'imperfekt', 'presens-konjunktiv', 'futurum', 'konditionalis', 'imperativ', 'participio', 'gerundio', 'imperfekt-konjunktiv', 'preteritum-imperfekt']);
 
 export const isVerbTrack = (tag: string | null | undefined): boolean => !!tag && VERB_TRACKS.has(tag);
 
@@ -31,6 +31,7 @@ export function tenseLabel(morph: string | null | undefined): string | null {
   if (m.Mood === 'Imp') return 'Imperativo';
   if (m.Mood === 'Cnd') return 'Condicional';
   if (m.Mood === 'Sub' && m.Tense === 'Pres') return 'Presente de subjuntivo';
+  if (m.Mood === 'Sub' && m.Tense === 'Imp') return 'Imperfecto de subjuntivo';
   if (m.Mood === 'Ind') {
     switch (m.Tense) {
       case 'Past': return 'Pretérito indefinido';
@@ -121,6 +122,8 @@ export const TRACK_NAMES: Readonly<Record<string, string>> = {
   gerundio: 'Gerundio',
   'ser-estar': 'Ser eller estar',
   'por-para': 'Por eller para',
+  'imperfekt-konjunktiv': 'Imperfecto de subjuntivo',
+  'preteritum-imperfekt': 'Pretérito o imperfecto',
 };
 
 /** Namnet på en samling om den är ett grammatikspår (`gram-preteritum`), annars null. */

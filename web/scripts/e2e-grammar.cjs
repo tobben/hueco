@@ -28,7 +28,9 @@ async function waitFor(url, ms = 60000) {
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'OK  ' : 'FEL '} ${msg}`); if (!cond) failures++; };
 const PW = 'ett-langt-losenord';
-const TRACKS = ['Pretérito indefinido', 'Pretérito imperfecto', 'Pretérito perfecto', 'Futuro simple', 'Condicional', 'Presente de subjuntivo', 'Imperativo', 'Gerundio', 'Ser eller estar', 'Por eller para'];
+// Läroplansordning A2 till B2 (ADR 0026).
+const TRACKS = ['Ser eller estar', 'Gerundio', 'Pretérito perfecto', 'Pretérito indefinido', 'Pretérito imperfecto', 'Imperativo', 'Futuro simple', 'Condicional', 'Por eller para', 'Pretérito o imperfecto', 'Presente de subjuntivo', 'Imperfecto de subjuntivo'];
+const TAGS = ['ser-estar', 'gerundio', 'participio', 'preteritum', 'imperfekt', 'imperativ', 'futurum', 'konditionalis', 'por-para', 'preteritum-imperfekt', 'presens-konjunktiv', 'imperfekt-konjunktiv'];
 
 async function register(ctx, name, email) {
   const p = await ctx.newPage();
@@ -48,6 +50,8 @@ async function register(ctx, name, email) {
   await p.getByLabel('Lösenord').fill(PW);
   await p.getByRole('button', { name: 'Skapa konto' }).click();
   await p.waitForSelector('text=Starta runda');
+  // Förklaringsarket (ADR 0026) visas av sig självt i spårets första runda; det har ett eget e2e-test (e2e-grammarlessons). Här är det redan sett.
+  await p.evaluate((tags) => { const u = JSON.parse(localStorage.getItem('hueco.auth')).user.id; for (const t of tags) localStorage.setItem(`hueco.gramLesson:${u}:${t}`, '1'); }, TAGS);
   return { p, state, email };
 }
 
@@ -96,9 +100,9 @@ const textOf = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim(
     ok(await p.getByRole('heading', { level: 2, name: 'Ordförråd' }).isVisible(), 'ordförrådssamlingarna har en egen h2 "Ordförråd"');
     ok(await p.locator('[data-testid=grammar-section] h3').count() === 3, 'tre spår syns direkt, resten är ihopfällda');
     await p.getByTestId('gram-toggle').click();
-    await p.waitForFunction(() => document.querySelectorAll('[data-testid=grammar-section] h3').length === 10);
+    await p.waitForFunction(() => document.querySelectorAll('[data-testid=grammar-section] h3').length === 12);
     const names = await p.locator('[data-testid=grammar-section] h3').allInnerTexts();
-    ok(names.join('|') === TRACKS.join('|'), `alla tio spår visas i fast ordning (${names.join(' | ')})`);
+    ok(names.join('|') === TRACKS.join('|'), `alla tolv spår visas i läroplansordning (${names.join(' | ')})`);
     const desc = await p.locator('[data-testid=coll-gram-preteritum] [data-testid=coll-desc]').innerText();
     ok(desc.startsWith('Avslutade händelser i det förflutna'), `spåret har en kort svensk förklaring: ${desc}`);
     ok(await p.locator('[data-testid=coll-gram-preteritum] [data-testid=coll-desc]').getAttribute('lang') === 'sv', 'förklaringen är märkt lang="sv"');
@@ -116,6 +120,8 @@ const textOf = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim(
 
     // ================================================================ 3) En grammatikrunda i Flerval: pretérito indefinido
     await p.goto(base + '/samlingar');
+    await p.waitForSelector('[data-testid=gram-toggle]');
+    await p.getByTestId('gram-toggle').click();
     await p.waitForSelector('[data-testid=coll-gram-preteritum]');
     await p.locator('[data-testid=coll-gram-preteritum]').getByRole('button', { name: 'Träna bara den här' }).click();
     await p.waitForSelector('.option');
@@ -200,7 +206,7 @@ const textOf = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim(
     await log({ tag: 'preteritum', answers: 12, correct: 11 });
     await log({ tag: 'futurum', answers: 3, correct: 0 });          // för få svar: visas inte
     await log({ tag: 'konditionalis', answers: 20, correct: 0, daysAgo: 45 });   // utanför 30 dagar: visas inte
-    await p.goto(base + '/statistik');
+    await p.goto(base + '/statistik?flik=svagheter');
     await p.waitForSelector('[data-testid=weak-points]');
     ok(await p.getByRole('heading', { level: 2, name: 'Dina svagaste grammatikpunkter' }).isVisible(), 'Statistik har h2 "Dina svagaste grammatikpunkter"');
     const items = await p.locator('[data-testid=weak-points] li h3').allInnerTexts();
@@ -218,7 +224,7 @@ const textOf = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim(
 
     // ================================================================ 7) Andra användares svagpunkter syns inte, och ett tomt läge förklarar
     const other = await register(await newContext(browser), 'Annan', 'annan@example.com');
-    await other.p.goto(base + '/statistik');
+    await other.p.goto(base + '/statistik?flik=svagheter');
     await other.p.waitForSelector('[data-testid=weak-empty]');
     ok(await other.p.locator('[data-testid=weak-points] li').count() === 0, 'en annan användare ser inga svagpunkter');
     ok((await textOf(other.p.locator('[data-testid=weak-empty]'))).includes('minst 10 svar'), 'det tomma läget förklarar kravet på 10 svar');
@@ -234,7 +240,7 @@ const textOf = async (loc) => (await loc.innerText()).replace(/\s+/g, ' ').trim(
     await answerChoice(nu, nu.state.cards[0].answer);
     await nu.p.waitForSelector('[data-testid=grammar-rule]');
     ok(await noScroll(nu.p), 'feedbacken med grammatikregel ryms på 320 px');
-    await nu.p.goto(base + '/statistik');
+    await nu.p.goto(base + '/statistik?flik=svagheter');
     await nu.p.waitForSelector('[data-testid=weak-points]');
     ok(await noScroll(nu.p), 'Statistik med svagpunkter ryms på 320 px');
     ok(state.errors.length === 0 && nu.state.errors.length === 0, `inga sidfel (${[...state.errors, ...nu.state.errors].join('; ')})`);

@@ -9,6 +9,7 @@ import { choiceKeyAction } from '../lib/keys';
 import { dictationHint } from '../lib/dictation';
 import { minTranslateWords } from '../lib/grading';
 import { grammarCollectionName, isVerbTrack } from '../lib/grammar';
+import { LessonInfoButton } from '../components/GrammarLesson';
 import { posLabel } from '../lib/format';
 import { hasAudio, onPlayingChange, playCard, stop } from '../lib/audio';
 import { haptics } from '../platform';
@@ -26,7 +27,7 @@ function collectionLabel(slug: string): string {
   return slug.replace(/-/g, ' ').replace(/\b(cefr)\b/i, 'CEFR').replace(/\b[a-z]/g, (c) => c.toUpperCase());
 }
 
-export function TopBar({ n, total, from }: { n: number; total: number; from?: number }) {
+export function TopBar({ n, total, from, lessonTag, onLesson }: { n: number; total: number; from?: number; lessonTag?: string | null; onLesson?: () => void }) {
   // Fyllnaden börjar på föregående kort och glider till det här (CSS stänger av övergången vid reducerad rörelse).
   const [w, setW] = useState(from ?? n);
   useEffect(() => { const id = requestAnimationFrame(() => setW(n)); return () => cancelAnimationFrame(id); }, [n]);
@@ -35,6 +36,7 @@ export function TopBar({ n, total, from }: { n: number; total: number; from?: nu
       <Link to="/" className="icon-btn plain" aria-label="Avsluta rundan" onClick={() => clearRound(getAuth().user?.id)}><Close /></Link>
       <div className="bar" role="progressbar" aria-label={`Kort ${n} av ${total}`} aria-valuetext={`Kort ${n} av ${total}`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={n}><div style={{ width: `${(w / total) * 100}%` }} /></div>
       <div className="count" aria-hidden="true">{n}/{total}</div>
+      {lessonTag && onLesson && <LessonInfoButton tag={lessonTag} onOpen={onLesson} />}
     </div>
   );
 }

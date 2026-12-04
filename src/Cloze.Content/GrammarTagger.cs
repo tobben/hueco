@@ -18,10 +18,14 @@ public static class GrammarTags
     public const string Gerundio = "gerundio";
     public const string SerEstar = "ser-estar";
     public const string PorPara = "por-para";
+    /// <summary>Imperfecto de subjuntivo (hablara/hablase, tuviera, fuera). ADR 0026.</summary>
+    public const string ImperfektKonjunktiv = "imperfekt-konjunktiv";
+    /// <summary>Pretérito mot imperfecto: meningar som har båda tempusen, så att valet är ett val av aspekt. ADR 0026.</summary>
+    public const string PreteritumImperfekt = "preteritum-imperfekt";
 
     /// <summary>Spåren som tränar en verbform (distraktorerna är andra former av samma verb).</summary>
     public static readonly string[] Verbal =
-        [Preteritum, Imperfekt, PresensKonjunktiv, Futurum, Konditionalis, Imperativ, Participio, Gerundio];
+        [Preteritum, Imperfekt, PresensKonjunktiv, Futurum, Konditionalis, Imperativ, Participio, Gerundio, ImperfektKonjunktiv, PreteritumImperfekt];
 
     public static readonly string[] All = [.. Verbal, SerEstar, PorPara];
 
@@ -31,7 +35,7 @@ public static class GrammarTags
 }
 
 /// <summary>Vad en verbform är, härlett ur spaCys morfologi OCH en regelbaserad kontroll av ändelsen (spaCy har fel ganska ofta).</summary>
-/// <param name="Kind">pret, imp, pres, subj, fut, cnd, imper, part, ger eller inf.</param>
+/// <param name="Kind">pret, imp, pres, subj, subjimp (imperfecto de subjuntivo), fut, cnd, imper, part, ger eller inf.</param>
 /// <param name="Person">"1", "2", "3", "1/3" (formen är densamma för 1:a och 3:e person) eller "" (okänd/ej tillämplig).</param>
 /// <param name="Number">Sing, Plur eller "".</param>
 public sealed record FormInfo(string Kind, string Person, string Number, string Lemma)
@@ -43,6 +47,7 @@ public sealed record FormInfo(string Kind, string Person, string Number, string 
         "imp" => Join("Mood=Ind", "Tense=Imp", P, N),
         "pres" => Join("Mood=Ind", "Tense=Pres", P, N),
         "subj" => Join("Mood=Sub", "Tense=Pres", P, N),
+        "subjimp" => Join("Mood=Sub", "Tense=Imp", P, N),
         "fut" => Join("Mood=Ind", "Tense=Fut", P, N),
         "cnd" => Join("Mood=Cnd", P, N),
         "imper" => "Mood=Imp",
@@ -201,6 +206,74 @@ public static partial class GrammarTagger
         return null;
     }
 
+
+    // ---------------------------------------------------------------------------------------------------------------- imperfecto de subjuntivo (ADR 0026)
+
+    private static readonly (string Suffix, string Person, string Number)[] SubjImpSuffixes =
+    [
+        ("ramos", "1", "Plur"), ("semos", "1", "Plur"), ("rais", "2", "Plur"), ("seis", "2", "Plur"),
+        ("ras", "2", "Sing"), ("ses", "2", "Sing"), ("ran", "3", "Plur"), ("sen", "3", "Plur"),
+        ("ra", "1/3", "Sing"), ("se", "1/3", "Sing"),
+    ];
+
+    /// <summary>Verb med oregelbunden pretéritumstam (3:e person plural: tuvieron, dijeron, fueron). Lemma som slutar på nyckeln (mantener, proponer) får samma stam efter sitt prefix.</summary>
+    private static readonly (string Key, string Root, bool ExactOnly)[] StrongSubjImpRoots =
+    [
+        ("tener", "tuvie", false), ("estar", "estuvie", true), ("andar", "anduvie", true), ("haber", "hubie", true), ("poder", "pudie", true),
+        ("poner", "pusie", false), ("querer", "quisie", true), ("saber", "supie", true), ("caber", "cupie", true), ("venir", "vinie", false),
+        ("hacer", "hicie", false), ("decir", "dije", false), ("traer", "traje", false), ("ser", "fue", true), ("ir", "fue", true),
+        ("dar", "die", true), ("ver", "vie", true), ("reir", "rie", false), ("sonreir", "sonrie", true), ("freir", "frie", true),
+    ];
+
+    /// <summary>
+    /// Imperfecto de subjuntivo: stammen är lemmats pretéritumstam i 3:e person plural (hablaron → habla-, comieron → comie-, tuvieron → tuvie-)
+    /// följd av -ra eller -se (hablara/hablase). Formen måste alltså vara just den stammen plus ändelsen: <c>hablarían</c> (condicional) och
+    /// <c>habláramos</c> av ett annat verb avvisas. Vokalväxlande -ir-verb (pidiera, durmiera) kontrolleras mot lemmats konsonantskelett.
+    /// </summary>
+    public static (string Person, string Number)? SubjunctiveImperfectShape(string form, string lemma)
+    {
+        form = Plain(form);
+        lemma = Plain(lemma);
+        if (lemma.Length < 2) return null;
+        foreach (var (suffix, person, number) in SubjImpSuffixes)
+        {
+            if (!form.EndsWith(suffix, StringComparison.Ordinal)) continue;
+            var root = form[..^suffix.Length];
+            return RootFitsLemma(root, lemma) ? (person, number) : null;
+        }
+        return null;
+    }
+
+    private static bool RootFitsLemma(string root, string lemma)
+    {
+        foreach (var (key, strong, exact) in StrongSubjImpRoots)
+        {
+            if (exact ? lemma != key : !lemma.EndsWith(key, StringComparison.Ordinal)) continue;
+            return root == lemma[..^key.Length] + strong;
+        }
+        if (lemma.EndsWith("ducir", StringComparison.Ordinal)) return root == lemma[..^3] + "je";
+        if (lemma.Length < 3) return false;
+        var stem = lemma[..^2];
+        if (lemma.EndsWith("ar", StringComparison.Ordinal)) return root == stem + "a";
+        if (!lemma.EndsWith("er", StringComparison.Ordinal) && !lemma.EndsWith("ir", StringComparison.Ordinal)) return false;
+        // Tematisk vokal: -ie- (comiera), -ye- efter en vokal (leyera, construyera; inte -guir/-quir), bara -e- efter ñ och ll (riñera, bullera).
+        string thematic;
+        if (stem.EndsWith('ñ') || stem.EndsWith("ll", StringComparison.Ordinal)) thematic = "e";
+        else if (stem.Length > 0 && "aeiou".Contains(stem[^1]) && !stem.EndsWith("gu", StringComparison.Ordinal) && !stem.EndsWith("qu", StringComparison.Ordinal)) thematic = "ye";
+        else thematic = "ie";
+        if (!root.EndsWith(thematic, StringComparison.Ordinal)) return false;
+        return root[..^thematic.Length] == stem || (lemma.EndsWith("ir", StringComparison.Ordinal) && Skeleton(root[..^thematic.Length]) == Skeleton(stem) && root[..^thematic.Length].Length == stem.Length);
+    }
+
+    /// <summary>Den andra formen av samma imperfecto de subjuntivo (hablara ↔ hablase, hubieran ↔ hubiesen): lika rätt, alltså ett alternativ och aldrig en distraktor.</summary>
+    public static string? SubjunctiveImperfectCounterpart(string form)
+    {
+        var f = Norm(form);
+        foreach (var (a, b) in new[] { ("ramos", "semos"), ("semos", "ramos"), ("rais", "seis"), ("seis", "rais"), ("ras", "ses"), ("ses", "ras"), ("ran", "sen"), ("sen", "ran"), ("ra", "se"), ("se", "ra") })
+            if (f.EndsWith(a, StringComparison.Ordinal)) return f[..^a.Length] + b;
+        return null;
+    }
+
     private static readonly string[] IrregularFutureStems = ["tendr", "vendr", "saldr", "pondr", "valdr", "podr", "sabr", "cabr", "habr", "querr", "har", "dir"];
 
     private static bool RegularOrIrregularFutureStem(string stem, string lemma) =>
@@ -307,6 +380,7 @@ public static partial class GrammarTagger
             case ("Ind", "Imp"): return compoundAux ? null : Make("imp", ImperfectShape(form, lemma));
             case ("Ind", "Fut"): return compoundAux ? null : Make("fut", FutureShape(form, lemma));
             case ("Cnd", _): return compoundAux ? null : Make("cnd", ConditionalShape(form, lemma));
+            case ("Sub", "Imp"): return compoundAux || !IsVerbalFuera(toks, i, form) ? null : Make("subjimp", SubjunctiveImperfectShape(form, lemma));
             case ("Sub", "Pres"):
                 // Först i satsen utan utlösande ord är en konjunktivform (haga, espere, vayamos) en imperativ för usted/ustedes/nosotros.
                 if (ImperativeContext(toks, i) && ImperativeLemma(form, lemma) is { } impLemma) return new FormInfo("imper", "", "", impLemma);
@@ -321,6 +395,32 @@ public static partial class GrammarTagger
                 return ImperativeLemma(form, lemma) is { } fixedLemma ? new FormInfo("imper", "", "", fixedLemma) : null;
             default: return null;
         }
+    }
+
+    private static readonly HashSet<string> FueraTriggers = new(StringComparer.Ordinal)
+    {
+        "si", "que", "como", "aunque", "ojalá", "cuando", "quien", "quienes", "donde", "mientras", "cual", "cualquiera",
+    };
+
+    private static readonly HashSet<string> BeforeFueraAdverb = new(StringComparer.Ordinal)
+    {
+        "está", "estaba", "estoy", "están", "estás", "estamos", "estar", "salió", "salir", "salgo", "sal", "salimos", "salen", "ahí", "allá", "allí", "aquí", "de", "hacia", "por",
+        "desde", "a", "ahí", "vive", "viven", "dormir", "duerme", "comer", "comemos", "come", "jugar", "juegan", "juega", "quedó", "quedar", "queda", "mira", "echar", "echó",
+    };
+
+    /// <summary>
+    /// <c>fuera</c> (och <c>fuese</c>) är också adverbet "utanför" (<i>está fuera</i>, <i>fuera de</i>), och spaCy ger det ofta Mood=Sub. Som verb kräver vi ett utlösande
+    /// ord (si, que, como, aunque …) någonstans före, och att det inte är en plats: förra ordet är ingen platsangivelse och nästa är inte <i>de</i>.
+    /// </summary>
+    private static bool IsVerbalFuera(IReadOnlyList<TokenRecord> toks, int i, string form)
+    {
+        if (form is not "fuera") return true;
+        if (WordAt(toks, i + 1) is "de") return false;
+        if (WordAt(toks, i - 1) is { } prev && (BeforeFueraAdverb.Contains(prev) || prev.StartsWith("estab", StringComparison.Ordinal) || prev.StartsWith("estuv", StringComparison.Ordinal)
+                || prev.StartsWith("estar", StringComparison.Ordinal))) return false;
+        for (var j = 0; j < i; j++)
+            if (WordAt(toks, j) is { } w && FueraTriggers.Contains(w)) return true;
+        return false;
     }
 
     private static bool Compatible(Dictionary<string, string> m, string person, string number)
@@ -457,6 +557,7 @@ public static partial class GrammarTagger
             case "imp": return new GrammarMatch(GrammarTags.Imperfekt, info.Morph);
             case "fut": return new GrammarMatch(GrammarTags.Futurum, info.Morph);
             case "cnd": return new GrammarMatch(GrammarTags.Konditionalis, info.Morph);
+            case "subjimp": return new GrammarMatch(GrammarTags.ImperfektKonjunktiv, info.Morph);
             case "imper": return new GrammarMatch(GrammarTags.Imperativ, info.Morph);
             case "ger": return new GrammarMatch(GrammarTags.Gerundio, info.Morph);
             case "part": return FollowsHaber(toks, i) ? new GrammarMatch(GrammarTags.Participio, info.Morph) : null;

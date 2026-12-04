@@ -47,17 +47,19 @@ public class GrammarTracksApiTests
         await Answer(http, 2, "entró", "choice");
 
         var list = J(await http.GetAsync("/api/v1/collections")).EnumerateArray().ToList();
-        Assert.Equal(["top-1000", "gram-preteritum", "gram-ser-estar", "gram-por-para"], list.Select(c => c.GetProperty("slug").GetString()).ToArray());   // frekvens först, spåren i fast ordning
+        Assert.Equal(["top-1000", "gram-ser-estar", "gram-preteritum", "gram-por-para"], list.Select(c => c.GetProperty("slug").GetString()).ToArray());   // frekvens först, spåren i läroplansordning (ADR 0026)
+        Assert.Equal(["A2", "A2", "B1"], list.Skip(1).Select(c => c.GetProperty("level").GetString()).ToArray());
+        Assert.Equal(JsonValueKind.Null, list[0].GetProperty("level").ValueKind);
 
         Assert.Equal("frequency", list[0].GetProperty("kind").GetString());
         Assert.Equal(JsonValueKind.Null, list[0].GetProperty("description").ValueKind);
 
-        var pret = list[1];
+        var pret = list[2];
         Assert.Equal("grammar", pret.GetProperty("kind").GetString());
         Assert.Equal("Pretérito indefinido", pret.GetProperty("name").GetString());
         Assert.Contains("förflutna", pret.GetProperty("description").GetString());
         Assert.Equal((1, 1), (pret.GetProperty("total").GetInt32(), pret.GetProperty("seen").GetInt32()));
-        Assert.Equal("Ser eller estar", list[2].GetProperty("name").GetString());
+        Assert.Equal("Ser eller estar", list[1].GetProperty("name").GetString());
     }
 
     [Fact]

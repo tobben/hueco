@@ -424,6 +424,10 @@
             "format": "int32",
             "type": "integer"
           },
+          "level": {
+            "nullable": true,
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },

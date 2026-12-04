@@ -1,0 +1,20 @@
+/* Förklaringsarket för grammatikspår (ADR 0026) och den lilla info-knappen. Inga hover-regler: tryck på telefon. */
+.lesson-sheet { gap: var(--sp-3); }
+.lesson-headtext { min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.lesson-kicker { margin: 0; font-size: var(--fs-small); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; }
+.lesson-title { margin: 0; font-family: var(--font-serif); font-size: var(--fs-headline); font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
+.lesson-body { display: flex; flex-direction: column; gap: var(--sp-3); }
+.lesson-line { margin: 0; font-size: var(--fs-body); line-height: 1.5; overflow-wrap: anywhere; }
+.lesson-line i { font-style: italic; color: var(--accent-ink); font-weight: 600; }
+.lesson-h3 { margin: var(--sp-2) 0 0; font-size: var(--fs-small); font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.lesson-ex { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sp-2); }
+.lesson-ex li { display: flex; flex-direction: column; gap: 2px; padding: var(--sp-3); border-radius: var(--r-md); background: var(--surface-2); }
+.lesson-es { font-size: var(--fs-body); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.lesson-sv { font-size: var(--fs-ui); line-height: 1.4; overflow-wrap: anywhere; }
+.lesson-mistake { display: flex; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border); border-left: 4px solid var(--accent); }
+.lesson-mistake .lesson-h3 { margin: 0; }
+.lesson-sheet .btn-primary { margin-top: var(--sp-2); }
+/* Info-knappen: 44 x 44 px (.icon-btn), i rundans överkant och i spårkortet. */
+.lesson-info { color: var(--accent-ink); }
+.lesson-link { display: inline-flex; align-items: center; gap: var(--sp-2); min-height: 44px; padding: 0 var(--sp-2) 0 0; border: 0; background: transparent; color: var(--accent-ink); font-size: var(--fs-label); font-weight: 600; align-self: flex-start; }
+.lesson-link:active { opacity: .7; }

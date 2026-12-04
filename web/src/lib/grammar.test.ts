@@ -21,6 +21,7 @@ describe('Morph', () => {
     ['Mood=Ind|Tense=Fut|Person=1|Number=Sing', 'Futuro simple'],
     ['Mood=Cnd|Person=1/3|Number=Sing', 'Condicional'],
     ['Mood=Sub|Tense=Pres|Person=2|Number=Sing', 'Presente de subjuntivo'],
+    ['Mood=Sub|Tense=Imp|Person=1/3|Number=Sing', 'Imperfecto de subjuntivo'],
     ['Mood=Imp', 'Imperativo'],
     ['VerbForm=Part|Tense=Past', 'Participio (perfektparticip)'],
     ['VerbForm=Ger', 'Gerundio'],
@@ -119,7 +120,7 @@ describe('namn och text', () => {
   it('spårens namn på kortet är samma som servern ger i /collections', () => {
     const cs = readFileSync(fileURLToPath(new URL('../../../src/Cloze.Api/GrammarTracks.cs', import.meta.url)), 'utf8');
     for (const [tag, name] of Object.entries(TRACK_NAMES)) expect(cs, `${tag}: "${name}"`).toContain(`"${name}"`);
-    expect(Object.keys(TRACK_NAMES)).toHaveLength(10);
+    expect(Object.keys(TRACK_NAMES)).toHaveLength(12);
   });
 
   it('en samling är ett grammatikspår bara om den heter gram-<spår>', () => {

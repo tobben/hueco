@@ -531,18 +531,18 @@ Kostnad: en gruppering per dag, en `MIN` per läge, en räkning av inlärda ord 
 
 ```json
 [
-  { "slug": "top-1000", "name": "Topp 1 000 ord", "total": 1000, "seen": 640, "learned": 212, "kind": "frequency", "description": null },
+  { "slug": "top-1000", "name": "Topp 1 000 ord", "total": 1000, "seen": 640, "learned": 212, "kind": "frequency", "description": null, "level": null },
   { "slug": "gram-preteritum", "name": "Pretérito indefinido", "total": 1498, "seen": 3, "learned": 0, "kind": "grammar",
-    "description": "Avslutade händelser i det förflutna: ayer entró, comió, fue." }
+    "description": "Avslutade händelser i det förflutna: ayer entró, comió, fue.", "level": "A2" }
 ]
 ```
 
-`learned` = meningar som är 100 % mastered. `kind` är `frequency` (topp-N-ord, efter lägsta rang) eller `grammar` (grammatikspår, slug `gram-<spår>`, i fast ordning efter
-frekvenssamlingarna). `description` är en kort svensk förklaring och bara satt för grammatiksamlingar; namn och förklaringar ligger i `src/Cloze.Api/GrammarTracks.cs`.
+`learned` = meningar som är 100 % mastered. `kind` är `frequency` (topp-N-ord, efter lägsta rang) eller `grammar` (grammatikspår, slug `gram-<spår>`, i läroplansordning A2 till B2 efter
+frekvenssamlingarna). `description` är en kort svensk förklaring och bara satt för grammatiksamlingar; `level` är `A2`, `B1` eller `B2` för grammatikspår och `null` för övriga (ADR 0026); namn, förklaringar och nivåer ligger i `src/Cloze.Api/GrammarTracks.cs`.
 En mening kan ligga i en grammatiksamling **och** i en frekvenssamling (olika luckor); unikt är (mening, samling).
 
 Spåren: `gram-preteritum` (pretérito indefinido), `gram-imperfekt`, `gram-participio` (haber + participio), `gram-futurum`, `gram-konditionalis`,
-`gram-presens-konjunktiv`, `gram-imperativ`, `gram-gerundio`, `gram-ser-estar` och `gram-por-para`.
+`gram-presens-konjunktiv`, `gram-imperativ`, `gram-gerundio`, `gram-ser-estar`, `gram-por-para`, `gram-imperfekt-konjunktiv` och `gram-preteritum-imperfekt`.
 
 ## GET /api/v1/stats/grammar
 

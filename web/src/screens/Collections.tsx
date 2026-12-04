@@ -7,12 +7,15 @@ import { Ico, trackIcon } from '../components/Icons2C';
 import { roundQuery, setActiveCollection, useActiveCollection } from '../lib/activeCollection';
 import { thousands } from '../lib/format';
 import { splitName } from '../lib/grammar';
+import { LEVELS, lessonFor, trackOfCollection } from '../lib/grammarLessons';
+import { GrammarLessonSheet } from '../components/GrammarLesson';
 import type { CollectionInfo, WeakPoint } from '../lib/types';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../lib/auth';
 import { useSettings } from '../lib/settings';
 import { Chevron } from '../components/Icons';
-import { Badge, Button, Card, EmptyState, ListRow, ProgressRing, Skeleton } from '../ui';
+import { Badge, Button, Card, EmptyState, ListRow, ProgressRing, Skeleton, reducedMotion } from '../ui';
+import { Info } from '../components/Icons';
 import { useContentSeeding } from '../lib/contentSeeding';
 import { haptics } from '../platform';
 import './collections.css';
@@ -46,6 +49,14 @@ export function Collections() {
 
   // Grammatikspåren är tio: tre syns direkt (den valda, sedan de svagaste, sedan i fast ordning), resten fälls ihop.
   const [showAll, setShowAll] = useState(false);
+  /** Förklaringsarket (ADR 0026) för ett spår, öppnat från ett spårkort. */
+  const [lesson, setLesson] = useState<string | null>(null);
+  /** Progressionskartan hoppar till ett spårs kort: fäller ut listan och rullar dit. */
+  const jumpTo = (slug: string) => {
+    haptics.selection();
+    setShowAll(true);
+    setTimeout(() => document.querySelector(`[data-testid="coll-${slug}"]`)?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' }), 50);
+  };
   const folded = grammar.length > GRAM_PREVIEW && !showAll;
   const previewSlugs = new Set<string>();
   if (active && grammar.some((g) => g.slug === active)) previewSlugs.add(active);
@@ -97,9 +108,10 @@ export function Collections() {
       {grammar.length > 0 && (
         <section aria-labelledby="gram-h" data-testid="grammar-section" className="coll-section">
           <h2 className="sec-title coll-h" id="gram-h">Grammatik</h2>
-          <p className="muted coll-note">Böjning och grammatiska val, ett spår i taget. Svaga punkter visas också i Statistik.</p>
+          <p className="muted coll-note">Böjning och grammatiska val, ett spår i taget i läroplansordning från A2 till B2. Svaga punkter visas också i Statistik.</p>
+          <GrammarMap tracks={grammar} onJump={jumpTo} />
           <div className="coll-list" id="gram-list">
-            {shownGrammar.map((c) => <CollectionCard key={c.slug} c={c} active={active === c.slug} onTrain={train} weakPct={weakBy.get(c.slug)} />)}
+            {shownGrammar.map((c) => <CollectionCard key={c.slug} c={c} step={grammar.indexOf(c) + 1} steps={grammar.length} active={active === c.slug} onTrain={train} onLesson={setLesson} weakPct={weakBy.get(c.slug)} />)}
           </div>
           {grammar.length > GRAM_PREVIEW && (
             <button type="button" className="coll-more" data-testid="gram-toggle" aria-expanded={showAll} aria-controls="gram-list" onClick={() => { haptics.selection(); setShowAll((v) => !v); }}>
@@ -108,6 +120,7 @@ export function Collections() {
           )}
         </section>
       )}
+      {lesson && <GrammarLessonSheet tag={lesson} onClose={() => setLesson(null)} />}
       {seeding && (
         <EmptyState data-testid="coll-seeding" title="Innehållet laddas in">
           Det tar någon minut. Samlingarna dyker upp här av sig själva när det är klart.
@@ -115,6 +128,38 @@ export function Collections() {
       )}
       {cols && cols.length === 0 && !seeding && <p className="muted" data-testid="coll-empty">Inga samlingar finns än. En samling är en grupp meningar att öva på. Under tiden väljer Dagens runda på Hem åt dig.</p>}
     </Shell>
+  );
+}
+
+/** Progressionskartan: spåren i läroplansordning, grupperade på nivå (A2 till B2). Varje steg hoppar till spårets kort. */
+function GrammarMap({ tracks, onJump }: { tracks: CollectionInfo[]; onJump: (slug: string) => void }) {
+  const groups = LEVELS.map((lv) => ({ level: lv, items: tracks.map((t, i) => ({ t, n: i + 1 })).filter((x) => x.t.level === lv) })).filter((g) => g.items.length > 0);
+  if (groups.length === 0) return null;
+  return (
+    <nav aria-label="Läroplan: grammatikspåren från A2 till B2" className="gmap" data-testid="gram-map">
+      <ol className="gmap-levels">
+        {groups.map((g) => (
+          <li key={g.level} className="gmap-level" data-testid={`gmap-${g.level}`}>
+            <span className="gmap-lv">{g.level}</span>
+            <ol className="gmap-steps">
+              {g.items.map(({ t, n }) => {
+                const pct = t.total ? Math.round((t.learned / t.total) * 100) : 0;
+                return (
+                  <li key={t.slug}>
+                    <button type="button" className="gmap-step" data-testid={`gmap-step-${t.slug}`} onClick={() => onJump(t.slug)}
+                      aria-label={`Steg ${n}, ${t.name}, nivå ${g.level}, ${pct} procent inlärda`}>
+                      <span className="gmap-n" aria-hidden="true">{n}</span>
+                      <span className="gmap-name" aria-hidden="true">{splitName(t.name).map((p, i) => <span key={i} lang={p.es ? 'es' : 'sv'}>{p.text}</span>)}</span>
+                      <span className="gmap-pct" aria-hidden="true">{pct} %</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </li>
+        ))}
+      </ol>
+    </nav>
   );
 }
 
@@ -127,9 +172,11 @@ function CollectionsSkeleton() {
   );
 }
 
-function CollectionCard({ c, active, onTrain, weakPct }: { c: CollectionInfo; active: boolean; onTrain: (slug: string) => void; weakPct?: number }) {
+function CollectionCard({ c, active, onTrain, weakPct, step, steps, onLesson }: { c: CollectionInfo; active: boolean; onTrain: (slug: string) => void; weakPct?: number; step?: number; steps?: number; onLesson?: (tag: string) => void }) {
   const pct = c.total ? Math.round((c.learned / c.total) * 100) : 0;
   const grammar = c.kind === 'grammar';
+  const tag = trackOfCollection(c.slug);
+  const hasLesson = grammar && !!lessonFor(tag);
   return (
     <Card className={`coll-card${active ? ' on' : ''}`} data-testid={`coll-${c.slug}`} data-active={active || undefined}>
       <div className="coll-top">
@@ -140,6 +187,7 @@ function CollectionCard({ c, active, onTrain, weakPct }: { c: CollectionInfo; ac
           <h3 className="coll-name">
             {grammar ? splitName(c.name).map((p, i) => <span key={i} {...(p.es ? { lang: 'es' } : { lang: 'sv' })}>{p.text}</span>) : c.name}
           </h3>
+          {grammar && c.level && step && <div className="muted coll-step" data-testid="coll-step">{c.level} · steg {step} av {steps}</div>}
           {(active || weakPct != null) && (
             <div className="coll-badges">
               {active && <Badge tone="accent">Vald</Badge>}
@@ -150,6 +198,11 @@ function CollectionCard({ c, active, onTrain, weakPct }: { c: CollectionInfo; ac
         <Button variant="secondary" className="coll-train short" aria-label="Träna bara den här" onClick={() => onTrain(c.slug)}>Träna</Button>
       </div>
       {c.description && <div className="coll-desc" lang="sv" data-testid="coll-desc">{c.description}</div>}
+      {hasLesson && tag && onLesson && (
+        <button type="button" className="lesson-link" data-testid="lesson-link" onClick={() => onLesson(tag)} aria-label={`Förklaring: ${c.name}`}>
+          <Info width={18} height={18} aria-hidden="true" />Förklaring
+        </button>
+      )}
       <div className="coll-prog">
         <CollectionProgress learned={c.learned} seen={c.seen} total={c.total} />
         <div className="muted coll-stats">inlärda {thousands(c.learned)} av {thousands(c.total)} meningar · sedda {thousands(c.seen)}</div>

@@ -3188,6 +3188,7 @@ export interface components {
             kind: string;
             /** Format: int32 */
             learned: number;
+            level: string | null;
             name: string;
             /** Format: int32 */
             seen: number;

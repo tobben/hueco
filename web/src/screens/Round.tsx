@@ -18,6 +18,8 @@ import { haptics } from '../platform';
 import { cacheGet, cacheSet, dequeue, enqueue, flushQueue, newId, sessionCacheKey } from '../lib/queue';
 import type { Card, Mode, Rating, ReviewResponse, SessionResponse, Verdict } from '../lib/types';
 import { FeedbackView, type Result } from './RoundFeedback';
+import { GrammarLessonSheet } from '../components/GrammarLesson';
+import { lessonFor, markLessonSeen, shouldAutoShowLesson, trackOfCollection } from '../lib/grammarLessons';
 import { RoundDone } from './RoundSummary';
 import { ChoiceView, DictateView, ListenView, TopBar, TranslateView, TypeView } from './RoundQuestions';
 import './round.css';
@@ -69,6 +71,10 @@ export function Round() {
   /** Svaret visas ett ögonblick på kortet innan feedbacken tar över (valt alternativ lyfts eller sjunker, rätta svaret markeras). */
   const [reveal, setReveal] = useState<{ given: string | null; ok: boolean; correct: string } | null>(null);
   const answering = useRef(false);
+  /** Förklaringsarket (ADR 0026): öppnas av sig själv överst i spårets första runda och via info-knappen. Spårets tag, eller null. */
+  const [lessonTag, setLessonTag] = useState<string | null>(null);
+  /** Arket öppnades av sig självt (spårets första runda): då heter knappen "Börja öva", annars "Stäng". */
+  const [lessonAuto, setLessonAuto] = useState(false);
   const cardMode: Mode = mode === 'choice' && typeInstead ? 'type' : mode;
 
   /** Lyssningsrundor får meningar utan ljudfil när enheten kan läsa upp dem själv. */
@@ -110,6 +116,17 @@ export function Round() {
   }, [mode, collection, focus, speech, smart, errorKind, first]);
 
   useEffect(() => { void load(); }, [load]);
+  // Spårets första runda: förklaringen ligger överst innan det första kortet. Den visas bara en gång per elev och spår (sedan finns info-knappen).
+  const roundReady = phase === 'question' || phase === 'feedback';
+  const lessonShown = useRef<string | null>(null);
+  useEffect(() => {
+    if (!roundReady || smart || first || lessonShown.current === (collection ?? '')) return;
+    lessonShown.current = collection ?? '';
+    const tag = shouldAutoShowLesson(collection);
+    if (tag) { setLessonAuto(true); setLessonTag(tag); }
+  }, [roundReady, collection, smart, first]);
+  const lessonOwn = smart || first ? null : trackOfCollection(collection);
+  const closeLesson = useCallback(() => { if (lessonTag) markLessonSeen(lessonTag); setLessonTag(null); }, [lessonTag]);
   // Prestationer (E6): baslinjen (vad som var uppnått före rundan) sparas med rundan, så att en återupptagen runda firar det som uppnåddes före omladdningen.
   const roundSum = summarizeRound(outcomes);
   const reward = useRoundReward(phase === 'done', roundSum.unconfirmed, baseline);
@@ -306,14 +323,15 @@ export function Round() {
   const len = Math.max((card.before + card.answer + card.after).length, card.translation.length);
   const lenClass = len > 130 ? ' len-xl' : len > 85 ? ' len-l' : len > 55 ? ' len-m' : '';
   return (
+    <>
     <main className={`screen${lenClass}${phase === 'feedback' ? ' fb' : ' q-in'}${leaving ? ' leaving' : ''}${reveal ? ' answering' : ''}`} key={`${idx}-${phase}`} data-mode={cardMode}>
       <h1 className="sr-only">Runda</h1>
       {phase === 'feedback' && res ? (
-        <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} combo={combo} topBar={<TopBar n={idx + 1} total={cards.length} from={idx + 1} />}
+        <FeedbackView card={card} res={res} accents={accents} n={idx + 1} total={cards.length} combo={combo} topBar={<TopBar n={idx + 1} total={cards.length} from={idx + 1} lessonTag={lessonOwn && lessonFor(lessonOwn) ? lessonOwn : null} onLesson={() => { setLessonAuto(false); setLessonTag(lessonOwn); }} />}
           onKnown={() => void known()} onUndo={() => void undo()} onNext={next} simple={first} onNote={saveNote} onSkipped={(m) => { nextNow(); setToast(m); }} />
       ) : (
         <>
-          <TopBar n={idx + 1} total={cards.length} from={idx} />
+          <TopBar n={idx + 1} total={cards.length} from={idx} lessonTag={lessonOwn && lessonFor(lessonOwn) ? lessonOwn : null} onLesson={() => { setLessonAuto(false); setLessonTag(lessonOwn); }} />
           {offlineNote && idx > 0 && <div className="offline-chip" data-testid="offline-chip" role="status"><Icon name="info" width={16} height={16} />{offlineNote === 'throttled' ? 'Pausad: spelar den hämtade rundan' : 'Offline: spelar den hämtade rundan'}</div>}
           {offlineNote && idx === 0 && <div className="toast" style={{ marginTop: 12 }}>{offlineNote === 'throttled' ? 'Servern behöver en paus – spelar den hämtade rundan.' : 'Offline – spelar den hämtade rundan.'}</div>}
           {toast && <Toast data-testid="round-toast">{toast}</Toast>}
@@ -327,5 +345,7 @@ export function Round() {
         </>
       )}
     </main>
+    {lessonTag && <GrammarLessonSheet tag={lessonTag} cta={lessonAuto ? 'Börja öva' : 'Stäng'} onClose={closeLesson} />}
+    </>
   );
 }

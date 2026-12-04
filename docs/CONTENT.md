@@ -65,12 +65,14 @@ Importerns steg, i ordning (README, "Importera", och `scripts/build-content.sh`)
 3. `lemmatize` (spaCy), `rank` (frekvens, `lemma_counts.json`).
 4. `cloze`: urval av luckor med **innehållsreglerna** (E16, Q3): blocklista för svordomar, sex och självmord, egennamn, siffror, stelnade uttryck, funktionsord som lucka, distraktorkrav, nästan-dubbletter.
    Regler, före/efter-siffror och stickprov: `docs/CONTENT-QUALITY.md` (`src/Cloze.Content/Steps/ContentRules.cs`, `ContentFilters.cs`). Resultat: 10 000 frekvensluckor.
-5. `grammar`: tio grammatikspår (preteritum, imperfekt, presens-konjunktiv, futurum, konditionalis, imperativ, participio, gerundio, ser/estar, por/para): 7 126 luckor i urvalet (82 693 kandidater i `clozes.grammar.jsonl`, som inte laddas).
+5. `grammar`: tolv grammatikspår (preteritum, imperfekt, presens-konjunktiv, futurum, konditionalis, imperativ, participio, gerundio, ser/estar, por/para samt imperfekt-konjunktiv och preteritum-imperfekt, ADR 0026): 85 299 kandidatrader i `clozes.grammar.jsonl`, varav 2 606 i de två nya spåren (+772 luckor i urvalet).
 6. `filter`: betyg per mening (`quality.jsonl`); betyg under 2 slängs vid laddningen.
 7. `fetch --source wiktionary` och `gloss`: ordboken, begränsad till de ord som behövs (frekvenslistans 50 000 vanligaste former, orden i luckornas meningar och deras grundformer).
 
 Paketet är en `tar.gz` av arbetskatalogens filer (`pairs.jsonl`, `quality.jsonl`, `clozes.jsonl`, `clozes.grammar.jsonl`, `form_lemmas.json`, `lemma_counts.json`, `lemma_ranks.json`, `glosses.jsonl`) och laddas av samma `load`-steg som den manuella importen.
-Kontrollsumma för v1 (sha256): `0d49261dcac880e28d8b774ac709decbbbf0fd43bf92eab98f74e5b834b9e209`.
+Kontrollsumma för v1 (sha256): `ad03fa85ee569286cd6e6799b54ef314e0b34971f9e1e64375f6acb2a226004c`.
+
+**Revision av v1 (ADR 0026, E14-07):** paketet är omgjort additivt med två nya grammatikspår (`gram-imperfekt-konjunktiv`, `gram-preteritum-imperfekt`) i `clozes.grammar.jsonl`; övriga filer och de tio gamla spårens rader är oförändrade. Förra kontrollsumman var `0d49261dcac880e28d8b774ac709decbbbf0fd43bf92eab98f74e5b834b9e209`. En server som redan laddat v1 behåller de gamla spåren tills den startas en gång med `Content__ForceSeed=true` (laddningen är idempotent).
 
 **Inte nedtecknat:** de exakta kommandoraderna och datumet för bygget av v1 (vilket `filter`-läge som gav `quality.jsonl`, spaCy-modellens version) finns inte i repot. Anteckna dem här när nästa paket byggs.
 
