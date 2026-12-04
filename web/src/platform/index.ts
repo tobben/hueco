@@ -29,6 +29,6 @@ export { createHaptics, haptics } from './haptics';
 export type { Haptics, HapticsEnv, ImpactStyle, NotificationKind } from './haptics';
 export { env, isStandalone, platformName } from './env';
 export { install, isTouchMac, userAgent } from './install';
-export { createWebTts, pickSpanishVoice, tts } from './tts';
-export type { Tts } from './tts';
+export { createWebTts, getSpeechDialect, pickSpanishVoice, setSpeechDialect, tts } from './tts';
+export type { SpeechDialect, Tts } from './tts';
 export type { PlatformName } from './env';

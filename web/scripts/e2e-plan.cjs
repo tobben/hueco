@@ -103,11 +103,21 @@ let uid = 0;
     ok(times.length === 3 && /^5 min/.test(times[0]) && /^10 min/.test(times[1]) && /^20 min/.test(times[2]), `tre val (${times.join(' | ')})`);
     ok((await small(p, '[data-testid=goal-ask] button')).length === 0, 'tryckytor >= 44 px i andra frågan');
     await p.getByTestId('goal-time-20').click();
+    // Tredje steget (ADR 0025): vilken spanska. Planen är redan sparad; steget går att hoppa över.
+    ok((await p.getByTestId('goal-ask').getByRole('heading', { name: 'Vilken spanska?' }).count()) === 1, 'tredje frågan: "Vilken spanska?"');
+    const dials = await p.getByTestId('goal-ask').locator('.btn-chip').allInnerTexts();
+    ok(dials.length === 3 && /Spanien/.test(dials[0]) && /Latinamerika/.test(dials[1]) && /Argentina/.test(dials[2]), `tre dialekter (${dials.join(' | ')})`);
+    ok((await small(p, '[data-testid=goal-ask] button')).length === 0, 'tryckytor >= 44 px i dialektfrågan');
+    await sleep(300);
+    const sPlan = await settingsOf(p);
+    ok(sPlan.goalTheme === 'resa' && sPlan.dailyMinutes === 20 && sPlan.dialect === null, 'planen sparas redan innan dialekten valts; dialekten är null (standard es-ES)');
+    await p.getByTestId('goal-dialect-es-AR').click();
     const done = await p.getByTestId('goal-ask-plan').innerText();
+    ok(/spanska: Argentina/.test(done), `dialekten visas i den färdiga raden (${done.split('.').slice(0, 2).join('.')})`);
     ok(/20 min\/dag/.test(done) && /3 dagar\/vecka/.test(done) && /mål: Resa/.test(done), `planen visas när man är klar (${done.split('.')[0]})`);
     await sleep(300);
     const s = await settingsOf(p);
-    ok(s.goalTheme === 'resa' && s.dailyMinutes === 20 && s.dailyGoalPoints === 200 && s.roundSize === 20 && s.weeklyDays === 3, `sparat på servern: tema ${s.goalTheme}, ${s.dailyMinutes} min, mål ${s.dailyGoalPoints} p, runda ${s.roundSize}, ${s.weeklyDays} dagar`);
+    ok(s.dialect === 'es-AR' && s.goalTheme === 'resa' && s.dailyMinutes === 20 && s.dailyGoalPoints === 200 && s.roundSize === 20 && s.weeklyDays === 3, `sparat på servern (dialekt ${s.dialect}): tema ${s.goalTheme}, ${s.dailyMinutes} min, mål ${s.dailyGoalPoints} p, runda ${s.roundSize}, ${s.weeklyDays} dagar`);
     await next.click();
     await p.waitForSelector('.option, #answer');
     ok(new URL(p.url()).searchParams.get('smart') === '1', '"Dagens runda" fungerar efter svaren');
@@ -134,6 +144,16 @@ let uid = 0;
     await p.waitForSelector('#goal');
     ok(new URL(p.url()).pathname === '/installningar' && new URL(p.url()).hash === '#ovning', '"Ändra" går till Inställningar, avsnittet Övning (befintliga fält för dagligt mål och veckodagar)');
     ok((await p.locator('#goal').inputValue()) === '200', 'Inställningar visar poängmålet från planen (200)');
+    // Dialektraden i Inställningar (Övning, Fler övningsval): visar valet, ändras med ett tryck och sparas direkt.
+    await p.locator('.sg-more > summary').click();   // ligger under "Fler övningsval" (e2e-settings-budgeten på 2,3 skärmhöjder rymmer ingen extra rad)
+    await p.getByTestId('dialect-seg').waitFor();
+    ok((await p.getByTestId('dialect-es-AR').getAttribute('aria-pressed')) === 'true' && (await p.getByTestId('dialect-es-ES').getAttribute('aria-pressed')) === 'false', 'Inställningar visar vald dialekt (Argentina)');
+    ok((await small(p, '[data-testid=dialect-seg] button')).length === 0, 'tryckytor >= 44 px på dialektraden');
+    await p.getByTestId('dialect-es-MX').click();
+    await sleep(400);
+    ok((await settingsOf(p)).dialect === 'es-MX' && (await p.getByTestId('dialect-es-MX').getAttribute('aria-pressed')) === 'true', 'ett tryck på Latinamerika sparar es-MX direkt');
+    ok((await settingsOf(p)).goalTheme === 'resa', 'dialektbytet rör inte målet');
+    ok(await overflowX(p) === 0, 'Inställningar utan sidscroll med dialektraden');
     await ctx.close();
   }
 
@@ -157,7 +177,10 @@ let uid = 0;
     await p.getByTestId('goal-sheet').waitFor();
     await p.getByTestId('goal-theme-vanner').click();
     await p.getByTestId('goal-time-5').click();
+    await p.getByTestId('goal-dialect-es-ES').waitFor();
+    await p.getByTestId('goal-later').click();   // hoppa över dialekten: blockerar aldrig, planen finns kvar
     await p.getByTestId('goal-ask-plan').waitFor();
+    ok((await p.getByTestId('goal-ask-plan').innerText()).indexOf('spanska:') === -1, 'dialekten överhoppad: ingen dialekt i raden');
     ok(/5 min\/dag · 5 dagar\/vecka · mål: Familj och vänner/.test(await p.getByTestId('goal-ask-plan').innerText()), 'från Hem går det att välja mål i efterhand ("Välj mål")');
     await p.keyboard.press('Escape');
     await p.getByTestId('goal-sheet').waitFor({ state: 'detached' });
@@ -165,7 +188,7 @@ let uid = 0;
     const line = await p.getByTestId('plan-line').innerText();
     ok(/5 min\/dag/.test(line) && /Familj och vänner/.test(line) && (await p.getByTestId('plan-pick').count()) === 0, `Hem uppdateras direkt (${line.replace(/\n/g, ' ')})`);
     const s1 = await settingsOf(p);
-    ok(s1.goalTheme === 'vanner' && s1.dailyMinutes === 5 && s1.dailyGoalPoints === 60 && s1.roundSize === 8 && s1.weeklyDays === 5, 'sparat: Familj och vänner, 5 min (mål 60 p, runda 8, 5 dagar)');
+    ok(s1.dialect === null && s1.goalTheme === 'vanner' && s1.dailyMinutes === 5 && s1.dailyGoalPoints === 60 && s1.roundSize === 8 && s1.weeklyDays === 5, 'sparat: Familj och vänner, 5 min (mål 60 p, runda 8, 5 dagar)');
     await ctx.close();
   }
 
@@ -190,7 +213,7 @@ let uid = 0;
     const { ctx, p } = await newPage({ viewport: { width: 320, height: 568 } });
     await register(p);
     await firstRound(p);
-    for (const step of ['goal-theme-skoj', 'goal-time-10']) {
+    for (const step of ['goal-theme-skoj', 'goal-time-10', 'goal-dialect-es-MX']) {
       ok(await overflowX(p) === 0, `320 px: ingen sidscroll (${step})`);
       const box = await p.getByTestId('goal-ask').boundingBox();
       ok(box.x >= 0 && box.x + box.width <= 320, `320 px: kortet ryms i bredd (${Math.round(box.x)}–${Math.round(box.x + box.width)})`);

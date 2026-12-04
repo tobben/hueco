@@ -40,6 +40,10 @@ namespace Cloze.Data.Migrations
                     b.Property<int?>("DailyMinutes")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Dialect")
+                        .HasMaxLength(8)
+                        .HasColumnType("character varying(8)");
+
                     b.Property<string>("GoalTheme")
                         .HasMaxLength(16)
                         .HasColumnType("character varying(16)");

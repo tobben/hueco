@@ -360,6 +360,7 @@ public static class Endpoints
                 if (dto.WeeklyDays is { } wd) s.WeeklyDays = wd;
                 if (dto.GoalTheme is { } gt) s.GoalTheme = gt.Length == 0 ? null : gt;
                 if (dto.DailyMinutes is { } dm) s.DailyMinutes = dm == 0 ? null : dm;
+                if (dto.Dialect is { } dl) s.Dialect = dl.Length == 0 ? null : dl;
                 await db.SaveChangesAsync(ct);
                 return Results.Ok(SettingsService.ToDto(s));
             }).WithTags("Inställningar").Produces<SettingsDto>().Produces<ErrorDto>(400);

@@ -4,7 +4,7 @@ import type { ServerSettings } from './types';
 
 const base: ServerSettings = {
   newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm',
-  roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, accents: 'forgiving', weeklyDays: 4, goalTheme: null, dailyMinutes: null
+  roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, accents: 'forgiving', weeklyDays: 4, goalTheme: null, dailyMinutes: null, dialect: null
 };
 
 describe('mål och plan: mappning från svar till inställningar', () => {

@@ -19,6 +19,48 @@ describe('pickSpanishVoice', () => {
   });
 });
 
+describe('pickSpanishVoice med dialekt (ADR 0025)', () => {
+  const all = [v('es-ES', 'Monica'), v('es-MX', 'Paulina'), v('es-AR', 'Diego'), v('es-US', 'Alberto')];
+  it('väljer exakt dialekt, och es-ES är standard', () => {
+    expect(pickSpanishVoice(all)?.name).toBe('Monica');
+    expect(pickSpanishVoice(all, 'es-ES')?.name).toBe('Monica');
+    expect(pickSpanishVoice(all, 'es-MX')?.name).toBe('Paulina');
+    expect(pickSpanishVoice(all, 'es-AR')?.name).toBe('Diego');
+  });
+  it('faller tillbaka på annan latinamerikansk röst före rikspanska för es-MX och es-AR', () => {
+    const noExact = [v('es-ES', 'Monica'), v('es-US', 'Alberto')];
+    expect(pickSpanishVoice(noExact, 'es-MX')?.name).toBe('Alberto');
+    expect(pickSpanishVoice(noExact, 'es-AR')?.name).toBe('Alberto');
+    expect(pickSpanishVoice([v('es-MX', 'Paulina'), v('es-ES', 'Monica')], 'es-AR')?.name).toBe('Paulina');
+  });
+  it('rikspanska används när ingen latinamerikansk röst finns, och Premium slår inte en annan dialekt', () => {
+    expect(pickSpanishVoice([v('es-ES', 'Monica')], 'es-AR')?.name).toBe('Monica');
+    expect(pickSpanishVoice([v('es-AR', 'Diego'), v('es-MX', 'Paulina (Premium)')], 'es-AR')?.name).toBe('Diego');
+  });
+  it('talsyntesen sätter yttrandets språk och röst efter dialekten', async () => {
+    const f = fakeSynth([v('es-ES', 'Monica'), v('es-AR', 'Diego')]);
+    let dialect: 'es-ES' | 'es-AR' = 'es-AR';
+    const tts = createWebTts(() => f.synth, f.make, { unlocked: () => true, setPlaybackSession: () => undefined } as never, () => dialect);
+    const p = tts.speak('Vos tenés razón');
+    f.fire('start');
+    await p;
+    expect(f.spoken[0]).toMatchObject({ lang: 'es-AR', voice: expect.objectContaining({ name: 'Diego' }) });
+    dialect = 'es-ES';
+    const q = tts.speak('Tú tienes razón');
+    f.fire('start');
+    await q;
+    expect(f.spoken[1].lang).toBe('es-ES');
+  });
+  it('utan röster används dialektens språkkod', async () => {
+    const f = fakeSynth([]);
+    const tts = createWebTts(() => f.synth, f.make, { unlocked: () => true, setPlaybackSession: () => undefined } as never, () => 'es-MX');
+    const p = tts.speak('Hola');
+    f.fire('start');
+    await p;
+    expect(f.spoken[0].lang).toBe('es-MX');
+  });
+});
+
 /** En låtsassyntes som låter testet styra när uttalet startar, slutar eller felar. */
 function fakeSynth(voices: VoiceLike[] = []) {
   const spoken: { text: string; lang: string; rate: number; voice: unknown }[] = [];

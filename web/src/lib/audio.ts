@@ -1,5 +1,6 @@
 import { resolveUrl } from '../api';
 import { player, tts } from '../platform';
+import { applyLocalDialect } from './dialect';
 import { getSettings } from './settings';
 
 /** Spelstatus från både ljudfiler och talsyntes. */
@@ -23,7 +24,7 @@ export interface Playable {
 export async function playCard(card: Playable, rate = 1): Promise<boolean> {
   if (!soundOn()) return false;
   if (card.audioUrl) return player.play(resolveUrl(card.audioUrl), rate);
-  if (tts.available()) return tts.speak(`${card.before}${card.answer}${card.after}`, rate);
+  if (tts.available()) { applyLocalDialect(); return tts.speak(`${card.before}${card.answer}${card.after}`, rate); }
   return false;
 }
 
