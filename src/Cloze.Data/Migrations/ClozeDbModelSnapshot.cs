@@ -518,6 +518,42 @@ namespace Cloze.Data.Migrations
                     b.ToTable("PlacementResults");
                 });
 
+            modelBuilder.Entity("Cloze.Data.ProgressSnapshot", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("CourseId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<double?>("CoveragePct")
+                        .HasColumnType("double precision");
+
+                    b.Property<int>("EstimatedVocab")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("KnownLemmas")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("RetentionPct")
+                        .HasColumnType("integer");
+
+                    b.Property<double>("StudyMinutes")
+                        .HasColumnType("double precision");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("UserId", "CourseId", "Date");
+
+                    b.HasIndex("CourseId");
+
+                    b.ToTable("ProgressSnapshots");
+                });
+
             modelBuilder.Entity("Cloze.Data.PushSubscription", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1130,6 +1166,21 @@ namespace Cloze.Data.Migrations
 
             modelBuilder.Entity("Cloze.Data.PlacementResult", b =>
                 {
+                    b.HasOne("Cloze.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Cloze.Data.ProgressSnapshot", b =>
+                {
+                    b.HasOne("Cloze.Data.Course", null)
+                        .WithMany()
+                        .HasForeignKey("CourseId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
                     b.HasOne("Cloze.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")

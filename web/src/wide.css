@@ -144,7 +144,7 @@
   html .st-page > * { min-width: 0; }
   html .st-page > .st-glance { grid-column: 1; }
   html .st-page > .st-points { grid-column: 2; }
-  html .st-page > .st-hero, html .st-page > [data-testid='progress'], html .st-page > [data-testid='achievements'], html .st-page > [data-testid='how-we-count'] { grid-column: 1 / -1; }
+  html .st-page > .st-hero, html .st-page > [data-testid='vocab-progress'], html .st-page > [data-testid='progress'], html .st-page > [data-testid='achievements'], html .st-page > [data-testid='how-we-count'] { grid-column: 1 / -1; }
   html .st-page > .st-streak { grid-column: 1; }
   html .st-page > .st-reps { grid-column: 2; }
   html .st-page > [data-testid='weak-points'] { grid-column: 1; }

@@ -351,7 +351,40 @@ public record ExportDto(
     IReadOnlyList<PlacementResultDto> PlacementResults,
     IReadOnlyList<ExportUsageDto> LlmUsage,
     IReadOnlyList<ExportWordDto> Words,
-    IReadOnlyList<ExportFeedbackDto> Feedback);
+    IReadOnlyList<ExportFeedbackDto> Feedback,
+    IReadOnlyList<ExportProgressDto> Progress);
+
+public record ExportProgressDto(int CourseId, string Date, int KnownLemmas, int EstimatedVocab, double? CoveragePct, int? RetentionPct, double StudyMinutes);
+
+/// <summary>
+/// En dags ögonblicksbild (ADR 0027). <paramref name="KnownLemmas"/> = inlärda lemman; <paramref name="EstimatedVocab"/> = uppskattat ordförråd;
+/// <paramref name="CoveragePct"/> = andel av löpande text som de inlärda lemmana täcker; <paramref name="RetentionPct"/> = retention 30 dagar.
+/// </summary>
+public record ProgressPointDto(string Date, int KnownLemmas, int EstimatedVocab, double? CoveragePct, int? RetentionPct, double StudyMinutes);
+
+/// <summary>Serien äldst först, bara dagar med aktivitet. Tom för ett nytt konto.</summary>
+public record ProgressDto(IReadOnlyList<ProgressPointDto> Points);
+
+/// <summary>Produktmätning för ägaren (E14-12, ADR 0027): bara aggregat, aldrig e-post eller användar-id.</summary>
+public record AdminMetricsDto(
+    DateTime GeneratedAt,
+    int TotalUsers,
+    ActiveUsersDto Active,
+    IReadOnlyList<CohortRetentionDto> Cohorts,
+    RetentionTotalsDto Retention,
+    IReadOnlyList<StudyWeekDto> StudyWeeks);
+
+public record ActiveUsersDto(int Day1, int Day7, int Day30);
+
+/// <summary>En registreringsvecka (måndag, UTC). <paramref name="D1"/> osv.: andel (0-100) som var tillbaka dag N efter registreringen, eller null om ingen i kohorten hunnit så långt.</summary>
+public record CohortRetentionDto(string WeekStart, int Size, double? D1, double? D7, double? D30);
+
+/// <summary>Retention över alla som registrerat sig de senaste 90 dagarna. <c>Eligible</c> = antal som hunnit N dagar, <c>Returned</c> = antal av dem som var tillbaka just dag N.</summary>
+public record RetentionTotalsDto(RetentionPointDto D1, RetentionPointDto D7, RetentionPointDto D30);
+public record RetentionPointDto(int Eligible, int Returned, double? Pct);
+
+/// <summary>Medianen över aktiva användare av studietiden (minuter) under veckan (måndag, UTC).</summary>
+public record StudyWeekDto(string WeekStart, int ActiveUsers, double MedianMinutes);
 
 public record ExportNoteDto(long ClozeId, string Text, DateTime UpdatedAt);
 public record ExportReportDto(long ClozeId, string Reason, string? Comment, DateTime CreatedAt, bool Resolved);

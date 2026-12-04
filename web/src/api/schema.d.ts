@@ -317,6 +317,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdminMetricsDto"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/reports": {
         parameters: {
             query?: never;
@@ -2952,6 +2994,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stats/progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    days?: number;
+                    course?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProgressDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+                /** @description Too Many Requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ErrorDto"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stats/week": {
         parameters: {
             query?: never;
@@ -3083,6 +3190,14 @@ export interface components {
             /** Format: int32 */
             total: number;
         };
+        ActiveUsersDto: {
+            /** Format: int32 */
+            day1: number;
+            /** Format: int32 */
+            day30: number;
+            /** Format: int32 */
+            day7: number;
+        };
         AddAlternativeRequest: {
             answer: string | null;
         };
@@ -3109,6 +3224,16 @@ export interface components {
             total: number;
             /** Format: int32 */
             unhandled: number;
+        };
+        AdminMetricsDto: {
+            active: components["schemas"]["ActiveUsersDto"];
+            cohorts: components["schemas"]["CohortRetentionDto"][];
+            /** Format: date-time */
+            generatedAt: string;
+            retention: components["schemas"]["RetentionTotalsDto"];
+            studyWeeks: components["schemas"]["StudyWeekDto"][];
+            /** Format: int32 */
+            totalUsers: number;
         };
         AdminReportDto: {
             alternatives: string[];
@@ -3182,6 +3307,17 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string | null;
             newPassword: string | null;
+        };
+        CohortRetentionDto: {
+            /** Format: double */
+            d1: number | null;
+            /** Format: double */
+            d30: number | null;
+            /** Format: double */
+            d7: number | null;
+            /** Format: int32 */
+            size: number;
+            weekStart: string;
         };
         CollectionDto: {
             description: string | null;
@@ -3364,6 +3500,7 @@ export interface components {
             notes: components["schemas"]["ExportNoteDto"][];
             placementResults: components["schemas"]["PlacementResultDto"][];
             profile: components["schemas"]["UserDto"];
+            progress: components["schemas"]["ExportProgressDto"][];
             reports: components["schemas"]["ExportReportDto"][];
             reviews: components["schemas"]["ExportReviewDto"][];
             settings: components["schemas"]["SettingsDto"];
@@ -3383,6 +3520,21 @@ export interface components {
             text: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        ExportProgressDto: {
+            /** Format: int32 */
+            courseId: number;
+            /** Format: double */
+            coveragePct: number | null;
+            date: string;
+            /** Format: int32 */
+            estimatedVocab: number;
+            /** Format: int32 */
+            knownLemmas: number;
+            /** Format: int32 */
+            retentionPct: number | null;
+            /** Format: double */
+            studyMinutes: number;
         };
         ExportReportDto: {
             /** Format: int64 */
@@ -3615,6 +3767,22 @@ export interface components {
             /** Format: int32 */
             week: number;
         };
+        ProgressDto: {
+            points: components["schemas"]["ProgressPointDto"][];
+        };
+        ProgressPointDto: {
+            /** Format: double */
+            coveragePct: number | null;
+            date: string;
+            /** Format: int32 */
+            estimatedVocab: number;
+            /** Format: int32 */
+            knownLemmas: number;
+            /** Format: int32 */
+            retentionPct: number | null;
+            /** Format: double */
+            studyMinutes: number;
+        };
         PushSubscriptionRequest: {
             auth: string | null;
             endpoint: string | null;
@@ -3658,6 +3826,19 @@ export interface components {
         ResetPasswordRequest: {
             newPassword: string | null;
             token: string | null;
+        };
+        RetentionPointDto: {
+            /** Format: int32 */
+            eligible: number;
+            /** Format: double */
+            pct: number | null;
+            /** Format: int32 */
+            returned: number;
+        };
+        RetentionTotalsDto: {
+            d1: components["schemas"]["RetentionPointDto"];
+            d30: components["schemas"]["RetentionPointDto"];
+            d7: components["schemas"]["RetentionPointDto"];
         };
         ReviewRequest: {
             answer: string | null;
@@ -3749,6 +3930,13 @@ export interface components {
             targetRetentionPct: number;
             today: components["schemas"]["TodayStatsDto"];
             tomorrow: components["schemas"]["TomorrowStatsDto"];
+        };
+        StudyWeekDto: {
+            /** Format: int32 */
+            activeUsers: number;
+            /** Format: double */
+            medianMinutes: number;
+            weekStart: string;
         };
         TodayCountsDto: {
             /** Format: int32 */

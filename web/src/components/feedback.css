@@ -17,8 +17,17 @@
 /* Administratörens lista */
 .fb-admin-msg { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.45; }
 .fb-admin-meta { display: flex; flex-wrap: wrap; gap: 6px 8px; font-size: 0.7647rem; }
-.fb-admin-tabs { display: flex; gap: var(--sp-2); }
+.fb-admin-tabs { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .fb-admin-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--sp-4); border-radius: var(--r-md); border: 1px solid var(--border); background: var(--surface); color: var(--muted); text-decoration: none; font-weight: 550; font-size: var(--fs-label); }
 .fb-admin-tabs a[aria-current='page'] { color: var(--text); border-color: var(--accent-ink); background: var(--accent-soft); }
 .fb-admin-filter { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
 .fb-admin-filter button { min-height: 48px; min-width: 48px; padding: 0 var(--sp-3); }
+
+/* Mått för ägaren (ADR 0027). Tabellerna är smala nog för 320 px: fem korta kolumner, ingen sidscroll. */
+.am-page { display: flex; flex-direction: column; gap: 14px; }
+.am-page .card { gap: 10px; }
+.am-note { margin: 0; }
+.am-table { width: 100%; border-collapse: collapse; font-size: var(--fs-small); font-variant-numeric: tabular-nums; table-layout: fixed; }
+.am-table th, .am-table td { padding: 8px 4px; border-top: 1px solid var(--border); text-align: right; font-weight: 400; overflow-wrap: anywhere; }
+.am-table thead th { color: var(--muted); font-weight: 500; border-top: 0; }
+.am-table th[scope='row'], .am-table thead th:first-child { text-align: left; }

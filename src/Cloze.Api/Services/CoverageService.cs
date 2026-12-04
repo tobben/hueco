@@ -100,6 +100,28 @@ public sealed class CoverageService(IServiceScopeFactory scopes, TimeProvider cl
         return new CoverageDto(pct, agg?.N ?? 0, curve.Cumulative.Length, goals, points);
     }
 
+    /// <summary>Mått för ögonblicksbilden (ADR 0027). <see cref="Pct"/> är null om kursen saknar frekvensdata.</summary>
+    public sealed record Measure(int KnownLemmas, int BeyondHead, double? Pct);
+
+    /// <summary>
+    /// Antal inlärda lemman, hur många av dem som ligger utanför de <paramref name="headRank"/> vanligaste (placeringstestets överhoppade huvud; de
+    /// inom huvudet räknas av <c>ProgressService</c> som kända ändå) och täckningen i procent. Samma definition av "inlärd" som <see cref="GetAsync"/>.
+    /// </summary>
+    public async Task<Measure> MeasureAsync(ClozeDb db, int courseId, int headRank, CancellationToken ct)
+    {
+        var curve = await LoadAsync(courseId, ct);
+        var learned = db.Cards.AsNoTracking()
+            .Where(c => c.Cloze.Sentence.CourseId == courseId && c.State == CardState.Review && c.Stability >= Mastery.LearnedStabilityDays)
+            .Select(c => new { c.Cloze.Word.Lemma, Rank = c.Cloze.Word.FrequencyRank, Count = c.Cloze.Word.FrequencyCount })
+            .Distinct();
+        var max = LemmaFrequency.MaxRank;
+        var agg = await learned.GroupBy(_ => 1)
+            .Select(g => new { N = g.Count(), Beyond = g.Count(x => x.Rank <= 0 || x.Rank > headRank), Sum = g.Sum(x => x.Rank >= 1 && x.Rank <= max ? x.Count : 0) })
+            .FirstOrDefaultAsync(ct);
+        double? pct = curve.Total > 0 ? Percent(Math.Min(agg?.Sum ?? 0, curve.Total), curve.Total) : null;
+        return new Measure(agg?.N ?? 0, agg?.Beyond ?? 0, pct);
+    }
+
     /// <summary>
     /// Täckningens ändring i procentenheter när lemmana i <paramref name="gained"/> blev inlärda och de i <paramref name="lost"/> slutade vara det
     /// (veckorapporten, ADR 0018). Räknas bara på de lemman som ändrats: täljaren är en summa, så ändringen är summan av deras

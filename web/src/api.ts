@@ -16,6 +16,8 @@ import type {
   WeekReport,
   AdminReport,
   AdminFeedbackPage,
+  AdminMetrics,
+  Progress,
   ExplainStatus,
   Explanation,
   HiddenCloze,
@@ -335,6 +337,8 @@ export const api = {
     req<ConjugationSet>(`${V1}/conjugation${conjugationQuery({ ...opts, course: getActiveCourseId() })}`),
   errorStats: (days: 30 | 90 = 30) => req<ErrorStats>(`${V1}/stats/errors?days=${days}${course(false)}`),
   /** Veckorapporten (E15-07, ADR 0018): `offset` 0 = pågående vecka, -1 = förra, -2 = veckan före den. Måndag–söndag i kontots tidszon. */
+  /** Ordförrådet över tid (E14-03, ADR 0027): en bild per dag med aktivitet, äldst först. Servern ser till att dagens bild finns. */
+  progress: (days = 90) => req<Progress>(`${V1}/stats/progress?days=${days}${course(false)}`),
   weekReport: (offset: 0 | -1 | -2 = 0) => req<WeekReport>(`${V1}/stats/week?offset=${offset}${course(false)}`),
   settings: () => req<ServerSettings>(`${V1}/settings`),
   saveSettings: (s: ServerSettings) => req<ServerSettings>(`${V1}/settings`, { method: 'PUT', body: JSON.stringify(s) }),
@@ -392,6 +396,8 @@ export const api = {
     req<AdminFeedbackPage>(`${V1}/admin/feedback?handled=${opts.handled ? 'true' : 'false'}${opts.kind ? `&kind=${encodeURIComponent(opts.kind)}` : ''}&page=${opts.page ?? 1}&pageSize=20`),
   adminFeedbackHandled: (id: number) => req<void>(`${V1}/admin/feedback/${id}/handled`, { method: 'POST' }),
   adminReports: (resolved: boolean) => req<AdminReport[]>(`${V1}/admin/reports?resolved=${resolved}`),
+  /** Produktmätning för ägaren (E14-12): bara aggregat. */
+  adminMetrics: () => req<AdminMetrics>(`${V1}/admin/metrics`),
   adminResolve: (clozeId: number) => req<void>(`${V1}/admin/reports/${clozeId}/resolve`, { method: 'POST' }),
   adminAddAlternative: (clozeId: number, answer: string) =>
     req<void>(`${V1}/admin/clozes/${clozeId}/alternatives`, { method: 'POST', body: JSON.stringify({ answer } satisfies Schemas['AddAlternativeRequest']) }),

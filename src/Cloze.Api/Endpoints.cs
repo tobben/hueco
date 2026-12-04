@@ -169,6 +169,9 @@ public static class Endpoints
                 if (kind is not null && !Feedback.Kinds.Contains(kind)) return Results.BadRequest(new ErrorDto($"kind måste vara någon av: {string.Join(", ", Feedback.Kinds)}."));
                 return Results.Ok(await svc.ListAsync(kind, handled ?? false, page ?? 1, pageSize ?? 20, ct));
             }).Produces<AdminFeedbackPageDto>().Produces<ErrorDto>(400).Produces(StatusCodes.Status403Forbidden);
+        // Produktmätning för ägaren (E14-12, ADR 0027): bara aggregat.
+        admin.MapGet("/metrics", async (ProductMetricsService svc, CancellationToken ct) => Results.Ok(await svc.GetAsync(ct)))
+            .Produces<AdminMetricsDto>().Produces(StatusCodes.Status403Forbidden);
         admin.MapPost("/feedback/{id:long}/handled", async (long id, FeedbackService svc, CancellationToken ct) =>
                 await svc.MarkHandledAsync(id, ct) ? Results.NoContent() : Results.NotFound(new ErrorDto("Feedbacken finns inte.")))
             .Produces(StatusCodes.Status204NoContent).Produces<ErrorDto>(404).Produces(StatusCodes.Status403Forbidden);
@@ -303,6 +306,16 @@ public static class Endpoints
                 if (days is not (null or 30 or 90)) return Results.BadRequest(new ErrorDto("days måste vara 30 eller 90."));
                 return await courses.ResolveAsync(course, ct) is { } courseId ? Results.Ok(await errors.GetAsync(courseId, days ?? 30, ct)) : NoCourse();
             }).WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<ErrorStatsDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
+
+        // Framsteg över tid (E14-03, ADR 0027): serien av dagliga ögonblicksbilder. Anropet ser till att dagens bild finns.
+        api.MapGet("/stats/progress", async (int? days, int? course, ProgressService progress, CourseContext courses, CancellationToken ct) =>
+            {
+                if (days is < 1 or > ProgressService.MaxDays) return Results.BadRequest(new ErrorDto($"days måste vara 1-{ProgressService.MaxDays}."));
+                if (await courses.ResolveAsync(course, ct) is not { } courseId) return NoCourse();
+                try { await progress.EnsureTodayAsync(courseId, ct); }
+                catch (Exception e) when (e is not OperationCanceledException) { /* serien visas ändå, utan dagens bild */ }
+                return Results.Ok(await progress.GetAsync(courseId, days ?? ProgressService.DefaultDays, ct));
+            }).WithTags("Statistik").RequireRateLimiting(Policies.UserReads).Produces<ProgressDto>().Produces<ErrorDto>(400).Produces<ErrorDto>(404).Produces<ErrorDto>(429);
 
         // Veckorapporten (E15-07, ADR 0018). offset = 0 (pågående vecka, standard), -1 (förra) eller -2 (förra-förra); veckan är måndag–söndag i användarens tidszon.
         api.MapGet("/stats/week", async (int? offset, int? course, WeekReportService report, CourseContext courses, CancellationToken ct) =>
@@ -515,9 +528,11 @@ public static class Endpoints
             var feedback = await db.Feedbacks.AsNoTracking().Where(f => f.UserId == id).OrderBy(f => f.CreatedAt)
                 .Select(f => new ExportFeedbackDto(f.Kind, f.Message, f.Context, f.CreatedAt, f.Handled)).ToListAsync(ct);
             var placements = await placementSvc.ListAllAsync(ct);
+            var progress = await db.ProgressSnapshots.AsNoTracking().OrderBy(x => x.CourseId).ThenBy(x => x.Date)
+                .Select(x => new ExportProgressDto(x.CourseId, x.Date.ToString("yyyy-MM-dd"), x.KnownLemmas, x.EstimatedVocab, x.CoveragePct, x.RetentionPct, x.StudyMinutes)).ToListAsync(ct);
             var usage = await db.LlmUsages.AsNoTracking().OrderBy(x => x.At).Select(x => new ExportUsageDto(x.Kind, x.At, x.InputTokens, x.OutputTokens)).ToListAsync(ct);
             var export = new ExportDto(clock.GetUtcNow().UtcDateTime, new UserDto(u.Id, u.Email, u.DisplayName, RoleResolver.For(u, authOptions.Value)),
-                SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage, await myWords.ExportAsync(ct), feedback);
+                SettingsService.ToDto(await settings.GetAsync(ct)), cards, reviews, notes, hidden, reports, placements, usage, await myWords.ExportAsync(ct), feedback, progress);
             return Results.File(System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(export, new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web) { WriteIndented = true }),
                 "application/json", "hueco-data.json");
         }).RequireRateLimiting(Policies.Export).Produces<ExportDto>().Produces<ErrorDto>(429);

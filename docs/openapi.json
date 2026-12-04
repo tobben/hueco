@@ -111,6 +111,24 @@
         },
         "type": "object"
       },
+      "ActiveUsersDto": {
+        "additionalProperties": false,
+        "properties": {
+          "day1": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "day30": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "day7": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AddAlternativeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -178,6 +196,38 @@
             "type": "integer"
           },
           "unhandled": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AdminMetricsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "active": {
+            "$ref": "#/components/schemas/ActiveUsersDto"
+          },
+          "cohorts": {
+            "items": {
+              "$ref": "#/components/schemas/CohortRetentionDto"
+            },
+            "type": "array"
+          },
+          "generatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "retention": {
+            "$ref": "#/components/schemas/RetentionTotalsDto"
+          },
+          "studyWeeks": {
+            "items": {
+              "$ref": "#/components/schemas/StudyWeekDto"
+            },
+            "type": "array"
+          },
+          "totalUsers": {
             "format": "int32",
             "type": "integer"
           }
@@ -405,6 +455,34 @@
           },
           "newPassword": {
             "nullable": true,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CohortRetentionDto": {
+        "additionalProperties": false,
+        "properties": {
+          "d1": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "d30": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "d7": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "size": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "weekStart": {
             "type": "string"
           }
         },
@@ -931,6 +1009,12 @@
           "profile": {
             "$ref": "#/components/schemas/UserDto"
           },
+          "progress": {
+            "items": {
+              "$ref": "#/components/schemas/ExportProgressDto"
+            },
+            "type": "array"
+          },
           "reports": {
             "items": {
               "$ref": "#/components/schemas/ExportReportDto"
@@ -991,6 +1075,41 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ExportProgressDto": {
+        "additionalProperties": false,
+        "properties": {
+          "courseId": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "coveragePct": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          },
+          "estimatedVocab": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "knownLemmas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retentionPct": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "studyMinutes": {
+            "format": "double",
+            "type": "number"
           }
         },
         "type": "object"
@@ -1656,6 +1775,49 @@
         },
         "type": "object"
       },
+      "ProgressDto": {
+        "additionalProperties": false,
+        "properties": {
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/ProgressPointDto"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "ProgressPointDto": {
+        "additionalProperties": false,
+        "properties": {
+          "coveragePct": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "date": {
+            "type": "string"
+          },
+          "estimatedVocab": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "knownLemmas": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "retentionPct": {
+            "format": "int32",
+            "nullable": true,
+            "type": "integer"
+          },
+          "studyMinutes": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "PushSubscriptionRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1800,6 +1962,40 @@
           "token": {
             "nullable": true,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "RetentionPointDto": {
+        "additionalProperties": false,
+        "properties": {
+          "eligible": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "pct": {
+            "format": "double",
+            "nullable": true,
+            "type": "number"
+          },
+          "returned": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "RetentionTotalsDto": {
+        "additionalProperties": false,
+        "properties": {
+          "d1": {
+            "$ref": "#/components/schemas/RetentionPointDto"
+          },
+          "d30": {
+            "$ref": "#/components/schemas/RetentionPointDto"
+          },
+          "d7": {
+            "$ref": "#/components/schemas/RetentionPointDto"
           }
         },
         "type": "object"
@@ -2055,6 +2251,23 @@
           },
           "tomorrow": {
             "$ref": "#/components/schemas/TomorrowStatsDto"
+          }
+        },
+        "type": "object"
+      },
+      "StudyWeekDto": {
+        "additionalProperties": false,
+        "properties": {
+          "activeUsers": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "medianMinutes": {
+            "format": "double",
+            "type": "number"
+          },
+          "weekStart": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2721,6 +2934,28 @@
               }
             },
             "description": "Not Found"
+          }
+        },
+        "tags": [
+          "Administration"
+        ]
+      }
+    },
+    "/api/v1/admin/metrics": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMetricsDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "403": {
+            "description": "Forbidden"
           }
         },
         "tags": [
@@ -5047,6 +5282,73 @@
               }
             },
             "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Too Many Requests"
+          }
+        },
+        "tags": [
+          "Statistik"
+        ]
+      }
+    },
+    "/api/v1/stats/progress": {
+      "get": {
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "course",
+            "schema": {
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProgressDto"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorDto"
+                }
+              }
+            },
+            "description": "Bad Request"
           },
           "404": {
             "content": {

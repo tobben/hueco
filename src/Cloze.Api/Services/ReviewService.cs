@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Cloze.Api.Services;
 
-public class ReviewService(ClozeDb db, SettingsService settingsService, WordLists wordLists, ICurrentUser currentUser, TimeProvider clock)
+public class ReviewService(ClozeDb db, SettingsService settingsService, WordLists wordLists, ICurrentUser currentUser, ProgressService progress, TimeProvider clock)
 {
     /// <summary>Samtidiga skrivningar till samma kort löses genom att försöka om. Varje varv låter minst en av dem lyckas.</summary>
     private const int MaxAttempts = 12;
@@ -145,8 +145,16 @@ public class ReviewService(ClozeDb db, SettingsService settingsService, WordList
         });
 
         await db.SaveChangesAsync(ct);
+        await SnapshotAsync(cloze.CourseId, ct);
 
         return new Outcome.Ok(new ReviewResponse(VerdictName(verdict), RatingName(rating), cloze.Answer, Utc.Of(result.Due), result.IntervalDays, masteryAfter, points, alternative));
+    }
+
+    /// <summary>Dagens framstegsbild (ADR 0027), skriven av första svaret en dag. Ett fel här får aldrig stoppa svaret, som redan är sparat.</summary>
+    private async Task SnapshotAsync(int courseId, CancellationToken ct)
+    {
+        try { await progress.EnsureTodayAsync(courseId, ct); }
+        catch (Exception e) when (e is not OperationCanceledException) { db.ChangeTracker.Clear(); }
     }
 
     /// <summary>

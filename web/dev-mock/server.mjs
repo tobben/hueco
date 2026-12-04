@@ -586,7 +586,7 @@ const DICT_FORMS = new Map([
 const LOOKUP_LIMIT = Number(process.env.MOCK_LOOKUP_LIMIT ?? 60);
 // Läsgränsen (Security:ReadRateLimitPerMinute, 240 som standard, 0 = av): en räknare per användare över alla läsande endpoints.
 const READ_LIMIT = Number(process.env.MOCK_READ_LIMIT ?? 240);
-const READ_PATHS = new Set(['/session', '/stats', '/stats/grammar', '/stats/errors', '/me/words', '/me/achievements', '/collections']);
+const READ_PATHS = new Set(['/session', '/stats', '/stats/progress', '/stats/grammar', '/stats/errors', '/me/words', '/me/achievements', '/collections']);
 const MOCK_SOURCE = { name: 'Wiktionary via doozan/spanish_data', license: 'CC BY-SA 3.0', url: 'https://github.com/doozan/spanish_data', licenseUrl: 'https://creativecommons.org/licenses/by-sa/3.0/' };
 
 /** Tillägg till svaret (ADR 0023). Ett vanligt ord har found=true, kind=entry och tomma tillägg. */
@@ -656,6 +656,42 @@ function coverage(learnedLemmas) {
   const goals = [80, 90, 95].map((t) => { const words = zipfWordsFor(t); return { targetPct: t, words, missing: Math.max(0, words - learnedLemmas), reached: pct >= t }; });
   const curve = [50, 100, 250, 500, 1000, 2000, 3000, 5000, 8000, 12000, 16000, 20000].map((words) => ({ words, pct: zipfPct(words) }));
   return { pct, learnedLemmas, ofTop: COVERAGE_TOP, goals, curve };
+}
+
+/**
+ * Ordförrådet över tid (GET /stats/progress, ADR 0027): en bild per dag med aktivitet, äldst först. Påhittad historik (ungefär +24 ord i veckan bakåt från
+ * nuläget, var tredje dag) så att demon har en kurva; ett konto utan kort och svar har ingen serie (som servern). `days` 1-730, standard 90.
+ */
+function progressSeries(state, days) {
+  const known = state.game.learned + state.cards.size;
+  if (known === 0 && state.reviewsToday.length === 0) return { points: [] };
+  const out = [];
+  for (let back = Math.min(days, 90) - 1; back >= 0; back--) {
+    if (back % 3 !== 0) continue;
+    const d = new Date(Date.now() - back * 864e5);
+    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const k = Math.max(0, known - Math.round(back * 3.4));
+    out.push({ date, knownLemmas: k, estimatedVocab: k, coveragePct: k === 0 ? 0 : coverage(k).pct, retentionPct: process.env.MOCK_NO_RETENTION ? null : 91, studyMinutes: back === 0 ? Math.round(state.reviewsToday.length * 0.2 * 10) / 10 : 8 });
+  }
+  return { points: out };
+}
+
+/** Produktmätning (GET /admin/metrics, ADR 0027): bara aggregat, påhittade men stabila siffror plus antalet registrerade i minnet. */
+function adminMetrics(total) {
+  const pt = (eligible, returned) => ({ eligible, returned, pct: eligible === 0 ? null : Math.round((1000 * returned) / eligible) / 10 });
+  return {
+    generatedAt: new Date().toISOString(), totalUsers: total, active: { day1: 3, day7: 9, day30: 21 },
+    cohorts: [
+      { weekStart: '2026-11-23', size: 6, d1: 66.7, d7: null, d30: null },
+      { weekStart: '2026-11-16', size: 9, d1: 55.6, d7: 33.3, d30: null },
+      { weekStart: '2026-11-09', size: 12, d1: 50, d7: 25, d30: null }
+    ],
+    retention: { d1: pt(24, 13), d7: pt(18, 5), d30: pt(0, 0) },
+    studyWeeks: [
+      { weekStart: '2026-11-02', activeUsers: 14, medianMinutes: 18.5 }, { weekStart: '2026-11-09', activeUsers: 17, medianMinutes: 21 },
+      { weekStart: '2026-11-16', activeUsers: 19, medianMinutes: 24.5 }, { weekStart: '2026-11-23', activeUsers: 21, medianMinutes: 22 }
+    ]
+  };
 }
 
 function stats(state, withProgress = false) {
@@ -1228,6 +1264,7 @@ const server = http.createServer(async (req, res) => {
       notes: [...st.notes].map(([clozeId, n]) => ({ clozeId, text: n.text, updatedAt: n.updatedAt })),
       reports: st.reports.map((r) => ({ clozeId: r.clozeId, reason: r.reason, comment: r.comment, createdAt: r.createdAt, resolved: r.resolved })),
       feedback: st.feedback.map((f) => ({ kind: f.kind, message: f.message, context: JSON.stringify(f.context), createdAt: f.createdAt, handled: f.handled })),
+      progress: progressSeries(st, 730).points.map((x) => ({ courseId: 1, ...x })),
       hiddenClozeIds: [...st.hidden.keys()],
       llmUsage: st.explainLog.map((e) => ({ at: iso(new Date(e.at)), kind: 'explain', inputTokens: 120, outputTokens: 180 })),
       placementResults: st.placements,
@@ -1309,6 +1346,12 @@ const server = http.createServer(async (req, res) => {
   if (req.method === 'GET' && p === '/me/achievements') return send(200, achievements(st));
   if (req.method === 'GET' && p === '/collections') return send(200, collections(st));
   if (req.method === 'GET' && p === '/stats/grammar') return send(200, weakPoints(st));
+  if (req.method === 'GET' && p === '/stats/progress') {
+    const d = url.searchParams.get('days');
+    const days = d === null ? 90 : Number(d);
+    if (!Number.isInteger(days) || days < 1 || days > 730) return send(400, { error: 'days måste vara 1-730.' });
+    return send(200, progressSeries(st, days));
+  }
   if (req.method === 'GET' && p === '/stats/week') {
     const o = url.searchParams.get('offset');
     if (o !== null && o !== '0' && o !== '-1' && o !== '-2') return send(400, { error: 'offset måste vara 0, -1 eller -2.' });
@@ -1507,6 +1550,7 @@ const server = http.createServer(async (req, res) => {
   // ----- administration -----
   if (p.startsWith('/admin/')) {
     if (user.role !== 'admin') return send(403, { error: 'Bara administratörer.' });
+    if (req.method === 'GET' && p === '/admin/metrics') return send(200, adminMetrics(users.size));
     if (req.method === 'GET' && p === '/admin/feedback') {
       const kind = url.searchParams.get('kind');
       if (kind && !FEEDBACK_KINDS.includes(kind)) return send(400, { error: `kind måste vara någon av: ${FEEDBACK_KINDS.join(', ')}.` });

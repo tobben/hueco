@@ -704,6 +704,19 @@ Roll sätts vid registrering via `Auth:AdminEmails`. Rollen ligger i access-toke
 * `PUT /api/v1/admin/clozes/{clozeId}/disabled` `{ "disabled": true }` → `204`. En avstängd mening visas för **ingen** användare. Avstängning markerar också
   rapporterna som hanterade. `404` om meningen saknas.
 
+## Ordförrådet över tid och produktmått (ADR 0027)
+
+### GET /api/v1/stats/progress?days=90&course=
+→ `{ points: [{ date, knownLemmas, estimatedVocab, coveragePct, retentionPct, studyMinutes }] }`, äldst först, bara dagar med aktivitet (en ögonblicksbild per dag, skriven av första svaret och uppdaterad högst var 30:e minut).
+`days` 1-730 (standard 90), annars `400`. `knownLemmas` = lemman med stabilitet minst 60 dagar (som "Inlärda ord"); `estimatedVocab` = de inlärda plus de vanligaste orden som placeringen lät användaren hoppa över;
+`coveragePct` = andel av löpande text (null utan frekvensdata); `retentionPct` = retention 30 dagar (null utan underlag); `studyMinutes` = summan av svarstiderna den dagen (varje svar högst 120 s).
+Tom serie för ett nytt konto. Per användare: ingen når någon annans rader. Ingår i `GET /me/export` som `progress` och raderas med kontot.
+
+### GET /api/v1/admin/metrics  (admin)
+→ `{ generatedAt, totalUsers, active: { day1, day7, day30 }, cohorts: [{ weekStart, size, d1, d7, d30 }], retention: { d1|d7|d30: { eligible, returned, pct } }, studyWeeks: [{ weekStart, activeUsers, medianMinutes }] }`.
+Bara aggregat (aldrig e-post, namn eller id). `retention.dN`: av dem som registrerat sig de senaste 90 dagarna och vars dag N tagit slut, andelen som svarade just dag N (`pct` null om ingen hunnit så långt).
+`cohorts`: registreringsveckor (måndag, UTC), nyast först, högst åtta. `studyWeeks`: fyra veckor, äldst först; median över aktiva av summerad svarstid. Demokontot och gammal data räknas inte. `403` för andra än administratörer.
+
 ## Ge feedback
 
 En rad från användaren till administratören ("något känns fel", "inget finns", "fel ord"). Hör till användaren: raderas med kontot (kaskad) och ingår i `GET /me/export`
