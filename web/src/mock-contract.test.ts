@@ -308,6 +308,12 @@ describe('mock-servern följer docs/openapi.json', () => {
     expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, goalTheme: 'jobb', dailyMinutes: 20 }, expect: 200 })).body).toMatchObject({ goalTheme: 'jobb', dailyMinutes: 20 });
     expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: withoutWeekly, expect: 200 })).body, 'äldre klient (null) rör inte målet').toMatchObject({ goalTheme: 'jobb', dailyMinutes: 20 });
     expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, goalTheme: '', dailyMinutes: 0 }, expect: 200 })).body).toMatchObject({ goalTheme: null, dailyMinutes: null });
+    // Dialekt (ADR 0025): null som standard, ogiltigt ger 400, utelämnat lämnar oförändrat, tom sträng rensar.
+    expect(settings).toMatchObject({ dialect: null });
+    await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, dialect: 'es-CL' }, expect: 400 });
+    expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, dialect: 'es-AR' }, expect: 200 })).body).toMatchObject({ dialect: 'es-AR' });
+    expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: withoutWeekly, expect: 200 })).body, 'äldre klient (null) rör inte dialekten').toMatchObject({ dialect: 'es-AR' });
+    expect((await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, dialect: '' }, expect: 200 })).body).toMatchObject({ dialect: null });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, weeklyDays: 4 }, expect: 200 });
     await call('PUT', '/api/v1/settings', '/api/v1/settings', { token, body: { ...settings, roundSize: 7, maxReviewsPerRound: 0 }, expect: 200 });
     // Rundstorleken styr sessionen när size utelämnas, och 0 förfallna per runda ger bara nya kort.

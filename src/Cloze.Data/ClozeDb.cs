@@ -268,6 +268,7 @@ public class ClozeDb(DbContextOptions<ClozeDb> options, ICurrentUser? currentUse
             e.Property(x => x.UserId).ValueGeneratedNever();
             e.Property(x => x.WeeklyDays).HasDefaultValue(4);   // befintliga rader får veckomålet 4
             e.Property(x => x.GoalTheme).HasMaxLength(16);
+            e.Property(x => x.Dialect).HasMaxLength(8);
             e.HasOne<User>().WithOne().HasForeignKey<AppSettings>(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
             e.Property(x => x.Accents).HasMaxLength(10).HasDefaultValue("forgiving");
             e.HasQueryFilter(x => x.UserId == CurrentUserId);

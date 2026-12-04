@@ -27,6 +27,7 @@ import { updateSettings, useSettings } from '../lib/settings';
 import { canSpeak } from '../lib/audio';
 import { GoalPlanCard } from '../components/GoalPlan';
 import { isTheme, planLine, planSpoken, syncPending } from '../lib/goalPlan';
+import { adoptServerDialect, syncDialect } from '../lib/dialect';
 import { goalDone, planCounts, planText, smartButtonText } from '../lib/smartRound';
 import { peekRound } from '../lib/roundResume';
 import type { CollectionInfo, Mode, ServerSettings, SessionResponse, Stats } from '../lib/types';
@@ -218,7 +219,7 @@ export function Home() {
     setError(false);
     api.stats().then((r) => { setStats(r); noteStats(auth.user?.id, r); }).catch(() => setError(true));
     api.collections().then(setCols).catch(() => undefined);
-    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); setPlanSrv(r); }).catch(() => undefined);
+    api.settings().then((r) => { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); setPlanSrv(r); adoptServerDialect(r); void syncDialect(r); }).catch(() => undefined);
     // Svar på målfrågorna som inte nådde servern (offline vid första försöket) skickas nu.
     void syncPending().then((r) => { if (r) { setRoundSize(r.roundSize); setWeeklyDays(r.weeklyDays ?? 4); setPlanSrv(r); } });
   }, [courseId, attempt]);

@@ -13,6 +13,15 @@ export interface Tts {
   onPlayingChange(fn: (playing: boolean) => void): () => void;
 }
 
+/** Dialekten talsyntesen läser på (ADR 0025). Standard är rikspanska (es-ES). */
+export type SpeechDialect = 'es-ES' | 'es-MX' | 'es-AR';
+let speechDialect: SpeechDialect = 'es-ES';
+/** Sätter dialekten för kommande uppläsningar. Klienten anropar den när inställningen läses eller ändras. */
+export function setSpeechDialect(d: SpeechDialect | null | undefined): void {
+  speechDialect = d === 'es-MX' || d === 'es-AR' ? d : 'es-ES';
+}
+export const getSpeechDialect = (): SpeechDialect => speechDialect;
+
 export interface VoiceLike {
   lang: string;
   name: string;
@@ -24,18 +33,21 @@ export interface VoiceLike {
 const NOVELTY = /^(Albert|Bad News|Bahh|Bells|Boing|Bubbles|Cellos|Eddy|Flo|Fred|Good News|Grandma|Grandpa|Jester|Junior|Kathy|Organ|Ralph|Reed|Rocko|Sandy|Shelley|Superstar|Trinoids|Whisper|Wobble|Zarvox)\b/i;
 
 /**
- * Väljer den bästa spanska rösten: helst es-ES (rikspanska), därefter andra spanska varianter. Bland jämbördiga väljs
+ * Väljer den bästa spanska rösten för dialekten (standard es-ES, rikspanska): helst exakt den dialekten, därefter närmast liggande.
+ * För es-MX och es-AR är övrig latinamerikansk spanska (es-419, es-US ...) närmare än es-ES. Bland jämbördiga väljs
  * röster av högre kvalitet: Premium före Enhanced före Siri/naturliga, och lokala röster (fungerar offline) före nätröster.
  * Nyhetsröster på iOS undviks. Ger undefined om ingen spanska finns, och då får webbläsaren välja utifrån språket.
  * Kvalitetsbonusen (högst 30) är mindre än skillnaden mellan es-ES och en annan variant (40+), så rikspanska vinner alltid,
  * men en Premium-röst slår en vanlig röst i samma variant.
  */
-export function pickSpanishVoice<T extends VoiceLike>(voices: readonly T[]): T | undefined {
+export function pickSpanishVoice<T extends VoiceLike>(voices: readonly T[], dialect: SpeechDialect = 'es-ES'): T | undefined {
+  const want = dialect.toLowerCase();
+  const latam = dialect !== 'es-ES';
   const score = (v: T): number => {
     const lang = v.lang.replace('_', '-').toLowerCase();
     if (!lang.startsWith('es')) return -1;
     if (NOVELTY.test(v.name.trim())) return -1;
-    let s = lang === 'es-es' ? 100 : lang === 'es' ? 60 : 50;
+    let s = lang === want ? 100 : lang === 'es' ? 60 : latam ? (lang === 'es-es' ? 45 : 65) : 50;
     if (/premium/i.test(v.name)) s += 30;
     else if (/enhanced|mejorad/i.test(v.name)) s += 20;
     else if (/siri/i.test(v.name)) s += 18;
@@ -82,6 +94,7 @@ export function createWebTts(
   getSynth: () => SynthLike | undefined = () => (globalThis as { speechSynthesis?: SynthLike }).speechSynthesis,
   makeUtterance: (text: string) => UtteranceLike = (text) => new (globalThis as unknown as { SpeechSynthesisUtterance: new (t: string) => UtteranceLike }).SpeechSynthesisUtterance(text),
   gate: AudioGate = audioGate,
+  getDialect: () => SpeechDialect = getSpeechDialect,
 ): Tts {
   const listeners = new Set<(playing: boolean) => void>();
   const emit = (p: boolean) => listeners.forEach((l) => l(p));
@@ -109,9 +122,10 @@ export function createWebTts(
         gate.setPlaybackSession(true);
         const u = makeUtterance(text);
         current = u;
-        u.lang = 'es-ES';
+        const dialect = getDialect();
+        u.lang = dialect;
         u.rate = rate;
-        const voice = pickSpanishVoice(voices);
+        const voice = pickSpanishVoice(voices, dialect);
         if (voice) { u.voice = voice; u.lang = voice.lang; }
         let settled = false;
         let timer: ReturnType<typeof setTimeout> | undefined;

@@ -253,6 +253,8 @@ public class AppSettings
     public string? GoalTheme { get; set; }
     /// <summary>Valt antal minuter per dag (5, 10 eller 20), eller null = ej valt. Bara för att visa planen; poängmålet och rundstorleken är de egna inställningarna.</summary>
     public int? DailyMinutes { get; set; }
+    /// <summary>Dialekt (<c>es-ES</c>, <c>es-MX</c>, <c>es-AR</c>), eller null = ej valt (es-ES). Styr klientens talsyntes (ADR 0025).</summary>
+    public string? Dialect { get; set; }
     public double TargetRetention { get; set; } = 0.9;
     public string PreferredVoice { get; set; } = "es-ES-ElviraNeural";
     public string TimeZone { get; set; } = "Europe/Stockholm";

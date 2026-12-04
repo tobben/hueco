@@ -1,0 +1,22 @@
+# ADR 0025: Dialekt
+
+Status: beslutad (Nivå 2 #7). Berör `GET/PUT /settings`, klientens talsyntes, målkortet efter första rundan och Inställningar. En migrering (`Dialect`: en nullbar kolumn).
+
+## Sammanhang
+
+Spanskan som tränas är rikspanska (es-ES), men många svenska elever vill till Mexiko eller Argentina, där uttalet och ett par former skiljer sig (ustedes i stället för vosotros, voseo i Argentina). Innehållet (Tatoeba, frekvenslistor) är blandat och går inte att dela per dialekt idag, så beslutet gäller det som går att göra billigt och ärligt nu: hur det **låter**.
+
+## Beslut
+
+* **Inställningen `Dialect`**: `es-ES`, `es-MX` eller `es-AR`; null = ej valt = es-ES. Additivt i `SettingsDto`/`AppSettings` (`Cloze.Core.Game.Dialects` är den enda listan). I `PUT` betyder utelämnat/null **oförändrat** (som `goalTheme`), tom sträng rensar, annat värde ger `400`. Gamla konton får null. Kolumnen är `varchar(8)`, nullbar, så migreringen är ofarlig.
+* **Dialekten styr bara talsyntesen** (`web/src/platform/tts.ts`). Yttrandets `lang` blir dialektens kod, och `pickSpanishVoice(voices, dialect)` väljer rösten: exakt dialekt först; för es-MX och es-AR därefter annan latinamerikansk spanska (es-419, es-US ...) och sist rikspanska; för es-ES oförändrat (es-ES, sedan övriga). Kvalitetsbonusen (Premium/Enhanced, högst 30) är fortfarande mindre än avståndet mellan stegen, så en Premium-röst i fel dialekt slår aldrig en vanlig röst i rätt dialekt. Finns ingen spansk röst alls används `lang` och webbläsaren väljer. Förgenererade ljudfiler (`audioUrl`) är som förut: de är inte dialektanpassade.
+* **Klienten** (`web/src/lib/dialect.ts`): servern är sanningen, en lokal kopia per konto (`hueco.dialect.<userId>` i kv) gör att uppläsningen följer valet direkt och offline. Valet sparas lokalt först och sedan på servern ovanpå serverns nuvarande inställningar (kastar aldrig); ett lokalt val som servern saknar skickas när Hem läst inställningarna (`syncDialect`).
+* **Valet är lätt och blockerar aldrig.** (1) Som **tredje valfria steg** i målkortet efter första rundan (ADR 0024): *Vilken spanska?* med Spanien, Latinamerika, Argentina. Det kommer efter tidsfrågan, planen är redan sparad då, och **Senare** hoppar över med ett tryck (planen visas ändå). Hoppas tidsfrågan över ställs inte dialektfrågan; man når den då i Inställningar. Kortet ligger efter första rundan, så 2 tryck till första rättade svar består (e2e-plan). (2) Som rad i Inställningar, under *Övning > Fler övningsval* intill Röst. En synlig rad under Ljud gav 2,34 skärmhöjder mot budgeten 2,3 i e2e-settings (var 2,27), så den ligger i det hopfällda avsnittet (2,21 mätt). Raden sparar direkt och rör inte andra osparade ändringar på sidan.
+* **Rättning: ingen ändring nu.** Förlåtande rättning (ADR 0009) godtar accentlösa svar och alternativa former via `ClozeAlternatives`, men alternativen är per lucka och handkurerade (admin, importerade imperativ), inte per dialekt. Att generera t.ex. ustedes-formen som alternativ till vosotros-formen (eller tvärtom) kräver en säker form-mappning per verb och person, och att ett alternativ aldrig råkar vara en annan korrekt-men-fel form i just den luckan. Det är inte ett litet säkert steg, så det är en uppföljning (se nedan).
+
+## Uppföljning: innehåll per dialekt (ingen implementation nu)
+
+* **Tagga innehållet.** Lägg till `Dialect` (nullbar, null = alla) på `Sentence` eller `Cloze`, satt av importern från Tatoebas språkkod (spa har ingen dialektmarkering, så det blir kurerat) eller från regler (voseo-former som `tenés`/`sos`, `vos` som subjekt, `ustedes` med tredje person plural, `vosotros` med `-áis/-éis`). Dagens runda och urvalen filtrerar då **mjukt**: meningar utan tagg är alltid med, meningar taggade för annan dialekt rangordnas sist i stället för att döljas, så ingen blir utan övning.
+* **Dialektekvivalenta svar.** När taggningen finns kan `ClozeAlternatives` fyllas med `Source = dialect` för par där formerna är likvärdiga (vosotros/ustedes, tú/vos), och `AnswerChecker` returnerar som idag `Alternative` (ett godtaget alternativ, inte fel). Ett alternativ bör aldrig ges full poäng i fel dialekts spår utan en förklaring ("i Argentina säger man ...").
+* **Grammatikspår.** Voseo (presente och imperativ) som eget valfritt spår för es-AR, och vosotros-spåret nedtonat för es-MX/es-AR.
+* **Ljud.** Förgenererat ljud (Piper/Edge) behöver en röst per dialekt för att följa valet; talsyntesen följer det redan.

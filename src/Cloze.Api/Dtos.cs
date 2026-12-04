@@ -285,7 +285,9 @@ public record SettingsDto(
     /// <summary>Mål-tema (ADR 0024): <c>resa</c>, <c>jobb</c>, <c>vanner</c>, <c>skoj</c>; tom sträng rensar; null = ej valt (i PUT: oförändrat). Styr bara vad Dagens runda föreslår först.</summary>
     string? GoalTheme = null,
     /// <summary>Valda minuter per dag: 5, 10 eller 20; 0 rensar; null = ej valt (i PUT: oförändrat). Visas bara i planen.</summary>
-    int? DailyMinutes = null);
+    int? DailyMinutes = null,
+    /// <summary>Dialekt (ADR 0025): <c>es-ES</c>, <c>es-MX</c>, <c>es-AR</c>; tom sträng rensar; null = ej valt (standard es-ES; i PUT: oförändrat). Styr klientens talsyntes.</summary>
+    string? Dialect = null);
 
 public record AboutSource(string Name, string Url, string License, string LicenseUrl, string Description);
 

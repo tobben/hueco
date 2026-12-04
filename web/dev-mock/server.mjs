@@ -133,7 +133,7 @@ function newState() {
   if (!FRESH_ACCOUNTS) for (let i = 0; i < 6; i++) cards.set(i + 1, { due: new Date(Date.now() - (i + 1) * 3600e3), reps: 3, difficulty: 5 + i / 3, stability: 4 + i * 3, state: 'review', lapses: 0, lastReview: new Date(Date.now() - 5 * 864e5), seen: 3 + i });
   return {
     cards,
-    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, accents: 'forgiving', weeklyDays: 4, goalTheme: null, dailyMinutes: null },
+    settings: { newPerDay: 20, maxReviewsPerDay: 200, targetRetention: 0.9, preferredVoice: 'es-ES-ElviraNeural', timeZone: 'Europe/Stockholm', roundSize: 10, maxReviewsPerRound: 50, dailyGoalPoints: 100, accents: 'forgiving', weeklyDays: 4, goalTheme: null, dailyMinutes: null, dialect: null },
     // Spelkänsla (E6). Styrs av tester via POST /__mock/game: streak, skydd, poäng före, vilka dagar som spelats (dagar sedan idag).
     game: FRESH_ACCOUNTS
       ? { streak: 0, shields: { count: 0, max: 2, daysToNext: 7, savedDays: [] }, pointsBase: 0, learned: 0, today: null, playedDaysAgo: null, comeback: false, shieldUsed: false }
@@ -1379,9 +1379,11 @@ const server = http.createServer(async (req, res) => {
     // Mål och plan (ADR 0024): utelämnat lämnar värdet oförändrat; tom sträng respektive 0 rensar.
     if (b.goalTheme != null && b.goalTheme !== '' && !['resa', 'jobb', 'vanner', 'skoj'].includes(b.goalTheme)) return send(400, { error: 'goalTheme måste vara resa, jobb, vanner eller skoj.' });
     if (b.dailyMinutes != null && ![0, 5, 10, 20].includes(b.dailyMinutes)) return send(400, { error: 'dailyMinutes måste vara 5, 10 eller 20.' });
+    if (b.dialect != null && b.dialect !== '' && !['es-ES', 'es-MX', 'es-AR'].includes(b.dialect)) return send(400, { error: 'dialect måste vara es-ES, es-MX eller es-AR.' });
+    const dialect = b.dialect == null ? st.settings.dialect : (b.dialect === '' ? null : b.dialect);
     const goalTheme = b.goalTheme == null ? st.settings.goalTheme : (b.goalTheme === '' ? null : b.goalTheme);
     const dailyMinutes = b.dailyMinutes == null ? st.settings.dailyMinutes : (b.dailyMinutes === 0 ? null : b.dailyMinutes);
-    st.settings = { ...st.settings, ...b, accents: b.accents ?? st.settings.accents, roundSize, maxReviewsPerRound, dailyGoalPoints, weeklyDays, goalTheme, dailyMinutes }; return send(200, st.settings);
+    st.settings = { ...st.settings, ...b, accents: b.accents ?? st.settings.accents, roundSize, maxReviewsPerRound, dailyGoalPoints, weeklyDays, goalTheme, dailyMinutes, dialect }; return send(200, st.settings);
   }
   if (req.method === 'POST' && p === '/reviews') {
     const b = await readBody(req); if (!b) return send(400, { error: 'Ogiltig JSON.' });

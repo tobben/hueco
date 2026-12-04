@@ -21,6 +21,7 @@ import { flushQueue, purgeUser } from '../lib/queue';
 import { files } from '../platform';
 import { actionErrorMessage, estimateText } from '../lib/learning';
 import { initialOpen, loadChoices, saveChoices, sectionForHash, type SectionId } from '../lib/settingsSections';
+import { DIALECTS, isDialect, saveDialect, adoptServerDialect, type Dialect } from '../lib/dialect';
 import { ACCENTS, updateSettings, useSettings, type ThemePref } from '../lib/settings';
 import type { ServerSettings } from '../lib/types';
 import './settings.css';
@@ -41,9 +42,14 @@ export function Settings() {
 
   useEffect(() => {
     setError('');
-    api.settings().then(setSrv).catch((e: Error) => setError(e.message));
+    api.settings().then((r) => { setSrv(r); adoptServerDialect(r); }).catch((e: Error) => setError(e.message));
   }, [s.apiBase]);
 
+  /** Dialekten sparas direkt (som de lokala valen), utan att röra andra osparade ändringar på sidan. */
+  function pickDialect(d: Dialect) {
+    setSrv((cur) => (cur ? { ...cur, dialect: d } : cur));
+    void saveDialect(d);
+  }
   async function save() {
     if (!srv) return;
     setMsg(''); setError('');
@@ -261,6 +267,11 @@ export function Settings() {
                       {!VOICES.some((v) => v.id === srv.preferredVoice) && <option value={srv.preferredVoice}>{srv.preferredVoice}</option>}
                     </select>
                   </Row>
+                  <GroupRow label="Vilken spanska? (uppläsningen)" labelId="dialect-l">
+                    <div className="seg" role="group" aria-labelledby="dialect-l" data-testid="dialect-seg">
+                      {DIALECTS.map((d) => <button key={d.id} aria-pressed={(isDialect(srv.dialect) ? srv.dialect : 'es-ES') === d.id} onClick={() => pickDialect(d.id)} data-testid={`dialect-${d.id}`}>{d.label}</button>)}
+                    </div>
+                  </GroupRow>
                 </div>
               </details>
               <button className="btn-primary" onClick={save}>Spara</button>

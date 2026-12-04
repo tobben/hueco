@@ -1916,6 +1916,10 @@
             "nullable": true,
             "type": "integer"
           },
+          "dialect": {
+            "nullable": true,
+            "type": "string"
+          },
           "goalTheme": {
             "nullable": true,
             "type": "string"

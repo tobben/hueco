@@ -3699,6 +3699,7 @@ export interface components {
             dailyGoalPoints: number;
             /** Format: int32 */
             dailyMinutes: number | null;
+            dialect: string | null;
             goalTheme: string | null;
             /** Format: int32 */
             maxReviewsPerDay: number;
