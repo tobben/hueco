@@ -351,6 +351,18 @@ mina hypoteser om vad som ger mest effekt och ska prövas mot dina resultat (E14
 
 ---
 
+## Prioriterad ordning (produktägaren, 2026-12-04)
+
+Utgångspunkt: hur man faktiskt blir bra på spanska (mycket begriplig input, hörförståelse i verkligt tempo, verbböjning och grammatikfällorna) och att man kommer tillbaka varje dag.
+
+**Nivå 1, nu:** (1) verifiera live på riktig iPhone: ordbok, innehåll, en hel runda; (2) innehållskvalitet (E7, Q3, feedbackkanalen); (3) påminnelser på riktigt (E15-02, VAPID); (4) placeringstest och målplan (E14-01, E14-02).
+**Nivå 2, nästa (störst lärandeeffekt):** (5) ljud på meningarna med neurala röster (E3-01, E15-08, ADR 0028 föreslagen); (6) läsning i volym (E14-08); (7) dialektval Spanien/Latinamerika/Argentina (ADR 0025); (8) subjuntivo och tempus som egna spår med lärarförklaring (E14-07, ADR 0026); (9) framstegsmätning och produktmätning (E14-03, E14-12, ADR 0027).
+**Nivå 3, senare:** svenska som stödspråk (E14-13), fraser och kollokationer (E14-11), engelskt gränssnitt (E15-09), betalning (E12), Capacitor/App Store (epic 13).
+**Nivå 4, skjuts upp:** samtalsträning med AI (E14-09), uttalsträning (E14-10), leaderboards, community, fler språk.
+**Blockerande beslut:** ljudleverantör och budget, licens (Wiktionary CC BY-SA, E11-06), betalning.
+
+---
+
 ## Förslag på ordning
 
 Tanken: gör **envägsdörrarna** först, det som är dyrt att ändra när riktig data och användare finns. Bygg sedan innehåll och lärande.
