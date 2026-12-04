@@ -451,6 +451,13 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('POST', '/api/v1/admin/feedback/{id}/handled', `/api/v1/admin/feedback/${fbList.items[0].id}/handled`, { token: adm.accessToken, expect: 204 });
     expect(((await call('GET', '/api/v1/admin/feedback', '/api/v1/admin/feedback', { token: adm.accessToken, expect: 200 })).body as { total: number }).total).toBe(0);
     expect(((await call('GET', '/api/v1/admin/feedback', '/api/v1/admin/feedback?handled=true', { token: adm.accessToken, expect: 200 })).body as { total: number }).total).toBe(1);
+
+    // --- produktmätning (ADR 0027): bara aggregat och bara för admin ---
+    expect((await asUser('GET', '/api/v1/admin/metrics')).status).toBe(403);
+    const metrics = (await call('GET', '/api/v1/admin/metrics', '/api/v1/admin/metrics', { token: adm.accessToken, expect: 200 })).body as { totalUsers: number; cohorts: unknown[]; studyWeeks: unknown[] };
+    expect(metrics.totalUsers).toBeGreaterThan(0);
+    expect(metrics.studyWeeks).toHaveLength(4);
+    expect(JSON.stringify(metrics)).not.toMatch(/@|email/i);
     for (let i = 0; i < 9; i++) await call('POST', FB, FB, { token, body: { kind: 'idea', message: `Idé ${i}` }, expect: 204 });
     await call('POST', FB, FB, { token, body: { kind: 'idea', message: 'För många' }, expect: 429 });
 
@@ -779,6 +786,27 @@ describe('mock-servern följer docs/openapi.json', () => {
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=nonsense', { token, expect: 400 });
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=accent&collection=top-1000', { token, expect: 400 });
     await call('GET', '/api/v1/session', '/api/v1/session?mode=type&errorKind=accent&focus=hard', { token, expect: 400 });
+  });
+
+  it('ordförrådet över tid (ADR 0027): /stats/progress följer schemat, ger en stigande serie, äldst först, och avvisar ogiltiga days', async () => {
+    const email = 'framsteg@example.com', pw = 'ett-langt-losenord';
+    const token = ((await call('POST', '/api/v1/auth/register', '/api/v1/auth/register', { body: { email, password: pw, displayName: 'Framsteg' }, expect: 201 })).body as { accessToken: string }).accessToken;
+    type P = { points: { date: string; knownLemmas: number; estimatedVocab: number; coveragePct: number | null; retentionPct: number | null; studyMinutes: number }[] };
+
+    expect(((await call('GET', '/api/v1/stats/progress', '/api/v1/stats/progress', { token, expect: 200 })).body as P).points).toBeInstanceOf(Array);
+    await call('GET', '/api/v1/stats/progress', '/api/v1/stats/progress?days=0', { token, expect: 400 });
+    await call('GET', '/api/v1/stats/progress', '/api/v1/stats/progress?days=731', { token, expect: 400 });
+    await call('GET', '/api/v1/stats/progress', '/api/v1/stats/progress', { expect: 401 });
+
+    const sess = (await call('GET', '/api/v1/session', '/api/v1/session?mode=type&size=5', { token, expect: 200 })).body as { cards: { clozeId: number; answer: string }[] };
+    await call('POST', '/api/v1/reviews', '/api/v1/reviews', { token, body: { clozeId: sess.cards[0].clozeId, mode: 'type', answer: sess.cards[0].answer, elapsedMs: 4000, hintUsed: false }, expect: 200 });
+    const p = (await call('GET', '/api/v1/stats/progress', '/api/v1/stats/progress?days=90', { token, expect: 200 })).body as P;
+    expect(p.points.length).toBeGreaterThan(0);
+    const dates = p.points.map((x) => x.date);
+    expect([...dates].sort()).toEqual(dates);   // äldst först
+    for (let i = 1; i < p.points.length; i++) expect(p.points[i].estimatedVocab).toBeGreaterThanOrEqual(p.points[i - 1].estimatedVocab);
+    const short = (await call('GET', '/api/v1/stats/progress', '/api/v1/stats/progress?days=7', { token, expect: 200 })).body as P;
+    expect(short.points.length).toBeLessThanOrEqual(p.points.length);
   });
 
   it('veckorapporten (ADR 0018): /stats/week följer schemat, veckogränserna och reglerna', async () => {

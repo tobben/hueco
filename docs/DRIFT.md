@@ -198,6 +198,19 @@ skärm, appversion, enhetstyp och avsändarens visningsnamn, och **Markera som h
 * **Integritet:** feedbacken hör till användaren, raderas med kontot och ingår i "Hämta mina data". Skärm, appversion och enhetens webbläsarfamilj följer med; ingen IP-adress. Inget skickas till tredje part.
   Texten sparas inte på enheten (en halvskriven text finns bara i minnet tills sidan laddas om).
 
+## 7e. Produktmått (ägarens vy)
+
+Som administratör: **Inställningar → Om → Läs feedback → fliken Mått** (`/admin/matt`, bredvid Rapporter och Feedback), eller `GET /api/v1/admin/metrics` med en administratörstoken. Flödet kräver ingen konfiguration.
+
+* **Vad som visas:** aktiva användare senaste dygnet, 7 och 30 dagarna (aktiv = minst ett svar); retention dag 1, 7 och 30 för dem som registrerat sig de senaste 90 dagarna, totalt och per registreringsvecka
+  (andel som svarade just dag N, av dem som hunnit så långt); mediantid per vecka bland dem som övade, de fyra senaste veckorna. Exakta definitioner: ADR 0027. Dagar och veckor är UTC.
+* **Integritet:** bara summor och medianer, aldrig e-postadresser, namn eller id. Allt räknas ur svarsloggen och registreringsdatumet som redan finns; ingen ny insamling, inget som skickas ut ur tjänsten
+  och ingen spårning i webbläsaren. Demokontot och den gamla-data-användaren räknas inte. Små grupper (en vecka med två nya användare) ger slumpmässiga procent, så läs kohorterna med den storleken i åtanke.
+* **Ordförrådet över tid** (användarens kort "Ord du kan" i Statistik) sparas som en rad per användare och aktiv dag i tabellen `ProgressSnapshots` (några hundra byte). Den skrivs av första svaret varje dag
+  och uppdateras högst var 30:e minut; inget bakgrundsjobb och ingen konfiguration. Raderas med kontot och ingår i "Hämta mina data". Direkt i databasen:
+  `docker compose exec db psql -U cloze -d cloze -c "select \"Date\",\"KnownLemmas\",\"EstimatedVocab\" from \"ProgressSnapshots\" order by \"Date\" desc limit 10"`.
+* **Migrering:** `ProgressSnapshots` skapas av migreringen vid uppstart (`Database__MigrateOnStartup`), som vanligt. Äldre dagar finns inte; kurvan börjar den dag man först övar efter uppgraderingen.
+
 ## 8. Felsökning
 
 * **Inloggning ger 429 för alla:** proxy-förtroende saknas (`HUECO_TRUST_PROXY=true` i dev-compose; i `docker-compose.prod.yml` är det alltid på) eller den riktiga klientadressen når inte proxyn, så att alla ser ut att komma från proxyn.

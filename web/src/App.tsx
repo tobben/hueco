@@ -9,7 +9,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { RouteFallback } from './components/RouteFallback';
 import { RouteA11y, SkipLink } from './components/RouteA11y';
 import {
-  AboutScreen, AdminFeedbackScreen, AdminReportsScreen, CollectionsScreen, ConfirmEmailChangeScreen, ConjugateScreen, ForgotPasswordScreen, MyWordsScreen, PlacementScreen,
+  AboutScreen, AdminFeedbackScreen, AdminMetricsScreen, AdminReportsScreen, CollectionsScreen, ConfirmEmailChangeScreen, ConjugateScreen, ForgotPasswordScreen, MyWordsScreen, PlacementScreen,
   ResetPasswordScreen, SettingsScreen, StatsScreen, VerifyEmailScreen, VerifyGateScreen, WeekScreen, prefetchScreens
 } from './lib/lazyScreens';
 import { RootRoute } from './landing/RootRoute';
@@ -71,6 +71,7 @@ export function App() {
         <Route path="/runda/:mode" element={guard(<Round />)} />
         <Route path="/admin/rapporter" element={guard(later(<AdminReportsScreen />))} />
         <Route path="/admin/feedback" element={guard(later(<AdminFeedbackScreen />))} />
+        <Route path="/admin/matt" element={guard(later(<AdminMetricsScreen />))} />
         <Route path="/placering" element={guard(later(<PlacementScreen />))} />
         <Route path="/installningar" element={guard(later(<SettingsScreen />))} />
         <Route path="*" element={<NotFound />} />

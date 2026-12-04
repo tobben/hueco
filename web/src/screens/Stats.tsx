@@ -6,6 +6,7 @@ import { LoadError } from '../components/LoadError';
 import { Shield } from '../components/Icons';
 import { WeekDots } from '../components/WeekDots';
 import { ProgressCharts } from '../components/ProgressCharts';
+import { VocabProgress } from '../components/VocabProgress';
 import { CoverageCard } from '../components/CoverageCard';
 import { ErrorsCard } from '../components/ErrorsCard';
 import { WeakPoints } from '../components/WeakPoints';
@@ -18,7 +19,7 @@ import { cefrLabel, estimateText } from '../lib/learning';
 import { initialStatsTab, rememberStatsTab, STATS_TABS, type StatsTab } from '../lib/statsTabs';
 import { goalRing, summaryText } from '../lib/statsView';
 import { levelLabel, shieldNotice, shieldsHelp, toNextText, weekDays, weekProgress } from '../lib/game';
-import type { Achievements, PlacementResult, Stats as S, WeakPoint } from '../lib/types';
+import type { Achievements, PlacementResult, ProgressPoint, Stats as S, WeakPoint } from '../lib/types';
 import './stats.css';
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
@@ -42,6 +43,7 @@ export function Stats() {
   const [ach, setAch] = useState<Achievements | null>(null);
   const [weeklyDays, setWeeklyDays] = useState(4);
   const [weak, setWeak] = useState<WeakPoint[] | null>(null);
+  const [vocab, setVocab] = useState<ProgressPoint[] | null>(null);
   const courseId = useAuth().me?.activeCourseId;
   const [sp, setSp] = useSearchParams();
   const [tab, setTab] = useState<StatsTab>(() => initialStatsTab(sp.get('flik')));
@@ -57,6 +59,8 @@ export function Stats() {
     api.settings().then((r) => setWeeklyDays(r.weeklyDays ?? 4)).catch(() => undefined);
     // Svagpunkterna hämtas separat: /stats, som Hem anropar, ska inte bära dem.
     api.weakPoints().then(setWeak).catch(() => setWeak(null));
+    // Ordkurvan (ADR 0027) likaså: den skriver dagens bild första gången, så den ska inte fördröja resten.
+    api.progress(90).then((r) => setVocab(r.points)).catch(() => setVocab(null));
   }, [courseId, attempt]);
 
   const days = s?.perDay ?? [];
@@ -140,6 +144,7 @@ export function Stats() {
           </section>
 
           {/* 4. Framsteg över tid. */}
+          {vocab && <VocabProgress points={vocab} />}
           <ProgressCharts weeks={s.perWeek} />
 
           <section className="card st-section st-reps" aria-labelledby="reps-h">

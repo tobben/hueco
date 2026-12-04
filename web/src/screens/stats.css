@@ -88,6 +88,11 @@
 .st-page .empty .empty-text { max-width: 32ch; }
 .st-page .lrow { min-height: 52px; background: var(--surface-2); }
 
+/* ---- Ord du kan (ADR 0027) ---- */
+.vp-head { margin: 0; font-size: var(--fs-lead); line-height: 1.35; overflow-wrap: anywhere; }
+.vp-head b { font-weight: 650; }
+.vp-understand { margin: 0; }
+
 /* ---- Prestationer ---- */
 .ach-grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px 2px; }
 .st-page .ach-grid .ach { display: block; padding: 0; border: 0; gap: 0; }
@@ -192,7 +197,7 @@
 @media (min-width: 900px) { .st-tabs { display: none; } .ach-all { display: none; } }
 @media (max-width: 899px) {
   .st-page[data-tab='oversikt'] > :not(.st-glance):not(.st-hero),
-  .st-page[data-tab='framsteg'] > :not(.st-streak):not(.st-points):not([data-testid='progress']):not(.st-reps),
+  .st-page[data-tab='framsteg'] > :not(.st-streak):not(.st-points):not([data-testid='vocab-progress']):not([data-testid='progress']):not(.st-reps),
   .st-page[data-tab='prestationer'] > :not([data-testid='achievements']),
   .st-page[data-tab='svagheter'] > :not([data-testid='weak-points']):not([data-testid='errors-card']):not([data-testid='how-we-count']):not(.st-hardest):not(.st-history) { display: none; }
   /* Prestationer: de fyra senaste och de fyra närmaste, resten i arket. */

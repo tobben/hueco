@@ -509,3 +509,27 @@ public class UserWord
     /// <summary>Meningen ordet slogs upp i, om klienten angav den. Ingen främmande nyckel: en importerad lucka som byts ut ska inte stoppa något.</summary>
     public long? SourceClozeId { get; set; }
 }
+
+/// <summary>
+/// En daglig ögonblicksbild av användarens framsteg (E14-03, ADR 0027): underlag för kurvan "ord du kan" på Statistik. En rad per användare, kurs och
+/// lokal dag, skriven första gången användaren är aktiv den dagen och uppdaterad högst var halvtimme efter det. Innehåller bara antal och procent,
+/// inga ord. Tas bort med kontot och ingår i dataexporten.
+/// </summary>
+public class ProgressSnapshot
+{
+    public Guid UserId { get; set; }
+    public int CourseId { get; set; } = Course.SpanishFromEnglishId;
+    /// <summary>Lokal dag (användarens tidszon).</summary>
+    public DateOnly Date { get; set; }
+    /// <summary>Antal lemman som räknas som inlärda (samma definition som "Inlärda ord" i Statistik: stabilitet minst <c>Mastery.LearnedStabilityDays</c>).</summary>
+    public int KnownLemmas { get; set; }
+    /// <summary>Uppskattad ordförrådsstorlek: kända lemman plus de vanligaste orden som placeringstestet lät användaren hoppa över.</summary>
+    public int EstimatedVocab { get; set; }
+    /// <summary>Andel av löpande text som de inlärda lemmana täcker (0–100), eller null om kursen saknar frekvensdata.</summary>
+    public double? CoveragePct { get; set; }
+    /// <summary>Retention de senaste 30 dagarna (0–100), eller null utan repetitioner av redan sedda kort.</summary>
+    public int? RetentionPct { get; set; }
+    /// <summary>Studietid den dagen, i minuter (summan av svarstiderna, varje svar högst <c>ProgressService.MaxAnswerSeconds</c> sekunder).</summary>
+    public double StudyMinutes { get; set; }
+    public DateTime UpdatedAt { get; set; }
+}
