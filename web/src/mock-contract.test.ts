@@ -892,7 +892,7 @@ describe('mock-servern följer docs/openapi.json', () => {
 
   it('validatorn fångar avvikelser (så testet inte är verkningslöst)', () => {
     const card = spec.components.schemas.CollectionDto;
-    const rest = { kind: 'frequency', description: null };
+    const rest = { kind: 'frequency', description: null, level: null };
     expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, learned: 0, ...rest }, '$')).toEqual([]);
     expect(validate(card, { slug: 'a', name: 'b', total: 1, seen: 1, ...rest }, '$')).toEqual(['$.learned: saknas']);
     expect(validate(card, { slug: 'a', name: 'b', total: 1.5, seen: 1, learned: 0, ...rest }, '$')[0]).toMatch(/heltal/);

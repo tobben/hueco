@@ -111,8 +111,8 @@ public class GrammarTests
     {
         // "Hable más alto, por favor": usted-imperativ med konjunktivform och inget que/ojalá/quizás före: imperativ, inte konjunktiv.
         Assert.Equal(GrammarTags.Imperativ, Tag(1447336, "Hable")!.Tag);
-        // och imperfekt konjunktiv (hablara) tillhör inget spår
-        Assert.Null(Tag(1328259, "hablara"));
+        // imperfekt konjunktiv (hablara) har sedan ADR 0026 ett eget spår, och kräver inget utlösande ord
+        Assert.Equal(GrammarTags.ImperfektKonjunktiv, Tag(1328259, "hablara")!.Tag);
     }
 
     [Fact]
@@ -239,6 +239,147 @@ public class GrammarTests
     [InlineData("comes", "comer")]
     [InlineData("Visité", "visitar")]          // accenten på sista vokalen: pretéritum, inte visite
     public void Imperative_shape_rejects_non_imperatives_and_nonsense_lemmas(string form, string lemma) => Assert.Null(GrammarTagger.ImperativeLemma(form, lemma));
+
+    // ------------------------------------------------------------------------------------------------ imperfecto de subjuntivo (ADR 0026)
+
+    [Theory]
+    [InlineData("hablara", "hablar", "1/3", "Sing")]
+    [InlineData("hablase", "hablar", "1/3", "Sing")]
+    [InlineData("hablaras", "hablar", "2", "Sing")]
+    [InlineData("habláramos", "hablar", "1", "Plur")]
+    [InlineData("hablarais", "hablar", "2", "Plur")]
+    [InlineData("hablaran", "hablar", "3", "Plur")]
+    [InlineData("comiera", "comer", "1/3", "Sing")]
+    [InlineData("viviésemos", "vivir", "1", "Plur")]
+    [InlineData("tuviera", "tener", "1/3", "Sing")]
+    [InlineData("mantuvieran", "mantener", "3", "Plur")]
+    [InlineData("fuera", "ser", "1/3", "Sing")]
+    [InlineData("fueran", "ir", "3", "Plur")]
+    [InlineData("hubiera", "haber", "1/3", "Sing")]
+    [InlineData("dijera", "decir", "1/3", "Sing")]
+    [InlineData("condujeras", "conducir", "2", "Sing")]
+    [InlineData("trajeran", "traer", "3", "Plur")]
+    [InlineData("hiciese", "hacer", "1/3", "Sing")]
+    [InlineData("quisiera", "querer", "1/3", "Sing")]
+    [InlineData("diera", "dar", "1/3", "Sing")]
+    [InlineData("viera", "ver", "1/3", "Sing")]
+    [InlineData("leyera", "leer", "1/3", "Sing")]
+    [InlineData("construyeran", "construir", "3", "Plur")]
+    [InlineData("durmiera", "dormir", "1/3", "Sing")]
+    [InlineData("pidiéramos", "pedir", "1", "Plur")]
+    [InlineData("sintiese", "sentir", "1/3", "Sing")]
+    [InlineData("siguiera", "seguir", "1/3", "Sing")]
+    [InlineData("riñera", "reñir", "1/3", "Sing")]
+    [InlineData("sonriera", "sonreír", "1/3", "Sing")]
+    public void Subjunctive_imperfect_shape_accepts_the_stem_of_the_preterite_plus_ra_or_se(string form, string lemma, string person, string number) =>
+        Assert.Equal((person, number), GrammarTagger.SubjunctiveImperfectShape(form, lemma));
+
+    [Theory]
+    [InlineData("hablaría", "hablar")]        // condicional
+    [InlineData("hablaba", "hablar")]         // imperfekt
+    [InlineData("hablara", "comer")]          // fel stam för lemmat
+    [InlineData("tenera", "tener")]           // regelbunden stam av ett oregelbundet verb
+    [InlineData("tendría", "tener")]
+    [InlineData("hablé", "hablar")]
+    [InlineData("era", "ser")]
+    [InlineData("comieran", "hablar")]
+    [InlineData("estuviera", "ser")]
+    [InlineData("seguyera", "seguir")]        // gu + ye: u är stum, så -ye- ska inte användas
+    public void Subjunctive_imperfect_shape_rejects_other_tenses_and_wrong_stems(string form, string lemma) =>
+        Assert.Null(GrammarTagger.SubjunctiveImperfectShape(form, lemma));
+
+    [Theory]
+    [InlineData("hablara", "hablase")]
+    [InlineData("hablase", "hablara")]
+    [InlineData("tuvieran", "tuviesen")]
+    [InlineData("habláramos", "hablásemos")]
+    [InlineData("hablarais", "hablaseis")]
+    [InlineData("fueras", "fueses")]
+    public void The_ra_and_se_forms_are_each_others_counterpart(string form, string twin) => Assert.Equal(twin, GrammarTagger.SubjunctiveImperfectCounterpart(form));
+
+    [Fact]
+    public void Fuera_the_adverb_is_not_a_subjunctive_but_fuera_the_verb_after_si_is()
+    {
+        const string Morph = "VerbForm=Fin|Mood=Sub|Tense=Imp|Number=Sing|Person=3";
+        // "Tom está fuera quitando hierbajos": adverbet "utanför"
+        var adverb = Sent(900, W("Tom", "tom", "PROPN"), V("está", "estar", "Pres"), ("fuera", "ser", "VERB", Morph), W("quitando"));
+        Assert.Null(GrammarTagger.Classify(adverb.Tokens, 2));
+        // "Si yo fuera tú": verbet
+        var verb = Sent(901, W("Si", "si", "SCONJ"), W("yo", "yo", "PRON"), ("fuera", "ser", "VERB", Morph), W("tú", "tú", "PRON"));
+        Assert.Equal(GrammarTags.ImperfektKonjunktiv, GrammarTagger.Classify(verb.Tokens, 2)!.Tag);
+        // "Mientras estabas fuera": adverb efter estar
+        var after = Sent(902, W("Mientras", "mientras", "SCONJ"), V("estabas", "estar", "Imp"), ("fuera", "ser", "VERB", Morph));
+        Assert.Null(GrammarTagger.Classify(after.Tokens, 2));
+    }
+
+    [Fact]
+    public void A_subjunctive_imperfect_form_after_haber_is_an_auxiliary_and_not_a_cloze()
+    {
+        // "Si hubiera comido": hubiera är hjälpverb i pluscuamperfecto de subjuntivo; formen räknas inte som imperfecto de subjuntivo.
+        var s = Sent(910, W("Si", "si", "SCONJ"), ("hubiera", "haber", "AUX", "VerbForm=Fin|Mood=Sub|Tense=Imp|Number=Sing|Person=3"), ("comido", "comer", "VERB", "VerbForm=Part|Tense=Past"));
+        Assert.Null(GrammarTagger.Classify(s.Tokens, 1));
+    }
+
+    [Fact]
+    public void Subjunctive_imperfect_clozes_get_ra_and_se_as_each_others_alternatives_and_never_as_distractors()
+    {
+        var sub = ("tuviera", "tener", "VERB", "VerbForm=Fin|Mood=Sub|Tense=Imp|Number=Sing|Person=3");
+        var corpus = new List<SentenceTokens>
+        {
+            Sent(1, W("Si", "si", "SCONJ"), sub, W("tiempo")),
+            Sent(2, W("Ella", "ella", "PRON"), V("tuvo", "tener", "Past"), W("tiempo")),
+            Sent(3, W("Ella", "ella", "PRON"), V("tenía", "tener", "Imp"), W("tiempo")),
+            Sent(4, W("Ella", "ella", "PRON"), V("tiene", "tener", "Pres"), W("tiempo")),
+            Sent(5, W("Ella", "ella", "PRON"), Cnd("tendría", "tener"), W("tiempo")),
+            Sent(6, W("Si", "si", "SCONJ"), ("tuviese", "tener", "VERB", "VerbForm=Fin|Mood=Sub|Tense=Imp|Number=Sing|Person=3"), W("tiempo")),
+        };
+        var ranks = new Dictionary<string, int> { ["tener"] = 30, ["si"] = 2, ["tiempo"] = 60, ["ella"] = 5 };
+        var (all, _, _) = GrammarStep.Select(corpus, ranks);
+        var c = all.Single(x => x.Answer == "tuviera" && x.GrammarTag == GrammarTags.ImperfektKonjunktiv);
+        Assert.Equal("gram-imperfekt-konjunktiv", c.Collection);
+        Assert.Equal("Mood=Sub|Tense=Imp|Person=1/3|Number=Sing", c.Morph);
+        Assert.Contains("tuviese", c.Alternatives);
+        Assert.DoesNotContain("tuviese", c.Distractors);
+        Assert.Equal("tendría", c.Distractors[0]);          // villkorsformen är det man oftast förväxlar med
+    }
+
+    // ------------------------------------------------------------------------------------------------ pretérito mot imperfecto (ADR 0026)
+
+    [Fact]
+    public void Preterite_versus_imperfect_needs_both_tenses_in_the_sentence()
+    {
+        var corpus = new List<SentenceTokens>
+        {
+            Sent(1, W("Cuando", "cuando", "SCONJ"), V("llegó", "llegar", "Past"), W("ella", "ella", "PRON"), V("comía", "comer", "Imp")),
+            Sent(2, W("Ella", "ella", "PRON"), V("comió", "comer", "Past"), W("rápido")),
+            Sent(3, W("Ella", "ella", "PRON"), V("comía", "comer", "Imp"), W("rápido")),
+            Sent(4, W("Ella", "ella", "PRON"), V("llegaba", "llegar", "Imp"), W("rápido")),
+            Sent(5, W("Ella", "ella", "PRON"), V("llegará", "llegar", "Fut"), W("rápido")),
+            Sent(6, W("Ella", "ella", "PRON"), V("come", "comer", "Pres"), W("rápido")),
+        };
+        var ranks = new Dictionary<string, int> { ["comer"] = 50, ["llegar"] = 70, ["ella"] = 5, ["rápido"] = 400, ["cuando"] = 3 };
+        var (all, stats, _) = GrammarStep.Select(corpus, ranks);
+        var contrast = all.Where(c => c.GrammarTag == GrammarTags.PreteritumImperfekt).ToList();
+        // bara mening 1 har båda tempusen; ett kort per mening, på det sällsyntaste verbet (llegar, rang 70)
+        var only = Assert.Single(contrast);
+        Assert.Equal((1L, "llegó"), (only.SentenceId, only.Answer));
+        Assert.Equal("gram-preteritum-imperfekt", only.Collection);
+        Assert.Equal("llegaba", only.Distractors[0]);       // det andra tempuset av samma verb först
+        Assert.Equal(1, stats[GrammarTags.PreteritumImperfekt].Candidates);
+        // meningen ligger också kvar i de vanliga pretéritum- och imperfekt-spåren
+        Assert.Contains(all, c => c.GrammarTag == GrammarTags.Preteritum && c.SentenceId == 1);
+        Assert.Contains(all, c => c.GrammarTag == GrammarTags.Imperfekt && c.SentenceId == 1);
+    }
+
+    [Fact]
+    public void The_new_tracks_are_verb_tracks_in_the_list()
+    {
+        Assert.Equal(12, GrammarTags.All.Length);
+        Assert.Contains(GrammarTags.ImperfektKonjunktiv, GrammarTags.All);
+        Assert.Contains(GrammarTags.PreteritumImperfekt, GrammarTags.All);
+        Assert.Contains(GrammarTags.ImperfektKonjunktiv, GrammarTags.Verbal);
+        Assert.Contains(GrammarTags.PreteritumImperfekt, GrammarTags.Verbal);
+    }
 
     // ------------------------------------------------------------------------------------------------ syntetisk korpus
 

@@ -347,7 +347,7 @@ public static class Endpoints
                     .OrderBy(t => GrammarTracks.Find(t.Slug) is null ? 0 : 1).ThenBy(t => GrammarTracks.OrderOf(t.Slug) is var o and >= 0 ? o : 0)
                     .ThenBy(t => t.MinRank).ThenBy(t => t.Slug)
                     .Select(t => GrammarTracks.Find(t.Slug) is { } g
-                        ? new CollectionDto(t.Slug, g.Name, t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug), "grammar", g.Description)
+                        ? new CollectionDto(t.Slug, g.Name, t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug), "grammar", g.Description, g.Level)
                         : new CollectionDto(t.Slug, CollectionNames.Display(t.Slug), t.Total, seen.GetValueOrDefault(t.Slug), learned.GetValueOrDefault(t.Slug))).ToList();
                 if (mine is not null) list.Insert(0, mine);
                 return Results.Ok(list);

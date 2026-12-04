@@ -173,7 +173,8 @@ public record TomorrowStatsDto(int Due, int New);
 
 /// <param name="Kind"><c>frequency</c> (topp-N-ord) eller <c>grammar</c> (grammatikspår, slug <c>gram-…</c>).</param>
 /// <param name="Description">Kort förklaring på svenska (bara grammatiksamlingar), t.ex. "Avslutade händelser i det förflutna".</param>
-public record CollectionDto(string Slug, string Name, int Total, int Seen, int Learned, string Kind = "frequency", string? Description = null);
+/// <param name="Level">CEFR-nivå i grammatikläroplanen (A2, B1, B2; bara grammatiksamlingar, ADR 0026). Samlingarna kommer i läroplansordning.</param>
+public record CollectionDto(string Slug, string Name, int Total, int Seen, int Learned, string Kind = "frequency", string? Description = null, string? Level = null);
 
 /// <summary>En av användarens grammatikpunkter med träffsäkerhet de senaste 30 dagarna (minst <c>WeakPoints.MinAnswers</c> svar).</summary>
 /// <param name="Collection">Samlingen att träna (<c>gram-preteritum</c>), för "Träna <paramref name="Name"/>".</param>

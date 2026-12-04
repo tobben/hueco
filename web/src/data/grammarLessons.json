@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "note": "Lärarförklaringar per grammatikspår (ADR 0026). Nyckeln är spårets tag (Cloze.GrammarTag). Spanska ord står mellan *stjärnor* och märks lang=\"es\" i appen. Varje spår har 3–6 rader, tre exempel med översättning och en rad om ett vanligt misstag. Texterna är skrivna av en språkmodell och inte granskade av en lärare i spanska (ADR 0026).",
+  "lessons": {
+    "ser-estar": {
+      "lines": [
+        "*Ser* och *estar* betyder båda ”vara”, men de används olika.",
+        "*Ser* säger vad någon eller något är: identitet, yrke, ursprung, material, klockslag och egenskaper som ses som varaktiga (*Es médica*, *Son las tres*).",
+        "*Estar* säger hur något är just nu och var det finns: tillstånd, känslor och platser (*Está cansada*, *Estamos en casa*).",
+        "Tumregel: fråga ”vad är det?” (ser) eller ”hur mår det, var är det?” (estar). Vissa adjektiv byter betydelse: *ser aburrido* är tråkig, *estar aburrido* är uttråkad."
+      ],
+      "examples": [
+        { "es": "Mi hermana es médica.", "sv": "Min syster är läkare." },
+        { "es": "Hoy está muy cansada.", "sv": "Idag är hon mycket trött." },
+        { "es": "Madrid está lejos de aquí.", "sv": "Madrid ligger långt härifrån." }
+      ],
+      "mistake": "*Estoy médico* och *soy cansado* är fel. Yrke och identitet tar *ser*, trötthet och humör tar *estar*. En stads läge tar också *estar*: *Madrid está lejos*, inte *Madrid es lejos*."
+    },
+    "gerundio": {
+      "lines": [
+        "Gerundio är ”-ande/-ende-formen”: *-ando* för verb på -ar (*hablando*) och *-iendo* för verb på -er och -ir (*comiendo*, *viviendo*).",
+        "Du använder det mest med *estar* för något som pågår just nu: *Estoy comiendo* (jag håller på att äta).",
+        "Efter *seguir* och *llevar* betyder det ”fortsätta” och ”ha hållit på”: *Sigo trabajando*, *Llevo dos horas esperando*.",
+        "Några är oregelbundna: *leer* blir *leyendo*, *ir* blir *yendo*, *dormir* blir *durmiendo* och *decir* blir *diciendo*."
+      ],
+      "examples": [
+        { "es": "Estoy leyendo un libro.", "sv": "Jag läser en bok (just nu)." },
+        { "es": "Los niños están durmiendo.", "sv": "Barnen sover." },
+        { "es": "Llevo dos horas esperando.", "sv": "Jag har väntat i två timmar." }
+      ],
+      "mistake": "Gerundio används inte efter prepositioner eller efter *gustar*: det heter *antes de salir* och *me gusta nadar*, inte *antes de saliendo* eller *me gusta nadando*."
+    },
+    "participio": {
+      "lines": [
+        "Pretérito perfecto bildas med *haber* i presens och ett participio: *he comido*, *has hablado*, *ha vivido*.",
+        "Participio slutar på *-ado* (verb på -ar) eller *-ido* (verb på -er och -ir). Några är oregelbundna: *hecho*, *dicho*, *visto*, *puesto*, *escrito*, *abierto*, *vuelto*.",
+        "Det liknar svenskans ”har” + supinum och används för det som hänt och som fortfarande hör till nuet: *hoy*, *esta semana*, *alguna vez*, *nunca*.",
+        "Participio är alltid densamma efter *haber*, även om ämnet är flera: *Ya han llegado*, inte *han llegados*."
+      ],
+      "examples": [
+        { "es": "He comido paella muchas veces.", "sv": "Jag har ätit paella många gånger." },
+        { "es": "¿Has visto esta película?", "sv": "Har du sett den här filmen?" },
+        { "es": "Hoy no ha llovido.", "sv": "Det har inte regnat idag." }
+      ],
+      "mistake": "Perfecto används inte när en avslutad tid nämns: *Ayer comí* eller *El año pasado estuve en Perú*, inte *ayer he comido*. Där hör pretérito indefinido hemma."
+    },
+    "preteritum": {
+      "lines": [
+        "Pretérito indefinido är det avslutade förflutna: en händelse som började och tog slut, ofta med en tidpunkt som *ayer*, *el lunes* eller *en 2019*.",
+        "Regelbundna ändelser, verb på -ar: *-é, -aste, -ó, -amos, -asteis, -aron* (*hablé*). Verb på -er och -ir: *-í, -iste, -ió, -imos, -isteis, -ieron* (*comí*).",
+        "Många vanliga verb är oregelbundna: *ser* och *ir* blir *fui, fuiste, fue*, och vidare *hizo*, *dijo*, *tuvo*, *estuvo*, *pudo*.",
+        "Accenten avgör formen: *hablé* (jag talade), *habló* (hon talade) och *hable* (konjunktiv)."
+      ],
+      "examples": [
+        { "es": "Ayer comí con mis padres.", "sv": "Igår åt jag med mina föräldrar." },
+        { "es": "Ella llegó a las ocho.", "sv": "Hon kom klockan åtta." },
+        { "es": "El año pasado fuimos a Perú.", "sv": "Förra året åkte vi till Peru." }
+      ],
+      "mistake": "Att glömma accenten (*hablo* är ”jag talar”, *habló* är ”hon talade”) och att välja pretérito för en vana: *Cuando era niño, fui a la playa* är en enda gång. Vanor och bakgrund tar *imperfecto* (*iba a la playa*)."
+    },
+    "imperfekt": {
+      "lines": [
+        "Pretérito imperfecto beskriver hur det var: vanor (*Cada verano íbamos al mar*), bakgrund och beskrivningar (*Hacía frío*), ålder och klockslag (*Tenía diez años*) och något som pågick (*Leía cuando llamaste*).",
+        "Ändelser, verb på -ar: *-aba, -abas, -aba, -ábamos, -abais, -aban*. Verb på -er och -ir: *-ía, -ías, -ía, -íamos, -íais, -ían*.",
+        "Bara tre verb är oregelbundna: *ser* (*era*), *ir* (*iba*) och *ver* (*veía*).",
+        "Svenskans ”brukade” och ”höll på att” blir ofta imperfecto. Jag- och han/hon-formen är lika: *hablaba* kan vara båda."
+      ],
+      "examples": [
+        { "es": "De niño jugaba al fútbol todos los días.", "sv": "Som barn spelade jag fotboll varje dag." },
+        { "es": "Hacía frío y llovía.", "sv": "Det var kallt och regnade." },
+        { "es": "Mientras ella cocinaba, él leía.", "sv": "Medan hon lagade mat läste han." }
+      ],
+      "mistake": "Att använda pretérito för vanor och bakgrund: *Cuando era niño, fui a la playa* låter som en enda gång. Det som brukade hända, hur något var och vad som pågick medan något annat hände tar *imperfecto*: *iba a la playa*."
+    },
+    "imperativ": {
+      "lines": [
+        "Imperativo används för order, uppmaningar och råd. Jakande du-form (*tú*) är samma form som han/hon i presens: *habla*, *come*, *escribe*.",
+        "Nekande uppmaning byter till konjunktivformen: *no hables*, *no comas*, *no escribas*. Samma konjunktivform används för *usted*: *hable*, *coma*.",
+        "Åtta vanliga verb har en egen jakande du-form: *di*, *haz*, *ve*, *pon*, *sal*, *sé*, *ten*, *ven* (av *decir*, *hacer*, *ir*, *poner*, *salir*, *ser*, *tener*, *venir*).",
+        "Pronomen sitter ihop med jakande imperativ men står före verbet i nekande: *Dímelo*, men *No me lo digas*."
+      ],
+      "examples": [
+        { "es": "Habla más despacio, por favor.", "sv": "Tala långsammare, tack." },
+        { "es": "No hables tan rápido.", "sv": "Tala inte så fort." },
+        { "es": "Dime la verdad.", "sv": "Säg mig sanningen." }
+      ],
+      "mistake": "Att sätta *no* framför den jakande formen: *no habla* betyder ”hon talar inte”. En nekande uppmaning måste ha konjunktivformen: *no hables*."
+    },
+    "futurum": {
+      "lines": [
+        "Futuro simple är det som kommer att hända, men också en gissning om nuet: *Estará en casa* (hon är nog hemma).",
+        "Det bildas av hela infinitiven plus *-é, -ás, -á, -emos, -éis, -án*, lika för alla tre verbgrupper: *hablaré*, *comerás*, *vivirá*.",
+        "Några verb har en ändrad stam men samma ändelser: *tendré*, *vendré*, *saldré*, *pondré*, *podré*, *sabré*, *haré*, *diré*, *querré*.",
+        "I vardagsspråk säger man ofta *voy a* + infinitiv (*Voy a llamarte*) eller presens med en tidsangivelse (*Mañana te llamo*). Futuro är vanligt för löften, planer i skrift och gissningar."
+      ],
+      "examples": [
+        { "es": "Mañana hablaré con el jefe.", "sv": "I morgon ska jag tala med chefen." },
+        { "es": "Vendrán el sábado.", "sv": "De kommer på lördag." },
+        { "es": "¿Dónde estará Ana? Estará en el trabajo.", "sv": "Var kan Ana vara? Hon är nog på jobbet." }
+      ],
+      "mistake": "Efter *si* (om) står inte futuro i bisatsen: *Si llueve, me quedaré en casa*, inte *si lloverá*. Futuro hör hemma i huvudsatsen."
+    },
+    "konditionalis": {
+      "lines": [
+        "Condicional är ”skulle”: det som skulle hända, artiga önskemål och råd (*Me gustaría un café*, *Deberías descansar*).",
+        "Bildningen är som futuro: hela infinitiven plus *-ía, -ías, -ía, -íamos, -íais, -ían*, med samma ändrade stammar: *tendría*, *vendría*, *haría*, *diría*, *podría*.",
+        "Efter *si* står imperfecto de subjuntivo, och villkorsformen i huvudsatsen: *Si tuviera dinero, viajaría* (om jag hade pengar skulle jag resa).",
+        "Det används också för ”skulle” i återgivet tal i förfluten tid: *Dijo que vendría* (hon sa att hon skulle komma)."
+      ],
+      "examples": [
+        { "es": "Me gustaría viajar a Chile.", "sv": "Jag skulle vilja resa till Chile." },
+        { "es": "¿Podrías ayudarme?", "sv": "Skulle du kunna hjälpa mig?" },
+        { "es": "Dijo que llegaría tarde.", "sv": "Hon sa att hon skulle komma sent." }
+      ],
+      "mistake": "Att sätta villkorsformen även efter *si*: *si tendría dinero* är fel, det ska vara *si tuviera dinero*. Villkorsformen hör till huvudsatsen."
+    },
+    "por-para": {
+      "lines": [
+        "*Por* handlar om orsak och väg: varför något sker (*Gracias por tu ayuda*), vad man går genom (*Paso por el centro*), hur länge (*por dos horas*), byte (*Pagué diez euros por el libro*) och ”för någons skull” (*Lo hice por ti*).",
+        "*Para* handlar om mål: syfte (*Estudio para aprender*), mottagare (*Es para ti*), riktning (*Salgo para Madrid*) och tidsgräns (*Es para mañana*).",
+        "Tumregel: *por* ser bakåt mot orsaken, *para* ser framåt mot målet.",
+        "Båda kan passa grammatiskt men betyder olika: *Lo hice por ti* (för din skull) mot *Lo hice para ti* (som en gåva till dig)."
+      ],
+      "examples": [
+        { "es": "Gracias por la invitación.", "sv": "Tack för inbjudan." },
+        { "es": "Necesito dinero para comprar un coche.", "sv": "Jag behöver pengar för att köpa en bil." },
+        { "es": "Caminamos por la playa.", "sv": "Vi går längs stranden." }
+      ],
+      "mistake": "Att översätta svenskans ”för” ordagrant. ”Tack för” är *gracias por*, men ”för att” med syfte är *para* + infinitiv: *Estudio para aprender*, inte *estudio por aprender*."
+    },
+    "preteritum-imperfekt": {
+      "lines": [
+        "När en mening har båda tempusen berättar de olika saker: imperfecto är bakgrunden (hur det var, vad som pågick) och pretérito är händelsen som avbryter eller avslutas.",
+        "Tänk på en film: imperfecto är scenen (*Llovía y era de noche*), pretérito är handlingen (*sonó el teléfono*).",
+        "Ledtrådar för imperfecto: *siempre*, *mientras*, *cada día*, *de niño*, *solía*. Ledtrådar för pretérito: *ayer*, *de repente*, *una vez*, *por fin*, *anoche*.",
+        "Samma verb kan få olika betydelse: *Conocía a Ana* (jag kände Ana) mot *Conocí a Ana* (jag träffade Ana för första gången), *Sabía* (jag visste) mot *Supe* (jag fick veta)."
+      ],
+      "examples": [
+        { "es": "Cuando llegué, todos dormían.", "sv": "När jag kom sov alla." },
+        { "es": "Mientras cocinaba, sonó el teléfono.", "sv": "Medan jag lagade mat ringde telefonen." },
+        { "es": "Tenía quince años cuando aprendí a nadar.", "sv": "Jag var femton år när jag lärde mig simma." }
+      ],
+      "mistake": "Att välja pretérito för båda: *Cuando llegué, todos durmieron* betyder att alla somnade just då. Det som pågick när något hände står i imperfecto. Ibland passar båda grammatiskt, och då avgör översättningen."
+    },
+    "presens-konjunktiv": {
+      "lines": [
+        "Subjuntivo är ett läge, inte ett tempus. Indikativ säger hur det är, subjuntivo säger vad man vill, känner eller tvivlar på. Svenskan har nästan ingen konjunktiv kvar, så vi märker den inte: vi säger bara ”att”.",
+        "Du hittar den oftast efter *que* när de två leden har olika subjekt: *Quiero que vengas* (jag vill att du kommer).",
+        "Minnesregeln WEIRDO visar när: önskan (*quiero que*), känslor (*me alegra que*), opersonliga uttryck (*es importante que*), råd och order (*te recomiendo que*), tvivel och förnekande (*dudo que*, *no creo que*), och *ojalá* (*Ojalá llueva*).",
+        "Också efter *para que* (så att), *antes de que* och *cuando* när det gäller framtiden: *Te llamo cuando llegue*. Svenskan använder vanlig presens här (”när jag kommer”).",
+        "Formen: ta presens i jag-form och byt vokal. Verb på -ar får *e* (*hablo*, *hable*), verb på -er och -ir får *a* (*como*, *coma*; *tengo*, *tenga*).",
+        "Samma subjekt i båda leden? Då blir det infinitiv, inte konjunktiv: *Quiero ir*, inte *quiero que vaya*."
+      ],
+      "examples": [
+        { "es": "Quiero que vengas a mi fiesta.", "sv": "Jag vill att du kommer till min fest." },
+        { "es": "Dudo que tenga tiempo.", "sv": "Jag tvivlar på att hon har tid." },
+        { "es": "Te llamo cuando llegue.", "sv": "Jag ringer dig när jag kommer fram." }
+      ],
+      "mistake": "Att översätta ”att” rakt av och behålla indikativ: *Quiero que vienes* är fel, det ska vara *Quiero que vengas*. Och *cuando* tar konjunktiv bara om det inte har hänt än: *Cuando llegué* (har hänt) men *cuando llegue* (framtid)."
+    },
+    "imperfekt-konjunktiv": {
+      "lines": [
+        "Imperfecto de subjuntivo är konjunktivens förflutna: samma triggers som i presens (WEIRDO), men huvudsatsen står i förfluten tid eller condicional: *Quería que vinieras* (jag ville att du skulle komma).",
+        "Bildningen: ta 3:e person plural i pretérito, stryk *-ron* och lägg till *-ra*: *hablaron* blir *hablara*, *comieron* blir *comiera*, *tuvieron* blir *tuviera*, *fueron* blir *fuera*. Ändelser: *-ra, -ras, -ra, -ramos, -rais, -ran* (*habláramos* har accent).",
+        "Formen på *-se* (*hablase*, *tuviese*) betyder samma sak och är vanligare i skrift.",
+        "Viktigast är orealistiska villkor: *si* + imperfecto de subjuntivo och condicional i huvudsatsen: *Si tuviera dinero, viajaría* (om jag hade pengar skulle jag resa).",
+        "Också efter *como si* (som om) och i artiga önskemål: *Quisiera un café* (jag skulle vilja ha en kopp kaffe)."
+      ],
+      "examples": [
+        { "es": "Mi madre quería que estudiara medicina.", "sv": "Min mamma ville att jag skulle läsa medicin." },
+        { "es": "Si fuera rico, compraría una casa.", "sv": "Om jag var rik skulle jag köpa ett hus." },
+        { "es": "Habla como si lo supiera todo.", "sv": "Han pratar som om han visste allt." }
+      ],
+      "mistake": "Att sätta villkorsformen efter *si*: *si tendría tiempo* är fel, det ska vara *si tuviera tiempo*. Och *si* betyder inte alltid konjunktiv: *Si tengo tiempo, voy* är ett möjligt villkor och tar indikativ."
+    }
+  }
+}

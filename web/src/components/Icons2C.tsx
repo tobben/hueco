@@ -55,7 +55,8 @@ export type Icon2CName = keyof typeof PATHS;
 /** Spårets ikon: ett namn per grammatikspår (slug utan `gram-`). Okänt spår får en neutral bok. */
 const TRACK: Record<string, Icon2CName> = {
   preteritum: 'g-preteritum', imperfekt: 'g-imperfekt', participio: 'g-participio', futurum: 'g-futurum', konditionalis: 'g-konditionalis',
-  'presens-konjunktiv': 'g-konjunktiv', imperativ: 'g-imperativ', gerundio: 'g-gerundio', 'ser-estar': 'g-ser-estar', 'por-para': 'g-por-para'
+  'presens-konjunktiv': 'g-konjunktiv', imperativ: 'g-imperativ', gerundio: 'g-gerundio', 'ser-estar': 'g-ser-estar', 'por-para': 'g-por-para',
+  'imperfekt-konjunktiv': 'g-konjunktiv', 'preteritum-imperfekt': 'g-imperfekt'
 };
 export const trackIcon = (slug: string): Icon2CName => TRACK[slug.replace(/^gram-/, '')] ?? 'library';
 

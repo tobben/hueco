@@ -81,6 +81,10 @@ const DATA = [
   ['La tienda ', 'está', ' cerca de la estación.', 'The shop is near the station.', 'estar', 'VERB', 14, ['es', 'estaba', 'era'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Sing'],
   ['Mi hermana ', 'es', ' médica.', 'My sister is a doctor.', 'ser', 'VERB', 4, ['está', 'era', 'estaba'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Sing'],
   ['Ellos ', 'son', ' de Argentina.', 'They are from Argentina.', 'ser', 'VERB', 4, ['están', 'eran', 'estaban'], 'gram-ser-estar', 'ser-estar', 'Mood=Ind|Tense=Pres|Person=3|Number=Plur'],
+  ['Cuando llegué, ', 'llovía', ' mucho.', 'When I arrived, it was raining a lot.', 'llover', 'VERB', 2400, ['llovió', 'llueve', 'lloverá'], 'gram-preteritum-imperfekt', 'preteritum-imperfekt', 'Mood=Ind|Tense=Imp|Person=1/3|Number=Sing'],
+  ['Mientras cocinaba, ', 'sonó', ' el teléfono.', 'While I was cooking, the phone rang.', 'sonar', 'VERB', 1500, ['sonaba', 'suena', 'sonará'], 'gram-preteritum-imperfekt', 'preteritum-imperfekt', 'Mood=Ind|Tense=Past|Person=3|Number=Sing'],
+  ['Quería que ', 'vinieras', ' a mi casa.', 'I wanted you to come to my house.', 'venir', 'VERB', 200, ['vendrías', 'vengas', 'viniste'], 'gram-imperfekt-konjunktiv', 'imperfekt-konjunktiv', 'Mood=Sub|Tense=Imp|Person=2|Number=Sing'],
+  ['Si ', 'tuviera', ' tiempo, viajaría más.', 'If I had time, I would travel more.', 'tener', 'VERB', 50, ['tendría', 'tengo', 'tuvo'], 'gram-imperfekt-konjunktiv', 'imperfekt-konjunktiv', 'Mood=Sub|Tense=Imp|Person=1/3|Number=Sing'],
   ['Gracias ', 'por', ' tu ayuda.', 'Thanks for your help.', 'por', 'ADP', 10, ['para', 'en', 'de'], 'gram-por-para', 'por-para', null],
   ['Necesito dinero ', 'para', ' comprar un regalo.', 'I need money to buy a present.', 'para', 'ADP', 11, ['por', 'con', 'en'], 'gram-por-para', 'por-para', null],
   ['Este regalo es ', 'para', ' ti.', 'This present is for you.', 'para', 'ADP', 11, ['por', 'de', 'con'], 'gram-por-para', 'por-para', null],
@@ -89,18 +93,20 @@ const DATA = [
 ];
 
 const COLLECTION_NAMES = { 'top-1000': 'Topp 1 000 ord', 'top-2000': 'Topp 2 000 ord' };
-/** Grammatikspåren i visningsordning, med samma namn och förklaringar som servern (src/Cloze.Api/GrammarTracks.cs). */
+/** Grammatikspåren i läroplansordning (A2 till B2), med samma namn, förklaringar och nivåer som servern (src/Cloze.Api/GrammarTracks.cs). */
 const GRAMMAR_TRACKS = [
-  ['preteritum', 'Pretérito indefinido', 'Avslutade händelser i det förflutna: ayer entró, comió, fue.'],
-  ['imperfekt', 'Pretérito imperfecto', 'Vanor och pågående eller beskrivande tillstånd i det förflutna: hablaba, era, tenía.'],
-  ['participio', 'Pretérito perfecto', 'Haber + participio, det som har hänt: he comido, ha llegado.'],
-  ['futurum', 'Futuro simple', 'Det som kommer att hända: hablaré, vendrá.'],
-  ['konditionalis', 'Condicional', 'Det som skulle hända, och artiga önskemål: hablaría, me gustaría.'],
-  ['presens-konjunktiv', 'Presente de subjuntivo', 'Önskan, tvivel och känslor, ofta efter que: quiero que vengas.'],
-  ['imperativ', 'Imperativo', 'Uppmaningar och order: mira, dime, no hablen.'],
-  ['gerundio', 'Gerundio', 'Något som pågår, ofta med estar: estoy comiendo.'],
-  ['ser-estar', 'Ser eller estar', 'Båda betyder "vara". Ser för vad något är, estar för hur något är just nu eller var det finns.'],
-  ['por-para', 'Por eller para', 'Por för orsak, väg och tid, para för syfte, mål och mottagare.']
+  ['ser-estar', 'Ser eller estar', 'Båda betyder "vara". Ser för vad något är, estar för hur något är just nu eller var det finns.', 'A2'],
+  ['gerundio', 'Gerundio', 'Något som pågår, ofta med estar: estoy comiendo.', 'A2'],
+  ['participio', 'Pretérito perfecto', 'Haber + participio, det som har hänt: he comido, ha llegado.', 'A2'],
+  ['preteritum', 'Pretérito indefinido', 'Avslutade händelser i det förflutna: ayer entró, comió, fue.', 'A2'],
+  ['imperfekt', 'Pretérito imperfecto', 'Vanor och pågående eller beskrivande tillstånd i det förflutna: hablaba, era, tenía.', 'A2'],
+  ['imperativ', 'Imperativo', 'Uppmaningar och order, jakande och nekande: mira, dime, no hables.', 'A2'],
+  ['futurum', 'Futuro simple', 'Det som kommer att hända: hablaré, vendrá.', 'B1'],
+  ['konditionalis', 'Condicional', 'Det som skulle hända, och artiga önskemål: hablaría, me gustaría.', 'B1'],
+  ['por-para', 'Por eller para', 'Por för orsak, väg och tid, para för syfte, mål och mottagare.', 'B1'],
+  ['preteritum-imperfekt', 'Pretérito o imperfecto', 'Valet mellan de två förflutna tiderna när båda finns i samma mening: Cuando llegué, llovía.', 'B1'],
+  ['presens-konjunktiv', 'Presente de subjuntivo', 'Önskan, tvivel och känslor, ofta efter que: quiero que vengas.', 'B1'],
+  ['imperfekt-konjunktiv', 'Imperfecto de subjuntivo', 'Konjunktiv i förfluten tid och "om jag vore": quería que vinieras, si tuviera tiempo.', 'B2']
 ];
 const GRAMMAR_MIN_ANSWERS = 10;
 const COLLECTION_TOTALS = { 'top-1000': 1000, 'top-2000': 1000 };
@@ -722,11 +728,11 @@ function collections(state) {
     slug, name: COLLECTION_NAMES[slug], total: COLLECTION_TOTALS[slug],
     seen: (slug === 'top-1000' ? 640 : 240) + cloze.filter((c) => c.collection === slug && cards.has(c.clozeId)).length,
     learned: COLLECTION_LEARNED_BASE[slug] + cloze.filter((c) => c.collection === slug && mastery(cards.get(c.clozeId)) === 100).length,
-    kind: 'frequency', description: null
+    kind: 'frequency', description: null, level: null
   }));
-  const grammar = GRAMMAR_TRACKS.map(([tag, name, description]) => {
+  const grammar = GRAMMAR_TRACKS.map(([tag, name, description, level]) => {
     const own = cloze.filter((c) => c.grammarTag === tag);
-    return { slug: `gram-${tag}`, name, total: own.length, seen: own.filter((c) => cards.has(c.clozeId)).length, learned: own.filter((c) => mastery(cards.get(c.clozeId)) === 100).length, kind: 'grammar', description };
+    return { slug: `gram-${tag}`, name, total: own.length, seen: own.filter((c) => cards.has(c.clozeId)).length, learned: own.filter((c) => mastery(cards.get(c.clozeId)) === 100).length, kind: 'grammar', description, level };
   }).filter((c) => c.total > 0);
   const mine = state.words.size > 0 ? [myWordsCollection(state)] : [];
   return [...mine, ...frequency, ...grammar];
@@ -739,7 +745,7 @@ function myWordsCollection(st) {
   const own = mineClozes(st);
   return {
     slug: MY_WORDS, name: 'Mina ord', total: own.length, seen: own.filter((c) => st.cards.has(c.clozeId)).length, learned: own.filter((c) => mastery(st.cards.get(c.clozeId)) === 100).length,
-    kind: 'personal', description: `${st.words.size} sparade ord. Tränar meningar där just de orden är luckan.`
+    kind: 'personal', description: `${st.words.size} sparade ord. Tränar meningar där just de orden är luckan.`, level: null
   };
 }
 function wordDto(st, w) {

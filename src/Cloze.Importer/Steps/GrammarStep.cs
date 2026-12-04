@@ -45,6 +45,11 @@ public static class GrammarStep
         [GrammarTags.Imperativ] = ["pres", "inf", "pret", "imp"],   // inte subj: usted/ustedes-imperativen är konjunktivformer och skulle också vara rätt
         [GrammarTags.Participio] = ["inf", "ger", "pret", "pres"],
         [GrammarTags.Gerundio] = ["inf", "part", "pres", "pret"],
+        // Imperfecto de subjuntivo: det man oftast förväxlar det med är villkorsformen (si tuviera ... compraría) och presens konjunktiv. -ra/-se av samma verb är samma kind och
+        // därmed aldrig en distraktor (de är lika rätta, se alternativen).
+        [GrammarTags.ImperfektKonjunktiv] = ["cnd", "subj", "pret", "imp", "pres", "fut"],
+        // Pretérito mot imperfecto: bara det andra tempuset av samma verb är poängen, resten är reserv.
+        [GrammarTags.PreteritumImperfekt] = ["imp", "pret", "pres", "cnd", "fut"],
     };
 
     public static (List<ClozeRecord> Clozes, Dictionary<string, GrammarTrackStats> Stats, HashSet<(long SentenceId, string Collection)> Fallbacks) Select(
@@ -76,6 +81,12 @@ public static class GrammarStep
             if (content is not null && !content.SentenceOk(s.Id)) continue;
             var formCounts = s.Tokens.GroupBy(t => t.Text.ToLowerInvariant()).ToDictionary(g => g.Key, g => g.Count());
             var best = new Dictionary<string, Candidate>();
+            // Pretérito mot imperfecto (ADR 0026): meningar med båda tempusen, så att valet är ett val av aspekt och inte bara av tid.
+            var tenses = new HashSet<string>();
+            for (var i = 0; i < s.Tokens.Count; i++)
+                if (GrammarTagger.Analyze(s.Tokens, i) is { Kind: "pret" or "imp" } k) tenses.Add(k.Kind);
+            // Med innehållsreglerna kräver spåret också en tidsangivelse som avgör aspekten (ayer, de repente; siempre, mientras): annars passar det andra tempuset ofta lika bra.
+            var contrast = tenses.Count == 2 && (content?.TextOf(s.Id) is not { } text || ContentRules.HasAspectCue(text));
             for (var i = 0; i < s.Tokens.Count; i++)
             {
                 var t = s.Tokens[i];
@@ -84,7 +95,11 @@ public static class GrammarStep
                 if (content is not null && (content.IsNameLike(t.Text) || ContentRules.IsBlockedWord(t.Text) || ContentRules.IsBlockedWord(t.Lemma))) continue;
                 var matches = new List<GrammarMatch>();
                 var info = GrammarTagger.Analyze(s.Tokens, i);
-                if (GrammarTagger.Classify(s.Tokens, i) is { } m) matches.Add(m);
+                if (GrammarTagger.Classify(s.Tokens, i) is { } m)
+                {
+                    matches.Add(m);
+                    if (contrast && m.Tag is GrammarTags.Preteritum or GrammarTags.Imperfekt) matches.Add(new GrammarMatch(GrammarTags.PreteritumImperfekt, m.Morph));
+                }
                 if (GrammarTagger.SerEstar(s.Tokens, i) is { } se) matches.Add(se);
                 if (GrammarTagger.PorPara(s.Tokens, i) is { } pp) matches.Add(pp);
                 foreach (var match in matches)
@@ -130,6 +145,9 @@ public static class GrammarStep
                 if (fallback) { st.FallbackUsed++; fallbacks.Add((c.SentenceId, GrammarTags.Collection(tag))); }
 
                 var alternatives = ClozeStep.AcceptableAlternatives(c.Token, siblings, distractors, pools.MorphsOfForm);
+                // -ra och -se är samma tempus: hablara och hablase är lika rätta.
+                if (tag == GrammarTags.ImperfektKonjunktiv && GrammarTagger.SubjunctiveImperfectCounterpart(c.Token.Text) is { } twin && !distractors.Contains(twin, StringComparer.OrdinalIgnoreCase))
+                    alternatives = alternatives.Append(twin).Distinct(StringComparer.OrdinalIgnoreCase).Take(ClozeStep.MaxAlternatives).ToList();
                 if (impAlts.Count > 0)
                     alternatives = alternatives.Concat(impAlts).Where(a => !distractors.Contains(a, StringComparer.OrdinalIgnoreCase)).Distinct().Take(ClozeStep.MaxAlternatives).ToList();
                 result.Add(new ClozeRecord(
